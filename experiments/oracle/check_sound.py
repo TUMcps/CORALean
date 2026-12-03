@@ -37,6 +37,9 @@ arithmetic -- never floats:
   grid of the box lie in the box; `conZonotope.dualBound`: `h <= w' beta` at the feasible points of a grid of the box;
   `neuralNetwork.backwardBound`: `lower <= C N(x)` at the corners and the center of the input box,
   where every ReLU's input lies in its box `[l, u]` (else the fixture itself is wrong).
+* `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`: served at `nearest` only (no
+  soundness theorem); the sound oracle must refuse them, an `ok` reply is a finding
+  (`NEAREST_ONLY_OPS`).
 * `nnLayer.mergeBuckets`: the activation's finite limits; `nnLayer.groupSort`: every group of `y`
   is its group of `x` sorted; `nnLayer.generatorReduction`: the center is kept and the input's
   hull lies in the output's; `neuralNetwork.normalForm`: the exact product of every fused run of
@@ -2482,6 +2485,10 @@ def check_cpz_op(op, req, resp, fails):
                 fails.append(f"id {rid}: {op}: coordinate {i} does not hold the input's box")
 
 
+# The ops served at `nearest` only (requireUnguaranteed): CORA.cpp's verify loop and its
+# heuristics, with no soundness theorem; the sound oracle must refuse every request of them.
+NEAREST_ONLY_OPS = ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyHeuristic")
+
 CPZ_OPS = ("conPolyZono.dim", "conPolyZono.center", "conPolyZono.representsa",
            "conPolyZono.interval")
 
@@ -2509,6 +2516,11 @@ def main() -> int:
             continue  # the malformed-JSON regression line: nothing to check against
         resp = json.loads(oline)
         used_ops.add(req.get("op"))
+        # an op without a soundness theorem, answered at a guaranteed dtype
+        if req.get("op") in NEAREST_ONLY_OPS and resp.get("ok"):
+            fails.append(f"id {req.get('id')}: {req.get('op')}: served at a guaranteed dtype; "
+                         "it is served at `nearest` only")
+            continue
         if not resp.get("ok"):
             continue  # an expected error: nothing exact to compare
         op = req.get("op")

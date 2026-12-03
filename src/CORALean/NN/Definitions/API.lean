@@ -34,6 +34,8 @@ public import CORALean.NN.Definitions.HeldChainFloat
 public import CORALean.NN.Definitions.HeldChainFloatEncloses
 public import CORALean.NN.Definitions.IsRelaxationOf
 public import CORALean.NN.Definitions.VerifyResult
+public import CORALean.NN.Definitions.VerifyOptionsFloat
+public import CORALean.NN.Definitions.VerifyRunFloat
 public import CORALean.NN.Definitions.WeightLayerFloat
 public import CORALean.NN.Definitions.WeightAccFloat
 public import CORALean.NN.Definitions.WeightNetworkFloat
