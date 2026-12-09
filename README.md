@@ -81,6 +81,9 @@ The C code can be compiled with `leanc`, which matches the runtime the C is writ
 
 This code can be used as a ground-truth implementation as it is proven to be safe in Lean.
 
+We used this ground-truth implementation as an oracle to implement [CORA++](https://github.com/TUMcps/CORA.cpp),
+which is an efficient re-implementation of CORA in C++ with Python bindings.
+
 ### Floating-Point Model and FLINT Backend (optional)
 
 When running the C code, one can use multiple backends to represent the floating-point numbers with precision $p$.
