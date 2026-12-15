@@ -1127,6 +1127,36 @@ compose (`NeuralNetwork.enclose_outer`). At `nearest` the error boxes stay zero 
 order-1 line from `aux_line` and the closed-form order-2 error (CORA.cpp request note of batch 7). Not served: sigmoid or tanh
 at orders of 2 and more, ReLU at 3 and more, the other activations and poly methods.
 
+The Taylor-model ops (`taylm.*`, `Ops/TaylmOps.lean`): a model is `{"vars", "maxOrder", "terms":
+[{"c", "e"}], "rem"}`, its terms in CORA.cpp's map order; a reply adds the error box `Ierr`.
+
+| op | fields | definition; reply |
+|---|---|---|
+| `sum`, `prod` | `T`, an array of models of one number of variables | `Taylm.sumMerged`, `Taylm.prodMerged` (`sumMerged_outer`, `prodMerged_outer`): the models added or multiplied from the first to the last, each product at the running order; `T` |
+| `trace` | `A`, a square array of rows of models | `Taylm.traceMerged` (`traceMerged_outer`), `sumMerged` of the diagonal; `T` |
+| `det` | `A` | `Taylm.detMerged` (`detMerged_outer`), CORA.cpp's Laplace expansion along the first row (`A_00 det M_0`, then `plus` / `minus` of `A_0j det M_j`); `T` |
+| `sin`, `cos`, `tan`, `exp`, `log`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh` | `T` | `Taylm.elemLagrange`: CORA.cpp's domain check on the hull of the expansion, then `Taylm.composeLagrange` and the remainder added; `T`. `nearest` only |
+| `rdivide`, `mrdivide` | `T` and `Q` (`T / Q`), `T` and `s` (`T / s`), or `s` and `Q` (`s / Q`) | `Taylm.rdivideLagrange` (`T` times the model of `1 / Q`), `T.scale (1 / s)`, the model of `1 / Q` scaled by `s`; `T`. `nearest` only |
+| `affine` | `I`, a bounded box | `Taylm.affine`, CORA.cpp's `from_interval` at order 1: `mid + rad a_i` per coordinate, zero terms left out; `Y`, one model per coordinate. `nearest` only |
+
+`Taylm.composeLagrange` is CORA.cpp's `priv_compose` step for step: around the constant term `c`, the
+series `sum_k a_k (T - c)^k` up to the model's order with the centers of the coefficients at `c`, and
+the Lagrange remainder `a B((T - c)^(N+1))`, `a` the coefficient `N + 1` over the hull of `c` and the
+range of `T`, `B` the monomial bounds of the power formed at the order `2N`. The coefficients are
+`Taylm.taylorCoefRange`, CORA.cpp's `priv_taylor_coefficients`: the ranges of the closed forms of the
+derivatives (`sin`, `cos`, `exp`, `log`, `sinh`, `cosh`, `1 / x`) as CORA.cpp's `Expr` encloses them,
+and the recurrences of `tan`, `tanh`, `asin`, `acos`, `atan`. They take binary64's `pi`
+(`piBinary64`) and keep only the centers at `c`, so they are CORA.cpp's computation and no enclosure:
+served at `nearest` only, where they agree with CORA.cpp bit for bit (fixtures 10600-10702, built
+and run by CORA.cpp). A model outside a function's domain (`log`, `asin`, `acos`, `tan`, the divisor) is an
+error, as in CORA.cpp.
+
+Not served: `sqrt`, whose coefficients `C(1/2, k) x^(1/2 - k)` are `std::pow` with a real exponent,
+which no float operation of CORALean computes. `reexpand`, which takes `std::pow` of the box's
+centers and radii; libm's `pow` is not correctly rounded, so repeated products would not agree bit
+for bit. The bounding methods `bnb`, `bnbAdv`, `linQuad` and `bernstein` of `interval`: CORA.cpp's loops are
+not yet formalized in its order, and `bnb` also takes `std::pow`.
+
 The network forms of CORA.cpp's port:
 
 * `nnLayer.generatorReduction` is CORA's `nnGeneratorReductionLayer`. Each generator's length is

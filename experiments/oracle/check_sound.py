@@ -37,9 +37,10 @@ arithmetic -- never floats:
   grid of the box lie in the box; `conZonotope.dualBound`: `h <= w' beta` at the feasible points of a grid of the box;
   `neuralNetwork.backwardBound`: `lower <= C N(x)` at the corners and the center of the input box,
   where every ReLU's input lies in its box `[l, u]` (else the fixture itself is wrong).
-* `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`: served at `nearest` only (no
-  soundness theorem); the sound oracle must refuse them, an `ok` reply is a finding
-  (`NEAREST_ONLY_OPS`).
+* `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`, and CORA.cpp's Taylor-model
+  expansion (`taylm.sin`, ..., `taylm.tanh`, `rdivide`, `mrdivide`) and `taylm.affine`:
+  served at `nearest` only (no soundness theorem); the sound oracle must refuse them, an `ok` reply
+  is a finding (`NEAREST_ONLY_OPS`).
 * `nnLayer.mergeBuckets`: the activation's finite limits; `nnLayer.groupSort`: every group of `y`
   is its group of `x` sorted; `nnLayer.generatorReduction`: the center is kept and the input's
   hull lies in the output's; `neuralNetwork.normalForm`: the exact product of every fused run of
@@ -80,7 +81,8 @@ arithmetic -- never floats:
   a `true` has every matrix in the box of the set (`check_class_op`).
 * `taylm.*`: at grid points `t` of the box `[-1, 1]^k` and at both ends of each operand's remainder,
   the exact value of the operation on the functions `poly + r` lies in the output model, its
-  polynomial at `t` plus `[rem + Ierr]`; `interval` must hold the value (`check_taylm_op`);
+  polynomial at `t` plus `[rem + Ierr]`; `interval` must hold the value (`check_taylm_op`); `sum`,
+  `prod`, `trace` and `det` take every combination of the operands' remainder ends (`check_taylm_list`);
   `constant` and `fromRange` hold their numbers. `neuralNetwork.evaluateTaylm`: the network's value
   at grid points and remainder ends, in 60 digits, lies in each output model at the same `t`
   (`check_nn_taylm`).
@@ -2350,6 +2352,9 @@ def check_taylm_op(op, req, resp, fails):
                 fails.append(f"id {rid}: {op}: a number of the box leaves the model")
                 return
         return
+    if name in ("sum", "prod", "trace", "det"):
+        check_taylm_list(op, req, resp, fails)
+        return
     T = req["T"]
     k = T["vars"]
     grid = [F(-1), F(-1, 3), F(0), F(1, 2), F(1)]
@@ -2392,6 +2397,53 @@ def check_taylm_op(op, req, resp, fails):
                 if not lo <= v - p <= hi:
                     fails.append(f"id {rid}: {op}: the value at {t} leaves the model")
                     return
+
+
+def det_exact(M):
+    """The determinant of a square matrix of Fractions, by the expansion along the first row."""
+    if len(M) == 1:
+        return M[0][0]
+    return sum((-1) ** j * M[0][j] * det_exact([row[:j] + row[j + 1:] for row in M[1:]])
+               for j in range(len(M)))
+
+
+def check_taylm_list(op, req, resp, fails):
+    """`taylm.sum`, `prod` (the models `T`), `trace` (the diagonal of `A`) and `det` (all of `A`,
+    up to 3 x 3): at grid points of the box, the sum, product or determinant of the functions `poly + r`, `r` every combination of the
+    operands' remainder ends, lies in the output model."""
+    rid = req.get("id")
+    name = op[len("taylm."):]
+    if name == "det":
+        d = len(req["A"])
+        if d > 3:
+            return
+        ms = [m for row in req["A"] for m in row]
+    else:
+        ms = req["T"] if name != "trace" else [row[i] for i, row in enumerate(req["A"])]
+    k = ms[0]["vars"]
+    grid = [F(-1), F(-1, 3), F(0), F(1, 2), F(1)]
+    points = [[]]
+    for _ in range(k):
+        points = [p + [g] for p in points for g in grid][:200]
+    out = resp["T"]
+    lo, hi = taylm_rem(out)
+    for t in points:
+        combos = [[]]
+        for m in ms:
+            rlo, rhi = taylm_rem(m)
+            p = taylm_eval(m, t)
+            combos = [c + [p + r] for c in combos for r in (rlo, rhi)]
+        q = taylm_eval(out, t)
+        for c in combos:
+            if name == "det":
+                v = det_exact([c[i * d:(i + 1) * d] for i in range(d)])
+            else:
+                v = F(1) if name == "prod" else F(0)
+                for x in c:
+                    v = v * x if name == "prod" else v + x
+            if not lo <= v - q <= hi:
+                fails.append(f"id {rid}: {op}: the value at {t} leaves the model")
+                return
 
 
 def check_nn_taylm(req, resp, fails):
@@ -2487,7 +2539,10 @@ def check_cpz_op(op, req, resp, fails):
 
 # The ops served at `nearest` only (requireUnguaranteed): CORA.cpp's verify loop and its
 # heuristics, with no soundness theorem; the sound oracle must refuse every request of them.
-NEAREST_ONLY_OPS = ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyHeuristic")
+NEAREST_ONLY_OPS = ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyHeuristic",
+                    "taylm.sin", "taylm.cos", "taylm.tan", "taylm.exp", "taylm.log", "taylm.asin",
+                    "taylm.acos", "taylm.atan", "taylm.sinh", "taylm.cosh", "taylm.tanh",
+                    "taylm.rdivide", "taylm.mrdivide", "taylm.affine")
 
 CPZ_OPS = ("conPolyZono.dim", "conPolyZono.center", "conPolyZono.representsa",
            "conPolyZono.interval")

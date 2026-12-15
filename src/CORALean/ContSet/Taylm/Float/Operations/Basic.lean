@@ -111,6 +111,18 @@ def Taylm.constCoef (T : Taylm 𝕋 n) : 𝕋 :=
   listSumDown ((T.terms.filter fun a => Real.Taylm.degree a.2 == 0).map Prod.fst)
 
 
+-- ====================================  `Taylm.constTerm`  ===================================== --
+-- Authors:       Claude Opus 5.5
+-- Written:       15-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The constant term, CORA.cpp's lookup of the zero exponents in its map: the coefficient of the
+first term of degree `0`, and `0` where there is none. -/
+def Taylm.constTerm (T : Taylm 𝕋 n) : 𝕋 :=
+  ((T.terms.find? fun a => Real.Taylm.degree a.2 == 0).map Prod.fst).getD zero
+
+
 -- ======================================  `Taylm.empty`  ======================================= --
 -- Authors:       Claude Sonnet 5.5
 -- Written:       02-October-2026
@@ -222,6 +234,19 @@ def Taylm.mtimes {k m : ℕ} (M : Mat 𝕋 k m) (T : Fin m → Taylm 𝕋 n) : F
   fun i => Taylm.sum fun j => (T j).smul (M i j) (M i j)
 
 
+-- ====================================  `Taylm.sumMerged`  ===================================== --
+-- Authors:       Claude Opus 5.5
+-- Written:       15-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The sum of at least one model as CORA.cpp's `Taylm::sum` adds them, from the first to the last
+(`Taylm.plusMerged`); the order is the first model's. -/
+def Taylm.sumMerged : {m : ℕ} → (Fin (m + 1) → Taylm 𝕋 n) → Taylm 𝕋 n
+  | 0, T => T 0
+  | _ + 1, T => (Taylm.sumMerged fun i => T i.castSucc).plusMerged (T (Fin.last _))
+
+
 -- ====================================  `Taylm.sumRanges`  ===================================== --
 -- Authors:       Claude Opus 5.5
 -- Written:       20-November-2026
@@ -271,6 +296,17 @@ def Taylm.trace {k : ℕ} (A : Fin k → Fin k → Taylm 𝕋 n) : Taylm 𝕋 n 
   Taylm.sum fun i => A i i
 
 
+-- ===================================  `Taylm.traceMerged`  ==================================== --
+-- Authors:       Claude Opus 5.5
+-- Written:       15-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The trace as CORA.cpp's `Taylm::trace` adds it: `Taylm.sumMerged` of the diagonal. -/
+def Taylm.traceMerged {k : ℕ} (A : Fin (k + 1) → Fin (k + 1) → Taylm 𝕋 n) : Taylm 𝕋 n :=
+  Taylm.sumMerged fun i => A i i
+
+
 -- ======================================  `Taylm.uminus`  ====================================== --
 -- Authors:       Claude Opus 5.5
 -- Written:       02-October-2026
@@ -312,6 +348,17 @@ def Taylm.minusMerged (T₁ T₂ : Taylm 𝕋 n) : Taylm 𝕋 n := T₁.plusMerg
 
 /-- CORA's unary `+`: the model itself. -/
 def Taylm.uplus (T : Taylm 𝕋 n) : Taylm 𝕋 n := T
+
+
+-- =====================================  `Taylm.widened`  ====================================== --
+-- Authors:       Claude Opus 5.5
+-- Written:       15-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- CORA.cpp's `widened`: the interval `r` added to the remainder, the ends rounded outward. -/
+def Taylm.widened (T : Taylm 𝕋 n) (r : Interval 𝕋) : Taylm 𝕋 n :=
+  { T with rem := ⟨addDown T.rem.inf r.inf, addUp T.rem.sup r.sup⟩ }
 
 end
 

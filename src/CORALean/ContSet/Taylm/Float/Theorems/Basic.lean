@@ -3,6 +3,7 @@ module
 public import CORALean.ContSet.Taylm.Float.Operations.Basic
 public import CORALean.ContSet.Taylm.Float.Theorems.PlusOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.SmulOuter
+public import CORALean.ContSet.Taylm.Float.Theorems.SumMergedOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.SumOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.UminusOuter
 public import CORALean.ContSet.Taylm.Real.Theorems.Basic
@@ -76,6 +77,19 @@ theorem Taylm.trace_outer {k : ℕ} {A : Fin k → Fin k → Taylm 𝕋 n}
     {f : Fin k → Fin k → Vec ℝ n → ℝ} (h : ∀ i j, (A i j).Encloses (f i j)) :
     (Taylm.trace A).Encloses fun t => ∑ i, f i i t :=
   Taylm.sum_outer fun i => h i i
+
+
+-- ================================  `Taylm.traceMerged_outer`  ================================= --
+-- Authors:       Claude Opus 5.5
+-- Written:       15-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- `Taylm.traceMerged` encloses the trace -/
+theorem Taylm.traceMerged_outer {k : ℕ} {A : Fin (k + 1) → Fin (k + 1) → Taylm 𝕋 n}
+    {f : Fin (k + 1) → Fin (k + 1) → Vec ℝ n → ℝ} (h : ∀ i j, (A i j).Encloses (f i j)) :
+    (Taylm.traceMerged A).Encloses fun t => ∑ i, f i i t :=
+  Taylm.sumMerged_outer fun i => h i i
 
 
 -- ===================================  `Taylm.uplus_outer`  ==================================== --

@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContSet.Taylm.Float.Taylm
+public import CORALean.ContSet.Taylm.Float.Definitions.API
 public import CORALean.ContSet.Taylm.Float.Operations.API
 public import CORALean.ContSet.Taylm.Float.Theorems.API
 

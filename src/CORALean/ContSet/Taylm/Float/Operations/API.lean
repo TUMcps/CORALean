@@ -18,6 +18,14 @@ public import CORALean.ContSet.Taylm.Float.Operations.RepresentsaPoint
 public import CORALean.ContSet.Taylm.Float.Operations.Mmul
 public import CORALean.ContSet.Taylm.Float.Operations.Mpower
 public import CORALean.ContSet.Taylm.Float.Operations.Rdivide
+public import CORALean.ContSet.Taylm.Float.Operations.Affine
+public import CORALean.ContSet.Taylm.Float.Operations.DetMerged
+public import CORALean.ContSet.Taylm.Float.Operations.ProdMerged
+public import CORALean.ContSet.Taylm.Float.Operations.RdivideLagrange
+public import CORALean.ContSet.Taylm.Float.Operations.ElemLagrange
+public import CORALean.ContSet.Taylm.Float.Operations.ComposeLagrange
+public import CORALean.ContSet.Taylm.Float.Operations.ExpansionHull
+public import CORALean.ContSet.Taylm.Float.Operations.TaylorCoefRange
 public import CORALean.ContSet.Taylm.Float.Operations.Inv
 public import CORALean.ContSet.Taylm.Float.Operations.InvBound
 public import CORALean.ContSet.Taylm.Float.Operations.InvCoef

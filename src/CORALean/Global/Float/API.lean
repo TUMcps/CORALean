@@ -36,6 +36,7 @@ public import CORALean.Global.Float.Instances.API
 public import CORALean.Global.Float.FloatBound
 public import CORALean.Global.Float.RatUp
 public import CORALean.Global.Float.IntRound
+public import CORALean.Global.Float.PiBinary64
 public import CORALean.Global.Float.HalfPow
 public import CORALean.Global.Float.InvSqrtOneSub
 public import CORALean.Global.Float.MidRad

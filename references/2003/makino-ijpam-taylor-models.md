@@ -123,3 +123,9 @@ log(y² - 2y + 1.01)`, defined everywhere, the argument's model on `[-1, 1]` is 
 with interval-evaluated bound `[-0.99, 4.01]`, so `log`'s condition fails although the argument
 is positive throughout. The formalizations state the theorems for a run that returns a model,
 and `codeEval` returns `none` exactly where an intrinsic's condition fails.
+
+## Cited without a result
+
+These name the paper as a whole. A locator would put each in a row above.
+
+* [`ComposeLagrange.lean`](../../src/CORALean/ContSet/Taylm/Float/Operations/ComposeLagrange.lean)
