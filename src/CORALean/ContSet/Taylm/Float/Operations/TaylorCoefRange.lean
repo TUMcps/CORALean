@@ -20,13 +20,13 @@ public import CORALean.Global.StepOf
 # `Taylm.taylorCoefRange`
 
 The Taylor coefficients `aₖ = f⁽ᵏ⁾(x) / k!`, `k = 0, …, N`, of an elementary function `f` for every
-`x` of an interval `X`, as CORA.cpp's `priv_taylor_coefficients` computes them. Where the
-derivatives have a closed form (`sin`, `cos`, `exp`, `log`, `sinh`, `cosh`, `1 / x`), `aₖ` is the
-range of that form over `X` as CORA.cpp's `Expr` encloses it (`Taylm.step_derivRange`), times
-`1 / k!`; `tan`, `tanh`, `asin`, `acos` and `atan` follow its recurrences in Taylor mode. The ranges
-are CORA.cpp's: end values, the peaks of `sin` and `cos` against binary64's `π` (`piBinary64`), and
-the operations of `Interval` for `log`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`. Bit for bit
-CORA.cpp's at round-to-nearest; with the double `π`, no enclosure at a guaranteed format.
+`x` of an interval `X`, as CORA.cpp's `priv_taylor_coefficients` computes them: for a closed form
+of the derivatives (`sin`, `cos`, `exp`, `log`, `sinh`, `cosh`, `1 / x`) its range over `X` as
+CORA.cpp's `Expr` encloses it, times `1 / k!`; for `tan`, `tanh`, `asin`, `acos`, `atan` and
+`sqrt` its recurrences and `aux_sqrt`. The ranges are CORA.cpp's: end values, the peaks of `sin`
+and `cos` against binary64's `π` (`piBinary64`), the operations of `Interval` for `log`, `asin`,
+`acos`, `atan`, `sinh`, `cosh`, `tanh`. Bit for bit CORA.cpp's at round-to-nearest; with the
+double `π`, no enclosure at a guaranteed format.
 
 ## Inputs
 * `p` – the first tuning parameter of the interval functions (ignored at a format's own functions)
@@ -262,6 +262,26 @@ def Taylm.step_atanCoef (p k : ℕ) (X : Interval 𝕋) (N : ℕ) : List (Interv
       (if j = 1 then shifted else Taylm.step_rangeScale shifted (intUp j))
     Taylm.timesZeroInf (Taylm.timesZeroInf C S) ⟨divDown one (intUp j), divUp one (intUp j)⟩
 
+/-- CORA.cpp's `aux_sqrt`: the factor `C(1/2, j) j!`, `j!` and the powers `xʲ` of the ends, each a
+running product from `1`; the range of `√x / xʲ` from the ends of `X` (increasing at `j = 0`,
+decreasing after), times the factor, then times `1 / j!`. -/
+@[step_of Taylm.taylorCoefRange]
+def Taylm.step_sqrtCoef (p : ℕ) (X : Interval 𝕋) (N : ℕ) : List (Interval 𝕋) :=
+  ((List.range (N + 1)).foldl (fun (acc : List (Interval 𝕋) × 𝕋 × 𝕋 × 𝕋 × 𝕋) j =>
+    let (a, c, factorial, powLo, powHi) := acc
+    -- 2. the factor `C(1/2, j) j!`, the factorial `j!` and the powers `xʲ` of the two ends
+    let c' := if j = 0 then c else mulUp c (subUp (half one) (intUp (j - 1)))
+    let factorial' := if j = 0 then factorial else mulUp factorial (intUp j)
+    let powLo' := if j = 0 then powLo else mulUp powLo X.inf
+    let powHi' := if j = 0 then powHi else mulUp powHi X.sup
+    -- 3. the range of `√x / xʲ` over `X`
+    let range : Interval 𝕋 := if j = 0 then ⟨sqrtDownCora p X.inf, sqrtUp p X.sup⟩
+      else ⟨divDown (sqrtDownCora p X.sup) powHi', divUp (sqrtUp p X.inf) powLo'⟩
+    -- 4. scaled by the factor, then by `1 / j!`
+    let scaled := Taylm.timesZeroInf range ⟨c', c'⟩
+    let coef := Taylm.timesZeroInf scaled ⟨divDown one factorial', divUp one factorial'⟩
+    (a ++ [coef], c', factorial', powLo', powHi')) ([], one, one, one, one)).1
+
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
@@ -278,6 +298,7 @@ def Taylm.taylorCoefRange (p k : ℕ) (f : Taylm.TaylorFunction) (X : Interval �
   | .acos => Taylm.step_rangeOf (Interval.acos p k) X ::
     ((Taylm.step_asinCoef p k X N).map fun a => (⟨neg a.sup, neg a.inf⟩ : Interval 𝕋)).tail
   | .atan => Taylm.step_atanCoef p k X N
+  | .sqrt => Taylm.step_sqrtCoef p X N
   -- 1.-2. the ranges of the closed form of the derivatives
   | _ => Taylm.step_closedCoef p k f X N
 

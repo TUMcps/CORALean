@@ -38,7 +38,7 @@ arithmetic -- never floats:
   `neuralNetwork.backwardBound`: `lower <= C N(x)` at the corners and the center of the input box,
   where every ReLU's input lies in its box `[l, u]` (else the fixture itself is wrong).
 * `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`, and CORA.cpp's Taylor-model
-  expansion (`taylm.sin`, ..., `taylm.tanh`, `rdivide`, `mrdivide`) and `taylm.affine`:
+  expansion (`taylm.sin`, ..., `taylm.tanh`, `taylm.sqrt`, `rdivide`, `mrdivide`) and `taylm.affine`:
   served at `nearest` only (no soundness theorem); the sound oracle must refuse them, an `ok` reply
   is a finding (`NEAREST_ONLY_OPS`).
 * `nnLayer.mergeBuckets`: the activation's finite limits; `nnLayer.groupSort`: every group of `y`
@@ -92,6 +92,12 @@ arithmetic -- never floats:
   without an error box); `ellipsoid.minkDiff`: the shape kept and `q - p` in the reply's center plus
   its box; `ellipsoid.dim`, `conZonotope.dim`: the dimension of the input; `ellipsoid.isnan`: false
   for the finite fixtures (`check_sets1_op`).
+* `probZonotope.*`: the exact covariance of the operation over ℚ (`g g'`, `S1 + S2`, `M S M'`
+  of every matrix in the operand's box, the submatrix) lies in the reply's `cov`, and the exact
+  hull of the means in the reply's `Z`; `abs` is `|c|`, `|G|` exactly; `interval`, `zonotope`
+  and `sup` reach past the hull of the means by at least `m sqrt(n S_ii)` in each coordinate
+  (squares compared exactly); `vertices` and `polytope` hold every corner of the means;
+  `mean`, `sigma` and `representsa` (`emptySet`) are the operand's (`check_probzono_op`).
 * `conPolyZono.dim`, `center`, `representsa` (`point`): the input's dimension, its center, and
   whether it has no generator; `conPolyZono.interval`: the reply holds `c +- sum |G| +- sum |GI|`
   of the input, exactly (`check_cpz_op`).
@@ -2484,6 +2490,117 @@ def check_nn_taylm(req, resp, fails):
                     return
 
 
+def pz_parse(P):
+    """A probabilistic zonotope `{"Z", "cov"}`: the means and the covariance box `(lo, hi)`."""
+    Z = parse_zonotope(P["Z"])
+    if "inf" in P["cov"]:
+        return Z, parse_box_mat(P["cov"])
+    _, _, S = parse_mat(P["cov"])
+    return Z, (S, S)
+
+
+def pz_cov_holds(rid, op, lo, hi, resp, fails):
+    """The exact covariance box `[lo, hi]` lies in the reply's `cov`."""
+    rlo, rhi = parse_box_mat(resp["cov"])
+    if not all(rlo[i][j] <= lo[i][j] and hi[i][j] <= rhi[i][j]
+               for i in range(len(lo)) for j in range(len(lo[i]))):
+        fails.append(f"id {rid}: probZonotope.{op}: the exact covariance leaves `cov`")
+
+
+def pz_corners(c, h, G):
+    """Every corner `c + sum +-g` of a zonotope without its box, `2^h` of them."""
+    pts = [list(c)]
+    for j in range(h):
+        pts = [[p[i] + s * G[i][j] for i in range(len(c))] for p in pts for s in (-1, 1)]
+    return pts
+
+
+def check_probzono_op(op, req, resp, fails):
+    """`probZonotope.*`: the exact covariance and the hull of the means of the operation."""
+    rid = req.get("id")
+    name = op[len("probZonotope."):]
+    if name == "probZonotope":
+        c, h, G, ei, es = parse_zonotope(req["Z"])
+        _, q, g = parse_mat(req["g"])
+        S = [[sum(g[i][k] * g[j][k] for k in range(q)) for j in range(len(c))] for i in range(len(c))]
+        pz_cov_holds(rid, name, S, S, resp, fails)
+        check_hull_subset(op, rid, *hull(c, h, G, ei, es), *hull_of_zonotope_json(resp["Z"]), fails)
+        return
+    (c, h, G, ei, es), (slo, shi) = pz_parse(req["P"])
+    n = len(c)
+    lo, hi = hull(c, h, G, ei, es)
+    if name in ("abs", "reduce", "mean"):
+        if name == "abs":
+            c, G = [abs(x) for x in c], [[abs(x) for x in row] for row in G]
+            if parse_zonotope(resp["Z"])[:3] != (c, h, G):
+                fails.append(f"id {rid}: {op}: the means are not |c|, |G|")
+        else:
+            check_hull_subset(op, rid, lo, hi, *hull_of_zonotope_json(resp["Z"]), fails)
+        if name != "mean":
+            pz_cov_holds(rid, name, slo, shi, resp, fails)
+    elif name == "sigma":
+        pz_cov_holds(rid, name, slo, shi, resp, fails)
+    elif name == "plus":
+        (c2, h2, G2, ei2, es2), (tlo, thi) = pz_parse(req["P2"])
+        lo2, hi2 = hull(c2, h2, G2, ei2, es2)
+        check_hull_subset(op, rid, [a + b for a, b in zip(lo, lo2)], [a + b for a, b in zip(hi, hi2)],
+                          *hull_of_zonotope_json(resp["Z"]), fails)
+        pz_cov_holds(rid, name, [[a + b for a, b in zip(r, t)] for r, t in zip(slo, tlo)],
+                     [[a + b for a, b in zip(r, t)] for r, t in zip(shi, thi)], resp, fails)
+    elif name == "mtimes":
+        _, _, M = parse_mat(req["M"])
+        Mc = mat_vec(M, c)
+        MG = [[sum(M[i][k] * G[k][j] for k in range(n)) for j in range(h)] for i in range(len(M))]
+        Elo = [sum(min(M[i][k] * ei[k], M[i][k] * es[k]) for k in range(n)) for i in range(len(M))]
+        Ehi = [sum(max(M[i][k] * ei[k], M[i][k] * es[k]) for k in range(n)) for i in range(len(M))]
+        check_hull_subset(op, rid, *hull(Mc, h, MG, Elo, Ehi), *hull_of_zonotope_json(resp["Z"]),
+                          fails)
+        # M S M' is linear in S: each term at the end of S_kl that makes it smallest (largest)
+        terms = lambda i, j: [(M[i][k] * M[j][l], slo[k][l], shi[k][l])
+                              for k in range(n) for l in range(n)]
+        m = len(M)
+        pz_cov_holds(rid, name,
+                     [[sum(min(a * x, a * y) for a, x, y in terms(i, j)) for j in range(m)]
+                      for i in range(m)],
+                     [[sum(max(a * x, a * y) for a, x, y in terms(i, j)) for j in range(m)]
+                      for i in range(m)], resp, fails)
+    elif name == "project":
+        d = req["dims"]
+        check_hull_subset(op, rid, [lo[i] for i in d], [hi[i] for i in d],
+                          *hull_of_zonotope_json(resp["Z"]), fails)
+        pz_cov_holds(rid, name, [[slo[i][j] for j in d] for i in d],
+                     [[shi[i][j] for j in d] for i in d], resp, fails)
+    elif name in ("interval", "zonotope", "sup"):
+        m = parse_scalar(req["m"])
+        if name == "sup":
+            v = parse_scalar(resp["value"])
+            rlo, rhi = [-v] * n, [v] * n
+        else:
+            rlo, rhi = parse_box(resp["I"]) if name == "interval" else hull_of_zonotope_json(resp["Z"])
+        for i in range(n):
+            # the reach past the hull of the means, squared, against m^2 n S_ii
+            need = m * m * n * max(shi[i][i], F(0))
+            below, above = lo[i] - rlo[i], rhi[i] - hi[i]
+            if below < 0 or above < 0 or below * below < need or above * above < need:
+                fails.append(f"id {rid}: {op}: coordinate {i} reaches less than m sqrt(n S_ii) "
+                             "past the means")
+                return
+    elif name in ("vertices", "polytope"):
+        _, k, V = parse_mat(resp["V"])
+        Ei, Es = parse_vec(resp["E"]["inf"]), parse_vec(resp["E"]["sup"])
+        vlo = [min(V[i]) + Ei[i] for i in range(n)] if k else [F(1)] * n
+        vhi = [max(V[i]) + Es[i] for i in range(n)] if k else [F(0)] * n
+        if not all(vlo[i] <= p[i] + ei[i] and p[i] + es[i] <= vhi[i]
+                   for p in pz_corners(c, h, G) for i in range(n)):
+            fails.append(f"id {rid}: {op}: a corner of the means leaves the box of the vertices")
+    elif name == "representsa":
+        if resp["value"] is not False:
+            fails.append(f"id {rid}: {op}: a probabilistic zonotope with a covariance is not empty")
+    elif name == "max":
+        if resp["value"] is not None and parse_scalar(resp["value"]) <= 0:
+            fails.append(f"id {rid}: {op}: a density bound that is not positive")
+
+
 def check_sets1_op(op, req, resp, fails):
     """The ellipsoid and constrained-zonotope ops of the sets batch 1 (module docstring)."""
     rid = req.get("id")
@@ -2542,7 +2659,7 @@ def check_cpz_op(op, req, resp, fails):
 NEAREST_ONLY_OPS = ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyHeuristic",
                     "taylm.sin", "taylm.cos", "taylm.tan", "taylm.exp", "taylm.log", "taylm.asin",
                     "taylm.acos", "taylm.atan", "taylm.sinh", "taylm.cosh", "taylm.tanh",
-                    "taylm.rdivide", "taylm.mrdivide", "taylm.affine")
+                    "taylm.sqrt", "taylm.rdivide", "taylm.mrdivide", "taylm.affine")
 
 CPZ_OPS = ("conPolyZono.dim", "conPolyZono.center", "conPolyZono.representsa",
            "conPolyZono.interval")
@@ -2615,6 +2732,8 @@ def main() -> int:
                 check_stl_op(op, req, resp, fails)
             elif op == "conZonotope.dualBound":
                 check_dual_bound(req, resp, fails)
+            elif op.startswith("probZonotope."):
+                check_probzono_op(op, req, resp, fails)
             elif op in SETS1_OPS:
                 check_sets1_op(op, req, resp, fails)
             elif op in CPZ_OPS:

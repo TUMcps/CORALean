@@ -374,6 +374,32 @@ carries no identifiers):
 | `supportFunc` | `dir`, `type` (`upper`) | `ZonoBundle.boundDotLP`; `value` |
 | `zonotope` | | `ZonoBundle.zonotope` at `minVolIdx`; `Z` |
 
+`probZonotope.` (`Ops/ProbZonotopeOps.lean`; operand `P`, `P2`, each `{"Z", "cov"}`: the zonotope of
+the means and the covariance, an interval matrix `{"inf","sup"}` or a matrix, its point; a set result
+is `Z` and `cov`, the covariance as an interval matrix). Every op is served at every dtype:
+
+| op | fields | float definition |
+|---|---|---|
+| `probZonotope` | `Z`, `g` (`n x q`, one generator per column), no `P` | `ProbZonotope.ofGenerators`: `Z` and `g g'` |
+| `plus` | `P2` | `ProbZonotope.plus`: `Z + Z2` and `cov + cov2` |
+| `mtimes` | `M` (`m x n`) | `ProbZonotope.mtimes`: `M Z` and `(M cov) M'` |
+| `abs`, `project`, `reduce` | `dims`, `order` | `ProbZonotope.abs`, `.project`, `.reduceGirard`; the covariance kept or its submatrix |
+| `mean`, `sigma` | | the fields; `Z`, `cov` |
+| `representsa` | `type` (`emptySet`), `tol` | `ProbZonotope.representsaEmptySet`; `value` |
+| `vertices`, `polytope` | | the corners of the means (`ProbZonotope.mean`): `Zonotope.polygon` in the plane, else `ProbZonotope.vPolytope` (`2^20` corners at most); `V`, `E` |
+| `zonotope`, `interval`, `sup` | `m`, `p` (Newton steps) | `ProbZonotope.zonotope`, `.interval`, `.sup`: the means plus the box of radius `m sqrt(n cov_ii)`; `Z`, `I`, `value` |
+| `max` | `m`, `p`, `k` | `ProbZonotope.max` (Gershgorin's bound of the least eigenvalue); `value`, `null` where no bound is found |
+
+`probZonotope`, `plus`, `mtimes`, `abs`, `project`, `reduce`, `mean`, `sigma` and `representsa` are
+CORA.cpp's `ProbZonotope` bit for bit at `nearest` (its `Sigma` as `cov`, `g` the transpose of its
+rows): the products sum from the last term as its `lean` backend does (fixtures 10800-10841, and 1800
+random cases). `zonotope`, `interval`, `sup`, `max`, `vertices` and `polytope` are outer bounds and
+not CORA.cpp's computation: CORA.cpp's confidence set takes the eigenvectors of `Sigma` (`eigh`,
+Eigen's iteration) and its peak density their product, so its answer lies in the reply at `binary64`
+(350 random cases per op), not bit for bit. Not served: `generators` and `pyramid` (`eigh`), and `enclose`:
+CORA.cpp maps the confidence set by `expm` (Eigen's Pade solve), CORALean's float `enclose` maps the
+means alone, so the two neither agree nor nest.
+
 `polytope.` (`Ops/PolytopeOps.lean`; halfspace form unless said):
 
 | op | fields | float definition |
@@ -1135,7 +1161,7 @@ The Taylor-model ops (`taylm.*`, `Ops/TaylmOps.lean`): a model is `{"vars", "max
 | `sum`, `prod` | `T`, an array of models of one number of variables | `Taylm.sumMerged`, `Taylm.prodMerged` (`sumMerged_outer`, `prodMerged_outer`): the models added or multiplied from the first to the last, each product at the running order; `T` |
 | `trace` | `A`, a square array of rows of models | `Taylm.traceMerged` (`traceMerged_outer`), `sumMerged` of the diagonal; `T` |
 | `det` | `A` | `Taylm.detMerged` (`detMerged_outer`), CORA.cpp's Laplace expansion along the first row (`A_00 det M_0`, then `plus` / `minus` of `A_0j det M_j`); `T` |
-| `sin`, `cos`, `tan`, `exp`, `log`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh` | `T` | `Taylm.elemLagrange`: CORA.cpp's domain check on the hull of the expansion, then `Taylm.composeLagrange` and the remainder added; `T`. `nearest` only |
+| `sin`, `cos`, `tan`, `exp`, `log`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `sqrt` | `T` | `Taylm.elemLagrange`: CORA.cpp's domain check on the hull of the expansion, then `Taylm.composeLagrange` and the remainder added; `T`. `nearest` only |
 | `rdivide`, `mrdivide` | `T` and `Q` (`T / Q`), `T` and `s` (`T / s`), or `s` and `Q` (`s / Q`) | `Taylm.rdivideLagrange` (`T` times the model of `1 / Q`), `T.scale (1 / s)`, the model of `1 / Q` scaled by `s`; `T`. `nearest` only |
 | `affine` | `I`, a bounded box | `Taylm.affine`, CORA.cpp's `from_interval` at order 1: `mid + rad a_i` per coordinate, zero terms left out; `Y`, one model per coordinate. `nearest` only |
 
@@ -1151,8 +1177,11 @@ served at `nearest` only, where they agree with CORA.cpp bit for bit (fixtures 1
 and run by CORA.cpp). A model outside a function's domain (`log`, `asin`, `acos`, `tan`, the divisor) is an
 error, as in CORA.cpp.
 
-Not served: `sqrt`, whose coefficients `C(1/2, k) x^(1/2 - k)` are `std::pow` with a real exponent,
-which no float operation of CORALean computes. `reexpand`, which takes `std::pow` of the box's
+`sqrt`'s coefficients are CORA.cpp's `aux_sqrt`: `C(1/2, k) k!` the running product of the
+`1/2 - (i - 1)`, the power `x^k` the running product of the ends from `1`, the range
+`[sqrt(hi) / hi^k, sqrt(lo) / lo^k]` (`[sqrt(lo), sqrt(hi)]` at `k = 0`) times that factor, then
+times `1 / k!` (fixtures 10857-10874, and 1200 random cases at orders 1 to 15; a hull that reaches
+`0` is an error, as in CORA.cpp). Not served: `reexpand`, which takes `std::pow` of the box's
 centers and radii; libm's `pow` is not correctly rounded, so repeated products would not agree bit
 for bit. The bounding methods `bnb`, `bnbAdv`, `linQuad` and `bernstein` of `interval`: CORA.cpp's loops are
 not yet formalized in its order, and `bnb` also takes `std::pow`.
