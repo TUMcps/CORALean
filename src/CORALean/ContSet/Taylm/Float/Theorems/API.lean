@@ -82,6 +82,9 @@ public import CORALean.ContSet.Taylm.Float.Theorems.AccumTermsLe
 public import CORALean.ContSet.Taylm.Float.Theorems.PolyBoundsMonoMem
 public import CORALean.ContSet.Taylm.Float.Theorems.BoundsMonoMem
 public import CORALean.ContSet.Taylm.Float.Theorems.PlusMergedOuter
+public import CORALean.ContSet.Taylm.Float.Theorems.DetMergedOuter
+public import CORALean.ContSet.Taylm.Float.Theorems.ProdMergedOuter
+public import CORALean.ContSet.Taylm.Float.Theorems.SumMergedOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.PlusScalarOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.MinusMergedOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.ScaleOuter

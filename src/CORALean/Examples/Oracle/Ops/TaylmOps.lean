@@ -1,8 +1,13 @@
+import CORALean.ContSet.Taylm.Float.Operations.Affine
 import CORALean.ContSet.Taylm.Float.Operations.BoundsMono
 import CORALean.ContSet.Taylm.Float.Operations.Basic
+import CORALean.ContSet.Taylm.Float.Operations.DetMerged
+import CORALean.ContSet.Taylm.Float.Operations.ElemLagrange
 import CORALean.ContSet.Taylm.Float.Operations.FromRange
 import CORALean.ContSet.Taylm.Float.Operations.PlusScalar
 import CORALean.ContSet.Taylm.Float.Operations.PowBinary
+import CORALean.ContSet.Taylm.Float.Operations.ProdMerged
+import CORALean.ContSet.Taylm.Float.Operations.RdivideLagrange
 import CORALean.ContSet.Taylm.Float.Operations.Scale
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
@@ -10,13 +15,14 @@ import CORALean.Examples.Oracle.Codec
 /-!
 # The Taylor-model ops: CORA's `taylm` arithmetic as CORA.cpp computes it
 
-Adapters over the float definitions `references/coverage/contSet/taylm.md` links, each one
-CORA.cpp's `Taylm` method: the terms sorted by their exponents with equal monomials merged, as its
-ordered map keeps them. A model is `{"vars", "maxOrder", "terms": [{"c", "e"}], "rem"}`, its terms
-taken in the order given; a response adds the error box `"Ierr"` (zero at nearest). Served: `plus`,
-`minus` (a model `Q` or a number `s`), `uminus`, `uplus`, `times` (`Q` at the request's `maxOrder`,
-or `s`), `power` (`k`), `interval` (CORA's method `'int'`, CORA.cpp's `bounds`), and the
-constructors `constant` (`c`) and `fromRange` (`lo`, `hi`), each at `vars` and `maxOrder`.
+Adapters over the float definitions `references/coverage/contSet/taylm.md` links, each CORA.cpp's
+`Taylm` method, the terms in its map's order. A model is `{"vars", "maxOrder", "terms": [{"c",
+"e"}], "rem"}`; a response adds the error box `"Ierr"`. Served: `plus`, `minus` (a model `Q` or a
+number `s`), `uminus`, `uplus`, `times` (`Q` at `maxOrder`, or `s`), `power` (`k`), `interval`
+(`'int'`), `constant` (`c`), `fromRange` (`lo`, `hi`), `sum`, `prod` (`T`, an array), `trace`, `det`
+(`A`, rows). At `nearest` only, being no enclosure: `sin`, `cos`, `tan`, `exp`, `log`, `asin`,
+`acos`, `atan`, `sinh`, `cosh`, `tanh` (`Taylm.elemLagrange`), `rdivide`, `mrdivide` (`T / Q`,
+`T / s`, `s / Q`), `affine` (`I`; reply `Y`); out of a function's domain, an error.
 
 ## Inputs
 * none
@@ -71,14 +77,62 @@ private def aux_parse (dops : DtypeOps 𝕋) (j : Json) : Except String (DynTayl
   let n ← natField j "vars"
   pure ⟨n, ← aux_parseFixed dops n j⟩
 
-/-- A model as the response. -/
-private def aux_print (dops : DtypeOps 𝕋) {n : Nat} (T : Taylm 𝕋 n) : List (String × Json) :=
+/-- A model as JSON. -/
+private def aux_model (dops : DtypeOps 𝕋) {n : Nat} (T : Taylm 𝕋 n) : Json :=
   let s := fun x : 𝕋 => Json.str (dops.showExact x)
   let I := fun J : Interval 𝕋 => Json.mkObj [("inf", s J.inf), ("sup", s J.sup)]
-  [("T", Json.mkObj [("vars", Lean.toJson n), ("maxOrder", Lean.toJson T.maxOrder),
+  Json.mkObj [("vars", Lean.toJson n), ("maxOrder", Lean.toJson T.maxOrder),
     ("terms", Json.arr (T.terms.toArray.map fun a => Json.mkObj
       [("c", s a.1), ("e", Lean.toJson (Array.ofFn a.2))])),
-    ("rem", I T.rem), ("Ierr", I T.I_error)])]
+    ("rem", I T.rem), ("Ierr", I T.I_error)]
+
+/-- A model as the response. -/
+private def aux_print (dops : DtypeOps 𝕋) {n : Nat} (T : Taylm 𝕋 n) : List (String × Json) :=
+  [("T", aux_model dops T)]
+
+/-- The elementary functions of `Taylm.elemLagrange`, by their op names. -/
+private def aux_function : String → Option Taylm.TaylorFunction
+  | "sin" => some .sin
+  | "cos" => some .cos
+  | "tan" => some .tan
+  | "exp" => some .exp
+  | "log" => some .log
+  | "asin" => some .asin
+  | "acos" => some .acos
+  | "atan" => some .atan
+  | "sinh" => some .sinh
+  | "cosh" => some .cosh
+  | "tanh" => some .tanh
+  | _ => none
+
+/-- The models of the array `js`, at least one, all of the first one's variables. -/
+private def aux_parseList (dops : DtypeOps 𝕋) (op : String) (js : List Json) :
+    Except String (Σ n : Nat, Σ m : Nat, Fin (m + 1) → Taylm 𝕋 n) := do
+  match js with
+  | [] => throw s!"{op}: needs at least one model"
+  | j :: rest =>
+    let d ← aux_parse dops j
+    let L ← rest.mapM fun q => do
+      if (← natField q "vars") ≠ d.n then throw s!"{op}: the models must have the same variables"
+      aux_parseFixed dops d.n q
+    pure ⟨d.n, L.length, fun i => (d.T :: L).getD i.val d.T⟩
+
+/-- The square matrix of models `A`, an array of rows, all of the first model's variables. -/
+private def aux_parseMatrix (dops : DtypeOps 𝕋) (op : String) (req : Json) :
+    Except String (Σ n : Nat, Σ d : Nat, Fin (d + 1) → Fin (d + 1) → Taylm 𝕋 n) := do
+  let rows := (← arrField req "A").toList
+  let cells ← rows.mapM fun r => do
+    match r with
+    | Json.arr a => pure a.toList
+    | _ => throw s!"{op}: `A` is an array of rows, each an array of models"
+  if cells.any (·.length ≠ rows.length) then throw s!"{op}: `A` must be square"
+  let ⟨n, m, T⟩ ← aux_parseList dops op cells.flatten
+  let d := rows.length - 1
+  pure ⟨n, d, fun i j => if h : i.val * (d + 1) + j.val < m + 1 then T ⟨_, h⟩ else T 0⟩
+
+/-- The tuning parameters of the interval functions: ignored at `nearest`, the one dtype these
+ops are served at, which computes the functions itself. -/
+private def aux_pk : Nat × Nat := (0, 0)
 
 /-- The second operand: a model `Q` of the same variables, or a number `s`. -/
 private def aux_operand (dops : DtypeOps 𝕋) (op : String) (n : Nat) (req : Json) :
@@ -96,7 +150,9 @@ private def aux_operand (dops : DtypeOps 𝕋) (op : String) (n : Nat) (req : Js
 
 /-- Every op of `taylm.`, without the prefix. -/
 def taylmOpNames : List String :=
-  ["plus", "minus", "uminus", "uplus", "times", "power", "interval", "constant", "fromRange"]
+  ["plus", "minus", "uminus", "uplus", "times", "power", "interval", "constant", "fromRange",
+    "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh", "tanh", "rdivide",
+    "mrdivide", "sum", "prod", "trace", "det", "affine"]
 
 /-- `op` of `taylm.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -155,7 +211,68 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
     if !(FloatOps.le lo hi) then throw "fromRange: needs lo <= hi"
     pure (aux_print dops
       (Taylm.fromRange (← natField req "vars") lo hi (← natField req "maxOrder"))))
-  | _ => none
+  -- the lists and matrices of models
+  | "sum" => some (do
+    checkFields op req ["T"]
+    let ⟨_, _, T⟩ ← aux_parseList dops op (← arrField req "T").toList
+    pure (aux_print dops (Taylm.sumMerged T)))
+  | "prod" => some (do
+    checkFields op req ["T"]
+    let ⟨_, _, T⟩ ← aux_parseList dops op (← arrField req "T").toList
+    pure (aux_print dops (Taylm.prodMerged T)))
+  | "trace" => some (do
+    checkFields op req ["A"]
+    let ⟨_, _, A⟩ ← aux_parseMatrix dops op req
+    pure (aux_print dops (Taylm.traceMerged A)))
+  | "det" => some (do
+    checkFields op req ["A"]
+    let ⟨_, _, A⟩ ← aux_parseMatrix dops op req
+    pure (aux_print dops (Taylm.detMerged A)))
+  -- CORA.cpp's quotients: `T / Q`, `T / s` and `s / Q`
+  | "rdivide" | "mrdivide" => some (do
+    dops.requireUnguaranteed s!"taylm.{op}"
+    checkFields op req ["T", "Q", "s"]
+    match fieldOpt req "T", fieldOpt req "Q", fieldOpt req "s" with
+    -- a model by a model: the product with the model of `1 / Q`
+    | some t, some _, none => do
+      let d ← aux_parse dops t
+      match ← aux_operand dops op d.n req with
+      | .inl Q => match Taylm.rdivideLagrange aux_pk.1 aux_pk.2 d.T Q with
+        | some R => pure (aux_print dops R)
+        | none => throw s!"{op}: the range of the divisor holds 0"
+      | .inr _ => throw s!"{op}: needs exactly two of `T`, `Q` and `s`"
+    -- a model by a number: the model scaled by `1 / s`
+    | some t, none, some _ => do
+      let d ← aux_parse dops t
+      let s ← dops.readExact "s" (← scalarField req "s")
+      if FloatOps.le s FloatOps.zero && FloatOps.le FloatOps.zero s then
+        throw s!"{op}: the divisor must not be 0"
+      pure (aux_print dops (d.T.scale (FloatOps.divUp FloatOps.one s)))
+    -- a number by a model: the model of `1 / Q` scaled by `s`
+    | none, some q, some _ => do
+      let d ← aux_parse dops q
+      let s ← dops.readExact "s" (← scalarField req "s")
+      match Taylm.elemLagrange aux_pk.1 aux_pk.2 .inverse d.T with
+      | some R => pure (aux_print dops (R.scale s))
+      | none => throw s!"{op}: the range of the divisor holds 0"
+    | _, _, _ => throw s!"{op}: needs exactly two of `T`, `Q` and `s`")
+  -- affine arithmetic: the models of order 1 of a box
+  | "affine" => some (do
+    dops.requireUnguaranteed s!"taylm.{op}"
+    checkFields op req ["I"]
+    let b ← parseBox dops.readExact (← field req "I")
+    if (List.finRange b.n).any fun i => !FloatOps.le (b.I.inf i) (b.I.sup i) then
+      throw s!"{op}: the box must not be empty"
+    let Y := Taylm.affine b.I
+    pure [("Y", Json.arr ((List.finRange b.n).toArray.map fun i => aux_model dops (Y i)))])
+  -- the elementary functions, CORA.cpp's expansion
+  | name => (aux_function name).map fun f => do
+    dops.requireUnguaranteed s!"taylm.{op}"
+    checkFields op req ["T"]
+    let d ← aux_parse dops (← field req "T")
+    match Taylm.elemLagrange aux_pk.1 aux_pk.2 f d.T with
+    | some R => pure (aux_print dops R)
+    | none => throw s!"{op}: the range of the model leaves the domain of {op}"
 
 end CORALean.Oracle
 
