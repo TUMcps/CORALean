@@ -169,6 +169,11 @@ src/CORALean/ContSet/PolyZonotope/Real/Operations/IsFullDimCora.lean | IsFullDim
 src/CORALean/ContSet/PolyZonotope/Float/Operations/ReduceCora.lean | CORA's reduce(pZ, 'girard', o) on a polynomial zonotope, not a refutation: the name says whose algorithm it is, as the other CORA-named operations
 src/CORALean/ContSet/PolyZonotope/Float/Operations/QuadMapCora.lean | CORA's quadMap(pZ, Q) in CORA.cpp's order, not a refutation: the name says whose algorithm it is, as ReduceCora
 src/CORALean/ContSet/PolyZonotope/Float/Theorems/QuadMapCoraOuter.lean | the enclosure theorem of QuadMapCora, not a refutation
+src/CORALean/ContSet/PolyZonotope/Float/Theorems/QuadMapCoraP.lean | the factor count of QuadMapCora, not a refutation
+src/CORALean/ContSet/ConPolyZono/Float/Operations/QuadMapCora.lean | CORA's quadMap(cPZ, Q) in CORA.cpp's order, not a refutation: the name says whose algorithm it is, as ReduceCora
+src/CORALean/ContSet/ConPolyZono/Float/Operations/RescaleCora.lean | CORA's rescale(cPZ) in CORA.cpp's order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContSet/Conversion/Float/Operations/PolyZonotope_to_TaylmCora.lean | CORA's taylm(pZ) in CORA.cpp's order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContSet/Conversion/Float/Operations/Taylm_to_PolyZonotopeCora.lean | CORA's polyZonotope(tay) in CORA.cpp's order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContSet/Interval/Float/Operations/SignCora.lean | CORA's sign(I) of a box, not a refutation: the name says whose algorithm it is, as ReduceCora
 src/CORALean/ContSet/Interval/Float/Theorems/SignCoraOuter.lean | the enclosure theorem of SignCora, not a refutation
 src/CORALean/ContSet/Interval/Float/Operations/BoundDotCora.lean | CORA's supportFunc(I, d) of a box in its center-radius order, not a refutation: the name says whose algorithm it is

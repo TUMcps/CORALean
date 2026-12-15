@@ -20,6 +20,7 @@ import CORALean.ContSet.PolyZonotope.Float.Operations.ReplaceId
 import CORALean.ContSet.PolyZonotope.Float.Operations.RepresentsaPoint
 import CORALean.ContSet.PolyZonotope.Float.Operations.Restructure
 import CORALean.ContSet.PolyZonotope.Float.Operations.RmId
+import CORALean.ContSet.PolyZonotope.Float.Operations.SplitBox
 import CORALean.ContSet.PolyZonotope.Float.Operations.Sum
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
@@ -28,14 +29,13 @@ import CORALean.Examples.Oracle.Ops.SetCodec
 /-!
 # The polynomial-zonotope ops, second batch: identifiers, structure and predicates
 
-Adapters over the float definitions that `references/coverage/contSet/polyZonotope.md` links, for
-CORA.cpp's methods of the same names. A set is as in `PolyZonotopeOps.lean` (`{"c","G","GI","Exp",
-"E","id"}`); the identifiers are CORA's, CORALean's factors are their positions.
-
+Adapters over the float definitions `polyZonotope.md` links, for CORA.cpp's methods of the same
+names; a set as in `PolyZonotopeOps.lean`, its factors the positions of CORA's identifiers.
 Served: `replaceId` (`P`, `idOld`, `idNew`; without `idOld` every identifier is renamed),
 `restoreId` (`P`, `ids`), `rmId` (`P`, `ids`, then CORA's constructor), `onlyId` (`P`, `ids`; the
 parts `P1`, `P2`), `noIndep`, `lift` (`N`, `dims`), `isBounded`, `isFullDim`, `isequal` (`Q`),
-`representsa` (`type` `point`), `sum` (`L`, sets over the factors of `P`), `restructure`.
+`representsa` (`type` `point`), `sum` (`L`, sets over the factors of `P`), `restructure`,
+`split` (`dim`; CORA.cpp's halves of the box, `P1`, `P2`).
 
 ## Inputs
 * none
@@ -74,18 +74,10 @@ private def aux_parse (dops : DtypeOps 𝕋) (j : Json) : Except String (Dyn �
   let pZ ← parsePolyZonotopeFixed dops.readExact n j
   pure ⟨n, pZ, ← parsePolyZonotopeIds pZ j⟩
 
-/-- The independent generators that are not zero, in their order (CORA.cpp's constructor drops
-the zero ones). -/
-private def aux_dropZeroIndep {n : Nat} (P : PolyZonotope (Vec 𝕋 n)) : PolyZonotope (Vec 𝕋 n) :=
-  let ks : Array (Fin P.q) := (Array.ofFn id).filter fun j =>
-    !((List.finRange n).all fun i => FloatOps.le (P.GI j i) FloatOps.zero &&
-      FloatOps.le FloatOps.zero (P.GI j i))
-  { P with q := ks.size, GI := fun j => P.GI (ks[j.val]'j.isLt) }
-
 /-- CORA.cpp's constructor on a set: zero generators dropped, equal exponent columns added in the
 order of CORA's hash. -/
 private def aux_construct {n : Nat} (P : PolyZonotope (Vec 𝕋 n)) : PolyZonotope (Vec 𝕋 n) :=
-  aux_dropZeroIndep (P.construct (hashedColumnOrder #[]))
+  nonzeroIndepGens (P.construct (hashedColumnOrder #[]))
 
 /-- CORA's ending of `getSubset`: equal columns merged, the constants into the center, the factors
 no column reads dropped (with their identifiers). -/
@@ -95,7 +87,7 @@ private def aux_merged {n : Nat} (R : PolyZonotope (Vec 𝕋 n)) (id : Array Nat
   let used := (Array.range F.p).filter fun k =>
     (List.range F.h).any fun l => if hk : k < F.p then
       if hl : l < F.h then F.E ⟨k, hk⟩ ⟨l, hl⟩ != 0 else false else false
-  (aux_dropZeroIndep F.compactFactors, used.map fun k => id.getD k 0)
+  (nonzeroIndepGens F.compactFactors, used.map fun k => id.getD k 0)
 
 /-- The factors whose identifier is one of `ids`. -/
 private def aux_factors {n : Nat} (P : PolyZonotope (Vec 𝕋 n)) (id ids : Array Nat) :
@@ -175,7 +167,7 @@ private def aux_matMap (n k m : Nat) (A : PolyZonotope (Vec 𝕋 (k * n)))
 def polyZonotopeOpNames2 : List String :=
   [ "replaceId", "restoreId", "rmId", "onlyId", "noIndep", "lift", "isBounded", "isFullDim",
     "isequal", "representsa", "sum", "restructure", "jacobian", "linComb", "convHull", "getSubset",
-    "resolve", "matMap", "cubMap", "partZonotope", "outerApprox" ]
+    "resolve", "matMap", "cubMap", "partZonotope", "outerApprox", "split" ]
 
 /-- `op` of `polyZonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -392,6 +384,15 @@ def handlePolyZonotopeOp2 (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
     let ids ← natArrField req "ids"
     let R := d.pZ.outerApprox tol (aux_factors d.pZ d.id ids)
     pure [("P", printPolyZonotopeIds dops.showExact R.materialise d.id)])
+  -- CORA.cpp's `split(pZ, dim)`: the halves of the box, each on the identifiers `1..n`
+  | "split" => some (do
+    checkFields op req ["P", "dim"]
+    let d ← aux_parse dops (← field req "P")
+    let dim ← indexField req "dim" d.n
+    let (A, B) := d.pZ.splitBox (hashedColumnOrder #[]) dim
+    let ids := (Array.range d.n).map (· + 1)
+    pure [("P1", printPolyZonotopeIds dops.showExact A.materialise ids),
+          ("P2", printPolyZonotopeIds dops.showExact B.materialise ids)])
   | _ => none
 
 end CORALean.Oracle

@@ -9,20 +9,25 @@ import CORALean.ContSet.Taylm.Float.Operations.PowBinary
 import CORALean.ContSet.Taylm.Float.Operations.ProdMerged
 import CORALean.ContSet.Taylm.Float.Operations.RdivideLagrange
 import CORALean.ContSet.Taylm.Float.Operations.Scale
+import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ConPolyZono
+import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_TaylmCora
+import CORALean.ContSet.Conversion.Float.Operations.Taylm_to_PolyZonotopeCora
+import CORALean.Examples.Oracle.Ops.ConPolyZonoOps
 import CORALean.Examples.Oracle.Ops.OpCommon
+import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Codec
 
 /-!
 # The Taylor-model ops: CORA's `taylm` arithmetic as CORA.cpp computes it
 
-Adapters over the float definitions `references/coverage/contSet/taylm.md` links, each CORA.cpp's
-`Taylm` method, the terms in its map's order. A model is `{"vars", "maxOrder", "terms": [{"c",
-"e"}], "rem"}`; a response adds the error box `"Ierr"`. Served: `plus`, `minus` (a model `Q` or a
-number `s`), `uminus`, `uplus`, `times` (`Q` at `maxOrder`, or `s`), `power` (`k`), `interval`
-(`'int'`), `constant` (`c`), `fromRange` (`lo`, `hi`), `sum`, `prod` (`T`, an array), `trace`, `det`
-(`A`, rows). At `nearest` only, being no enclosure: `sin`, `cos`, `tan`, `exp`, `log`, `asin`,
-`acos`, `atan`, `sinh`, `cosh`, `tanh`, `sqrt` (`Taylm.elemLagrange`), `rdivide`, `mrdivide`
-(`T / Q`, `T / s`, `s / Q`), `affine` (`I`; reply `Y`); out of a function's domain, an error.
+CORA.cpp's `Taylm` methods over the float definitions `taylm.md` links, terms in map order; a
+model is `{"vars", "maxOrder", "terms": [{"c", "e"}], "rem"}`, a response adds `"Ierr"`. Served:
+`plus`, `minus` (`Q` or `s`), `uminus`, `uplus`, `times` (`Q` or `s`), `power` (`k`), `interval`
+(`'int'`), `constant` (`c`), `fromRange` (`lo`, `hi`), `sum`, `prod` (`T`), `trace`, `det` (`A`).
+At `nearest` only, being no enclosure: `sin`, ..., `tanh`, `sqrt` (`Taylm.elemLagrange`),
+`rdivide`, `mrdivide` (`T / Q`, `T / s`, `s / Q`), `affine` (`I`; reply `Y`), and the
+conversions `fromPolyZonotope` (`P`, `maxOrder`; reply `T`), `polyZonotope`, `conPolyZono` (`T`;
+reply `P`, `cPZ`). Out of a function's domain, an error.
 
 ## Inputs
 * none
@@ -131,6 +136,40 @@ private def aux_parseMatrix (dops : DtypeOps 𝕋) (op : String) (req : Json) :
   let d := rows.length - 1
   pure ⟨n, d, fun i j => if h : i.val * (d + 1) + j.val < m + 1 then T ⟨_, h⟩ else T 0⟩
 
+/-- `taylm.fromPolyZonotope`: CORA.cpp's `Taylm::from_poly_zonotope` (`PolyZonotope.taylmCora`),
+the models of the coordinates over the factors and then the independent generators. -/
+private def aux_fromPolyZonotope (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  dops.requireUnguaranteed "taylm.fromPolyZonotope"
+  checkFields "fromPolyZonotope" req ["P", "maxOrder"]
+  let pj ← field req "P"
+  let ⟨n, _⟩ ← parseVecDyn dops.readExact (← field pj "c")
+  let pZ ← parsePolyZonotopeFixed dops.readExact n pj
+  -- the error box is not carried: CORA.cpp's sets have none
+  if (List.finRange n).any fun i => !(FloatOps.le (pZ.I_error.inf i) FloatOps.zero &&
+      FloatOps.le FloatOps.zero (pZ.I_error.sup i) && FloatOps.le FloatOps.zero (pZ.I_error.inf i)
+      && FloatOps.le (pZ.I_error.sup i) FloatOps.zero) then
+    throw "fromPolyZonotope: the set must have no error box"
+  -- CORA.cpp's default order is 6
+  let N ← match fieldOpt req "maxOrder" with
+    | some _ => natField req "maxOrder"
+    | none => pure 6
+  if N = 0 then throw "fromPolyZonotope: maxOrder must be at least 1"
+  let T := PolyZonotope.taylmCora N pZ
+  pure [("T", Json.arr ((List.finRange n).toArray.map fun i => aux_model dops (T i)))]
+
+/-- `taylm.polyZonotope` and `taylm.conPolyZono`: CORA.cpp's `Taylm::poly_zonotope`
+(`Taylm.polyZonotopeCora`, the zero independent generators dropped) over the identifiers
+`1..k`, and that set without constraint rows. -/
+private def aux_toSet (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp := do
+  dops.requireUnguaranteed s!"taylm.{op}"
+  checkFields op req ["T"]
+  let ⟨k, _, T⟩ ← aux_parseList dops op (← arrField req "T").toList
+  let P := nonzeroIndepGens (Taylm.polyZonotopeCora T (hashedColumnOrder #[]))
+  if op == "polyZonotope" then
+    pure [("P", printPolyZonotopeIds dops.showExact P.materialise
+      ((Array.range k).map (· + 1)))]
+  else pure [("cPZ", printConPolyZono dops.showExact (PolyZonotope.conPolyZono P).materialise)]
+
 /-- The tuning parameters of the interval functions: ignored at `nearest`, the one dtype these
 ops are served at, which computes the functions itself. -/
 private def aux_pk : Nat × Nat := (0, 0)
@@ -153,7 +192,8 @@ private def aux_operand (dops : DtypeOps 𝕋) (op : String) (n : Nat) (req : Js
 def taylmOpNames : List String :=
   ["plus", "minus", "uminus", "uplus", "times", "power", "interval", "constant", "fromRange",
     "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh", "tanh", "sqrt",
-    "rdivide", "mrdivide", "sum", "prod", "trace", "det", "affine"]
+    "rdivide", "mrdivide", "sum", "prod", "trace", "det", "affine", "fromPolyZonotope",
+    "polyZonotope", "conPolyZono"]
 
 /-- `op` of `taylm.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -266,6 +306,9 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
       throw s!"{op}: the box must not be empty"
     let Y := Taylm.affine b.I
     pure [("Y", Json.arr ((List.finRange b.n).toArray.map fun i => aux_model dops (Y i)))])
+  -- the conversions from and to the sets
+  | "fromPolyZonotope" => some (aux_fromPolyZonotope dops req)
+  | "polyZonotope" | "conPolyZono" => some (aux_toSet dops op req)
   -- the elementary functions, CORA.cpp's expansion
   | name => (aux_function name).map fun f => do
     dops.requireUnguaranteed s!"taylm.{op}"

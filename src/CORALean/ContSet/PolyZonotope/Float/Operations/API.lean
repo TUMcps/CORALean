@@ -3,6 +3,7 @@ module
 public import CORALean.ContSet.PolyZonotope.Float.Operations.SplitLongestGen
 public import CORALean.ContSet.PolyZonotope.Float.Operations.LongestFactor
 public import CORALean.ContSet.PolyZonotope.Float.Operations.SplitDepFactor
+public import CORALean.ContSet.PolyZonotope.Float.Operations.SplitBox
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Basic
 public import CORALean.ContSet.PolyZonotope.Float.Operations.GetSubset
 public import CORALean.ContSet.PolyZonotope.Float.Operations.GetSubsetGDiff

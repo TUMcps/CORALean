@@ -349,6 +349,8 @@ carries no identifiers):
 | `polyZonotope`, `zonotope`, `interval` | | `ConPolyZono.polyZonotope` (the constraints dropped), `.zonotope` (both blocks, nothing halved), `.interval`; `P`, `Z`, `I` |
 | `origin`, `empty` | `n` | `ConPolyZono.origin`, `.empty` (the row `0 = 1`) |
 | `ofZonotope`, `ofPolyZonotope`, `ofConZonotope` | `Z`; `P`; `cZ` | `Zonotope.conPolyZono` (identity exponents), `PolyZonotope.conPolyZono` (no rows), `ConZonotope.conPolyZono` (the rows `A xi = b`, inequalities held to their enclosure) |
+| `quadMap` | `Q` (an array of `n x n` matrices, at least one) | `ConPolyZono.quadMapCora`, CORA.cpp's `quad_map`: `PolyZonotope.quadMapCora` of the polynomial part (as `polyZonotope.quadMap`), the rows kept on the same factors, the zero generators dropped (a merged column that sums to zero too, as CORA.cpp's constructor); `cPZ`. `nearest` only: no theorem about the set is stated (`ConPolyZono.quadMap` is the sound one) |
+| `rescale` | `D` (`{"inf","sup"}`, one interval per identifier, in the order of `id`; may be left out without rows) | `ConPolyZono.rescaleCora`, CORA.cpp's `rescale` after its contraction: the domain `D` is the contractor's (`priv_contract_poly`), which the caller sends. Every factor still in the set whose interval is not `[-1, 1]` becomes `cen + rad alpha` (`getSubset`, `cen = (hi + lo) 0.5`, `rad = (hi - lo) 0.5`), then `compact`, factor after factor; `cPZ` with `id`, the identifiers of the factors kept. Without rows the set as it is. `nearest` only: the result holds the set only when `D` holds every factor value the rows allow |
 
 `zonoBundle.` (`Ops/ZonoBundleOps.lean`; result `zB`):
 
@@ -955,10 +957,27 @@ absent):
 | `polyZonotope.partZonotope` | `P`, `ids` | `PolyZonotope.partZonotope` (the groups in the order of `List.dedup`); fresh identifiers above the set's |
 | `polyZonotope.outerApprox` | `P`, `tol`, `ids` | `PolyZonotope.outerApprox` with `boxOut` |
 | `zonotope.polyZonotope`, `interval.polyZonotope` | `Z`, `I` | `Zonotope.polyZonotope` (identity exponents) then the constructor |
+| `polyZonotope.split` | `P`, `dim` | `PolyZonotope.splitBox` (`splitBox_outer`), CORA.cpp's `split(dim)`: the box of `zonotopeFold`, as the zonotope of its midpoint and half-widths (`Interval.zonotopeHalfWidth`, a generator per coordinate, `zonotopeHalfWidth_contains`), halved along coordinate `dim` (`Zonotope.split`), each half `Zonotope.polyZonotope` through the constructor; `P1`, `P2`, each on the identifiers `1..n` (CORA.cpp draws fresh ones). CORA splits the `methC` parallelotope instead (`PolyZonotope.split`, not served) |
 
 Deviations are listed in `references/coverage/contSet/polyZonotope.md`. A constant (all-zero exponent) column goes whole into the
 center, where CORA halves it; this is the only mismatch of `zonotope`, `interval` and `reduce` against MATLAB on integer data.
 A merged sum of three or more equal columns is added from the right.
+
+CORA.cpp's constructor also drops a merged column whose sum is zero; `quadMap` (and
+`conPolyZono.quadMap`) drops it after `construct`, which leaves it; the other ops keep `construct`.
+
+The polynomial-zonotope conversions of CORA.cpp's PR #594 (`conPolyZono` of a polynomial zonotope is
+`conPolyZono.ofPolyZonotope`) agree with CORA.cpp on its lean backend bit for bit at `nearest`: fixtures
+10875-10915, and 200 to 800 random cases per op (`split`, `conPolyZono.quadMap`,
+`taylm.fromPolyZonotope`, `taylm.polyZonotope`, `taylm.conPolyZono`, `conPolyZono.ofPolyZonotope`,
+`conPolyZono.rescale`). A `half` of a subnormal is NaN at `nearest` (`Binary64.half`), where
+CORA.cpp's `0.5 x` is the subnormal: `split` of a box of subnormal width differs there, so
+`rescaleCora` and `polyZonotopeCora` multiply or divide instead. Not served, with the reason in
+`references/coverage/contSet/polyZonotope.md` and `conPolyZono.md`: `containsPointSet` (the
+containment test `contains(..., 'exact')` of every reduced zonotope), `addedTermsHessian` (CORA.cpp's
+symbolic `Expr` derivatives, evaluated in their own order), `polytope` and `ellipsoid` of both classes
+(convex hulls, `eig` of the frame), and `conPolyZono.conZonotope` (CORA.cpp's `extend` and
+`linearize` forms, not yet in CORALean's order).
 
 `enclose` of sets with equal numbers of independent generators lays them out as CORA does (the center column in the middle); with unequal numbers it uses `Zonotope.linComb`'s layout, not CORA's `Gadd`.
 With other identifiers and a constant dependent generator it is refused. `check_sound.py` samples points of the input sets and
@@ -1164,6 +1183,8 @@ The Taylor-model ops (`taylm.*`, `Ops/TaylmOps.lean`): a model is `{"vars", "max
 | `sin`, `cos`, `tan`, `exp`, `log`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `sqrt` | `T` | `Taylm.elemLagrange`: CORA.cpp's domain check on the hull of the expansion, then `Taylm.composeLagrange` and the remainder added; `T`. `nearest` only |
 | `rdivide`, `mrdivide` | `T` and `Q` (`T / Q`), `T` and `s` (`T / s`), or `s` and `Q` (`s / Q`) | `Taylm.rdivideLagrange` (`T` times the model of `1 / Q`), `T.scale (1 / s)`, the model of `1 / Q` scaled by `s`; `T`. `nearest` only |
 | `affine` | `I`, a bounded box | `Taylm.affine`, CORA.cpp's `from_interval` at order 1: `mid + rad a_i` per coordinate, zero terms left out; `Y`, one model per coordinate. `nearest` only |
+| `fromPolyZonotope` | `P` (no error box), `maxOrder` (default 6) | `PolyZonotope.taylmCora`, CORA.cpp's `from_poly_zonotope`. The variables are `1 a_j` for the factors, then one per independent generator. The monomial of each dependent generator is `1 a_k^E_kl` by `timesMerged` and `powBinary`, and coordinate `i` is `c_i` plus `G_li` times each monomial plus `GI_ji` times each `a_(p+j)` (`scale`, `plusMerged`, left to right); `T`, one model per coordinate. `nearest` only |
+| `polyZonotope`, `conPolyZono` | `T`, an array of models of one number of variables | `Taylm.polyZonotopeCora`, CORA.cpp's `poly_zonotope`: the terms of degree at least 1 as generators, the constant terms and the midpoints of the remainders in the center, the radii as independent generators, then CORA's constructor (zero generators dropped); `P` on the identifiers `1..k`; `cPZ` the same without rows (`PolyZonotope.conPolyZono`). `nearest` only (`Taylm.polyZonotope` is the sound one) |
 
 `Taylm.composeLagrange` is CORA.cpp's `priv_compose` step for step: around the constant term `c`, the
 series `sum_k a_k (T - c)^k` up to the model's order with the centers of the coefficients at `c`, and

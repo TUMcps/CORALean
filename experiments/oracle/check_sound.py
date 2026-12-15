@@ -38,9 +38,11 @@ arithmetic -- never floats:
   `neuralNetwork.backwardBound`: `lower <= C N(x)` at the corners and the center of the input box,
   where every ReLU's input lies in its box `[l, u]` (else the fixture itself is wrong).
 * `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`, and CORA.cpp's Taylor-model
-  expansion (`taylm.sin`, ..., `taylm.tanh`, `taylm.sqrt`, `rdivide`, `mrdivide`) and `taylm.affine`:
-  served at `nearest` only (no soundness theorem); the sound oracle must refuse them, an `ok` reply
-  is a finding (`NEAREST_ONLY_OPS`).
+  expansion (`taylm.sin`, ..., `taylm.tanh`, `taylm.sqrt`, `rdivide`, `mrdivide`), `taylm.affine`,
+  the conversions `taylm.fromPolyZonotope`, `taylm.polyZonotope`, `taylm.conPolyZono`, and
+  `conPolyZono.quadMap`, `conPolyZono.rescale` in CORA.cpp's order: served at `nearest` only (no
+  soundness theorem); the sound oracle must refuse them, an `ok` reply is a finding
+  (`NEAREST_ONLY_OPS`).
 * `nnLayer.mergeBuckets`: the activation's finite limits; `nnLayer.groupSort`: every group of `y`
   is its group of `x` sorted; `nnLayer.generatorReduction`: the center is kept and the input's
   hull lies in the output's; `neuralNetwork.normalForm`: the exact product of every fused run of
@@ -73,8 +75,8 @@ arithmetic -- never floats:
   center, the corners of the first four factors, half the others, the independent generators at
   `+-1`) lie in the hull of the output (`check_polyzono_op`); `plus`, `mtimes`, `evalPowers` and
   `quadMap` map the points first, `enclose` takes the points of both operands, `exactPlus` adds points of
-  both at equal factor values, `cartProd` joins them with points of `Z`; a split puts every point
-  in the hull of a half, the identifier, structure and map ops of the second batch (`check_pz_batch4`) check a subset, a cover or the image at sampled factor values, `center` must be `c`, and a `false` of `isIntersecting` needs every point
+  both at equal factor values, `cartProd` joins them with points of `Z`; a split (`split` too, the
+  halves of the box) puts every point in the hull of a half, the identifier, structure and map ops of the second batch (`check_pz_batch4`) check a subset, a cover or the image at sampled factor values, `center` must be `c`, and a `false` of `isIntersecting` needs every point
   outside the polytope.
 * `intervalMatrix.exponentialRemainder`: the exact remainder of the center matrix lies in the answer;
   `matZonotope.reduce`: the box of the set lies in the box of the answer; `matZonotope.contains`:
@@ -1877,7 +1879,7 @@ def check_polyzono_op(op, req, resp, fails):
                     fails.append(f"id {rid}: {op}: false, but {x} lies in both")
                     return
         return
-    if name in ("splitDepFactor", "splitLongestGen"):
+    if name in ("splitDepFactor", "splitLongestGen", "split"):
         # every point of the set lies in the hull of one of the two halves
         halves = [pz_hull(resp["P1"]), pz_hull(resp["P2"])]
         slack = Decimal(10) ** -40
@@ -2659,7 +2661,9 @@ def check_cpz_op(op, req, resp, fails):
 NEAREST_ONLY_OPS = ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyHeuristic",
                     "taylm.sin", "taylm.cos", "taylm.tan", "taylm.exp", "taylm.log", "taylm.asin",
                     "taylm.acos", "taylm.atan", "taylm.sinh", "taylm.cosh", "taylm.tanh",
-                    "taylm.sqrt", "taylm.rdivide", "taylm.mrdivide", "taylm.affine")
+                    "taylm.sqrt", "taylm.rdivide", "taylm.mrdivide", "taylm.affine",
+                    "taylm.fromPolyZonotope", "taylm.polyZonotope", "taylm.conPolyZono",
+                    "conPolyZono.quadMap", "conPolyZono.rescale")
 
 CPZ_OPS = ("conPolyZono.dim", "conPolyZono.center", "conPolyZono.representsa",
            "conPolyZono.interval")
