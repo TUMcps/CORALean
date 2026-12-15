@@ -1279,3 +1279,93 @@
 {"id": 10946, "op": "taylm.fromPolyZonotope", "dtype": "binary64", "P": {"c": {"rows": 3, "cols": 1, "data": ["4696693607732819*2^-52", "-915937072932079*2^-50", "-3*2^-1"]}, "G": {"rows": 3, "cols": 2, "data": ["-1*2^-2", "7*2^-2", "-3*2^-2", "-2*2^0", "-3774768411953373*2^-52", "3120199824183959*2^-51"]}, "GI": {"rows": 3, "cols": 0, "data": []}, "Exp": {"rows": 1, "cols": 2, "data": [3, 0]}, "id": [4]}, "maxOrder": 1}
 {"id": 10947, "op": "taylm.polyZonotope", "dtype": "binary64", "T": [{"vars": 4, "maxOrder": 3, "terms": [{"c": "4431478743679267*2^-52", "e": [0, 0, 0, 0]}, {"c": "2408246609409939*2^-54", "e": [0, 0, 0, 1]}, {"c": "-4985413586639175*2^-54", "e": [0, 0, 0, 2]}, {"c": "-1806184957057453*2^-57", "e": [0, 0, 0, 3]}], "rem": {"inf": "0*2^0", "sup": "27*2^-11"}}]}
 {"id": 10948, "op": "taylm.conPolyZono", "dtype": "binary64", "T": [{"vars": 4, "maxOrder": 3, "terms": [{"c": "4431478743679267*2^-52", "e": [0, 0, 0, 0]}, {"c": "2408246609409939*2^-54", "e": [0, 0, 0, 1]}, {"c": "-4985413586639175*2^-54", "e": [0, 0, 0, 2]}, {"c": "-1806184957057453*2^-57", "e": [0, 0, 0, 3]}], "rem": {"inf": "0*2^0", "sup": "27*2^-11"}}]}
+{"id": 11000, "op": "kleene.and", "dtype": "binary64", "a": 0, "b": 2}
+{"id": 11001, "op": "kleene.or", "dtype": "binary64", "a": 0, "b": 2}
+{"id": 11002, "op": "kleene.not", "dtype": "binary64", "a": 0}
+{"id": 11003, "op": "kleene.fromBool", "dtype": "binary64", "a": 0}
+{"id": 11004, "op": "fourValued.and", "dtype": "binary64", "a": 0, "b": 0}
+{"id": 11005, "op": "fourValued.or", "dtype": "binary64", "a": 0, "b": 0}
+{"id": 11006, "op": "fourValued.not", "dtype": "binary64", "a": 0}
+{"id": 11007, "op": "fourValued.fromBool", "dtype": "binary64", "a": 0}
+{"id": 11008, "op": "fourValued.fromKleene", "dtype": "binary64", "a": 1}
+{"id": 11009, "op": "pointSegmentSignal.pointSegmentSignal", "dtype": "binary64", "timePoints": ["0*2^0", "3*2^-2", "6*2^0"], "values": [1, 0, 0, 1, 1, 0]}
+{"id": 11010, "op": "pointSegmentSignal.at", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "3*2^-2", "6*2^0"], "values": [1, 0, 0, 1, 1, 0]}, "t": "3*2^-2"}
+{"id": 11011, "op": "pointSegmentSignal.indicator", "dtype": "binary64", "I": {"lb": "3*2^-3", "ub": "inf", "lc": false, "rc": false}, "val": 1, "default": 1}
+{"id": 11012, "op": "pointSegmentSignal.uniformSignal", "dtype": "binary64", "val": 1}
+{"id": 11013, "op": "pointSegmentSignal.set", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "3*2^-2", "6*2^0"], "values": [1, 0, 0, 1, 1, 0]}, "I": {"lb": "0*2^0", "ub": "6004799503160661*2^-54", "lc": true, "rc": false}, "value": 1}
+{"id": 11014, "op": "pointSegmentSignal.not", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "3*2^-2", "6*2^0"], "values": [1, 0, 0, 1, 1, 0]}}
+{"id": 11015, "op": "pointSegmentSignal.and", "dtype": "binary64", "sigs": [{"timePoints": ["0*2^0", "1*2^-1", "7*2^-1"], "values": [0, 1, 0, 1, 0, 1]}, {"timePoints": ["0*2^0"], "values": [0, 1]}, {"timePoints": ["0*2^0"], "values": [1, 0]}]}
+{"id": 11016, "op": "pointSegmentSignal.or", "dtype": "binary64", "sigs": [{"timePoints": ["0*2^0", "1*2^-1", "7*2^-1"], "values": [0, 1, 0, 1, 0, 1]}, {"timePoints": ["0*2^0"], "values": [0, 1]}, {"timePoints": ["0*2^0"], "values": [1, 0]}]}
+{"id": 11017, "op": "pointSegmentSignal.combine", "dtype": "binary64", "operation": "or", "sigs": [{"timePoints": ["0*2^0", "1*2^-1", "7*2^-1"], "values": [0, 1, 0, 1, 0, 1]}, {"timePoints": ["0*2^0"], "values": [0, 1]}, {"timePoints": ["0*2^0"], "values": [1, 0]}]}
+{"id": 11018, "op": "pointSegmentSignal.findIntervals", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "3*2^-2", "6*2^0"], "values": [1, 0, 0, 1, 1, 0]}, "match": 1}
+{"id": 11019, "op": "pointSegmentSignal.isequal", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "3*2^-2", "6*2^0"], "values": [1, 0, 0, 1, 1, 0]}, "other": {"timePoints": ["0*2^0", "3*2^-2", "6*2^0"], "values": [1, 0, 0, 1, 1, 0]}, "tol": 0}
+{"id": 11020, "op": "pointSegmentSignal.until", "dtype": "binary64", "lhs": {"timePoints": ["0*2^0", "1*2^-2"], "values": [1, 1, 1, 0]}, "I": {"lb": "3*2^-2", "ub": "1*2^0", "lc": true, "rc": true}, "rhs": {"timePoints": ["0*2^0", "7*2^-3", "1*2^0", "3*2^-1"], "values": [0, 0, 0, 1, 0, 1, 0, 0]}}
+{"id": 11021, "op": "pointSegmentSignal.findLast", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "3*2^-2", "6*2^0"], "values": [1, 0, 0, 1, 1, 0]}, "match": 0}
+{"id": 11022, "op": "pointSegmentSignal.allTrue", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "3*2^-2", "6*2^0"], "values": [1, 0, 0, 1, 1, 0]}, "match": 0}
+{"id": 11023, "op": "pointSegmentSignal.anyTrue", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "3*2^-2", "6*2^0"], "values": [1, 0, 0, 1, 1, 0]}, "I": {"lb": "6004799503160661*2^-54", "ub": "4878899596318037*2^-50", "lc": true, "rc": false}, "match": 0}
+{"id": 11024, "op": "pointSegmentSignal.cutAtFirstFallingEdge", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "3*2^-2", "6*2^0"], "values": [1, 0, 0, 1, 1, 0]}}
+{"id": 11025, "op": "kleeneSignal.kleeneSignal", "dtype": "binary64", "timePoints": ["0*2^0"], "values": [0, 2]}
+{"id": 11026, "op": "kleeneSignal.at", "dtype": "binary64", "sig": {"timePoints": ["0*2^0"], "values": [0, 2]}, "t": "0*2^0"}
+{"id": 11027, "op": "kleeneSignal.indicator", "dtype": "binary64", "I": {"lb": "15*2^-1", "ub": "67*2^-3", "lc": true, "rc": true}, "val": 0, "default": 1}
+{"id": 11028, "op": "kleeneSignal.uniformSignal", "dtype": "binary64", "val": 0}
+{"id": 11029, "op": "kleeneSignal.set", "dtype": "binary64", "sig": {"timePoints": ["0*2^0"], "values": [0, 2]}, "I": {"lb": "2*2^0", "ub": "6*2^0", "lc": true, "rc": false}, "value": 0}
+{"id": 11030, "op": "kleeneSignal.not", "dtype": "binary64", "sig": {"timePoints": ["0*2^0"], "values": [0, 2]}}
+{"id": 11031, "op": "kleeneSignal.and", "dtype": "binary64", "sigs": [{"timePoints": ["0*2^0"], "values": [2, 2]}, {"timePoints": ["0*2^0", "1*2^0"], "values": [0, 2, 0, 1]}]}
+{"id": 11032, "op": "kleeneSignal.or", "dtype": "binary64", "sigs": [{"timePoints": ["0*2^0"], "values": [2, 2]}, {"timePoints": ["0*2^0", "1*2^0"], "values": [0, 2, 0, 1]}]}
+{"id": 11033, "op": "kleeneSignal.combine", "dtype": "binary64", "operation": "or", "sigs": [{"timePoints": ["0*2^0"], "values": [2, 2]}, {"timePoints": ["0*2^0", "1*2^0"], "values": [0, 2, 0, 1]}]}
+{"id": 11034, "op": "kleeneSignal.findIntervals", "dtype": "binary64", "sig": {"timePoints": ["0*2^0"], "values": [0, 2]}, "match": 1}
+{"id": 11035, "op": "kleeneSignal.isequal", "dtype": "binary64", "sig": {"timePoints": ["0*2^0"], "values": [0, 2]}, "other": {"timePoints": ["0*2^0", "1*2^-3", "2476979795053773*2^-51", "6530219459687219*2^-51"], "values": [1, 0, 1, 2, 2, 1, 0, 1]}, "tol": 0}
+{"id": 11036, "op": "kleeneSignal.until", "dtype": "binary64", "lhs": {"timePoints": ["0*2^0", "3152519739159347*2^-52", "3*2^-1", "2*2^0", "13*2^-1"], "values": [0, 1, 2, 1, 2, 1, 2, 1, 1, 0]}, "I": {"lb": "1*2^-2", "ub": "1*2^0", "lc": false, "rc": true}, "rhs": {"timePoints": ["0*2^0"], "values": [0, 0]}}
+{"id": 11037, "op": "kleeneSignal.fromBoolSignal", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "3*2^-2", "5*2^-1", "3*2^0"], "values": [1, 0, 1, 1, 0, 0, 0, 1]}}
+{"id": 11038, "op": "kleeneSignal.toBoolSignal", "dtype": "binary64", "sig": {"timePoints": ["0*2^0"], "values": [0, 2]}}
+{"id": 11039, "op": "fourValuedSignal.fourValuedSignal", "dtype": "binary64", "timePoints": ["0*2^0", "8*2^0"], "values": [3, 3, 2, 1]}
+{"id": 11040, "op": "fourValuedSignal.at", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "8*2^0"], "values": [3, 3, 2, 1]}, "t": "1*2^0"}
+{"id": 11041, "op": "fourValuedSignal.indicator", "dtype": "binary64", "I": {"lb": "6004799503160661*2^-54", "ub": "5*2^-1", "lc": true, "rc": true}, "val": 3, "default": 1}
+{"id": 11042, "op": "fourValuedSignal.uniformSignal", "dtype": "binary64", "val": 3}
+{"id": 11043, "op": "fourValuedSignal.set", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "8*2^0"], "values": [3, 3, 2, 1]}, "I": {"lb": "2*2^0", "ub": "13*2^-1", "lc": true, "rc": true}, "value": 3}
+{"id": 11044, "op": "fourValuedSignal.not", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "8*2^0"], "values": [3, 3, 2, 1]}}
+{"id": 11045, "op": "fourValuedSignal.and", "dtype": "binary64", "sigs": [{"timePoints": ["0*2^0", "1*2^0", "3*2^0", "13*2^-1"], "values": [3, 2, 3, 0, 1, 0, 3, 3]}, {"timePoints": ["0*2^0", "1*2^-1", "3152519739159347*2^-52", "1*2^0"], "values": [0, 0, 2, 0, 1, 0, 2, 1]}]}
+{"id": 11046, "op": "fourValuedSignal.or", "dtype": "binary64", "sigs": [{"timePoints": ["0*2^0", "1*2^0", "3*2^0", "13*2^-1"], "values": [3, 2, 3, 0, 1, 0, 3, 3]}, {"timePoints": ["0*2^0", "1*2^-1", "3152519739159347*2^-52", "1*2^0"], "values": [0, 0, 2, 0, 1, 0, 2, 1]}]}
+{"id": 11047, "op": "fourValuedSignal.combine", "dtype": "binary64", "operation": "not", "sigs": [{"timePoints": ["0*2^0", "1*2^0", "3*2^0", "13*2^-1"], "values": [3, 2, 3, 0, 1, 0, 3, 3]}, {"timePoints": ["0*2^0", "1*2^-1", "3152519739159347*2^-52", "1*2^0"], "values": [0, 0, 2, 0, 1, 0, 2, 1]}]}
+{"id": 11048, "op": "fourValuedSignal.findIntervals", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "8*2^0"], "values": [3, 3, 2, 1]}, "match": 0}
+{"id": 11049, "op": "fourValuedSignal.isequal", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "8*2^0"], "values": [3, 3, 2, 1]}, "other": {"timePoints": ["0*2^0", "1*2^-3", "1*2^-2", "1*2^-1", "8*2^0"], "values": [2, 1, 0, 3, 1, 0, 0, 1, 2, 3]}, "tol": 0}
+{"id": 11050, "op": "fourValuedSignal.until", "dtype": "binary64", "lhs": {"timePoints": ["0*2^0", "1*2^-1", "3*2^0", "15*2^-1"], "values": [1, 0, 0, 1, 2, 1, 2, 1]}, "I": {"lb": "0*2^0", "ub": "5*2^0", "lc": false, "rc": false}, "rhs": {"timePoints": ["0*2^0", "3152519739159347*2^-52", "15*2^-1"], "values": [0, 2, 0, 2, 0, 3]}}
+{"id": 11051, "op": "fourValuedSignal.fromKleeneSignal", "dtype": "binary64", "sig": {"timePoints": ["0*2^0"], "values": [0, 0]}}
+{"id": 11052, "op": "fourValuedSignal.toKleeneSignal", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "8*2^0"], "values": [3, 3, 2, 1]}, "mapInconclusiveTo": 0}
+{"id": 11053, "op": "fourValuedSignal.merge", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "8*2^0"], "values": [3, 3, 2, 1]}, "other": {"timePoints": ["0*2^0", "5404319552844595*2^-54", "7*2^0", "8*2^0"], "values": [1, 1, 2, 3, 1, 0, 1, 1]}}
+{"id": 11054, "op": "fourValuedSignal.conclusiveInterval", "dtype": "binary64", "sig": {"timePoints": ["0*2^0", "8*2^0"], "values": [3, 3, 2, 1]}, "ignore": {"lb": "1*2^-1", "ub": "5*2^0", "lc": true, "rc": false}}
+{"id": 11055, "op": "tentativeKleeneSignal.tentativeKleeneSignal", "dtype": "binary64", "canBeTrue": {"timePoints": ["0*2^0", "4*2^0", "6*2^0"], "values": [1, 0, 0, 1, 0, 0]}, "canBeFalse": {"timePoints": ["0*2^0", "3602879701896397*2^-54", "1*2^-1"], "values": [0, 0, 1, 1, 0, 1]}}
+{"id": 11056, "op": "tentativeKleeneSignal.emptySignal", "dtype": "binary64"}
+{"id": 11057, "op": "tentativeKleeneSignal.observe", "dtype": "binary64", "canBeTrue": {"timePoints": ["0*2^0", "4*2^0", "6*2^0"], "values": [1, 0, 0, 1, 0, 0]}, "canBeFalse": {"timePoints": ["0*2^0", "3602879701896397*2^-54", "1*2^-1"], "values": [0, 0, 1, 1, 0, 1]}, "I": {"lb": "1*2^-1", "ub": "inf", "lc": true, "rc": false}, "value": 1}
+{"id": 11058, "op": "tentativeKleeneSignal.setInvalid", "dtype": "binary64", "canBeTrue": {"timePoints": ["0*2^0", "4*2^0", "6*2^0"], "values": [1, 0, 0, 1, 0, 0]}, "canBeFalse": {"timePoints": ["0*2^0", "3602879701896397*2^-54", "1*2^-1"], "values": [0, 0, 1, 1, 0, 1]}, "I": {"lb": "1*2^-3", "ub": "5*2^0", "lc": false, "rc": true}}
+{"id": 11059, "op": "tentativeKleeneSignal.getInterval", "dtype": "binary64", "canBeTrue": {"timePoints": ["0*2^0", "4*2^0", "6*2^0"], "values": [1, 0, 0, 1, 0, 0]}, "canBeFalse": {"timePoints": ["0*2^0", "3602879701896397*2^-54", "1*2^-1"], "values": [0, 0, 1, 1, 0, 1]}, "I": {"lb": "6004799503160661*2^-54", "ub": "inf", "lc": false, "rc": false}}
+{"id": 11060, "op": "tentativeKleeneSignal.toFourValued", "dtype": "binary64", "canBeTrue": {"timePoints": ["0*2^0", "4*2^0", "6*2^0"], "values": [1, 0, 0, 1, 0, 0]}, "canBeFalse": {"timePoints": ["0*2^0", "3602879701896397*2^-54", "1*2^-1"], "values": [0, 0, 1, 1, 0, 1]}}
+{"id": 11061, "op": "finiteSignal.finiteSignal", "dtype": "binary64", "time": ["3602879701896397*2^-55", "3*2^-3", "11*2^-1"], "value": [1, 0, 1]}
+{"id": 11062, "op": "finiteSignal.at", "dtype": "binary64", "sig": {"time": ["3602879701896397*2^-55", "3*2^-3", "11*2^-1"], "value": [1, 0, 1]}, "t": "11*2^-1"}
+{"id": 11063, "op": "finiteSignal.not", "dtype": "binary64", "sig": {"time": ["3602879701896397*2^-55", "3*2^-3", "11*2^-1"], "value": [1, 0, 1]}}
+{"id": 11064, "op": "finiteSignal.and", "dtype": "binary64", "sig": {"time": ["3602879701896397*2^-55", "3*2^-3", "11*2^-1"], "value": [1, 0, 1]}, "other": {"time": ["1*2^0", "13*2^-1"], "value": [0, 1]}}
+{"id": 11065, "op": "finiteSignal.or", "dtype": "binary64", "sig": {"time": ["3602879701896397*2^-55", "3*2^-3", "11*2^-1"], "value": [1, 0, 1]}, "other": {"time": ["1*2^0", "13*2^-1"], "value": [0, 1]}}
+{"id": 11066, "op": "finiteSignal.combine", "dtype": "binary64", "operation": "or", "sig": {"time": ["3602879701896397*2^-55", "3*2^-3", "11*2^-1"], "value": [1, 0, 1]}, "other": {"time": ["1*2^0", "13*2^-1"], "value": [0, 1]}}
+{"id": 11067, "op": "finiteSignal.cutoff", "dtype": "binary64", "sig": {"time": ["3602879701896397*2^-55", "3*2^-3", "11*2^-1"], "value": [1, 0, 1]}, "dur": "3602879701896397*2^-55"}
+{"id": 11068, "op": "finiteSignal.findIntervals", "dtype": "binary64", "sig": {"time": ["3602879701896397*2^-55", "3*2^-3", "11*2^-1"], "value": [1, 0, 1]}, "match": 1}
+{"id": 11069, "op": "finiteSignal.max", "dtype": "binary64", "sig": {"time": ["3602879701896397*2^-55", "3*2^-3", "11*2^-1"], "value": [1, 0, 1]}, "I": {"lb": "3*2^0", "ub": "11*2^-1", "lc": false, "rc": false}}
+{"id": 11070, "op": "finiteSignal.indicator", "dtype": "binary64", "dur": "11*2^-1", "I": {"lb": "1*2^-1", "ub": "1*2^-1", "lc": true, "rc": true}, "val": 1}
+{"id": 11071, "op": "finiteSignal.set", "dtype": "binary64", "sig": {"time": ["3602879701896397*2^-55", "3*2^-3", "11*2^-1"], "value": [1, 0, 1]}, "I": {"lb": "1*2^0", "ub": "inf", "lc": false, "rc": false}, "value": 1}
+{"id": 11072, "op": "finiteSignal.until", "dtype": "binary64", "lhs": {"time": ["1*2^-1", "1*2^0", "2*2^0", "7*2^-1", "11*2^-1"], "value": [1, 0, 1, 0, 1]}, "I": {"lb": "0*2^0", "ub": "3*2^-1", "lc": true, "rc": false}, "rhs": {"time": ["3*2^-1", "2*2^0", "5*2^0", "11*2^-1"], "value": [0, 1, 0, 1]}}
+{"id": 11073, "op": "finiteSignal.finiteSignal", "dtype": "binary64", "kleene": true, "time": ["3*2^-2", "7*2^-1"], "value": [2, 0]}
+{"id": 11074, "op": "finiteSignal.at", "dtype": "binary64", "kleene": true, "sig": {"time": ["3*2^-2", "7*2^-1"], "value": [2, 0]}, "t": "3*2^-2"}
+{"id": 11075, "op": "finiteSignal.not", "dtype": "binary64", "kleene": true, "sig": {"time": ["3*2^-2", "7*2^-1"], "value": [2, 0]}}
+{"id": 11076, "op": "finiteSignal.and", "dtype": "binary64", "kleene": true, "sig": {"time": ["3*2^-2", "7*2^-1"], "value": [2, 0]}, "other": {"time": ["3*2^0"], "value": [0]}}
+{"id": 11077, "op": "finiteSignal.or", "dtype": "binary64", "kleene": true, "sig": {"time": ["3*2^-2", "7*2^-1"], "value": [2, 0]}, "other": {"time": ["3*2^0"], "value": [0]}}
+{"id": 11078, "op": "finiteSignal.combine", "dtype": "binary64", "kleene": true, "operation": "not", "sig": {"time": ["3*2^-2", "7*2^-1"], "value": [2, 0]}, "other": {"time": ["3*2^0"], "value": [0]}}
+{"id": 11079, "op": "finiteSignal.cutoff", "dtype": "binary64", "kleene": true, "sig": {"time": ["3*2^-2", "7*2^-1"], "value": [2, 0]}, "dur": "3*2^-2"}
+{"id": 11080, "op": "finiteSignal.findIntervals", "dtype": "binary64", "kleene": true, "sig": {"time": ["3*2^-2", "7*2^-1"], "value": [2, 0]}, "match": 0}
+{"id": 11081, "op": "finiteSignal.max", "dtype": "binary64", "kleene": true, "sig": {"time": ["3*2^-2", "7*2^-1"], "value": [2, 0]}, "I": {"lb": "5404319552844595*2^-54", "ub": "6*2^0", "lc": true, "rc": true}}
+{"id": 11082, "op": "finiteSignal.indicator", "dtype": "binary64", "kleene": true, "dur": "7*2^-1", "I": {"lb": "4*2^0", "ub": "7*2^0", "lc": true, "rc": true}, "val": 2}
+{"id": 11083, "op": "finiteSignal.set", "dtype": "binary64", "kleene": true, "sig": {"time": ["3*2^-2", "7*2^-1"], "value": [2, 0]}, "I": {"lb": "0*2^0", "ub": "inf", "lc": true, "rc": false}, "value": 2}
+{"id": 11084, "op": "finiteSignal.until", "dtype": "binary64", "kleene": true, "lhs": {"time": ["1*2^-2", "7*2^-1"], "value": [0, 2]}, "I": {"lb": "3*2^-3", "ub": "1*2^0", "lc": false, "rc": true}, "rhs": {"time": ["3*2^-3", "3*2^-2", "6530219459687219*2^-51", "7*2^-1"], "value": [2, 0, 2, 1]}}
+{"id": 11085, "op": "finiteKleeneSignalBuilder.finiteKleeneSignalBuilder", "dtype": "binary64", "dur": "1*2^-3"}
+{"id": 11086, "op": "finiteKleeneSignalBuilder.setPossiblyTrue", "dtype": "binary64", "possiblyTrue": {"time": ["1*2^-3"], "value": [0]}, "possiblyFalse": {"time": ["1*2^-3"], "value": [0]}, "I": {"lb": "1*2^-1", "ub": "inf", "lc": true, "rc": false}}
+{"id": 11087, "op": "finiteKleeneSignalBuilder.kleeneSignal", "dtype": "binary64", "possiblyTrue": {"time": ["1*2^-3"], "value": [0]}, "possiblyFalse": {"time": ["1*2^-3"], "value": [0]}}
+{"id": 11088, "op": "atomicProposition.containsLoc", "dtype": "binary64", "locs": [0], "loc": 1}
+{"id": 11089, "op": "finiteKleeneSignalBuilder.setPossiblyFalse", "dtype": "binary64", "possiblyTrue": {"time": ["3*2^0"], "value": [0]}, "possiblyFalse": {"time": ["3*2^0"], "value": [0]}, "I": {"lb": "1*2^0", "ub": "1*2^1", "lc": true, "rc": false}}

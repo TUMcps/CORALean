@@ -198,6 +198,10 @@ src/CORALean/ContSet/Zonotope/Float/Operations/IntersectStripCora.lean | CORA.cp
 src/CORALean/ContSet/Zonotope/Float/Theorems/IntersectStripCoraOuter.lean | the enclosure theorem of IntersectStripCora, not a refutation
 src/CORALean/ContSet/HPolytope/Float/Operations/NormalizeConstraintsCora.lean | CORA.cpp's normalizeConstraints by division, not a refutation: the name says whose algorithm it is
 src/CORALean/ContSet/HPolytope/Float/Theorems/NormalizeConstraintsCoraOuter.lean | the enclosure theorem of NormalizeConstraintsCora, not a refutation
+src/CORALean/Specification/KleeneSignal/Operations/UntilCora.lean | CORA.cpp's Kleene until, both refinements shifted to nearest, not a refutation: the name says whose algorithm it is
+src/CORALean/Specification/KleeneSignal/Theorems/UntilCoraFf.lean | the theorem that a False of UntilCora is the exact one, not a refutation
+src/CORALean/Specification/FourValuedSignal/Operations/UntilCora.lean | CORA.cpp's four-valued until through the Kleene UntilCora, not a refutation: the name says whose algorithm it is
+src/CORALean/Specification/FiniteSignal/Operations/UntilCora.lean | CORA.cpp's finite-signal until(I, rhs, low, up) in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSys/Operations/SupportCounterexample.lean | the corrected counterexample of [1, Sec. 4.2], which the verification search extracts a run from; a repair, not a refutation
 src/CORALean/ContDynamics/LinearSys/Theorems/HeldSimSupportCounterexample.lean | the corrected counterexample reaches the lower bound exactly; a repair that other theorems use
 src/CORALean/ContDynamics/LinearSys/Theorems/HeldSimLeSupportCounterexample.lean | the corrected counterexample is a support vector; a repair that other theorems use
