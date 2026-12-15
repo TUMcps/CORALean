@@ -3,11 +3,13 @@ import CORALean.Examples.Oracle.Ops.ConPolyZonoOps
 import CORALean.Examples.Oracle.Ops.ConZonotopeOps
 import CORALean.Examples.Oracle.Ops.EllipsoidOps
 import CORALean.Examples.Oracle.Ops.EmptySetOps
+import CORALean.Examples.Oracle.Ops.FiniteSignalOps
 import CORALean.Examples.Oracle.Ops.FullspaceOps
 import CORALean.Examples.Oracle.Ops.HybridOps
 import CORALean.Examples.Oracle.Ops.ConversionOps
 import CORALean.Examples.Oracle.Ops.IntervalMatrixOps
 import CORALean.Examples.Oracle.Ops.KrylovOps
+import CORALean.Examples.Oracle.Ops.LogicOps
 import CORALean.Examples.Oracle.Ops.LinParamSysOps
 import CORALean.Examples.Oracle.Ops.LinearSysOps
 import CORALean.Examples.Oracle.Ops.MatZonotopeOps
@@ -19,6 +21,7 @@ import CORALean.Examples.Oracle.Ops.PolygonOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps2
 import CORALean.Examples.Oracle.Ops.PolytopeOps
 import CORALean.Examples.Oracle.Ops.ProbZonotopeOps
+import CORALean.Examples.Oracle.Ops.SignalOps
 import CORALean.Examples.Oracle.Ops.NeurNetContrSysOps
 import CORALean.Examples.Oracle.Ops.SpecificationOps
 import CORALean.Examples.Oracle.Ops.StlIntervalOps
@@ -69,6 +72,16 @@ def classOpNames : List String :=
   matZonotopeOpNames.map ("matZonotope." ++ ·) ++
   specificationOpNames.map ("specification." ++ ·) ++ stlOpNames.map ("stl." ++ ·) ++
   stlIntervalOpNames.map ("stlInterval." ++ ·) ++
+  -- the truth values and the logic signals
+  kleeneOpNames.map ("kleene." ++ ·) ++ fourValuedOpNames.map ("fourValued." ++ ·) ++
+  pointSegmentSignalOpNames.map ("pointSegmentSignal." ++ ·) ++
+  kleeneSignalOpNames.map ("kleeneSignal." ++ ·) ++
+  fourValuedSignalOpNames.map ("fourValuedSignal." ++ ·) ++
+  tentativeKleeneSignalOpNames.map ("tentativeKleeneSignal." ++ ·) ++
+  finiteSignalOpNames.map ("finiteSignal." ++ ·) ++
+  finiteKleeneSignalBuilderOpNames.map ("finiteKleeneSignalBuilder." ++ ·) ++
+  atomicPropositionOpNames.map ("atomicProposition." ++ ·) ++
+  -- the systems and the networks
   linearSysOpNames.map ("linearSys." ++ ·) ++ krylovOpNames.map ("krylov." ++ ·) ++
   locationOpNames.map ("location." ++ ·) ++
   linParamSysOpNames.map ("linParamSys." ++ ·) ++ nonlinearSysOpNames.map ("nonlinearSys." ++ ·) ++
@@ -113,6 +126,16 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "specification" => handleSpecificationOp dops name req
   | "stl" => handleStlOp dops name req
   | "stlInterval" => handleStlIntervalOp dops name req
+  -- the truth values and the logic signals
+  | "kleene" => handleKleeneOp name req
+  | "fourValued" => handleFourValuedOp name req
+  | "pointSegmentSignal" => handlePointSegmentSignalOp dops name req
+  | "kleeneSignal" => handleKleeneSignalOp dops name req
+  | "fourValuedSignal" => handleFourValuedSignalOp dops name req
+  | "tentativeKleeneSignal" => handleTentativeKleeneSignalOp dops name req
+  | "finiteSignal" => handleFiniteSignalOp dops name req
+  | "finiteKleeneSignalBuilder" => handleFiniteKleeneSignalBuilderOp dops name req
+  | "atomicProposition" => handleAtomicPropositionOp name req
   -- the networks
   | "nnLayer" => handleNnLayerOp dops name req
   | "neuralNetwork" => (handleNeuralNetworkOp dops name req).orElse fun _ =>

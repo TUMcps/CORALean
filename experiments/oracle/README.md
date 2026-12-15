@@ -896,6 +896,47 @@ The STL ops beside CORALean's definitions (batch spec-1):
 * Not served: `robustness` (polytopes of the predicates, a quadratic program for the distance)
   and `disp` (decimal printing).
 
+The truth values and the logic signals of CORA.cpp's PR #600 (`Ops/LogicOps.lean`,
+`Ops/SignalOps.lean`, `Ops/FiniteSignalOps.lean`, wire format in `Ops/SignalCodec.lean`). A truth
+value is CORA's code: Boolean `0`/`1`, Kleene `0..2` (false, unknown, true), four-valued `0..3`
+(false, unknown, inconclusive, true). A signal over `[0, inf)` is CORA.cpp's
+`{"timePoints", "values"}`, two values per time point (at it, and on the open interval after it),
+minimal as CORA.cpp's constructor checks; a finite signal is `{"time", "value"}`. CORALean stores a
+Kleene signal as two Boolean ones and a four-valued one as a Kleene one and a Boolean one: the
+codec splits a wire signal by its value and reads a result back on the merged time points, made
+minimal, so a reply is CORA.cpp's signal exactly when the values agree at every time.
+
+| ops | fields | definition |
+|---|---|---|
+| `kleene.and`, `or`, `not`, `fromBool`; `fourValued.` the same and `fromKleene` | `a`, `b` | `Kleene.and`, `.or`, `.not`, `.fromBool`; `FourValued.and`, ..., `.fromKleene`; `value` |
+| `pointSegmentSignal.`, `kleeneSignal.`, `fourValuedSignal.`: the constructor | `timePoints`, `values` | the codec's split, checked as CORA.cpp's constructor checks; `sig` |
+| the same classes: `at` | `sig`, `t` | `PointSegmentSignal.at`, `KleeneSignal.at`, `FourValuedSignal.at`; `value` |
+| `indicator`, `uniformSignal` | `I`, `val`, `default`, or `val` alone | `.indicator` (`uniformSignal` on the empty interval); `sig` |
+| `set`, `not` | `sig`, `I`, `value`, or `sig` alone | `.set`, `.not`; `sig` |
+| `and`, `or`, `combine` | `sigs`, and `operation` (`and`, `or`, `not`, Boolean also `xor`) | `.combine` (Boolean `and`/`or` as all/any), `KleeneSignal.and_`, `.or_`, the four-valued ones the same; `sig` |
+| `findIntervals`, `isequal` | `sig`, `match` (default true), or `sig`, `other`, `tol` (0) | `.findIntervals` (`intervals`), `.eq` (`value`) |
+| `pointSegmentSignal.findLast`, `allTrue`, `anyTrue`, `cutAtFirstFallingEdge` | `sig`, `match`; `I` (default `[0, inf)`) | `PointSegmentSignal.findLast` (`time`, `closed`), `.allTrue`, `.anyTrue` (an empty `I`: true, false), `.cutAtFirstFallingEdge` |
+| `kleeneSignal.fromBoolSignal`, `toBoolSignal`, `fourValuedSignal.fromKleeneSignal`, `toKleeneSignal` | `sig`, and `mapUnknownTo` or `mapInconclusiveTo` (absent: CORA's `notDefined` where the value occurs) | the same names; `sig` |
+| `fourValuedSignal.merge`, `conclusiveInterval` | `sig`, and `other` or `ignore` | the same names; `sig`, or `I` |
+| `*.until` | `lhs`, `I`, `rhs` | `nearest`: CORA.cpp's order, `PointSegmentSignal.untilFloat` with `minus`, `KleeneSignal.untilCora`, `FourValuedSignal.untilCora` (both shifts rounded to nearest). Sound dtypes: `untilFloat` with `minusInward` (true only where the exact until is, `untilFloat_inner`), `KleeneSignal.untilFloat`, `FourValuedSignal.untilFloat` (a `True` or `False` is the exact one, `untilFloat_sound`) |
+| `tentativeKleeneSignal.`: the constructor, `emptySignal`, `observe`, `setInvalid`, `getInterval`, `toFourValued` | `canBeTrue`, `canBeFalse` (Boolean signals); `I`; `value` (Kleene) | `TentativeKleeneSignal.*`; `canBeTrue`, `canBeFalse`, or the four-valued `sig` |
+| `finiteSignal.`: the constructor, `at`, `not`, `and`, `or` | `kleene` (true: Kleene values), `time`, `value`, or `sig` with `t` or `other` | `FiniteSignal.mk?`, `.at?`, `.combine?` (min, max, the negation); `sig` or `value` |
+| `finiteSignal.combine`, `cutoff`, `findIntervals`, `max` | `sig` with `other` and `operation`, `dur`, `match` or `atLeast`, `I` | `.combine?`, `.cutoff?`, `.findIntervals` (closed intervals), `.max` |
+| `finiteSignal.indicator`, `set` | `dur`, `I`, `val`, or `sig`, `I`, `value` | `.indicator?` (Kleene: the values mapped), `.set?`; an interval read by its bounds, `inf` past the duration |
+| `finiteSignal.until` | `lhs`, `I`, `rhs`, `low`, `up`, `eps` (default `2^-52`) | `nearest`: `FiniteSignal.untilCora?`, CORA.cpp's `until(I, rhs, low, up)`, Boolean or Kleene. Sound dtypes: `FiniteSignal.untilFloat?` (Boolean, `low` false and `up` true only; true only where the exact until is, `untilFloat?_inner`) |
+| `finiteKleeneSignalBuilder.`: the constructor, `setPossiblyTrue`, `setPossiblyFalse`, `kleeneSignal` | `dur`; `possiblyTrue`, `possiblyFalse` (finite Boolean signals), `I` | `FiniteKleeneSignalBuilder.mk?`, `.setPossiblyTrue?`, `.setPossiblyFalse?` (an `I` from past the duration to `inf` changes nothing), `.kleeneSignal?`; the two signals, or the Kleene `sig` |
+| `atomicProposition.containsLoc` | `locs`, `loc` (0-based) | `AtomicProposition.containsLoc`; `value` |
+
+Only `until` rounds, so every other op answers alike at every dtype. Bit for bit against CORA.cpp's
+Python bindings at `nearest`: fixtures 11000-11272 of `requests-unsound.jsonl` (11000-11089 of
+`requests.jsonl` at `binary64`), and 81,000 random cases:
+signals on the eighths and halves up to 8, a fifth of the times not dyadic (`0.1`, `1/3`,
+...), with the same draws for the intervals of `until`. Not served: `atomicProposition`'s
+`evaluatePoint`, `canBeTrue` and `canBeFalse`, whose set tests carry CORA.cpp's tolerance
+(`100 eps`, `within_tol` and `x + tol` rounded to nearest; the oracle's containment of a point or
+a set is exact); `findLast`, `allTrue` and `anyTrue` of Kleene and four-valued signals, which
+CORALean does not define.
+
 `specification.dockingPolytope` evaluates, in this order (CORA.cpp's `aux_docking_polytope(n, sides)` of
 `benchmark_neur_net_contr_reach_arch26_ainncs_b.cpp` in brackets; at `nearest` the result is bit for bit its
 output, for `N = 16, 32, 64` and `n = 0.001027` checked against the compiled C++ at `-O0` and `-O3`):
