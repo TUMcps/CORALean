@@ -21,8 +21,8 @@ Adapters over the float definitions `references/coverage/contSet/taylm.md` links
 number `s`), `uminus`, `uplus`, `times` (`Q` at `maxOrder`, or `s`), `power` (`k`), `interval`
 (`'int'`), `constant` (`c`), `fromRange` (`lo`, `hi`), `sum`, `prod` (`T`, an array), `trace`, `det`
 (`A`, rows). At `nearest` only, being no enclosure: `sin`, `cos`, `tan`, `exp`, `log`, `asin`,
-`acos`, `atan`, `sinh`, `cosh`, `tanh` (`Taylm.elemLagrange`), `rdivide`, `mrdivide` (`T / Q`,
-`T / s`, `s / Q`), `affine` (`I`; reply `Y`); out of a function's domain, an error.
+`acos`, `atan`, `sinh`, `cosh`, `tanh`, `sqrt` (`Taylm.elemLagrange`), `rdivide`, `mrdivide`
+(`T / Q`, `T / s`, `s / Q`), `affine` (`I`; reply `Y`); out of a function's domain, an error.
 
 ## Inputs
 * none
@@ -103,6 +103,7 @@ private def aux_function : String → Option Taylm.TaylorFunction
   | "sinh" => some .sinh
   | "cosh" => some .cosh
   | "tanh" => some .tanh
+  | "sqrt" => some .sqrt
   | _ => none
 
 /-- The models of the array `js`, at least one, all of the first one's variables. -/
@@ -151,8 +152,8 @@ private def aux_operand (dops : DtypeOps 𝕋) (op : String) (n : Nat) (req : Js
 /-- Every op of `taylm.`, without the prefix. -/
 def taylmOpNames : List String :=
   ["plus", "minus", "uminus", "uplus", "times", "power", "interval", "constant", "fromRange",
-    "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh", "tanh", "rdivide",
-    "mrdivide", "sum", "prod", "trace", "det", "affine"]
+    "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh", "tanh", "sqrt",
+    "rdivide", "mrdivide", "sum", "prod", "trace", "det", "affine"]
 
 /-- `op` of `taylm.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]

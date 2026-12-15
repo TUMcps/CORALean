@@ -18,6 +18,7 @@ import CORALean.Examples.Oracle.Ops.PolyZonotopeOps
 import CORALean.Examples.Oracle.Ops.PolygonOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps2
 import CORALean.Examples.Oracle.Ops.PolytopeOps
+import CORALean.Examples.Oracle.Ops.ProbZonotopeOps
 import CORALean.Examples.Oracle.Ops.NeurNetContrSysOps
 import CORALean.Examples.Oracle.Ops.SpecificationOps
 import CORALean.Examples.Oracle.Ops.StlIntervalOps
@@ -60,7 +61,7 @@ def classOpNames : List String :=
   conZonotopeOpNames.map ("conZonotope." ++ ·) ++ conPolyZonoOpNames.map ("conPolyZono." ++ ·) ++
   (polyZonotopeOpNames ++ polyZonotopeOpNames2).map ("polyZonotope." ++ ·) ++
   zonoBundleOpNames.map ("zonoBundle." ++ ·) ++
-  taylmOpNames.map ("taylm." ++ ·) ++
+  probZonotopeOpNames.map ("probZonotope." ++ ·) ++ taylmOpNames.map ("taylm." ++ ·) ++
   polytopeOpNames.map ("polytope." ++ ·) ++ polygonOpNames.map ("polygon." ++ ·) ++
   ellipsoidOpNames.map ("ellipsoid." ++ ·) ++
   capsuleOpNames.map ("capsule." ++ ·) ++ emptySetOpNames.map ("emptySet." ++ ·) ++
@@ -90,6 +91,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "polyZonotope" => (handlePolyZonotopeOp dops name req).orElse fun _ =>
     handlePolyZonotopeOp2 dops name req
   | "zonoBundle" => handleZonoBundleOp dops name req
+  | "probZonotope" => handleProbZonotopeOp dops name req
   | "taylm" => handleTaylmOp dops name req
   | "polytope" => handlePolytopeOp dops name req
   | "polygon" => handlePolygonOp dops name req

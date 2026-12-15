@@ -8,8 +8,8 @@ module
 The elementary functions a Taylor model is expanded in, as CORA.cpp's enum `TaylorFunction` of
 `priv_compose.h` lists them: one tag each, which `Taylm.taylorCoefRange` reads to pick the
 coefficients `f⁽ᵏ⁾(x) / k!` and `Taylm.composeLagrange` to expand. `inverse` is `1 / x`, the
-divisor of `rdivide`. `sqrt` is not a tag: its coefficients `C(1/2, k) x^(1/2 - k)` take a real
-power, which no float operation of CORALean computes.
+divisor of `rdivide`. `sqrt`'s coefficients `C(1/2, k) x^(1/2 - k)` are `C(1/2, k) √x / xᵏ`, the
+power a repeated product, as CORA.cpp computes them.
 
 ## Inputs
 * none
@@ -32,7 +32,7 @@ namespace CORALean.Float
 -- ========================================  MAIN TYPE  ========================================= --
 
 /-- An elementary function of CORA.cpp's Taylor-model expansion: `sin`, `cos`, `tan`, `exp`,
-`log`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, or `inverse` (`1 / x`). -/
+`log`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `sqrt`, or `inverse` (`1 / x`). -/
 inductive Taylm.TaylorFunction
   | sin
   | cos
@@ -45,6 +45,7 @@ inductive Taylm.TaylorFunction
   | sinh
   | cosh
   | tanh
+  | sqrt
   | inverse
 
 end CORALean.Float
