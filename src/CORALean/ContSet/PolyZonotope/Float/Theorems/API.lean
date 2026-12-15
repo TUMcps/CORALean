@@ -71,6 +71,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.ProjectOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadDownLe
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapMixedOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapCoraP
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceAdaptiveFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceByH
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceByOuter
@@ -95,6 +96,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.ResolveOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.RmIdToSet
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.RmIdSubset
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.SplitDepFactorOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.SplitBoxOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.SplitIndepGenOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.SplitLongestGenAllCover
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.SplitLongestGenOuter

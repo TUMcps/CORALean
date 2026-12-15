@@ -24,14 +24,17 @@ public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Ellipsoid
 public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_HPolytope
 public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_PolyZonotope
 public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
+public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_ZonotopeHalfWidth
 public import CORALean.ContSet.Conversion.Float.Operations.Vec_to_ContSet
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ConPolyZono
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ConZonotope
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Interval
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
+public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_TaylmCora
 public import CORALean.ContSet.Conversion.Float.Operations.SpectraShadow_to_Interval
 public import CORALean.ContSet.Conversion.Float.Operations.SpectraShadow_to_Zonotope
 public import CORALean.ContSet.Conversion.Float.Operations.Taylm_to_PolyZonotope
+public import CORALean.ContSet.Conversion.Float.Operations.Taylm_to_PolyZonotopeCora
 public import CORALean.ContSet.Conversion.Float.Operations.VPolytope_to_ConZonotope
 public import CORALean.ContSet.Conversion.Float.Operations.ZonoBundle_to_ConPolyZono
 public import CORALean.ContSet.Conversion.Float.Operations.ZonoBundle_to_ConZonotope

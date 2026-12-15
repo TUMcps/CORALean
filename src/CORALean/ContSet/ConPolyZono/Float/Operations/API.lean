@@ -36,12 +36,14 @@ public import CORALean.ContSet.ConPolyZono.Float.Operations.Origin
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Plus
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Project
 public import CORALean.ContSet.ConPolyZono.Float.Operations.QuadMap
+public import CORALean.ContSet.ConPolyZono.Float.Operations.QuadMapCora
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Reduce
 public import CORALean.ContSet.ConPolyZono.Float.Operations.ReduceBy
 public import CORALean.ContSet.ConPolyZono.Float.Operations.ReduceGirard
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Reindex
 public import CORALean.ContSet.ConPolyZono.Float.Operations.RepresentsaPoint
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Rescale
+public import CORALean.ContSet.ConPolyZono.Float.Operations.RescaleCora
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Split
 public import CORALean.ContSet.ConPolyZono.Float.Operations.SplitDepFactor
 public import CORALean.ContSet.ConPolyZono.Float.Operations.SplitLongestGen

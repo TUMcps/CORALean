@@ -14,8 +14,10 @@ import CORALean.ContSet.ConPolyZono.Float.Operations.Mtimes
 import CORALean.ContSet.ConPolyZono.Float.Operations.Origin
 import CORALean.ContSet.ConPolyZono.Float.Operations.Plus
 import CORALean.ContSet.ConPolyZono.Float.Operations.Project
+import CORALean.ContSet.ConPolyZono.Float.Operations.QuadMapCora
 import CORALean.ContSet.ConPolyZono.Float.Operations.Reduce
 import CORALean.ContSet.ConPolyZono.Float.Operations.Reindex
+import CORALean.ContSet.ConPolyZono.Float.Operations.RescaleCora
 import CORALean.ContSet.ConPolyZono.Float.Operations.RepresentsaPoint
 import CORALean.ContSet.ConPolyZono.Float.Operations.SplitDepFactor
 import CORALean.ContSet.ConPolyZono.Float.Operations.SplitLongestGen
@@ -26,6 +28,7 @@ import CORALean.ContSet.Conversion.Float.Operations.ConZonotope_to_ConPolyZono
 import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ConPolyZono
 import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
+import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
 
 /-!
@@ -115,19 +118,9 @@ private def aux_parse (dops : DtypeOps 𝕋) (j : Json) : Except String (DynConP
   let (cPZ, id) ← aux_parseFixed dops n j
   pure ⟨n, cPZ, id⟩
 
-/-- `cPZ` as the wire constrained polynomial zonotope, without identifiers. -/
-private def aux_print (dops : DtypeOps 𝕋) {n : Nat} (cPZ : ConPolyZono 𝕋 (Vec 𝕋 n)) : Json :=
-  let P := cPZ.cons
-  (printPolyZonotope dops.showExact cPZ.toPolyZonotope).mergeObj (Json.mkObj
-    [ ("A", printMat dops.showExact P.A), ("b", printVec dops.showExact P.b),
-      ("b_error", printVec dops.showExact P.b_error),
-      ("EC", Json.mkObj [("rows", Lean.toJson cPZ.p), ("cols", Lean.toJson P.q),
-        ("data", Json.arr ((Array.ofFn fun k : Fin cPZ.p =>
-          Array.ofFn fun l : Fin P.q => Lean.toJson (P.R k l)).flatten))]) ])
-
 private def aux_set (dops : DtypeOps 𝕋) (name : String) {n : Nat}
     (cPZ : ConPolyZono 𝕋 (Vec 𝕋 n)) : String × Json :=
-  (name, aux_print dops cPZ.materialise)
+  (name, printConPolyZono dops.showExact cPZ.materialise)
 
 /-- Two constrained polynomial zonotopes of one dimension in. -/
 private def aux_pair (dops : DtypeOps 𝕋) (req : Json) :
@@ -155,6 +148,24 @@ private def aux_factor (req : Json) (d : DynConPolyZono 𝕋) : Except String (F
   match d.id.findIdx? (· == id) with
   | some r => if h : r < d.cPZ.p then pure ⟨r, h⟩ else throw "internal: identifiers and factors"
   | none => throw s!"{id} is not an identifier of the set"
+
+/-- The dependent and independent generators that are not zero, in their order, the exponents
+kept: CORA.cpp's constructor also drops a merged column that sums to zero. -/
+private def aux_nonzeroGens {n : Nat} (cPZ : ConPolyZono 𝕋 (Vec 𝕋 n)) :
+    ConPolyZono 𝕋 (Vec 𝕋 n) :=
+  let isZero : Vec 𝕋 n → Bool := fun g =>
+    (List.finRange n).all fun i =>
+      FloatOps.le (g i) FloatOps.zero && FloatOps.le FloatOps.zero (g i)
+  let ls : Array (Fin cPZ.h) := (Array.ofFn id).filter fun l => !isZero (cPZ.G l)
+  let ks : Array (Fin cPZ.qI) := (Array.ofFn id).filter fun j => !isZero (cPZ.GI j)
+  let g : Fin ls.size → Fin cPZ.h := fun t => (ls[t.val]'t.isLt)
+  let gi : Fin ks.size → Fin cPZ.qI := fun j => (ks[j.val]'j.isLt)
+  { cPZ with
+    h := ls.size
+    G := fun t => cPZ.G (g t)
+    E := fun k t => cPZ.E k (g t)
+    qI := ks.size
+    GI := fun j => cPZ.GI (gi j) }
 
 /-- Two halves as the response. -/
 private def aux_halves (dops : DtypeOps 𝕋) {n : Nat}
@@ -235,12 +246,45 @@ def handleConPolyZonoOf (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp
     let d ← parseConZonotope dops.readExact (← field req "cZ")
     pure [aux_set dops "cPZ" (ConZonotope.conPolyZono d.cZ)]
 
+/-- `conPolyZono.quadMap` (nearest only): CORA.cpp's `quad_map`, `PolyZonotope.quadMapCora` of the
+polynomial part in CORA's column order, the constraints kept, the zero generators dropped. -/
+def handleConPolyZonoQuadMap (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  dops.requireUnguaranteed "conPolyZono.quadMap"
+  checkFields "quadMap" req ["cPZ", "Q"]
+  let d ← aux_parse dops (← field req "cPZ")
+  -- one `n × n` matrix per output coordinate
+  let qs ← (← arrField req "Q").mapM fun j => do
+    let ⟨r, M⟩ ← parseMatColsFixed dops.readExact d.n j
+    if h : r = d.n then pure (h ▸ M) else throw s!"quadMap: expected {d.n}×{d.n} matrices"
+  if qs.isEmpty then throw "quadMap: Q must hold at least one matrix"
+  let R := ConPolyZono.quadMapCora (m := qs.size) (fun k => qs[k]) (hashedColumnOrder #[]) d.cPZ
+  pure [aux_set dops "cPZ" (aux_nonzeroGens R)]
+
+/-- `conPolyZono.rescale` (nearest only): CORA.cpp's `rescale` at the contracted domain `D` its
+contractor found (`ConPolyZono.rescaleCora`), one interval per identifier; the reply carries the
+identifiers of the factors kept. -/
+def handleConPolyZonoRescale (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  dops.requireUnguaranteed "conPolyZono.rescale"
+  checkFields "rescale" req ["cPZ", "D"]
+  let d ← aux_parse dops (← field req "cPZ")
+  -- the domain, needed only where there are constraint rows
+  let (lo, hi) ← match fieldOpt req "D" with
+    | some dj => do
+      let I ← parseIntervalVecFixed dops.readExact d.cPZ.p dj
+      pure (Array.ofFn I.inf, Array.ofFn I.sup)
+    | none =>
+      if d.cPZ.cons.m = 0 then pure (#[], #[])
+      else throw "rescale: needs the contracted domain `D` of the factors"
+  let (R, ids) := d.cPZ.rescaleCora d.id lo hi
+  pure [("cPZ", (printConPolyZono dops.showExact R.materialise).setObjVal! "id"
+    (Json.arr (ids.map Lean.toJson)))]
+
 /-- Every op of this file, without the `conPolyZono.` prefix. -/
 def conPolyZonoOpNames : List String :=
   [ "and", "cartProd", "center", "compact", "convHull", "dim", "empty", "exactPlus", "getSubset",
     "interval", "isequal", "lift", "linComb", "mtimes", "ofConZonotope", "ofPolyZonotope",
-    "ofZonotope", "origin", "plus", "polyZonotope", "project", "reduce", "representsa", "split",
-    "splitDepFactor", "splitLongestGen", "zonotope" ]
+    "ofZonotope", "origin", "plus", "polyZonotope", "project", "quadMap", "reduce", "representsa",
+    "rescale", "split", "splitDepFactor", "splitLongestGen", "zonotope" ]
 
 /-- `op` of `conPolyZono.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -288,6 +332,8 @@ def handleConPolyZonoOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       pure [aux_set dops "cPZ" (ConPolyZono.origin (𝕋 := 𝕋) (← natField req "n"))])
   | "plus" => some (aux_binary op dops req fun a b => ConPolyZono.plus a b)
   | "polyZonotope" | "zonotope" | "interval" => some (handleConPolyZonoConvert dops op req)
+  | "quadMap" => some (handleConPolyZonoQuadMap dops req)
+  | "rescale" => some (handleConPolyZonoRescale dops req)
   | "project" => some (do
       checkFields op req ["cPZ", "dims"]
       let d ← aux_parse dops (← field req "cPZ")
