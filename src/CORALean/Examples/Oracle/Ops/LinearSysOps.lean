@@ -1,4 +1,5 @@
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.AdmissibleOrderFloat
+import CORALean.Examples.Oracle.Ops.LinErrorBoundOps
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpEnclosureFuelFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpRemainderEntrywiseFloat
 import CORALean.ContDynamics.LinearSys.Operations.TaylorMatricesFloat
@@ -660,7 +661,7 @@ end
 def linearSysOpNames : List String :=
   [ "reach", "canonicalForm", "isCanonicalForm", "outputSet", "taylorMatrices", "oneStep",
     "oneStepClosedForm", "verifyCorrection", "expBall", "energyGrowth", "verifySupportFunc",
-    "verifyZonotopePass", "verifyZonotopeRun", "verifyKrylovPass",
+    "verifyZonotopePass", "verifyZonotopeRun", "verifyKrylovPass", "linErrorBound",
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
     "particularSolution_constant", "particularSolution_timeVarying" ]
 
@@ -684,6 +685,7 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
   | "verifyZonotopePass" => some (handleLinearSysVerifyZonotopePass dops req)
   | "verifyZonotopeRun" => some (handleLinearSysVerifyZonotopeRun dops req)
   | "verifyKrylovPass" => some (handleLinearSysVerifyKrylovPass dops req)
+  | "linErrorBound" => some (handleLinErrorBound dops req)
   | "oneStep" | "oneStepClosedForm" | "homogeneousSolution" | "post" | "initReach"
   | "errorSolution_adaptive"
   | "affineSolution" | "particularSolution_constant" | "particularSolution_timeVarying" =>

@@ -1369,3 +1369,4 @@
 {"id": 11087, "op": "finiteKleeneSignalBuilder.kleeneSignal", "dtype": "binary64", "possiblyTrue": {"time": ["1*2^-3"], "value": [0]}, "possiblyFalse": {"time": ["1*2^-3"], "value": [0]}}
 {"id": 11088, "op": "atomicProposition.containsLoc", "dtype": "binary64", "locs": [0], "loc": 1}
 {"id": 11089, "op": "finiteKleeneSignalBuilder.setPossiblyFalse", "dtype": "binary64", "possiblyTrue": {"time": ["3*2^0"], "value": [0]}, "possiblyFalse": {"time": ["3*2^0"], "value": [0]}, "I": {"lb": "1*2^0", "ub": "1*2^1", "lc": true, "rc": false}}
+{"id": 11090, "op": "linearSys.linErrorBound", "dtype": "binary64", "emax": "1*2^-4", "tFinal": "1*2^0", "events": []}

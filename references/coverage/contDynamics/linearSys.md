@@ -399,6 +399,14 @@ boxes. A flag `false` is undecided, never read as disjoint
 from the step
 [`LinearSys.verifyZonotopePassFloat_step`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonotopePassFloatStep.lean)).
 
+**`reach` — `adaptive`, the error bookkeeping.**
+[`LinearSys.linErrorBoundFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/LinErrorBoundFloat.lean)
+is one call of a method of CORA's `linErrorBound`, the class `priv_reach_adaptive` tunes its steps
+by, in CORA.cpp's order at nearest; the constructor is
+[`LinearSys.linErrorBoundInitFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/LinErrorBoundInitFloat.lean).
+The oracle replays a sequence of calls (`linearSys.linErrorBound`). `computeErrorBoundReduction`
+takes `e^{AΔt}` as an input. Tuning only: no soundness statement.
+
 **`verify` — the zonotope variant, the weighted carry.** The scaled errors grow by the balanced
 norm of `e^{AΔt}` per step, which explodes for a non-normal `A`. An optional Lyapunov certificate
 `P` of `A`, checked by `Krylov.lyapunovCertificateFloat`, carries the errors in the gauge
