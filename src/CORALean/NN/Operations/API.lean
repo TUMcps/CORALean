@@ -87,6 +87,7 @@ public import CORALean.NN.Operations.UnsafeInputConstraints
 public import CORALean.NN.Operations.Verify
 public import CORALean.NN.Operations.VerifyFloat
 public import CORALean.NN.Operations.VerifyHeuristicFloat
+public import CORALean.NN.Operations.VerifyPgdFloat
 public import CORALean.NN.Operations.IntervalChainToChain
 public import CORALean.NN.Operations.IntervalChainBackpropAtFloat
 public import CORALean.NN.Operations.IntervalChainSensitivityFloat

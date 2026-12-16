@@ -1,5 +1,6 @@
 import CORALean.NN.Operations.VerifyFloat
 import CORALean.NN.Operations.VerifyHeuristicFloat
+import CORALean.NN.Operations.VerifyPgdFloat
 import CORALean.NN.Operations.EvaluateGraph
 import CORALean.NN.Layers.Operations.ReluRelaxation
 import CORALean.NN.Layers.Operations.ReluSlope
@@ -175,6 +176,25 @@ private def aux_batches (dops : DtypeOps 𝕋) {n : ℕ}
       ("lower", aux_vec dops (Vector.ofFn (n := lw.size) fun i => lw[i]))]).toArray)]).toArray
 
 
+/-- A list of scalars of the request: a column vector, empty for none. -/
+private def aux_list (dops : DtypeOps 𝕋) (req : Json) (name : String) : Except String (List 𝕋) := do
+  let ⟨m, v⟩ ← parseVecDyn dops.readExact (← field req name)
+  pure ((List.finRange m).map v)
+
+/-- The draws of the request: matrices of `n` columns, a row per sample. -/
+private def aux_draws (dops : DtypeOps 𝕋) (n : ℕ) (req : Json) :
+    Except String (List (Array (Vector 𝕋 n))) := do
+  (← arrField req "draws").toList.mapM fun j => do
+    let d ← parseMatDyn dops.readExact j
+    if d.c ≠ n then throw s!"verifyPgd: a draw has {d.c} columns, not the input's {n}"
+    pure (Array.ofFn fun i : Fin d.r => Vector.ofFn fun j : Fin n =>
+      if h : j.val < d.c then d.M i ⟨j.val, h⟩ else FloatOps.zero)
+
+/-- A list of vectors on the wire, a matrix of a row each. -/
+private def aux_mat (dops : DtypeOps 𝕋) {n : ℕ} (xs : Array (Vector 𝕋 n)) : Json :=
+  printMat dops.showExact (r := xs.size) (c := n) fun i j => (xs[i]).get j
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `neuralNetwork.verifyZonotack`: `Float.SetBasedNet.verify` on the chain and the property of
@@ -269,6 +289,87 @@ def verifyHeuristicOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     (← aux_bool req "only_unstable" false)
   pure [("score", printVec dops.showExact fun i => (score i).getD FloatOps.zero),
     ("candidate", Json.arr ((List.finRange n).map fun i => Json.bool (score i).isSome).toArray)]
+
+/-- `neuralNetwork.verifyPgd`: `Float.SetBasedNet.verifyPgd` on the chain, the property, the
+options and the draws of the request; `x`, `y` if found, the counts, the descents and the draws
+taken. -/
+def verifyPgdOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  let op := "verifyPgd"
+  dops.requireUnguaranteed s!"neuralNetwork.{op}"
+  checkFields op req ["layers", "lo", "hi", "A", "b", "K", "cases", "method", "steps", "restarts",
+    "targeted", "sizes", "decay", "decay_at", "step_decay", "momentum", "hops", "hop_steps",
+    "hop_keep", "hop_jumps", "polish_steps", "polish_step", "polish_keep", "polish_every",
+    "max_candidates", "attack_batch", "rounds", "adam_floor", "polish_gate", "beta1_pow",
+    "beta2_pow", "draws"]
+  -- the boxes, the chain and the polytopes, as for verifyZonotack
+  let ld ← parseMatDyn dops.readExact (← field req "lo")
+  let n := ld.c
+  let lo ← aux_rows dops "lo" n (← field req "lo")
+  let hi ← aux_rows dops "hi" n (← field req "hi")
+  if lo.length ≠ hi.length then throw s!"{op}: `lo` and `hi` need one row per case each"
+  -- binary32 boxes: CORA.cpp's search intervals are then the property's
+  let round32 := aux_round32 dops
+  if (lo ++ hi).any fun v => (List.finRange n).any fun j => !(FloatOps.le (round32 (v j)) (v j) &&
+      FloatOps.le (v j) (round32 (v j))) then
+    throw s!"{op}: the boxes must hold binary32 values"
+  let (layers, k) ← aux_layers dops n (← arrField req "layers").toList
+  let Kr ← natField req "K"
+  let Ad ← parseMatDyn dops.readExact (← field req "A")
+  if Ad.c ≠ k then throw s!"{op}: `A` has {Ad.c} columns, not the network's {k} outputs"
+  let bv ← parseVecFixed dops.readExact Ad.r (← field req "b")
+  let cases := (← natArrField req "cases").toList
+  if Kr = 0 ∨ Ad.r ≠ cases.length * Kr then
+    throw s!"{op}: `A` needs `K` > 0 rows for each of the {cases.length} polytopes of `cases`"
+  if cases.any (· ≥ lo.length) then throw s!"{op}: a polytope of a case without a box"
+  let P := cases.length
+  let A : Fin P → Mat 𝕋 Kr k := fun p r j =>
+    if h : p.val * Kr + r.val < Ad.r ∧ j.val < Ad.c then Ad.M ⟨_, h.1⟩ ⟨j.val, h.2⟩
+    else FloatOps.zero
+  let b : Fin P → Vec 𝕋 Kr := fun p r => if h : p.val * Kr + r.val < Ad.r then bv ⟨_, h⟩
+    else FloatOps.zero
+  let pc : Fin P → ℕ := fun p => cases.getD p.val 0
+  -- the network: its function (the confirm check's), and its layers as rows for the gradient
+  let Φ : Vec 𝕋 n → Vec 𝕋 k := fun x =>
+    match aux_point layers ⟨n, Vector.ofFn x⟩ with
+    | some ⟨d, y⟩ => if h : d = k then fun i => (h ▸ y).get i else fun _ => FloatOps.zero
+    | none => fun _ => FloatOps.zero
+  let rows := layers.map fun L =>
+    (Array.ofFn fun i : Fin L.m => Array.ofFn fun j : Fin L.c => L.W i j,
+      Array.ofFn fun i : Fin L.m => L.b i, L.relu)
+  -- the options and the draws
+  let method ← strField req "method"
+  if method ≠ "pgd" ∧ method ≠ "center" then
+    throw s!"{op}: `method` must be pgd or center, not `{method}`"
+  let o : SetBasedNet.PgdOptions 𝕋 := {
+    -- the attack, the steps and the restarts
+    center := method == "center"
+    steps := ← natField req "steps", restarts := ← natField req "restarts"
+    targeted := ← aux_bool req "targeted" false, sizes := ← aux_list dops req "sizes"
+    decay := ← aux_scalar dops req "decay", decayAt := ← aux_list dops req "decay_at"
+    stepDecay := ← aux_scalar dops req "step_decay", momentum := ← aux_scalar dops req "momentum"
+    -- the hops, the polish and the deterministic mode's inputs
+    hops := ← natField req "hops", hopSteps := ← natField req "hop_steps"
+    hopKeep := ← natField req "hop_keep", hopJumps := ← aux_list dops req "hop_jumps"
+    polishSteps := ← natField req "polish_steps", polishStep := ← aux_scalar dops req "polish_step"
+    polishKeep := ← natField req "polish_keep", polishEvery := ← natField req "polish_every"
+    maxCandidates := ← natField req "max_candidates", attackBatch := ← natField req "attack_batch"
+    rounds := ← natField req "rounds", adamFloor := ← aux_scalar dops req "adam_floor"
+    polishGate := ← aux_scalar dops req "polish_gate"
+    beta1Pow := ← aux_list dops req "beta1_pow", beta2Pow := ← aux_list dops req "beta2_pow" }
+  -- the run
+  let run := SetBasedNet.verifyPgd rows Φ round32 lo hi A b pc o (← aux_draws dops n req)
+  let found : List (String × Json) := match run.found with
+    | some (x, y) => [("x", printVec dops.showExact x), ("y", printVec dops.showExact y)]
+    | none => []
+  let descents := run.descents.map fun (x, bx, bl) => Json.mkObj [("x", aux_mat dops x),
+    ("best_x", aux_mat dops bx),
+    ("best_loss", printVec dops.showExact (n := bl.size) fun i => (bl[i]).getD FloatOps.zero),
+    ("best_set", Json.arr (bl.map fun v => Json.bool v.isSome))]
+  -- the result, the counts, the descents and the draws taken
+  pure ([("found", Json.bool run.found.isSome)] ++ found ++
+    [("iterations", Lean.toJson run.iterations),
+    ("evaluations", Lean.toJson run.evaluations), ("candidates", Lean.toJson run.candidates),
+    ("descents", Json.arr descents.toArray), ("drawn", Lean.toJson run.drawn)])
 
 end CORALean.Oracle
 

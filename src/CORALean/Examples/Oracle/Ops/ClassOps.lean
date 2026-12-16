@@ -10,6 +10,7 @@ import CORALean.Examples.Oracle.Ops.HybridOps
 import CORALean.Examples.Oracle.Ops.ConversionOps
 import CORALean.Examples.Oracle.Ops.IntervalMatrixOps
 import CORALean.Examples.Oracle.Ops.KrylovOps
+import CORALean.Examples.Oracle.Ops.LevelSetOps
 import CORALean.Examples.Oracle.Ops.LogicOps
 import CORALean.Examples.Oracle.Ops.LinParamSysOps
 import CORALean.Examples.Oracle.Ops.LinearSysOps
@@ -84,6 +85,7 @@ def classOpNames : List String :=
   tentativeKleeneSignalOpNames.map ("tentativeKleeneSignal." ++ ·) ++
   finiteSignalOpNames.map ("finiteSignal." ++ ·) ++
   floatPrimitivesOpNames.map ("floatPrimitives." ++ ·) ++
+  levelSetOpNames.map ("levelSet." ++ ·) ++
   finiteKleeneSignalBuilderOpNames.map ("finiteKleeneSignalBuilder." ++ ·) ++
   atomicPropositionOpNames.map ("atomicProposition." ++ ·) ++
   -- the systems and the networks
@@ -143,6 +145,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "tentativeKleeneSignal" => handleTentativeKleeneSignalOp dops name req
   | "finiteSignal" => handleFiniteSignalOp dops name req
   | "floatPrimitives" => handleFloatPrimitivesOp dops name req
+  | "levelSet" => handleLevelSetOp dops name req
   | "finiteKleeneSignalBuilder" => handleFiniteKleeneSignalBuilderOp dops name req
   | "atomicProposition" => handleAtomicPropositionOp name req
   -- the networks
