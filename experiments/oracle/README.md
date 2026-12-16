@@ -235,6 +235,7 @@ Zonotope ops (fields besides `Z`; result `Z` unless said):
 | `quadMap` | `Q` | `Zonotope.quadMap` |
 | `quadMapTri` | `Q` | `Zonotope.quadMapTri` (CORA's `quadMap.m`: `N + N(N+1)/2` generators; below) |
 | `dominantDirections` | `filterLength1`, `filterLength2` | `Zonotope.dominantDirections`; `value` (`n x n` matrix or `null`) |
+| `encloseCut` | `Z2` | `Zonotope.encloseCut`: CORA.cpp's `Zonotope::enclose` in its generator order, at `nearest` only (nothing charged for the roundings; fixtures 11706-11707) |
 | `encloseMany` | `Zs`, `direction` (vector, no `Z`), `p` | `Zonotope.encloseMany`; `Z` or `null` |
 | `enclosePoints` | `points`, `U`, `method` (`stursberg`), no `Z` | `Zonotope.enclosePointsStursberg` |
 | `exactPlus` | `Z2`, `k` | `Zonotope.exactPlus` |
@@ -1571,6 +1572,7 @@ solver and `ratUp` branch on rounded values; fixtures 11500-11532).
 | `conZonotope.cut` | `Z` (as `factorPrograms`), `P` (`A`, `b`, `Ae`, `be`) | `C`, `d`: the rows of the polytope on the factors (`ConZonotope::cut`; fixtures 11560-11561) |
 | `sparseMatrix.ops` | `rows`, `cols`, `i`, `j`, `v`, `x`, `u` | `matrix`, `dense`, `transpose`, `matvec`, `matvecDown`, and for a square matrix `augmented` and `quadBoundUp` (`SparseMatrix`; fixtures 11550-11552) |
 | `polytope.boxPrograms` | `P`, `lb`, `ub`, `costs` | `empty`, per cost `ranges` and `maxima`, `bounds`, `chebyshev` (`Polytope::linear_programs`) |
+| `polytope.compactRows` | `P`, `f` (`normalizeOffsets`, `normalizeRows`, `equalityToInequality`, `compactZeros`, `compactToEquality`), `tol` | the rows `A`, `b` (and `Ae`, `be` but for `equalityToInequality`), for `compactZeros` `empty` (`priv_compact.cpp`, `HalfspaceCompact.lean`; fixtures 11702-11705) |
 
 ## `neuralNetwork.verifyPgd`
 
@@ -1622,6 +1624,39 @@ order its box (`x`, `y`, `u` of `{lo, hi}`, not read) and `f`, `g`: an entry `(i
 row `i` is `null` (zero) or `[lo, hi]`. Reply: `set`, `bound`, `boundX`, `boundY`, `algebraic`, and
 `boxes`, the boxes the oracle asks the derivatives for (to compare with the recorded ones).
 `nearest` only.
+
+## `global.expr`
+
+CORA.cpp's symbolic expressions (`global/expr/`; CORA.cpp#602): `ExprData` with the constructors
+and the derivative of `ExprFloat.lean`, the values of `ExprEvalFloat.lean` and the ranges of
+`ExprEncloseFloat.lean`. The request's
+`program` lists steps, each building an expression from earlier steps. The steps are `const` (`v`),
+`var` (`i`), `plus`, `minus`, `times` and `rdivide` (`a`, `b`), `neg` (`a`), `pow` (`a`, the integer
+`n`), `rpow` (`a`, the scalar `p`), `fn` (`f`, `a`) and `diff` (`a`, the variable `i`). The reply
+holds `trees` (`(c v)`, `(x i)`, `(add a b)`, `(pow a n)`, `(sin a)`, ...) and `raised`, each per
+step. Given `points`, it adds `values`, the value per step and point; given `boxes` (`{lo, hi}`),
+`ranges`. Given `matrix` (`exprs`, `first`, `rows`, `cols`), it adds `matrices`, as
+`Expr::eval_matrix` per point. Given `nonzero`, it adds the ranges of those steps, `null` for a
+zero. A real power other than 1/2 and atanh are refused (`unsupported: ...`). `nearest` only.
+
+Given `system` (`f`: the steps of a system's components, `d`: the number of variables, `third`,
+`dae`), the program is followed by the steps of the system's derivatives (`ExprSystemFloat.lean`).
+First comes the Jacobian (r d entries, row-major), then the Hessian (r d d), then, with `third`,
+the third derivatives (r d d d). Without `dae` they are taken in `NonlinearSys`'s order, with `dae`
+in `NonlinDASys`'s. `matrix` may be a list of matrices and `nonzero` a list of index lists; the
+reply then lists one answer for each (fixtures 11710-11711).
+
+## `global.trajectory`
+
+CORA.cpp's trajectories (`dynamics/trajectory/`; CORA.cpp#602), `TrajectoryFloat.lean`. `T` is
+`{u, x, y, t, timeStep}`: `u` (M, K, m), `x` and `y` (M, S, K, n) as nested lists of scalars, each
+optional; `t` the time points, `timeStep` optional. The reply holds `T` as the constructor makes
+it (`t`, `timeStep`, `constant`, `M`, `S`, `K`, the arrays) or `raised`. It holds `pointsAt`,
+`outputsAt`, `initialState` and `dataPoints` (`x`, `xNext`, `dx`, `u`; `derivatives` asks for
+`dx`). Given
+`uniform` (a time step or `null`): the trajectory of `uniform_time_step`. Given `parts`: `concat`
+of `T` and the parts. Given `points`: `fromPoints`, the states of `from_points`. An operation that
+raises answers `{raised}`. `nearest` only (fixtures 11708-11709).
 
 ## Self-test
 

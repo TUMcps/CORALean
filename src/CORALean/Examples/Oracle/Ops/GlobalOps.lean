@@ -1,11 +1,14 @@
 import CORALean.Examples.Oracle.Ops.ExactTimeOps
+import CORALean.Examples.Oracle.Ops.ExprOps
 import CORALean.Examples.Oracle.Ops.LinprogOps
+import CORALean.Examples.Oracle.Ops.TrajectoryOps
 
 /-!
 # The class `global` of the oracle
 
 The ops of CORA.cpp's own algorithms that no CORA class has: the simplex solver (`linprog`) and
-the exact time (`exactTime`).
+the exact time (`exactTime`), the symbolic expressions (`expr`) and the trajectories
+(`trajectory`).
 
 ## Inputs
 * `dops` – dtype operations
@@ -39,10 +42,12 @@ def handleGlobalOp (dops : DtypeOps 𝕋) (name : String) (req : Json) : Option 
   match name with
   | "linprog" => some (handleLinprog dops req)
   | "exactTime" => some (handleExactTime dops req)
+  | "expr" => some (handleExpr dops req)
+  | "trajectory" => some (handleTrajectory dops req)
   | _ => none
 
 /-- The ops of the class `global`. -/
-def globalOpNames : List String := ["linprog", "exactTime"]
+def globalOpNames : List String := ["linprog", "exactTime", "expr", "trajectory"]
 
 end CORALean.Oracle
 
