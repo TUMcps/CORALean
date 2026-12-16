@@ -327,18 +327,20 @@ def SetBasedNet.step_polish (layers : List (Array (Array 𝕋) × Array 𝕋 × 
 
 /-- One hop: the `pgd_hop_keep` best points jump by `w r · jump` (the draw `w`), descend
 `pgd_hop_steps` steps (and are polished every `pgd_polish_every` hops); the best of the round and
-the hop's replace the round's best. -/
+the hop's replace the round's best, the rows of the best points going along. -/
 @[step_of SetBasedNet.verifyPgd]
 def SetBasedNet.step_hop (layers : List (Array (Array 𝕋) × Array 𝕋 × Bool))
     (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.PgdOptions 𝕋) (draws : List (Array (Vector 𝕋 n)))
-    (rows : Array (SetBasedNet.PgdRow 𝕋 n)) (hop : ℕ)
-    (st : Array (Vector 𝕋 n) × Array (Option 𝕋) × SetBasedNet.PgdRun 𝕋 n k) :
-    Array (Vector 𝕋 n) × Array (Option 𝕋) × SetBasedNet.PgdRun 𝕋 n k :=
-  let (bx, bl, run) := st
+    (hop : ℕ)
+    (st : Array (Vector 𝕋 n) × Array (Option 𝕋) × Array (SetBasedNet.PgdRow 𝕋 n) ×
+      SetBasedNet.PgdRun 𝕋 n k) :
+    Array (Vector 𝕋 n) × Array (Option 𝕋) × Array (SetBasedNet.PgdRow 𝕋 n) ×
+      SetBasedNet.PgdRun 𝕋 n k :=
+  let (bx, bl, rows, run) := st
   if run.found.isSome then st else
-  -- 1. the best rows, the draw and the jump of this hop
+  -- 1. the best points and their rows, the draw and the jump of this hop
   let order := (SetBasedNet.step_order bl).take (min o.hopKeep rows.size)
   let h := SetBasedNet.step_pick rows order
   let (w, run) := SetBasedNet.step_draw draws run
@@ -350,14 +352,15 @@ def SetBasedNet.step_hop (layers : List (Array (Array 𝕋) × Array 𝕋 × Boo
       (mulUp (mulUp ((SetBasedNet.step_row w i).get j) (h[i].radius.get j)) jump))
   let (_, hbx, hbl, run) := SetBasedNet.step_descend layers Φ round32 lo hi A b pc o h
     (fun _ => false) false o.hopSteps hx hx (h.map fun _ => none) run
-  if run.found.isSome then (bx, bl, run) else
+  if run.found.isSome then (bx, bl, rows, run) else
   -- 3. the polish every pgd_polish_every hops
   let run := if (hop + 1) % o.polishEvery == 0 then
     SetBasedNet.step_polish layers Φ round32 lo hi A b pc o h hbx hbl run else run
-  if run.found.isSome then (bx, bl, run) else
-  -- 4. the elite: the best of both replace the round's
+  if run.found.isSome then (bx, bl, rows, run) else
+  -- 4. the elite: the best of both replace the round's, each point with its row
   let top := (SetBasedNet.step_order (bl ++ hbl)).take bl.size
-  (SetBasedNet.step_pick (bx ++ hbx) top, SetBasedNet.step_pick (bl ++ hbl) top, run)
+  (SetBasedNet.step_pick (bx ++ hbx) top, SetBasedNet.step_pick (bl ++ hbl) top,
+    SetBasedNet.step_pick (rows ++ h) top, run)
 
 /-- One round: the restarts drawn (the first sample of each interval at its center in round 0),
 their descent, the last iterate confirmed, the polish and the hops. -/
@@ -389,7 +392,7 @@ def SetBasedNet.step_round (layers : List (Array (Array 𝕋) × Array 𝕋 × B
   -- 3. the polish, then the hops
   let run := SetBasedNet.step_polish layers Φ round32 lo hi A b pc o rows bx bl run
   ((List.range o.hops).foldl (fun st hop =>
-    SetBasedNet.step_hop layers Φ round32 lo hi A b pc o draws rows hop st) (bx, bl, run)).2.2
+    SetBasedNet.step_hop layers Φ round32 lo hi A b pc o draws hop st) (bx, bl, rows, run)).2.2.2
 
 /-- `aux_rows`: per interval (with `pgd_targeted` per interval and polytope of its case) `per`
 samples, the first of each interval marked, their step fractions cycled over the sizes. -/
