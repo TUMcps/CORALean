@@ -407,6 +407,13 @@ by, in CORA.cpp's order at nearest; the constructor is
 The oracle replays a sequence of calls (`linearSys.linErrorBound`). `computeErrorBoundReduction`
 takes `e^{AΔt}` as an input. Tuning only: no soundness statement.
 
+**`reach` — `adaptive`, the run.**
+[`LinearSys.reachAdaptiveTuningFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/ReachAdaptiveTuningFloat.lean)
+is CORA.cpp's `priv_reach_adaptive` (the tuning run of `verify`) in its order at nearest, with its
+Taylor cache, Gauss-Jordan inverse and Jacobi 2-norm. The oracle replays runs on one cache and
+save data (`linearSys.reachAdaptive`); `e^{AΔt}` and libm's weights of the correction matrices
+are inputs. Tuning only: no soundness statement.
+
 **`verify` — the zonotope variant, the weighted carry.** The scaled errors grow by the balanced
 norm of `e^{AΔt}` per step, which explodes for a non-normal `A`. An optional Lyapunov certificate
 `P` of `A`, checked by `Krylov.lyapunovCertificateFloat`, carries the errors in the gauge

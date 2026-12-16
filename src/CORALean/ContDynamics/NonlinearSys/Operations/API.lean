@@ -99,6 +99,7 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.InnerAbstrErr
 public import CORALean.ContDynamics.NonlinearSys.Operations.InnerLagrangeRemainder
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachInner
 public import CORALean.ContDynamics.NonlinearSys.Operations.ReachInnerMinkdiff
+public import CORALean.ContDynamics.NonlinearSys.Operations.PolyOpsAdaptiveFloat
 
 /-!
 # What a linearization computes

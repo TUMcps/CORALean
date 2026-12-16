@@ -6,6 +6,7 @@ public import CORALean.ContDynamics.LinearSys.Definitions.AutoStateFloat
 public import CORALean.ContDynamics.LinearSys.Definitions.MulVecL
 public import CORALean.ContDynamics.LinearSys.Definitions.ReachSetExact
 public import CORALean.ContDynamics.LinearSys.Definitions.LinErrorBound
+public import CORALean.ContDynamics.LinearSys.Definitions.ReachAdaptive
 public import CORALean.ContDynamics.LinearSys.Definitions.TimeIntervalBound
 public import CORALean.ContDynamics.LinearSys.Definitions.TimeIntervalReachSetExact
 public import CORALean.ContDynamics.LinearSys.Definitions.ClosedForm
