@@ -53,6 +53,8 @@ public import CORALean.ContDynamics.LinearSys.Operations.InputSolutionBoxFloat
 public import CORALean.ContDynamics.LinearSys.Operations.InputTaylorSumBoxFloat
 public import CORALean.ContDynamics.LinearSys.Operations.InputTermBoxFloat
 public import CORALean.ContDynamics.LinearSys.Operations.InputSolutionInner
+public import CORALean.ContDynamics.LinearSys.Operations.LinErrorBoundFloat
+public import CORALean.ContDynamics.LinearSys.Operations.LinErrorBoundInitFloat
 public import CORALean.ContDynamics.LinearSys.Operations.InputSolutionSet
 public import CORALean.ContDynamics.LinearSys.Operations.InputTaylorSum
 public import CORALean.ContDynamics.LinearSys.Operations.InputTaylorSumFloat
