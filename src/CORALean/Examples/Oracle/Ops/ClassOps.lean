@@ -12,6 +12,7 @@ import CORALean.Examples.Oracle.Ops.KrylovOps
 import CORALean.Examples.Oracle.Ops.LogicOps
 import CORALean.Examples.Oracle.Ops.LinParamSysOps
 import CORALean.Examples.Oracle.Ops.LinearSysOps
+import CORALean.Examples.Oracle.Ops.LinprogOps
 import CORALean.Examples.Oracle.Ops.MatZonotopeOps
 import CORALean.Examples.Oracle.Ops.NnOps
 import CORALean.Examples.Oracle.Ops.NnSystemOps
@@ -90,7 +91,7 @@ def classOpNames : List String :=
   intervalConversionNames.map ("interval." ++ ·) ++
   zonotopeConversionNames.map ("zonotope." ++ ·) ++ nnLayerOpNames.map ("nnLayer." ++ ·) ++
   neuralNetworkOpNames.map ("neuralNetwork." ++ ·) ++ nnSystemOpNames.map ("neuralNetwork." ++ ·) ++
-  neurNetContrSysOpNames.map ("neurNetContrSys." ++ ·)
+  neurNetContrSysOpNames.map ("neurNetContrSys." ++ ·) ++ globalOpNames.map ("global." ++ ·)
 
 /-- `"<cls>.<name>"` at the scalar `dops` names; `none` if the class does not serve it. -/
 @[noinline, nospecialize]
@@ -115,6 +116,8 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   -- the matrices
   | "intervalMatrix" => handleIntervalMatrixOp dops name req
   | "matZonotope" => handleMatZonotopeOp dops name req
+  -- the solvers
+  | "global" => handleGlobalOp dops name req
   -- the dynamics, flat and hybrid
   | "linearSys" => handleLinearSysOp dops name req
   | "krylov" => handleKrylovOp dops name req
