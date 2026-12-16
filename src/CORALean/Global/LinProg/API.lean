@@ -7,6 +7,8 @@ public import CORALean.Global.LinProg.Simplex
 public import CORALean.Global.LinProg.Farkas
 public import CORALean.Global.LinProg.LinearProgram
 public import CORALean.Global.LinProg.LinprogFloat
+public import CORALean.Global.LinProg.HalfspaceRows
+public import CORALean.Global.LinProg.HalfspacePrograms
 
 /-!
 # Linear programming, collected

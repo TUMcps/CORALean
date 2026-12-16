@@ -1555,6 +1555,18 @@ Where CORA.cpp deliberately differs and the test stays off: `i = 0` of `corrCoef
 `half` of a subnormal result (NaN in CORALean, the subnormal in CORA.cpp's `halved`), and the signed zero
 (the wire has none).
 
+### `global.exactTime` and the programs over a polytope
+
+CORA.cpp's exact time and its linear programs over a halfspace polytope (all `nearest` only: the
+solver and `ratUp` branch on rounded values; fixtures 11500-11532).
+
+| op | fields | reply |
+| --- | --- | --- |
+| `global.exactTime` | `a`, `b` (lists of doubles, `b` optional), `k` | `sum`, `diff`, `times` as `N*2^-1074`, `lt`, `le`, `nearest`, `diffNearest`, `ratUp`, `diffRatUp` (`ExactTime`: ℚ arithmetic, `ratUp` of the time left) |
+| `polytope.programs` | `P` (`n`, `A`, `b`, `Ae`, `be`: rows as lists), `directions` | per direction the `upper` and `lower` support (`status`, `value`, `x`), `isEmpty`, `isBounded` (`null` in 1D), `boxBounds`, `chebyshev` (`priv_linear_programs.cpp`) |
+| `polytope.hullPrograms` | `points`, `queries` | `inHull` per query, the `extreme` indices |
+| `polytope.boxPrograms` | `P`, `lb`, `ub`, `costs` | `empty`, per cost `ranges` and `maxima`, `bounds`, `chebyshev` (`Polytope::linear_programs`) |
+
 ## Self-test
 
 ```sh
