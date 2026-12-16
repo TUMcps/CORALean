@@ -63,6 +63,17 @@ def readFloatScalars (dops : DtypeOps 𝕋) (req : Json) (name : String) :
   | some (Json.arr a) => a.mapM (readFloatScalar dops name)
   | some _ => throw s!"linprog: field `{name}` must be a list of scalars"
 
+/-- A list of rows of `n` scalars, `#[]` if the field is missing. -/
+def readFloatRows (dops : DtypeOps 𝕋) (j : Json) (name : String) (n : ℕ) :
+    Except String (Array (Array 𝕋)) :=
+  match fieldOpt j name with
+  | none | some Json.null => pure #[]
+  | some (Json.arr rows) => rows.mapM fun row => do
+    let v ← readFloatScalars dops (Json.mkObj [(name, row)]) name
+    if v.size ≠ n then throw s!"`{name}`: a row has {v.size} entries, expected {n}"
+    pure v
+  | some _ => throw s!"polytope programs: field `{name}` must be a list of rows"
+
 end CORALean.Oracle
 
 

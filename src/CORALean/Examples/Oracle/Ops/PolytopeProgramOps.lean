@@ -36,25 +36,14 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- A list of rows of `n` scalars, `#[]` if the field is missing. -/
-private def aux_rows (dops : DtypeOps 𝕋) (j : Json) (name : String) (n : ℕ) :
-    Except String (Array (Array 𝕋)) :=
-  match fieldOpt j name with
-  | none | some Json.null => pure #[]
-  | some (Json.arr rows) => rows.mapM fun row => do
-    let v ← readFloatScalars dops (Json.mkObj [(name, row)]) name
-    if v.size ≠ n then throw s!"`{name}`: a row has {v.size} entries, expected {n}"
-    pure v
-  | some _ => throw s!"polytope programs: field `{name}` must be a list of rows"
-
 /-- The polytope in field `name`. -/
 private def aux_polytope (dops : DtypeOps 𝕋) (req : Json) (name : String) :
     Except String (HalfspaceRows 𝕋) := do
   let j ← field req name
   let n ← natField j "n"
-  let A ← aux_rows dops j "A" n
+  let A ← readFloatRows dops j "A" n
   let b ← readFloatScalars dops j "b"
-  let Ae ← aux_rows dops j "Ae" n
+  let Ae ← readFloatRows dops j "Ae" n
   let be ← readFloatScalars dops j "be"
   if A.size ≠ b.size || Ae.size ≠ be.size then
     throw "polytope programs: `A` and `b`, `Ae` and `be` need as many rows as offsets"

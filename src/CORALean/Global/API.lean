@@ -3,6 +3,8 @@ module
 public import CORALean.Global.DetLeTraceDivPow
 public import CORALean.Global.EqSmulOneOfDetEqTraceDivPow
 public import CORALean.Global.Tensor
+public import CORALean.Global.SparseMatrixData
+public import CORALean.Global.SparseMatrixFloat
 public import CORALean.Global.Interfaces
 public import CORALean.Global.Float.SoundFloatArithmetic
 public import CORALean.Global.Entrywise

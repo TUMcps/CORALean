@@ -9,6 +9,8 @@ public import CORALean.Global.LinProg.LinearProgram
 public import CORALean.Global.LinProg.LinprogFloat
 public import CORALean.Global.LinProg.HalfspaceRows
 public import CORALean.Global.LinProg.HalfspacePrograms
+public import CORALean.Global.LinProg.HostConZonotope
+public import CORALean.Global.LinProg.FactorPrograms
 
 /-!
 # Linear programming, collected

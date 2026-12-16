@@ -1566,6 +1566,9 @@ solver and `ratUp` branch on rounded values; fixtures 11500-11532).
 | `global.exactTime` | `a`, `b` (lists of doubles, `b` optional), `k` | `sum`, `diff`, `times` as `N*2^-1074`, `lt`, `le`, `nearest`, `diffNearest`, `ratUp`, `diffRatUp` (`ExactTime`: ℚ arithmetic, `ratUp` of the time left) |
 | `polytope.programs` | `P` (`n`, `A`, `b`, `Ae`, `be`: rows as lists), `directions` | per direction the `upper` and `lower` support (`status`, `value`, `x`), `isEmpty`, `isBounded` (`null` in 1D), `boxBounds`, `chebyshev` (`priv_linear_programs.cpp`) |
 | `polytope.hullPrograms` | `points`, `queries` | `inHull` per query, the `extreme` indices |
+| `conZonotope.factorPrograms` | `Z` (`n`, `m`, `c`, `G`, `A`, `b`), `directions` | `isEmpty`, `factorRanges`, per direction `range` and `support` (`priv_linear_programs.cpp` of ConZonotope; fixtures 11540-11541) |
+| `conZonotope.cut` | `Z` (as `factorPrograms`), `P` (`A`, `b`, `Ae`, `be`) | `C`, `d`: the rows of the polytope on the factors (`ConZonotope::cut`; fixtures 11560-11561) |
+| `sparseMatrix.ops` | `rows`, `cols`, `i`, `j`, `v`, `x`, `u` | `matrix`, `dense`, `transpose`, `matvec`, `matvecDown`, and for a square matrix `augmented` and `quadBoundUp` (`SparseMatrix`; fixtures 11550-11552) |
 | `polytope.boxPrograms` | `P`, `lb`, `ub`, `costs` | `empty`, per cost `ranges` and `maxima`, `bounds`, `chebyshev` (`Polytope::linear_programs`) |
 
 ## `neuralNetwork.verifyPgd`
