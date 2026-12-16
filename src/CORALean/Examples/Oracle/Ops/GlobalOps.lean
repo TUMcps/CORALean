@@ -1,0 +1,50 @@
+import CORALean.Examples.Oracle.Ops.ExactTimeOps
+import CORALean.Examples.Oracle.Ops.LinprogOps
+
+/-!
+# The class `global` of the oracle
+
+The ops of CORA.cpp's own algorithms that no CORA class has: the simplex solver (`linprog`) and
+the exact time (`exactTime`).
+
+## Inputs
+* `dops` – dtype operations
+* `name` – the op's name without `global.`
+* `req` – request
+
+## Output
+* the response fields, or an error message; `none` for a name this class does not serve
+-/
+
+-- Authors:       Claude Sonnet 5.5
+-- Written:       16-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+
+-- ----------------------------------------  BEGIN CODE  ---------------------------------------- --
+
+namespace CORALean.Oracle
+
+open CORALean CORALean.Float FloatOps
+open Lean (Json)
+
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
+
+
+-- =====================================  MAIN DEFINITION  ====================================== --
+
+/-- `"global.<name>"`; `none` if not served. -/
+def handleGlobalOp (dops : DtypeOps 𝕋) (name : String) (req : Json) : Option Resp :=
+  match name with
+  | "linprog" => some (handleLinprog dops req)
+  | "exactTime" => some (handleExactTime dops req)
+  | _ => none
+
+/-- The ops of the class `global`. -/
+def globalOpNames : List String := ["linprog", "exactTime"]
+
+end CORALean.Oracle
+
+
+-- ---------------------------------------  END OF CODE  ---------------------------------------- --

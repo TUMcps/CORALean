@@ -13,7 +13,7 @@ import CORALean.Examples.Oracle.Ops.KrylovOps
 import CORALean.Examples.Oracle.Ops.LogicOps
 import CORALean.Examples.Oracle.Ops.LinParamSysOps
 import CORALean.Examples.Oracle.Ops.LinearSysOps
-import CORALean.Examples.Oracle.Ops.LinprogOps
+import CORALean.Examples.Oracle.Ops.GlobalOps
 import CORALean.Examples.Oracle.Ops.MatZonotopeOps
 import CORALean.Examples.Oracle.Ops.NnOps
 import CORALean.Examples.Oracle.Ops.NnSystemOps
@@ -22,6 +22,7 @@ import CORALean.Examples.Oracle.Ops.PolyZonotopeOps
 import CORALean.Examples.Oracle.Ops.PolygonOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps2
 import CORALean.Examples.Oracle.Ops.PolytopeOps
+import CORALean.Examples.Oracle.Ops.PolytopeProgramOps
 import CORALean.Examples.Oracle.Ops.ProbZonotopeOps
 import CORALean.Examples.Oracle.Ops.SignalOps
 import CORALean.Examples.Oracle.Ops.NeurNetContrSysOps
@@ -67,7 +68,8 @@ def classOpNames : List String :=
   (polyZonotopeOpNames ++ polyZonotopeOpNames2).map ("polyZonotope." ++ ·) ++
   zonoBundleOpNames.map ("zonoBundle." ++ ·) ++
   probZonotopeOpNames.map ("probZonotope." ++ ·) ++ taylmOpNames.map ("taylm." ++ ·) ++
-  polytopeOpNames.map ("polytope." ++ ·) ++ polygonOpNames.map ("polygon." ++ ·) ++
+  polytopeOpNames.map ("polytope." ++ ·) ++ polytopeProgramOpNames.map ("polytope." ++ ·) ++
+  polygonOpNames.map ("polygon." ++ ·) ++
   ellipsoidOpNames.map ("ellipsoid." ++ ·) ++
   capsuleOpNames.map ("capsule." ++ ·) ++ emptySetOpNames.map ("emptySet." ++ ·) ++
   fullspaceOpNames.map ("fullspace." ++ ·) ++ intervalMatrixOpNames.map ("intervalMatrix." ++ ·) ++
@@ -109,7 +111,8 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "zonoBundle" => handleZonoBundleOp dops name req
   | "probZonotope" => handleProbZonotopeOp dops name req
   | "taylm" => handleTaylmOp dops name req
-  | "polytope" => handlePolytopeOp dops name req
+  | "polytope" => (handlePolytopeOp dops name req).orElse fun _ =>
+    handlePolytopeProgramOp dops name req
   | "polygon" => handlePolygonOp dops name req
   | "ellipsoid" => handleEllipsoidOp dops name req
   | "capsule" => handleCapsuleOp dops name req
