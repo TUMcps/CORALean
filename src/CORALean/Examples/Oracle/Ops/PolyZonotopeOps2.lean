@@ -1,4 +1,5 @@
 import CORALean.ContSet.PolyZonotope.Float.Instances
+import CORALean.ContSet.PolyZonotope.Float.Operations.CompactGens
 import CORALean.ContSet.PolyZonotope.Float.Operations.ConvHull
 import CORALean.ContSet.PolyZonotope.Float.Operations.CompactFactors
 import CORALean.ContSet.PolyZonotope.Float.Operations.Construct
@@ -8,6 +9,7 @@ import CORALean.ContSet.PolyZonotope.Float.Operations.GetSubset
 import CORALean.ContSet.PolyZonotope.Float.Operations.Jacobian
 import CORALean.ContSet.PolyZonotope.Float.Operations.LinComb
 import CORALean.ContSet.PolyZonotope.Float.Operations.MatMap
+import CORALean.ContSet.PolyZonotope.Float.Operations.Mul
 import CORALean.ContSet.PolyZonotope.Float.Operations.OuterApprox
 import CORALean.ContSet.PolyZonotope.Float.Operations.PartZonotope
 import CORALean.ContSet.PolyZonotope.Float.Operations.Isequal
@@ -167,7 +169,7 @@ private def aux_matMap (n k m : Nat) (A : PolyZonotope (Vec 𝕋 (k * n)))
 def polyZonotopeOpNames2 : List String :=
   [ "replaceId", "restoreId", "rmId", "onlyId", "noIndep", "lift", "isBounded", "isFullDim",
     "isequal", "representsa", "sum", "restructure", "jacobian", "linComb", "convHull", "getSubset",
-    "resolve", "matMap", "cubMap", "partZonotope", "outerApprox", "split" ]
+    "resolve", "matMap", "cubMap", "partZonotope", "outerApprox", "split", "mul", "compactGens" ]
 
 /-- `op` of `polyZonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -314,6 +316,25 @@ def handlePolyZonotopeOp2 (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
       pure [("P", printPolyZonotopeIds dops.showExact R.materialise
         ((Array.range R.p).map (· + 1)))]
     else throw s!"linComb: the sets differ in dimension, {d.n} and {e.n}")
+  -- the entrywise product of two sets over the same factors (`PolyZonotope.mul`)
+  | "mul" => some (do
+    checkFields op req ["P", "Q"]
+    let d ← aux_parse dops (← field req "P")
+    let e ← aux_parse dops (← field req "Q")
+    -- the same dimension, the same factors and identifiers: the product
+    if h : e.n = d.n then
+      let Q : PolyZonotope (Vec 𝕋 d.n) := h ▸ e.pZ
+      if hp : d.pZ.p = Q.p then
+        if d.id = e.id then
+          pure [("P", printPolyZonotopeIds dops.showExact (d.pZ.mul Q hp).materialise d.id)]
+        else throw "mul: the sets must have the same identifiers"
+      else throw "mul: the sets differ in the number of factors"
+    else throw s!"mul: the sets differ in dimension, {d.n} and {e.n}")
+  -- equal exponent columns added, nothing else dropped, the set as given (no constructor)
+  | "compactGens" => some (do
+    checkFields op req ["P"]
+    let d ← aux_parse dops (← field req "P")
+    pure [("P", printPolyZonotopeIds dops.showExact d.pZ.compactGens.materialise d.id)])
   | "convHull" => some (do
     checkFields op req ["P", "Q"]
     let d ← aux_parse dops (← field req "P")

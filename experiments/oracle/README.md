@@ -999,6 +999,7 @@ absent):
 | `polyZonotope.outerApprox` | `P`, `tol`, `ids` | `PolyZonotope.outerApprox` with `boxOut` |
 | `zonotope.polyZonotope`, `interval.polyZonotope` | `Z`, `I` | `Zonotope.polyZonotope` (identity exponents) then the constructor |
 | `polyZonotope.split` | `P`, `dim` | `PolyZonotope.splitBox` (`splitBox_outer`), CORA.cpp's `split(dim)`: the box of `zonotopeFold`, as the zonotope of its midpoint and half-widths (`Interval.zonotopeHalfWidth`, a generator per coordinate, `zonotopeHalfWidth_contains`), halved along coordinate `dim` (`Zonotope.split`), each half `Zonotope.polyZonotope` through the constructor; `P1`, `P2`, each on the identifiers `1..n` (CORA.cpp draws fresh ones). CORA splits the `methC` parallelotope instead (`PolyZonotope.split`, not served) |
+| `polyZonotope.mul` | `P`, `Q` | `PolyZonotope.mul` (the entrywise product of two sets over the same factors and identifiers: the columns of both with the center, every pair, the first set's the slower index, the exponents added; no rounding error at `nearest`). The exponent algebra of CORA.cpp's `priv_multiply` (CORA.cpp#602) |
 
 Deviations are listed in `references/coverage/contSet/polyZonotope.md`. A constant (all-zero exponent) column goes whole into the
 center, where CORA halves it; this is the only mismatch of `zonotope`, `interval` and `reduce` against MATLAB on integer data.
@@ -1538,6 +1539,21 @@ Rows of the further classes not served, by reason:
   or another basis than `box` and `pca`.
   `linParamSys`: `initReach` and `post` of CORA (mapping matrices), a matrix-zonotope `A` after the first window. They take witnesses or tuning records, or return a real-valued
   field (`LinParamSysDT.c`).
+
+## `floatPrimitives.calls`
+
+The rounded scalars and boxes of the float layer, one call at a time, for CORA.cpp's copies of them
+(`priv_float_scalars.h`, `priv_krylov_rounding.h`, `scalar_interval.h`; CORA.cpp#602). `calls` is a list of
+`{"f": name, ...}`, the reply `values` has one value per call: a scalar (`"m*2^e"`, `null` for NaN, `"inf"`,
+`"-inf"`) or a list. `nearest` only. `f`: `factorial` (`k`, `MatExp.factorialDown`), `power` (`k`, `a`, `powUp`),
+`taylorCoeff` (`r`, `k`, `taylorCoeffBounds`, `[lo, hi]`), `remainderBound` (`nrm`, `eta`, `expRemainderBound`),
+`corrCoeffLowTight` (`i`), `halved` (`a`, `s`: `half^[s] a`), `normUpperBound`, `smul`, `intervalMatMul` and `matMul`
+(`n` by `n` matrices, row-major), `absolute`, `maximum`, `minimum`, `half`, `sum` (`sumUp`), `maximumOver`, and
+`plus`, `minus`, `uminus`, `meet`, `times`, `square` on intervals `[lo, hi]`.
+Where CORA.cpp deliberately differs and the test stays off: `i = 0` of `corrCoeffLow` (`i - 1` is `-1`, not
+`0`), a `0 * Inf` corner (CORA.cpp's dense and interval products take it as 0, CORALean's `mulLo` has NaN),
+`half` of a subnormal result (NaN in CORALean, the subnormal in CORA.cpp's `halved`), and the signed zero
+(the wire has none).
 
 ## Self-test
 
