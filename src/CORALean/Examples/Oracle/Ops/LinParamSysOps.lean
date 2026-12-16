@@ -1,5 +1,6 @@
 import CORALean.ContDynamics.LinParamSys.Operations.ReachFloat
 import CORALean.ContDynamics.LinParamSys.Operations.ReachFloatInput
+import CORALean.Examples.Oracle.Ops.LinParamInputOps
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Specification.Instances
 
@@ -123,13 +124,14 @@ def handleLinParamSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
 
 /-- Every op of this file, without the `linParamSys.` prefix. -/
-def linParamSysOpNames : List String := [ "reach" ]
+def linParamSysOpNames : List String := [ "reach", "inputSeries" ]
 
 /-- `op` of `linParamSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleLinParamSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "reach" => some (handleLinParamSysReach dops req)
+  | "inputSeries" => some (handleInputSeries dops req)
   | _ => none
 
 end CORALean.Oracle

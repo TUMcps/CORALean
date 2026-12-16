@@ -1,4 +1,5 @@
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoEnclosureFloat
+import CORALean.Examples.Oracle.Ops.ExpmOneParamOps
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_MatPolytope
 import CORALean.ContSet.Interval.Float.Operations.MatNorm
@@ -116,8 +117,8 @@ def handleMatZonotopeContains (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `matZonotope.` prefix. -/
 def matZonotopeOpNames : List String :=
-  [ "center", "contains", "expm", "expmInd", "intervalMatrix", "mpower", "mtimes", "norm", "plus",
-    "powers", "reduce", "representsa",
+  [ "center", "contains", "expm", "expmInd", "expmOneParamSeries", "intervalMatrix", "mpower",
+    "mtimes", "norm", "plus", "powers", "reduce", "representsa",
     "transpose", "vertices", "zonotope" ]
 
 /-- `op` of `matZonotope.`, run; `none` for a name this file does not serve. -/
@@ -129,6 +130,7 @@ def handleMatZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       let d ← parseMatZonotope dops.readExact (← field req "mZ")
       pure [("value", printMat dops.showExact d.Z.c)])
   | "contains" => some (handleMatZonotopeContains dops req)
+  | "expmOneParamSeries" => some (handleExpmOneParamSeries dops req)
   | "expm" | "expmInd" => some (do
       checkFields op req ["mZ", "maxOrder"]
       let ⟨_, Z⟩ ← aux_square dops req "mZ"

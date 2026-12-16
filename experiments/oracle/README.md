@@ -542,6 +542,7 @@ the field `n` and call the exact-layer definitions. A set result is `E` or `F`, 
 |---|---|---|
 | `center` | | the stored center; `value` |
 | `expm`, `expmInd` | `maxOrder` (square `mZ`) | `MatExp.expMatZonoEnclosure`; `mZ`. As `intervalMatrix.expmInd`: the remainder is the norm-bound box |
+| `expmOneParamSeries` | `C`, `G`, `r`, `order`, `rp`, `fk`, and `c`, `g` (columns) for an input | `MatExp.expmOneParamSeriesFloat`, CORA.cpp's `expm_one_param` in its order (the powers `r^k` and weights `r^k/k!` are inputs, `nearest` only); `enclosure`, `powers` (each `c`, `G` of `M`), `remainder` (`null` without halvings), `input` |
 | `intervalMatrix` | | `Zonotope.matInterval`; `IM` |
 | `mpower` | `exponent` | `Zonotope.mpower` |
 | `mtimes`, `plus` | `mZ2` | `Zonotope.matMul`, `.matPlus` |
@@ -570,6 +571,9 @@ at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA
 | `affineSolution`, `particularSolution_constant`, `particularSolution_timeVarying` | `V`, `r`, `taylorTerms` | `LinearSys.inputSolutionFloat`; `Z` |
 | `errorSolution_adaptive` | `Vdyn`, `Vstat` (optional), `timeStep`, `taylorTerms` | `LinearSys.errorSolutionAdaptiveFloat`; `Z` |
 | `reachKrylov` | none of the system's: `C`, `R0`, `RV`, `vectors` (per vector of `R0`, null for zero: windows `{V, H, norm, F, error, steps}`), `inputSpaces` (`{V, H, norm, bound}`, null for zero), `constant` (`{proj, H, V, G, bound, active}`), `times`, `timeStep`, `zonotopeOrder`, `expm` (`{M, E}`: the exponentials CORA.cpp took, matched by `M`'s exact text), `U` and `B` (optional) | `LinearSys.reachKrylovFloat`, the steps of CORA.cpp's `alg::Krylov`; `steps` (`timePoint`, `timeInterval`), with `U` also `V` (`B ⟨0, G_U⟩`) and `uTrans` (`B c_U`); `nearest` only |
+| `standardSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `order`, `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.standardStepsFloat`, CORA.cpp's `StandardSteps` in its order (`e^{AΔt}`, `F` and the input solution of one step are inputs, `nearest` only); `steps`, each `R` (over the step) and `tp` (at its end) |
+| `wrappingFreeSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.wrappingFreeStepsFloat`, CORA.cpp's `WrappingFreeSteps` in its order (the inputs of `standardSteps`, `nearest` only); `steps`, each `tp` (at its end) and `R` (over the step) |
+| `blockStep` | `X`, `U`, `u`, `dt`, `eAdt`, `Ainv` (none for a singular `A`), `terms` (`A`, `w`: `Aⁱ` and `Δtⁱ⁺¹/(i+1)!`), `rem`, `F`, `G` (`inf`, `sup`) | `LinearSys.blockStepFloat`, CORA.cpp's `priv_one_step` on one block in its order, the enclosure of the hull `Zonotope.encloseCut` (the inputs are the exponential, the inverse, the powers with their weights and the remainder and correction matrices, `nearest` only); `sets`, each `Z`: at the end of the step, over it, the homogeneous ones, the time-varying and the constant solution, the curvatures |
 
 `linearSys.oneStepClosedForm` evaluates, in this order and at every dtype (sound at all of them,
 `oneStepClosedFormFloat_timePoint_outer`, `_timeInterval_outer`; `taylorTerms` ≥ 2 for the latter), with `Δt` the float step and the matrix `A` as stored:
@@ -686,6 +690,7 @@ interval, and a matrix zonotope is not read. `B` is likewise optional, and so is
 | op | fields | float definition |
 |---|---|---|
 | `reach` | `A`, `B`, `c`, `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder` | `LinParamSys.reachFloat`, with `B`, `c` or `U` `.reachFloatInput`: window `k` from the first by `[e^{[A] t_k}]` (not CORA's `post`), the Taylor order raised until admissible; `timeInterval` |
+| `inputSeries` | `B` (optional), `c`, `U`, `uTrans`, `zonoPowers`, `intPowers`, `rem`, `r`, `fact`, `lowers`, `phi`, `normA`, `holds`, `order` | `LinParamSys.inputSeriesFloat`, CORA.cpp's `priv_input_solution` in its order (the series, the factorials `(j+1)!`, the lower ends of the boxes, Liou's `phi`, `normA` and whether the inputs hold the origin are inputs, `nearest` only); `Z` (the input solution), `trans`, `correction` |
 
 `nonlinearSys.` (`Ops/NonlinearSysOps.lean`). The dynamics are a tree in the request, `f`, a list of `n`
 trees. A leaf is `{"x":i}`, `{"u":j}` or `{"const":scalar}`; an operation is `{"op":name,"args":[...]}` with
