@@ -1,6 +1,7 @@
 import CORALean.Examples.Oracle.Ops.CapsuleOps
 import CORALean.Examples.Oracle.Ops.ConPolyZonoOps
 import CORALean.Examples.Oracle.Ops.ConZonotopeOps
+import CORALean.Examples.Oracle.Ops.ConZonotopeProgramOps
 import CORALean.Examples.Oracle.Ops.EllipsoidOps
 import CORALean.Examples.Oracle.Ops.EmptySetOps
 import CORALean.Examples.Oracle.Ops.FiniteSignalOps
@@ -26,6 +27,7 @@ import CORALean.Examples.Oracle.Ops.PolytopeOps
 import CORALean.Examples.Oracle.Ops.PolytopeProgramOps
 import CORALean.Examples.Oracle.Ops.ProbZonotopeOps
 import CORALean.Examples.Oracle.Ops.SignalOps
+import CORALean.Examples.Oracle.Ops.SparseMatrixOps
 import CORALean.Examples.Oracle.Ops.NeurNetContrSysOps
 import CORALean.Examples.Oracle.Ops.SpecificationOps
 import CORALean.Examples.Oracle.Ops.StlIntervalOps
@@ -65,7 +67,9 @@ open Lean (Json)
 /-- Every `"<cls>.<name>"` the further classes serve. -/
 @[noinline]
 def classOpNames : List String :=
-  conZonotopeOpNames.map ("conZonotope." ++ ·) ++ conPolyZonoOpNames.map ("conPolyZono." ++ ·) ++
+  conZonotopeOpNames.map ("conZonotope." ++ ·) ++
+  conZonotopeProgramOpNames.map ("conZonotope." ++ ·) ++
+  conPolyZonoOpNames.map ("conPolyZono." ++ ·) ++
   (polyZonotopeOpNames ++ polyZonotopeOpNames2).map ("polyZonotope." ++ ·) ++
   zonoBundleOpNames.map ("zonoBundle." ++ ·) ++
   probZonotopeOpNames.map ("probZonotope." ++ ·) ++ taylmOpNames.map ("taylm." ++ ·) ++
@@ -97,7 +101,8 @@ def classOpNames : List String :=
   intervalConversionNames.map ("interval." ++ ·) ++
   zonotopeConversionNames.map ("zonotope." ++ ·) ++ nnLayerOpNames.map ("nnLayer." ++ ·) ++
   neuralNetworkOpNames.map ("neuralNetwork." ++ ·) ++ nnSystemOpNames.map ("neuralNetwork." ++ ·) ++
-  neurNetContrSysOpNames.map ("neurNetContrSys." ++ ·) ++ globalOpNames.map ("global." ++ ·)
+  neurNetContrSysOpNames.map ("neurNetContrSys." ++ ·) ++ globalOpNames.map ("global." ++ ·) ++
+  sparseMatrixOpNames.map ("sparseMatrix." ++ ·)
 
 /-- `"<cls>.<name>"` at the scalar `dops` names; `none` if the class does not serve it. -/
 @[noinline, nospecialize]
@@ -106,7 +111,8 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
     Option (Except String (List (String × Json))) :=
   match cls with
   -- the sets
-  | "conZonotope" => handleConZonotopeOp dops name req
+  | "conZonotope" => (handleConZonotopeOp dops name req).orElse fun _ =>
+    handleConZonotopeProgramOp dops name req
   | "conPolyZono" => handleConPolyZonoOp dops name req
   | "polyZonotope" => (handlePolyZonotopeOp dops name req).orElse fun _ =>
     handlePolyZonotopeOp2 dops name req
@@ -125,6 +131,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "matZonotope" => handleMatZonotopeOp dops name req
   -- the solvers
   | "global" => handleGlobalOp dops name req
+  | "sparseMatrix" => handleSparseMatrixOp dops name req
   -- the dynamics, flat and hybrid
   | "linearSys" => handleLinearSysOp dops name req
   | "krylov" => handleKrylovOp dops name req
