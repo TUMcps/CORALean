@@ -28,6 +28,8 @@ public import CORALean.ContSet.Interval.Float.Operations.Point
 public import CORALean.ContSet.Interval.Float.Operations.Reindex
 public import CORALean.ContSet.Interval.Float.Operations.Smul
 public import CORALean.ContSet.Interval.Float.Operations.Log
+public import CORALean.ContSet.Interval.Float.Operations.ExprEncloseFloat
+public import CORALean.ContSet.Interval.Float.Operations.ExprEncloseNonzeroFloat
 public import CORALean.ContSet.Interval.Float.Operations.Sqrt
 public import CORALean.ContSet.Interval.Float.Operations.Asinh
 public import CORALean.ContSet.Interval.Float.Operations.Atan

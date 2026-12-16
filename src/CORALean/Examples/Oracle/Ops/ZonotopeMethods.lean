@@ -15,6 +15,7 @@ import CORALean.ContSet.Zonotope.Float.Operations.ConstrSat
 import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotope
 import CORALean.ContSet.Zonotope.Float.Operations.CubMap
 import CORALean.ContSet.Zonotope.Float.Operations.DominantDirections
+import CORALean.ContSet.Zonotope.Float.Operations.EncloseCut
 import CORALean.ContSet.Zonotope.Float.Operations.EncloseMany
 import CORALean.ContSet.Zonotope.Float.Operations.EnclosePointsStursberg
 import CORALean.ContSet.Zonotope.Float.Operations.ExactPlus
@@ -672,7 +673,8 @@ def handleZonoProjectOnHyperplane (dops : DtypeOps 𝕋) (req : Json) : Resp := 
 /-- Every op of this file, without the `zonotope.` prefix. -/
 def zonotopeOpNames : List String :=
   [ "abs", "and", "box", "cartProd", "center", "compact", "constrSat", "contains", "convHull",
-    "cubMap", "dominantDirections", "enclose", "encloseMany", "enlarge", "boundaryPoint", "minus",
+    "cubMap", "dominantDirections", "enclose", "encloseCut", "encloseMany", "enlarge",
+    "boundaryPoint", "minus",
     "projectOnHyperplane", "enclosePoints", "exactPlus",
     "filterOut", "generatorLength", "intersectStrip", "intersectStripCora", "isBounded",
     "isFullDim", "isIntersecting", "isIntersectingApprox",
@@ -689,6 +691,10 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "abs" => some (aux_unary op dops req [] fun Z => Zonotope.abs Z)
   | "and" => some (aux_binary op dops req fun Z S => Zonotope.and_ Z S)
   | "convHull" | "enclose" | "or" => some (aux_binary op dops req fun Z S => Zonotope.linComb Z S)
+  | "encloseCut" => some (if dops.guaranteed then
+      throw s!"encloseCut: not served at the guaranteed dtype `{dops.label}`: CORA.cpp's order \
+        charges nothing for its roundings; use dtype `nearest`, or `enclose` for the sound one"
+    else aux_binary op dops req fun Z S => Zonotope.encloseCut Z S)
   -- the unary set ops and conversions
   | "box" => some (do
       checkFields op req ["Z"]

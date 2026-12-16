@@ -5,6 +5,11 @@ public import CORALean.Global.EqSmulOneOfDetEqTraceDivPow
 public import CORALean.Global.Tensor
 public import CORALean.Global.SparseMatrixData
 public import CORALean.Global.SparseMatrixFloat
+public import CORALean.Global.ExprData
+public import CORALean.Global.ExprFloat
+public import CORALean.Global.ExprEvalFloat
+public import CORALean.Global.ExprSystemFloat
+public import CORALean.Global.TrajectoryFloat
 public import CORALean.Global.Interfaces
 public import CORALean.Global.Float.SoundFloatArithmetic
 public import CORALean.Global.Entrywise

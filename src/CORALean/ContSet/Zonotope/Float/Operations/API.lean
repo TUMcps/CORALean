@@ -20,6 +20,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.PairSum
 public import CORALean.ContSet.Zonotope.Float.Operations.PairDiff
 public import CORALean.ContSet.Zonotope.Float.Operations.LinCombG
 public import CORALean.ContSet.Zonotope.Float.Operations.LinCombGDiff
+public import CORALean.ContSet.Zonotope.Float.Operations.EncloseCut
 public import CORALean.ContSet.Zonotope.Float.Operations.LinComb
 public import CORALean.ContSet.Zonotope.Float.Operations.MtimesResidual
 public import CORALean.ContSet.Zonotope.Float.Operations.Mtimes

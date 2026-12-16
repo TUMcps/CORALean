@@ -1,4 +1,5 @@
 import CORALean.Global.LinProg.HalfspacePrograms
+import CORALean.Global.LinProg.HalfspaceCompact
 import CORALean.Examples.Oracle.Ops.WireScalars
 
 /-!
@@ -8,7 +9,8 @@ CORA.cpp's `priv_linear_programs.cpp` and `linear_programs.cpp` on `linprogFloat
 (`Global/LinProg/HalfspacePrograms.lean`), at `nearest` only. The polytope `P` is `{"n", "A", "b",
 "Ae", "be"}` (rows as lists; `Ae`, `be` optional). `programs` takes `directions` and answers the
 supports, `isEmpty`, `isBounded` (`null` in 1D), `boxBounds` and `chebyshev`; `hullPrograms` takes
-`points` and `queries` (`inHull`, `extreme`); `boxPrograms` takes `lb`, `ub`, `costs`.
+`points` and `queries` (`inHull`, `extreme`); `boxPrograms` takes `lb`, `ub`, `costs`;
+`compactRows` takes `f` and `tol` and answers the rows (`HalfspaceCompact.lean`).
 
 ## Inputs
 * `dops` – dtype operations
@@ -137,8 +139,43 @@ def handlePolytopeBoxPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       ("upper", showFloatScalars dops hi)]),
     ("chebyshev", aux_option (showFloatScalars dops) center)]
 
+/-- The rows for the wire. -/
+private def aux_showRows (dops : DtypeOps 𝕋) (A : Array (Array 𝕋)) (b : Array 𝕋) :
+    List (String × Json) :=
+  [("A", Json.arr (A.map (showFloatScalars dops))), ("b", showFloatScalars dops b)]
+
+/-- `polytope.compactRows`: one of CORA.cpp's normalizations and first compactions of the rows
+(`HalfspaceCompact.lean`), `f` naming it, `tol` the closeness of `compactZeros` and
+`compactToEquality`. -/
+def handlePolytopeCompactRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "compactRows" req ["P", "f", "tol"]
+  if dops.guaranteed then
+    throw s!"compactRows: not served at the guaranteed dtype `{dops.label}`: the tests of zero and \
+      closeness branch on rounded values; use dtype `nearest`"
+  let H ← aux_polytope dops req "P"
+  let tol ← match fieldOpt req "tol" with
+    | some t => readFloatScalar dops "tol" t
+    | none => pure zero
+  -- the rows of the result, with the equalities
+  let rows := fun (G : HalfspaceRows 𝕋) => aux_showRows dops G.A G.b ++
+    [("Ae", Json.arr (G.Ae.map (showFloatScalars dops))), ("be", showFloatScalars dops G.be)]
+  match ← strField req "f" with
+  | "normalizeOffsets" => pure (rows H.normalizeOffsetsFloat)
+  | "normalizeRows" => match H.normalizeRowsFloat with
+    | some G => pure (rows G)
+    | none => throw "compactRows: the dtype has no machine square root"
+  | "equalityToInequality" =>
+    let (A, b) := H.equalityToInequalityFloat
+    pure (aux_showRows dops A b)
+  | "compactZeros" =>
+    let (G, empty) := H.compactZerosFloat tol
+    pure (rows G ++ [("empty", Json.bool empty)])
+  | "compactToEquality" => pure (rows (H.compactToEqualityFloat tol))
+  | f => throw s!"compactRows: unknown `f` `{f}`"
+
 /-- The ops of this file, without the `polytope.` prefix. -/
-def polytopeProgramOpNames : List String := ["programs", "hullPrograms", "boxPrograms"]
+def polytopeProgramOpNames : List String :=
+  ["programs", "hullPrograms", "boxPrograms", "compactRows"]
 
 /-- `op` of `polytope.`, run; `none` for a name this file does not serve. -/
 def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
@@ -146,6 +183,7 @@ def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
   | "programs" => some (handlePolytopePrograms dops req)
   | "hullPrograms" => some (handlePolytopeHullPrograms dops req)
   | "boxPrograms" => some (handlePolytopeBoxPrograms dops req)
+  | "compactRows" => some (handlePolytopeCompactRows dops req)
   | _ => none
 
 end CORALean.Oracle
