@@ -67,3 +67,9 @@ needs; and for `Box_S` of zonotopes, whose bounds are attained ([1, Prop. 2]), t
 the summed bounds is `Box_S` of the zonotope sum (`boxS_plus`). The use the paper makes of
 the identity, `S`-bands in place of interval hulls with `Ω̄ᵢ = Box_S(Ωᵢ)`, rests on these two.
 [`ExistsHyperplanePolyhedronAddNe.lean`](../../src/CORALean/ContSet/ContSet/Theorems/ExistsHyperplanePolyhedronAddNe.lean), [`HyperplanePolyhedronAddSubset.lean`](../../src/CORALean/ContSet/ContSet/Theorems/HyperplanePolyhedronAddSubset.lean), [`BoxSPlus.lean`](../../src/CORALean/ContSet/Zonotope/Real/Theorems/BoxSPlus.lean)
+
+## Cited without a result
+
+These name the paper as a whole. A locator would put each in a row above.
+
+* [`WrappingFreeStepsFloat.lean`](../../src/CORALean/ContDynamics/LinearSys/Operations/WrappingFreeStepsFloat.lean) — CORA.cpp's wrapping-free steps in its operation order, the first step's enclosure mapped forward and the input accumulated as a box; an implementation of the algorithm, not a numbered result

@@ -8,6 +8,7 @@ public import CORALean.ContDynamics.LinParamSys.Operations.InputSet
 public import CORALean.ContDynamics.LinParamSys.Operations.InputSolution
 public import CORALean.ContDynamics.LinParamSys.Operations.InputSolutionZono
 public import CORALean.ContDynamics.LinParamSys.Operations.InputSolutionZonoFloat
+public import CORALean.ContDynamics.LinParamSys.Operations.InputSeriesFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.InputTaylorSum
 public import CORALean.ContDynamics.LinParamSys.Operations.InputTaylorSumTail
 public import CORALean.ContDynamics.LinParamSys.Operations.InputTaylorSumTailFloat
