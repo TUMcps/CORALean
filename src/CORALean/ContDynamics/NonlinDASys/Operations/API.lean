@@ -28,6 +28,7 @@ public import CORALean.ContDynamics.NonlinDASys.Operations.EnlargeInterfaceInput
 public import CORALean.ContDynamics.NonlinDASys.Operations.ComposeSubsystems
 public import CORALean.ContDynamics.NonlinDASys.Operations.ReachNextCompositional
 public import CORALean.ContDynamics.NonlinDASys.Operations.OutputSetLinearFloat
+public import CORALean.ContDynamics.NonlinDASys.Operations.LinErrorFloat
 
 /-!
 # What `NonlinDASys` computes

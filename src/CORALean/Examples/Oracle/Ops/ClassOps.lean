@@ -19,6 +19,7 @@ import CORALean.Examples.Oracle.Ops.GlobalOps
 import CORALean.Examples.Oracle.Ops.MatZonotopeOps
 import CORALean.Examples.Oracle.Ops.NnOps
 import CORALean.Examples.Oracle.Ops.NnSystemOps
+import CORALean.Examples.Oracle.Ops.NonlinDASysOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps
 import CORALean.Examples.Oracle.Ops.PolygonOps
@@ -96,6 +97,7 @@ def classOpNames : List String :=
   linearSysOpNames.map ("linearSys." ++ ·) ++ krylovOpNames.map ("krylov." ++ ·) ++
   locationOpNames.map ("location." ++ ·) ++
   linParamSysOpNames.map ("linParamSys." ++ ·) ++ nonlinearSysOpNames.map ("nonlinearSys." ++ ·) ++
+  nonlinDASysOpNames.map ("nonlinDASys." ++ ·) ++
   transitionOpNames.map ("transition." ++ ·) ++
   hybridAutomatonOpNames.map ("hybridAutomaton." ++ ·) ++
   intervalConversionNames.map ("interval." ++ ·) ++
@@ -138,6 +140,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "location" => handleLocationOp dops name req
   | "linParamSys" => handleLinParamSysOp dops name req
   | "nonlinearSys" => handleNonlinearSysOp dops name req
+  | "nonlinDASys" => handleNonlinDASysOp dops name req
   | "transition" => handleTransitionOp dops name req
   | "hybridAutomaton" => handleHybridAutomatonOp dops name req
   | "specification" => handleSpecificationOp dops name req

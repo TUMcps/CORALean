@@ -79,6 +79,7 @@ public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZono
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoGenSet
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoState
 public import CORALean.ContDynamics.LinearSys.Definitions.Basic
+public import CORALean.ContDynamics.LinearSys.Definitions.KrylovStepsInFloat
 
 /-!
 # What a continuous-time linear system means

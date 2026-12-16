@@ -568,6 +568,7 @@ at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA
 | `initReach` | `Rtau`, `timeStep`, `taylorTerms`, `step` | `LinearSys.reachStepkWrappingFreeFloat`; `Z` or `null` |
 | `affineSolution`, `particularSolution_constant`, `particularSolution_timeVarying` | `V`, `r`, `taylorTerms` | `LinearSys.inputSolutionFloat`; `Z` |
 | `errorSolution_adaptive` | `Vdyn`, `Vstat` (optional), `timeStep`, `taylorTerms` | `LinearSys.errorSolutionAdaptiveFloat`; `Z` |
+| `reachKrylov` | none of the system's: `C`, `R0`, `RV`, `vectors` (per vector of `R0`, null for zero: windows `{V, H, norm, F, error, steps}`), `inputSpaces` (`{V, H, norm, bound}`, null for zero), `constant` (`{proj, H, V, G, bound, active}`), `times`, `timeStep`, `zonotopeOrder`, `expm` (`{M, E}`: the exponentials CORA.cpp took, matched by `M`'s exact text), `U` and `B` (optional) | `LinearSys.reachKrylovFloat`, the steps of CORA.cpp's `alg::Krylov`; `steps` (`timePoint`, `timeInterval`), with `U` also `V` (`B ⟨0, G_U⟩`) and `uTrans` (`B c_U`); `nearest` only |
 
 `linearSys.oneStepClosedForm` evaluates, in this order and at every dtype (sound at all of them,
 `oneStepClosedFormFloat_timePoint_outer`, `_timeInterval_outer`; `taylorTerms` ≥ 2 for the latter), with `Δt` the float step and the matrix `A` as stored:
@@ -1607,6 +1608,20 @@ CORA.cpp#602): `Float.LevelSet.intersectFloat`, the values of the level set's fu
 `f`, `grad`, `hess` at the box's center, `third_lo` and `third_hi` (the third derivatives over the
 box, row `k n + a`, column `b`). Reply: `empty`, `box` (with `lo`, `hi`), else `c`, `G`, `GI` (a row
 per generator) and `E` (an exponent vector per dependent generator). `nearest` only.
+
+## `nonlinDASys.linError`
+
+CORA.cpp's linearization error of a DAE step (`priv_dae_lin_error.cpp`, CORA's
+`priv_linError_mixed_noInt` and its `_comp`; CORA.cpp#602): `NonlinDASys.linErrorFloat`, in
+CORA.cpp's order, with CORA.cpp's sign (`f`'s error less `C F⁻¹` times `g`'s). The request
+holds the linearization: `xStar`, `yStar`, `uStar`, `gStar` (columns), `D`, `E`, `Finv` and
+`CFinv`. It holds the sets `R`, `Vy` and `U0` (`U0` left out without inputs). The `decomposition`
+has `vGen` and `subsystems` of `{X, Y, Uv, Uy, Uu}`, and is left out for the whole system. Then come
+`errorOrder`, `zonotopeOrder` and `hessians`: per call of `hessian_enclosure` in
+order its box (`x`, `y`, `u` of `{lo, hi}`, not read) and `f`, `g`: an entry `(i d + j) d + k` of
+row `i` is `null` (zero) or `[lo, hi]`. Reply: `set`, `bound`, `boundX`, `boundY`, `algebraic`, and
+`boxes`, the boxes the oracle asks the derivatives for (to compare with the recorded ones).
+`nearest` only.
 
 ## Self-test
 

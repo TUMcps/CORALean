@@ -203,6 +203,7 @@ public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopeRunFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyKrylovBoundsFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyKrylovWindowsFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyKrylovPassFloat
+public import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovFloat
 
 /-!
 # What a continuous-time linear system computes

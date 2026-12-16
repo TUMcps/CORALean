@@ -25,6 +25,7 @@ import CORALean.ContDynamics.LinearSys.Operations.IsCanonicalFormFloat
 import CORALean.ContDynamics.LinearSys.Operations.OneStepFloat
 import CORALean.ContDynamics.LinearSys.Operations.OneStepClosedFormFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachFloat
+import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachFloatInput
 import CORALean.ContDynamics.LinearSys.Operations.ReachStepkWrappingFreeFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachWrappingFreeFloat
@@ -58,7 +59,7 @@ Sets are zonotopes `{"c","G","E"}`, `timeStep`, `taylorTerms`, `zonotopeOrder` C
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       02-November-2026
--- Last update:   ---
+-- Last update:   16-December-2026
 -- Reviewed:      ---
 
 
@@ -656,6 +657,106 @@ def handleLinearSysStepOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Re
       pure [("Z", printZonotope dops.showExact (sys.inputSolutionFloat
         (← aux_scalar dops req "r") (← natField req "taylorTerms") (← aux_zono dops req "V" n)))]
 
+/-- A `k × k` matrix. -/
+private def aux_square (dops : DtypeOps 𝕋) (k : Nat) (j : Json) : Except String (Mat 𝕋 k k) := do
+  let ⟨r, M⟩ ← parseMatColsFixed dops.readExact k j
+  if h : r = k then pure (h ▸ M) else throw s!"a square matrix of order {k} has {r} rows"
+
+/-- `V` (`n` rows) and `H` of a subspace, its order read off `H`. -/
+private def aux_basis (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
+    Except String ((k : Nat) × Mat 𝕋 n k × Mat 𝕋 k k) := do
+  let k ← natField (← field j "H") "rows"
+  let H ← aux_square dops k (← field j "H")
+  let ⟨r, V⟩ ← parseMatColsFixed dops.readExact k (← field j "V")
+  if h : r = n then pure ⟨k, h ▸ V, H⟩ else throw s!"`V` has {r} rows, expected {n}"
+
+/-- A window `{V, H, norm, F, error, steps}` of a vector of `n` states. -/
+private def aux_window (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
+    Except String (LinearSys.KrylovWindowIn 𝕋 n) := do
+  let ⟨k, V, H⟩ ← aux_basis dops n j
+  let ⟨m, F⟩ ← parseIntervalMatColsFixed dops.readExact k (← field j "F")
+  if h : m = k then
+    pure ⟨k, V, H, ← aux_scalar dops j "norm", h ▸ F, ← aux_scalar dops j "error",
+      ← natField j "steps"⟩
+  else throw s!"`F` has {m} rows, expected {k}"
+
+/-- A subspace `{V, H, norm, bound}` of a vector of the input solution. -/
+private def aux_space (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
+    Except String (LinearSys.KrylovSpaceIn 𝕋 n) := do
+  let ⟨k, V, H⟩ ← aux_basis dops n j
+  pure ⟨k, V, H, ← aux_scalar dops j "norm", ← aux_scalar dops j "bound"⟩
+
+/-- The constant input `{proj, H, V, G, bound, active}` of `n` states and `p` outputs. -/
+private def aux_constant (dops : DtypeOps 𝕋) (n p : Nat) (j : Json) :
+    Except String (LinearSys.KrylovConstantIn 𝕋 n p) := do
+  let ⟨k, V, H⟩ ← aux_basis dops n j
+  let ⟨m, G⟩ ← parseIntervalMatColsFixed dops.readExact k (← field j "G")
+  let ⟨r, P⟩ ← parseMatColsFixed dops.readExact k (← field j "proj")
+  let active ← match ← field j "active" with
+    | Json.bool b => pure b
+    | _ => throw "`active` is not a boolean"
+  if h : m = k ∧ r = p then
+    pure ⟨k, h.2 ▸ P, H, V, h.1 ▸ G, ← aux_scalar dops j "bound", active⟩
+  else throw s!"`G` has {m} rows (expected {k}), `proj` {r} (expected {p})"
+
+/-- The input split through `B` (`n × m`): `B ⟨0, G_U⟩` and `B c_U`, as `alg::Krylov` forms them
+before the input solution and the constant input. -/
+private def aux_inputSplit (dops : DtypeOps 𝕋) (n : Nat) (req : Json) : Resp := do
+  let ⟨m, U⟩ ← parseZonotope dops.readExact (← field req "U")
+  let ⟨r, B⟩ ← parseMatColsFixed dops.readExact m (← field req "B")
+  if h : r = n then
+    let B : Mat 𝕋 n m := h ▸ B
+    let V : Zonotope (Vec 𝕋 n) :=
+      ⟨U.h, mulVecUp B fun _ => FloatOps.zero, fun j => mulVecUp B (U.G j), U.I_error.mtimes B⟩
+    let uTrans : Vec 𝕋 n := mulVecUp B U.c
+    pure [("V", printZonotope dops.showExact V), ("uTrans", printVec dops.showExact uTrans)]
+  else throw s!"`B` has {r} rows, expected {n}"
+
+/-- `linearSys.reachKrylov`: `LinearSys.reachKrylovFloat`, the steps of CORA.cpp's Krylov reach
+from what the other Krylov files computed, the exponentials `{M, E}` given (`expm`); with `U` and
+`B`, also the input split through `B`. -/
+def handleLinearSysReachKrylov (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  dops.requireUnguaranteed "linearSys.reachKrylov"
+  checkFields "reachKrylov" req ["timeStep", "zonotopeOrder", "C", "R0", "RV", "vectors",
+    "inputSpaces", "constant", "times", "expm", "U", "B"]
+  let ⟨p, n, C⟩ ← parseMatDyn dops.readExact (← field req "C")
+  -- what the steps take from the other Krylov files
+  let vectors ← (← arrField req "vectors").toList.mapM fun j => match j with
+    | Json.null => pure none
+    | _ => do pure (some (← (← j.getArr?).toList.mapM (aux_window dops n)))
+  let spaces ← (← arrField req "inputSpaces").toList.mapM fun j => match j with
+    | Json.null => pure none
+    | _ => do pure (some (← aux_space dops n j))
+  let S : LinearSys.KrylovStepsIn 𝕋 n p := {
+    C := C
+    R0 := ← parseZonotopeFixed dops.readExact n (← field req "R0")
+    RV := ← parseZonotopeFixed dops.readExact n (← field req "RV")
+    vectors := vectors
+    inputSpaces := spaces
+    constant := ← aux_constant dops n p (← field req "constant")
+    times := ← do
+      let ⟨_, ts⟩ ← parseVecDyn dops.readExact (← field req "times")
+      pure (List.ofFn ts) }
+  -- the exponentials, found by the exact text of their matrix (as the oracle prints it)
+  let key := fun (r c : Nat) (M : Mat 𝕋 r c) =>
+    (r, c, (List.finRange r).flatMap fun i => (List.finRange c).map fun l => dops.showExact (M i l))
+  let table ← (← arrField req "expm").toList.mapM fun j => do
+    let M ← field j "M"
+    let text ← (← arrField M "data").toList.mapM fun x => Lean.FromJson.fromJson? (α := String) x
+    pure ((← natField M "rows", ← natField M "cols", text), ← field j "E")
+  let expm : (k : Nat) → Mat 𝕋 k k → Option (Mat 𝕋 k k) := fun k M =>
+    (table.lookup (key k k M)).bind fun E => (aux_square dops k E).toOption
+  -- the steps, and the input split if asked
+  let split ← match req.getObjVal? "U" with
+    | .ok _ => aux_inputSplit dops n req
+    | .error _ => pure []
+  match LinearSys.reachKrylovFloat S (← aux_scalar dops req "timeStep")
+      (← natField req "zonotopeOrder") expm with
+  | none => throw "reachKrylov: an exponential is missing, or a zero vector has a subspace"
+  | some out => pure ([("steps", Json.arr (out.toArray.map fun (tp, ti) => Json.mkObj
+      [("timePoint", printZonotope dops.showExact tp),
+       ("timeInterval", printZonotope dops.showExact ti)]))] ++ split)
+
 end
 
 /-- Every op of this file, without the `linearSys.` prefix. -/
@@ -664,7 +765,7 @@ def linearSysOpNames : List String :=
     "oneStepClosedForm", "verifyCorrection", "expBall", "energyGrowth", "verifySupportFunc",
     "verifyZonotopePass", "verifyZonotopeRun", "verifyKrylovPass", "linErrorBound", "reachAdaptive",
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
-    "particularSolution_constant", "particularSolution_timeVarying" ]
+    "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov" ]
 
 /-- `op` of `linearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -688,6 +789,7 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
   | "verifyKrylovPass" => some (handleLinearSysVerifyKrylovPass dops req)
   | "linErrorBound" => some (handleLinErrorBound dops req)
   | "reachAdaptive" => some (handleReachAdaptive dops req)
+  | "reachKrylov" => some (handleLinearSysReachKrylov dops req)
   | "oneStep" | "oneStepClosedForm" | "homogeneousSolution" | "post" | "initReach"
   | "errorSolution_adaptive"
   | "affineSolution" | "particularSolution_constant" | "particularSolution_timeVarying" =>
