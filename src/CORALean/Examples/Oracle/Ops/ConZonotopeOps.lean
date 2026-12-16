@@ -7,6 +7,7 @@ import CORALean.ContSet.ConZonotope.Float.Operations.CubMap
 import CORALean.ContSet.ConZonotope.Float.Operations.DualBound
 import CORALean.ContSet.ConZonotope.Float.Operations.Empty
 import CORALean.ContSet.ConZonotope.Float.Operations.IntersectStrip
+import CORALean.ContSet.ConZonotope.Float.Operations.KsiIterativeFloat
 import CORALean.ContSet.ConZonotope.Float.Operations.ContainsPoint
 import CORALean.ContSet.ConZonotope.Float.Operations.Intersection
 import CORALean.ContSet.ConZonotope.Float.Operations.IsFullDim
@@ -183,6 +184,33 @@ def handleConZonoRescale (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let ξU ← parseVecFixed dops.readExact d.cZ.h (← field req "xiU")
   pure [aux_set dops "cZ" (ConZonotope.rescale d.cZ ξL ξU)]
 
+/-- `conZonotope.ksiIterative`: CORA.cpp's ranges of `rescale(cZ, 'iter')`, `p` constraints `A`
+(row by row) and `b` on `m` factors at the machine epsilon `eps`: the order of the factors, the
+eliminated `[A b]` and the ranges, or `empty`. -/
+def handleConZonoKsiIterative (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "ksiIterative" req ["p", "m", "A", "b", "eps"]
+  if dops.guaranteed then
+    throw s!"ksiIterative: not served at the guaranteed dtype `{dops.label}`: the elimination \
+      branches on rounded values; use dtype `nearest`"
+  let p ← natField req "p"
+  let m ← natField req "m"
+  -- the lists of scalars, row by row
+  let read := fun (name : String) (k : ℕ) => do
+    let xs ← match (← field req name).getArr? with
+      | .ok xs => pure xs
+      | .error _ => throw s!"ksiIterative: `{name}` must be an array"
+    if xs.size ≠ k then throw s!"ksiIterative: `{name}` needs {k} entries"
+    xs.mapM fun x => do dops.readExact name (← scalarField (Json.mkObj [(name, x)]) name)
+  let A ← read "A" (p * m)
+  let b ← read "b" p
+  let eps ← dops.readExact "eps" (← scalarField req "eps")
+  let toJ := fun (xs : Array 𝕋) => Json.arr (xs.map fun x => Json.str (dops.showExact x))
+  match ConZonotope.ksiIterativeFloat p m A b eps with
+  | some (order, M, lo, hi) =>
+    pure [("empty", Json.bool false), ("order", Json.arr (order.map Lean.toJson)), ("M", toJ M),
+      ("lo", toJ lo), ("hi", toJ hi)]
+  | none => pure [("empty", Json.bool true)]
+
 /-- `conZonotope.enclose`: CORA's `enclose(cZ, M, cZ2)`, `ContSet.enclose` at the float
 instances. -/
 def handleConZonoEnclose (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -323,9 +351,9 @@ def handleConZonoIntervalCert (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 def conZonotopeOpNames : List String :=
   [ "and", "cartProd", "compact", "conIntersect", "contains", "convHull", "cubMap", "dim",
     "dualBound", "empty", "enclose", "fourierMotzkinBounds", "intersectStrip", "isBounded",
-    "isFullDim", "isIntersecting", "isequal", "lift", "mtimes", "origin", "plus", "project",
-    "quadMap", "reduce", "representsa", "rescale", "split", "supportFunc", "vertices", "zonotope",
-    "interval", "intervalCert", "intervalTight", "zonoBundle" ]
+    "isFullDim", "isIntersecting", "isequal", "ksiIterative", "lift", "mtimes", "origin", "plus",
+    "project", "quadMap", "reduce", "representsa", "rescale", "split", "supportFunc", "vertices",
+    "zonotope", "interval", "intervalCert", "intervalTight", "zonoBundle" ]
 
 /-- `op` of `conZonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -389,6 +417,7 @@ def handleConZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
   | "quadMap" => some (handleConZonoQuadMap dops req)
   | "reduce" => some (handleConZonoReduce dops req)
   | "rescale" => some (handleConZonoRescale dops req)
+  | "ksiIterative" => some (handleConZonoKsiIterative dops req)
   | "representsa" => some (do
       checkFields op req ["cZ", "type", "tol"]
       checkTol op req

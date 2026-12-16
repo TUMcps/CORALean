@@ -180,6 +180,13 @@ multipliers itself (the exact simplex at ℚ, `HPolytope.dualWeights`), `interva
 intersects with `intervalTight k`, and `ConZonotope.box` selects among the three
 (`ConZonotope.BoxMethod`); the oracle's `conZonotope.intervalCert` takes the multipliers as `y`.
 
+**`rescale` — CORA.cpp's ranges by `'iter'`.**
+[`ConZonotope.ksiIterativeFloat`](../../../src/CORALean/ContSet/ConZonotope/Float/Operations/KsiIterativeFloat.lean)
+is CORA.cpp's `priv_ksi_iterative` in its order at nearest: Gauss-Jordan elimination of `[A b]`
+with full pivoting, then one pass of interval arithmetic over the rows (`conZonotope.ksiIterative`).
+The `'exact'` ranges (`priv_ksi_optimizer`) are the linear programs of `global.linprog`; either
+feeds `ConZonotope.rescale`. No soundness statement for the ranges.
+
 **`supportFunc_` — float layer.** route a — float: upper bound only, never the exact value: the
 exact simplex at ℚ on the floats' own values (`HPolytope.dualWeights`, via `ToRat`) proposes row
 weights, rounded into `𝕋`. The bound checks them in rounded arithmetic, weights clamped at `0` and

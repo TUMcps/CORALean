@@ -9,6 +9,7 @@ import CORALean.ContDynamics.NonlinearSys.Operations.ReachAdaptiveFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.AdaptiveOrdersFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.LinReachPolyAdaptiveInit
 import CORALean.ContDynamics.NonlinearSys.Operations.ReachPolyAdaptiveFloat
+import CORALean.Examples.Oracle.Ops.PolyOpsAdaptiveOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.ContSet.Interval.Float.Operations.Basic
@@ -888,7 +889,7 @@ def natOrDefault (req : Json) (name : String) (d : Nat) : Except String Nat :=
 def nonlinearSysOpNames : List String := [ "linReach", "linReachPoly", "reach", "reachAdaptive",
   "reachPolyAdaptive", "linReachPolyAdaptive", "linReachPolyAdaptivePass",
   "linReachAdaptive", "linReachAdaptivePass", "abstrErrAdaptive", "optimalDeltatAdaptive",
-  "varphiTotalAdaptive", "varphiEstAdaptive", "ordersAdaptive" ]
+  "varphiTotalAdaptive", "varphiEstAdaptive", "ordersAdaptive", "polyOps" ]
 
 /-- `op` of `nonlinearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -908,6 +909,8 @@ def handleNonlinearSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
   | "varphiTotalAdaptive" => some (handleNonlinearVarphiTotalAdaptive dops req)
   | "varphiEstAdaptive" => some (handleNonlinearVarphiEstAdaptive dops req)
   | "ordersAdaptive" => some (handleNonlinearOrdersAdaptive dops req)
+  -- CORA.cpp's operations of polynomial zonotopes for poly-adaptive
+  | "polyOps" => some (handlePolyOpsAdaptive dops req)
   | _ => none
 
 end

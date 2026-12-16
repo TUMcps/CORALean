@@ -18,6 +18,7 @@ public import CORALean.ContDynamics.NonlinearSys.Definitions.TunedStep
 public import CORALean.ContDynamics.NonlinearSys.Definitions.CenterAbstrState
 public import CORALean.ContDynamics.NonlinearSys.Definitions.PolyReach
 public import CORALean.ContDynamics.NonlinearSys.Definitions.ReachSetExact
+public import CORALean.ContDynamics.NonlinearSys.Definitions.PolyOpsAdaptive
 public import CORALean.ContDynamics.NonlinearSys.Definitions.RobustReachSetExact
 public import CORALean.ContDynamics.NonlinearSys.Definitions.RelinReachOptions
 public import CORALean.ContDynamics.NonlinearSys.Definitions.RelinDeltaReachOptions

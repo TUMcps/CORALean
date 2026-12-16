@@ -139,6 +139,13 @@ which fires at 5 of 1193 steps of LALO20 W = 0.1. Every run of the real system i
 pass and the run return (`Encloses`), on one hypothesis more than at
 `'lin'`: `HasTrackedPassStaticError`.
 
+**`poly-adaptive` — CORA.cpp's operations.**
+[`NonlinearSys.polyOpsAdaptiveFloat`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/PolyOpsAdaptiveFloat.lean)
+is CORA.cpp's `priv_poly_ops` in its order at nearest: the adaptive reduction (CORA's
+`priv_reduceAdaptive`), the reduction of the dependent generators, the sums, the hull, the map by
+an interval matrix, the restructuring and the volume ratio, on the sets as CORA.cpp stores them.
+The oracle runs one operation per call (`nonlinearSys.polyOps`). No soundness statement.
+
 **`poly-adaptive` — the extra hypothesis.** `HasTrackedPassStaticError` says that the static error
 `Vstat`, a polynomial zonotope over the factors of the start set, holds at the factors of a start
 point the static error of that point with every input. Each of the reductions, the Cartesian product
