@@ -714,6 +714,7 @@ sound dtypes.
 | `nonlinearSys.linReachPoly` | `n`, `m`, `f`, `p`, `U`, `R` (polynomial zonotope, with `id`), `timeStep`, `taylorTerms`, `zonotopeOrder`, `abstrerr`, `enlarge`, `fuel`, `maxError`, `reduce` | `FloatHessModel.linReachPolyLoopFloat`, one step of `lin` from a polynomial zonotope; at `reduce: true` the sets `post` leaves, reduced to `zonotopeOrder` (`linReachPolyFloat`); `timeInterval`, `timePoint` (with `id`), `abstrerr` |
 | `nonlinearSys.abstrErrAdaptive` | `n`, `m`, `f`, `p`, `U`, `xs`, `Rmax`, `tensorOrder`, `redFactor` | `FloatHessModel.abstrErrAdaptiveFloat`, the Hessian over the box of `Rmax` joined with `xs`; `VerrorDyn`, `trueError` |
 | `nonlinearSys.ordersAdaptive` | `n`, `m`, `f`, `p`, `U`, `A`, `xs`, `zeroWidthDim`, `Gzero` | `NonlinearSys.adaptiveOrdersFloat`; `orders` |
+| `nonlinearSys.polyWindow` | `n`, `A`, `timeStep`, `taylorTerms`, `redFactor`, `p`, `V` (zonotope), `X0` (polynomial zonotope), `Vs` (polynomial zonotope, optional) | `LinearSys.polyWindowFloat` of `ẋ = Ax + u`, `u ∈ V` (CORA.cpp's `priv_poly_window`), and `polyPointFloat` with `Vs`; `timeInterval`, `diff`, `timePoint`; `nearest` only |
 | `nonlinearSys.optimalDeltatAdaptive` | `p`, `decrFactor`, `redFactor`, `rR`, `rerr1`, `deltat`, `varphimin`, `zetaP` | `NonlinearSys.optimalDeltatAdaptiveFloat`; `value` |
 | `nonlinearSys.varphiTotalAdaptive` | `p`, `varphi`, `varphiLim`, `prev`, `curr`, `decrFactor` | `NonlinearSys.varphiTotalFloat`; `value` |
 | `nonlinearSys.varphiEstAdaptive` | `n`, `p`, `horizon`, `deltat`, `abstrerrH`, `abstrerr`, `decrFactor`, `mask`, `minorder`, `varphiTol`, `varphiStep`, `fuel` | `NonlinearSys.varphiEstFloat`; `value` |
@@ -1566,6 +1567,43 @@ solver and `ratUp` branch on rounded values; fixtures 11500-11532).
 | `polytope.programs` | `P` (`n`, `A`, `b`, `Ae`, `be`: rows as lists), `directions` | per direction the `upper` and `lower` support (`status`, `value`, `x`), `isEmpty`, `isBounded` (`null` in 1D), `boxBounds`, `chebyshev` (`priv_linear_programs.cpp`) |
 | `polytope.hullPrograms` | `points`, `queries` | `inHull` per query, the `extreme` indices |
 | `polytope.boxPrograms` | `P`, `lb`, `ub`, `costs` | `empty`, per cost `ranges` and `maxima`, `bounds`, `chebyshev` (`Polytope::linear_programs`) |
+
+## `neuralNetwork.verifyPgd`
+
+CORA.cpp's attacks `"pgd"`, `"fgsm"` (by its options) and `"center"` of verify
+(`priv_verify_attacks.cpp`; CORA.cpp#602): `Float.SetBasedNet.verifyPgd`, in CORA.cpp's order, on a chain
+of `layers` (`relu` or `identity`, as `verifyZonotack`), the binary32 boxes `lo`, `hi` and the polytopes `A`,
+`b`, `K`, `cases`. `method` is `pgd` or `center`; the options under CORA.cpp's names without `pgd_`
+(`steps`, `restarts`, `targeted`, `sizes`, `decay`, `decay_at`, `step_decay`, `momentum`, `hops`,
+`hop_steps`, `hop_keep`, `hop_jumps`, `polish_steps`, `polish_step`, `polish_keep`, `polish_every`,
+`max_candidates`), lists as column vectors. CORA.cpp's deterministic mode supplies the rest: `rounds` (the
+deadline at infinity), `attack_batch` (`NnProblem::attack_batch`), `draws` (the uniform draws in the order
+the attack takes them, a matrix each, a row per sample), `adam_floor`, `polish_gate` and the C library's
+`beta1_pow`, `beta2_pow` (`pow(0.9, s + 1)`, `pow(0.999, s + 1)`). Reply: `found`, `x`, `y` (if found),
+`iterations`, `evaluations`, `candidates`, `drawn`, and `descents`: per descent `x`, `best_x` (a row per
+sample), `best_loss` and `best_set` (false: CORA.cpp's infinity, the loss then 0). `nearest` only.
+
+## `neurNetContrSys.verify`
+
+CORA.cpp's verdict of `NeurNetContrSys::verify` (`verify.cpp`; CORA.cpp#602) on one thread:
+`NeurNetContrSys.verifyFloat`. The box `lo`, `hi` of the initial set (`n` entries), `rule`
+(`sensitivity` or `widest`) and `depth` of the split. The verdicts of the parts are given: `violates`
+(per step, specification and simulated run whether its point violates it) and `verdicts` (whether each
+reach verified, in the order they run: from a violating run's start if there is one, the whole set,
+the pieces). `sens` is the network's sensitivity (outputs by states) at the center of the box and
+then of each piece. Reply: `violation` (`[sample, step]` or `[]`), `falsified`, `verified` (neither:
+unknown), `reached`, `verified_pieces`, `max_splits`, `boxes` and `leaves` (`{lo, hi}` each) and
+`cuts`. `nearest` only.
+
+## `levelSet.intersect`
+
+CORA.cpp's `LevelSet::intersect` (`intersect.cpp`, CORA's `and_` with a polynomial zonotope;
+CORA.cpp#602): `Float.LevelSet.intersectFloat`, the values of the level set's function given. `n`,
+`point` (the set has no extent), `c0` and `gens` (its center and dependent generators, a row each),
+`g` (`f` at its point), `tol`; `lo`, `hi` (the box contracted to the level set, left out if empty),
+`f`, `grad`, `hess` at the box's center, `third_lo` and `third_hi` (the third derivatives over the
+box, row `k n + a`, column `b`). Reply: `empty`, `box` (with `lo`, `hi`), else `c`, `G`, `GI` (a row
+per generator) and `E` (an exponent vector per dependent generator). `nearest` only.
 
 ## Self-test
 

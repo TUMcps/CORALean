@@ -10,6 +10,10 @@ import CORALean.ContDynamics.NonlinearSys.Operations.AdaptiveOrdersFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.LinReachPolyAdaptiveInit
 import CORALean.ContDynamics.NonlinearSys.Operations.ReachPolyAdaptiveFloat
 import CORALean.Examples.Oracle.Ops.PolyOpsAdaptiveOps
+import CORALean.ContDynamics.LinearSys.Operations.CanonicalFloat
+import CORALean.ContSet.PolyZonotope.Float.Operations.CompactFactors
+import CORALean.ContDynamics.LinearSys.Operations.PolyPointFloat
+import CORALean.ContDynamics.LinearSys.Operations.PolyWindowFloat
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.ContSet.Interval.Float.Operations.Basic
@@ -824,6 +828,41 @@ def handleNonlinearOrdersAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := 
       | none => Json.null))]
   else throw s!"`A` has {r} rows, expected n = {n}"
 
+/-- `nonlinearSys.polyWindow`: `LinearSys.polyWindowFloat` of `ẋ = Ax + u`, `u ∈ V`, from `X0`
+(`timeInterval`, `diff`) and `polyPointFloat` with `Vs` if given (`timePoint`), the factors that
+no generator reads dropped as CORA.cpp does. -/
+def handleNonlinearPolyWindow (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  dops.requireUnguaranteed "nonlinearSys.polyWindow"
+  checkFields "polyWindow" req ["n", "A", "timeStep", "taylorTerms", "redFactor", "p", "V", "X0",
+    "Vs"]
+  let n ← natField req "n"
+  let ⟨r, A⟩ ← parseMatColsFixed dops.readExact n (← field req "A")
+  if h : r = n then
+    let lin : LinearSys 𝕋 n := LinearSys.canonicalFloat (h ▸ A)
+    let sc := fun (name : String) => do dops.readExact name (← scalarField req name)
+    let Δt ← sc "timeStep"
+    let η ← natField req "taylorTerms"
+    let ζ ← sc "redFactor"
+    let p ← natField req "p"
+    let V ← parseZonotopeFixed dops.readExact n (← field req "V")
+    let X0 ← parsePolyZonotopeFixed dops.readExact n (← field req "X0")
+    -- the factors that a generator reads (CORA.cpp drops the others), numbered 1, 2, ...
+    let aux_printIds := fun (P₀ : PolyZonotope (Vec 𝕋 n)) =>
+      let P := P₀.compactFactors
+      printPolyZonotopeIds dops.showExact P (Array.ofFn fun k : Fin P.p => k.val + 1)
+    let point ← match fieldOpt req "Vs" with
+      | some j => do
+        let Vs ← parsePolyZonotopeFixed dops.readExact n j
+        pure [("timePoint", match lin.polyPointFloat Δt η ζ p V X0 Vs with
+          | some P => aux_printIds P
+          | none => Json.null)]
+      | none => pure []
+    match lin.polyWindowFloat Δt η ζ p V X0 with
+    | none => pure ([("timeInterval", Json.null), ("diff", Json.null)] ++ point)
+    | some W => pure ([("timeInterval", aux_printIds W.1),
+        ("diff", aux_printIds W.2)] ++ point)
+  else throw s!"`A` has {r} rows, expected n = {n}"
+
 /-- `nonlinearSys.optimalDeltatAdaptive`: `NonlinearSys.optimalDeltatAdaptiveFloat`. -/
 def handleNonlinearOptimalDeltatAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   dops.requireUnguaranteed "nonlinearSys.optimalDeltatAdaptive"
@@ -889,7 +928,7 @@ def natOrDefault (req : Json) (name : String) (d : Nat) : Except String Nat :=
 def nonlinearSysOpNames : List String := [ "linReach", "linReachPoly", "reach", "reachAdaptive",
   "reachPolyAdaptive", "linReachPolyAdaptive", "linReachPolyAdaptivePass",
   "linReachAdaptive", "linReachAdaptivePass", "abstrErrAdaptive", "optimalDeltatAdaptive",
-  "varphiTotalAdaptive", "varphiEstAdaptive", "ordersAdaptive", "polyOps" ]
+  "varphiTotalAdaptive", "varphiEstAdaptive", "ordersAdaptive", "polyOps", "polyWindow" ]
 
 /-- `op` of `nonlinearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -904,6 +943,7 @@ def handleNonlinearSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
   | "linReachPolyAdaptivePass" => some (handleNonlinearLinReachPolyAdaptivePass dops req)
   | "linReachAdaptive" => some (handleNonlinearLinReachAdaptive dops req)
   | "linReachAdaptivePass" => some (handleNonlinearLinReachAdaptivePass dops req)
+  -- the parts of a pass: the abstraction error, the tuning formulas, the orders, the linear step
   | "abstrErrAdaptive" => some (handleNonlinearAbstrErrAdaptive dops req)
   | "optimalDeltatAdaptive" => some (handleNonlinearOptimalDeltatAdaptive dops req)
   | "varphiTotalAdaptive" => some (handleNonlinearVarphiTotalAdaptive dops req)
@@ -911,6 +951,7 @@ def handleNonlinearSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
   | "ordersAdaptive" => some (handleNonlinearOrdersAdaptive dops req)
   -- CORA.cpp's operations of polynomial zonotopes for poly-adaptive
   | "polyOps" => some (handlePolyOpsAdaptive dops req)
+  | "polyWindow" => some (handleNonlinearPolyWindow dops req)
   | _ => none
 
 end

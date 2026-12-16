@@ -3,6 +3,7 @@ module
 public import CORALean.ContDynamics.NeurNetContrSys.Definitions.ReachOptions
 public import CORALean.ContDynamics.NeurNetContrSys.Definitions.ReachSetExact
 public import CORALean.ContDynamics.NeurNetContrSys.Definitions.ReachUnionExact
+public import CORALean.ContDynamics.NeurNetContrSys.Definitions.VerifyRunFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Definitions.Linear
 
 /-!

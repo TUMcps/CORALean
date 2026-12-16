@@ -37,7 +37,9 @@ arithmetic -- never floats:
   grid of the box lie in the box; `conZonotope.dualBound`: `h <= w' beta` at the feasible points of a grid of the box;
   `neuralNetwork.backwardBound`: `lower <= C N(x)` at the corners and the center of the input box,
   where every ReLU's input lies in its box `[l, u]` (else the fixture itself is wrong).
-* `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`, and CORA.cpp's Taylor-model
+* `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`, `neuralNetwork.verifyPgd`,
+  `neurNetContrSys.verify`, `levelSet.intersect`, `nonlinearSys.polyWindow`, and CORA.cpp's
+  Taylor-model
   expansion (`taylm.sin`, ..., `taylm.tanh`, `taylm.sqrt`, `rdivide`, `mrdivide`), `taylm.affine`,
   the conversions `taylm.fromPolyZonotope`, `taylm.polyZonotope`, `taylm.conPolyZono`, and
   `conPolyZono.quadMap`, `conPolyZono.rescale` in CORA.cpp's order: served at `nearest` only (no
@@ -2659,6 +2661,8 @@ def check_cpz_op(op, req, resp, fails):
 # The ops served at `nearest` only (requireUnguaranteed): CORA.cpp's verify loop and its
 # heuristics, with no soundness theorem; the sound oracle must refuse every request of them.
 NEAREST_ONLY_OPS = ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyHeuristic",
+                    "neuralNetwork.verifyPgd", "neurNetContrSys.verify", "levelSet.intersect",
+                    "nonlinearSys.polyWindow",
                     "taylm.sin", "taylm.cos", "taylm.tan", "taylm.exp", "taylm.log", "taylm.asin",
                     "taylm.acos", "taylm.atan", "taylm.sinh", "taylm.cosh", "taylm.tanh",
                     "taylm.sqrt", "taylm.rdivide", "taylm.mrdivide", "taylm.affine",

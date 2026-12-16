@@ -16,6 +16,7 @@ public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachOrder
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachUnion
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachUnionFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachWith
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifyFloat
 
 /-!
 # What `NeurNetContrSys` computes

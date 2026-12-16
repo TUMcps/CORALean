@@ -567,7 +567,7 @@ def neuralNetworkOpNames : List String :=
   [ "evaluate", "backwardBound", "evaluateGraph", "evaluateTaylm", "normalForm",
     "propagateBounds", "backpropIntervalBatch", "backprop", "sensitivity", "backpropZonotopeBatch",
     "computeFGSMAttack", "getInputNeuronOrder", "verifyZonotack",
-    "verifyHeuristic" ] ++ nnInfoOpNames ++ nnWeightOpNames
+    "verifyHeuristic", "verifyPgd" ] ++ nnInfoOpNames ++ nnWeightOpNames
 
 /-- `op` of `nnLayer.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -617,6 +617,7 @@ def handleNeuralNetworkOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
   -- CORA.cpp's verify at the bounding "conzonotope", and its heuristics
   | "verifyZonotack" => some (verifyZonotackOp dops req)
   | "verifyHeuristic" => some (verifyHeuristicOp dops req)
+  | "verifyPgd" => some (verifyPgdOp dops req)
   | _ => (handleNnInfoOp op req).orElse fun _ => handleNnWeightOp dops op req
 
 end CORALean.Oracle
