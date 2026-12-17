@@ -99,6 +99,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffRep
 public import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffStretch
 public import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffStretchInner
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceUnderApprox
+public import CORALean.ContSet.Zonotope.Float.Operations.ReduceUnderApproxSumCora
 public import CORALean.ContSet.Zonotope.Float.Operations.MatMul
 public import CORALean.ContSet.Zonotope.Float.Operations.MatMulIntervalMat
 public import CORALean.ContSet.Zonotope.Float.Operations.MatPow

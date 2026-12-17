@@ -220,6 +220,7 @@ Zonotope ops (fields besides `Z`; result `Z` unless said):
 | `convHull`, `enclose`, `or` | `Z2` | `Zonotope.linComb` (for `or` CORA's `'linprog'` is another algorithm; the name needs the `zonotope.` prefix, `interval.or` exists) |
 | `minkDiff` | `Z2`, `method`, `rho`, `M`, `mu`, `certify`, `H` | `method` `rep`: `Zonotope.minkDiffRep` (`M`, a `Z.h x Z2.h` matrix writing `Z2`'s generators in `Z`'s, `rho` the margin shrink factor), `aligned`: `Zonotope.minkDiffAligned` (`rho`, equal generator counts), `stretch`: `Zonotope.minkDiffStretch` at `mu` (one factor per generator of `Z`), with `certify` true `Zonotope.minkDiffStretchInner`. `H` defaults to `Zonotope.rightInvCandidate`. `Z` is the difference, `null` where the inner check fails |
 | `reduceUnderApprox` | `Gr`, `H` | `Zonotope.reduceUnderApprox`, the solver's proposal `opt` being `Gr` (`n x h'` generators; absent: none). `Z` is the certified inner zonotope or the center point |
+| `reduceUnderApproxSum` | `order` | `Zonotope.reduceUnderApproxSumCora`, CORA.cpp's `reduce_under_approx` with the method `sum` in its order (`nearest` only); `Z` |
 | `enlarge` | `factor` (scalar or column) | `ContSet.enlargeScalar` |
 | `minus` | `v` (a point, column) | `ContSet.minusScalar` |
 | `boundaryPoint` | `dir`, `start` (default the center) | `Zonotope.boundaryPoint`; `I`, the box swept from `start` to an upper bound of the exit step, `null` if no facet row bounds it; CORA's single point lies in it |
@@ -476,6 +477,7 @@ convex vertex polytopes of the plane; result `pgon`):
 | `supportFunc` | `dir`, `k`, `type` (`upper`) | `Ellipsoid.supportFuncUp`: `d'q` (`dotUp`) plus `sqrtUp k (max(0, quadUp d))` plus the error box's bound, added upward; `value` (`Ellipsoid.supportFuncUp_le`). At `nearest` CORA's `d'q + sqrt(d'(Q d))` bit for bit |
 | `vertices` | `k`, one dimension | `Ellipsoid.vertices`; `V` |
 | `zonotope` | | `Ellipsoid.zonotope`; `Z` |
+| `conPolyZono`, `polyZonotope` | `U` (`n x n`), `s` (column): CORA.cpp's `svd` of `Q` | `Ellipsoid.conPolyZonoCora`, `.polyZonotopeCora`, CORA.cpp's conversions in its order, the generator columns `U diag(sqrt(s))` (`nearest` only); `cPZ` (no identifiers), `P` (identifiers `1..n`) |
 
 `capsule.` (`Ops/CapsuleOps.lean`; result `C`):
 
@@ -574,6 +576,7 @@ at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA
 | `standardSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `order`, `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.standardStepsFloat`, CORA.cpp's `StandardSteps` in its order (`e^{AΔt}`, `F` and the input solution of one step are inputs, `nearest` only); `steps`, each `R` (over the step) and `tp` (at its end) |
 | `wrappingFreeSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.wrappingFreeStepsFloat`, CORA.cpp's `WrappingFreeSteps` in its order (the inputs of `standardSteps`, `nearest` only); `steps`, each `tp` (at its end) and `R` (over the step) |
 | `blockStep` | `X`, `U`, `u`, `dt`, `eAdt`, `Ainv` (none for a singular `A`), `terms` (`A`, `w`: `Aⁱ` and `Δtⁱ⁺¹/(i+1)!`), `rem`, `F`, `G` (`inf`, `sup`) | `LinearSys.blockStepFloat`, CORA.cpp's `priv_one_step` on one block in its order, the enclosure of the hull `Zonotope.encloseCut` (the inputs are the exponential, the inverse, the powers with their weights and the remainder and correction matrices, `nearest` only); `sets`, each `Z`: at the end of the step, over it, the homogeneous ones, the time-varying and the constant solution, the curvatures |
+| `reachInner` | `X0`, `eAt`, `T` (the blocks of the exponential of `[A I; 0 0]Δt`), `order`, `steps`, `B` and `U` for an input, `C` for outputs | `LinearSys.reachInnerCora` (`.reachInnerStatesCora` without `C`), CORA.cpp's `Inner` in its order: per step `e^{AΔt} X + T B U` reduced by `reduceUnderApproxSumCora` (the exponential is an input, `nearest` only); `sets`, each `Z`, the initial set first |
 
 `linearSys.oneStepClosedForm` evaluates, in this order and at every dtype (sound at all of them,
 `oneStepClosedFormFloat_timePoint_outer`, `_timeInterval_outer`; `taylorTerms` ≥ 2 for the latter), with `Δt` the float step and the matrix `A` as stored:

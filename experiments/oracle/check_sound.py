@@ -2680,7 +2680,9 @@ NEAREST_ONLY_OPS = ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyHeurist
                     "onlineReachSetAnalyzer.onlineReachSetAnalyzer",
                     "onlineReachSetAnalyzer.observeSet", "onlineReachSetAnalyzer.forcePropagation",
                     "onlineReachSetAnalyzer.getVerdict", "linearSysDT.observeStripBased",
-                    "linearSysDT.observePropagation", "linearSysDT.observeInterval")
+                    "linearSysDT.observePropagation", "linearSysDT.observeInterval",
+                    "zonotope.reduceUnderApproxSum", "linearSys.reachInner",
+                    "ellipsoid.conPolyZono", "ellipsoid.polyZonotope")
 
 CPZ_OPS = ("conPolyZono.dim", "conPolyZono.center", "conPolyZono.representsa",
            "conPolyZono.interval")

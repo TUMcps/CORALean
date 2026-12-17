@@ -8,6 +8,7 @@ import CORALean.ContSet.ContSet.Operations.EnlargeScalar
 import CORALean.ContSet.ContSet.Operations.MinusScalar
 import CORALean.ContSet.ContSet.Operations.ProjectOnHyperplaneFloat
 import CORALean.ContSet.Zonotope.Float.Operations.Basic
+import CORALean.ContSet.Zonotope.Float.Operations.ReduceUnderApproxSumCora
 import CORALean.ContSet.Zonotope.Float.Operations.BoundaryPoint
 import CORALean.ContSet.Zonotope.Float.Operations.CartProd
 import CORALean.ContSet.Zonotope.Float.Operations.CompactZeros
@@ -682,7 +683,8 @@ def zonotopeOpNames : List String :=
     "quadMapTri",
     "radius", "radiusCora", "representsa", "rotate", "split", "splitFirstGen", "splitLongestGen",
     "supportFunc", "tensorMultiplication", "tensorMultiplication_zono", "underapproximate",
-    "vertices", "zonotopeNorm", "or", "minkDiff", "reduceUnderApprox" ]
+    "vertices", "zonotopeNorm", "or", "minkDiff", "reduceUnderApprox",
+    "reduceUnderApproxSum" ]
 
 /-- `op` of `zonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -780,6 +782,10 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "zonotopeNorm" => some (handleZonoZonotopeNorm dops req)
   | "minkDiff" => some (handleZonoMinkDiff dops req)
   | "reduceUnderApprox" => some (handleZonoReduceUnderApprox dops req)
+  | "reduceUnderApproxSum" => some (do
+      dops.requireUnguaranteed op
+      let ρ ← natField req "order"
+      aux_unary op dops req ["order"] fun Z => Zonotope.reduceUnderApproxSumCora Z ρ)
   | _ => none
 
 end CORALean.Oracle

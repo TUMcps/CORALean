@@ -28,6 +28,11 @@ import CORALean.ContSet.Ellipsoid.Float.Operations.RepresentsaOrigin
 import CORALean.ContSet.Ellipsoid.Float.Operations.RepresentsaPoint
 import CORALean.ContSet.Ellipsoid.Float.Operations.SupportFuncUp
 import CORALean.ContSet.Ellipsoid.Float.Operations.Vertices
+import CORALean.ContSet.Conversion.Float.Operations.Ellipsoid_to_ConPolyZonoCora
+import CORALean.ContSet.Conversion.Float.Operations.Ellipsoid_to_PolyZonotopeCora
+import CORALean.ContSet.PolyZonotope.Float.Operations.Materialise
+import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
+import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
 
 /-!
@@ -66,6 +71,14 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
+
+/-- The decomposition `Q = U diag(s) U'` of the request: `U` (`n` by `n`) and `s` (`n`). -/
+private def aux_svdInput (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
+    Except String (Mat 𝕋 n n × Vec 𝕋 n) := do
+  let ⟨r, U⟩ ← parseMatColsFixed dops.readExact n (← field req "U")
+  if hr : r = n then
+    pure (hr ▸ U, ← parseVecFixed dops.readExact n (← field req "s"))
+  else throw s!"`U` has {r} rows, expected {n}"
 
 private def aux_set (dops : DtypeOps 𝕋) {n : Nat} (E : Ellipsoid 𝕋 n) : String × Json :=
   ("E", printEllipsoid dops.showExact E)
@@ -231,9 +244,10 @@ def handleEllipsoidVertices (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `ellipsoid.` prefix. -/
 def ellipsoidOpNames : List String :=
-  [ "and", "cartProd", "center", "construct", "contains", "dim", "ellipsoidNorm", "enclosePoints",
-    "interval", "intersectStrip", "isBadDir", "isBigger", "isBounded", "isFullDim", "isequal",
-    "isnan", "lift", "minkDiff", "mtimes", "mtimesCora", "norm", "origin", "project", "radius",
+  [ "and", "cartProd", "center", "conPolyZono", "construct", "contains", "dim", "ellipsoidNorm",
+    "enclosePoints", "interval", "intersectStrip", "isBadDir", "isBigger", "isBounded", "isFullDim",
+    "isequal", "isnan", "lift", "minkDiff", "mtimes", "mtimesCora", "norm", "origin",
+    "polyZonotope", "project", "radius",
     "reduce", "representsa", "supportFunc", "vertices", "zonotope" ]
 
 /-- `op` of `ellipsoid.`, run; `none` for a name this file does not serve. -/
@@ -348,6 +362,21 @@ def handleEllipsoidOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option
   -- the arms from `supportFunc` on
   | "supportFunc" => some (aux_supportFunc dops req)
   | "vertices" => some (handleEllipsoidVertices dops req)
+  -- CORA.cpp's conversions in its order, from its decomposition `Q = U diag(s) U'` (nearest only)
+  | "conPolyZono" => some (do
+      dops.requireUnguaranteed s!"ellipsoid.{op}"
+      checkFields op req ["E", "U", "s"]
+      let d ← parseEllipsoid dops.readExact (← field req "E")
+      let (U, s) ← aux_svdInput dops d.n req
+      pure [("cPZ", printConPolyZono dops.showExact (Ellipsoid.conPolyZonoCora d.E U s))])
+  | "polyZonotope" => some (do
+      dops.requireUnguaranteed s!"ellipsoid.{op}"
+      checkFields op req ["E", "U", "s"]
+      let d ← parseEllipsoid dops.readExact (← field req "E")
+      let (U, s) ← aux_svdInput dops d.n req
+      let P := nonzeroIndepGens (Ellipsoid.polyZonotopeCora d.E U s (hashedColumnOrder #[]))
+      pure [("P", printPolyZonotopeIds dops.showExact P.materialise
+        ((Array.range d.n).map (· + 1)))])
   | "zonotope" => some (do
       checkFields op req ["E"]
       let d ← parseEllipsoid dops.readExact (← field req "E")
