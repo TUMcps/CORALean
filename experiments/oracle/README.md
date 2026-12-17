@@ -673,6 +673,28 @@ and `R` are lists:
 | `location.reach` | `X0`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder` | `Location.reachFloat`: one stay, the windows of `reachFloatInput` over the whole horizon, no invariant exit; `timeInterval` |
 | `transition.jump` | `W`, `w`, `Rg` | `Transition.jumpFloat`, `W Rg + w`; `Z` |
 
+`linearReset.`, `nonlinearReset.` and `parallelHybridAutomaton.` (`Ops/ResetOps.lean`) serve CORA.cpp's
+composition of resets and of the locations of a parallel hybrid automaton in its order, at `nearest` only (a
+guaranteed dtype is refused). A missing `B` is a reset without inputs, a missing `c` a zero offset. A bind is
+`[c, i]`: output `i` of component `c`, or global input `i` if `c` is `-1`.
+
+| op | fields | definition; reply |
+|---|---|---|
+| `linearReset.lift` | `A`, `B`, `c`, `N`, `M`, `stateBind`, `inputBind`, `identity` | `LinearReset.lift`, `liftInput`; `A`, `B` (if `M > 0`), `c`. The empty reset with `identity` is `eye` |
+| `linearReset.synchronize` | `resets` (`A`, `B`, `c` each), `idStates` | `LinearReset.synchronizeCora`; `A`, `B`, `c` |
+| `linearReset.resolve` | `A`, `B`, `c`, `outputs` (the `C` of each component on the joint state), `inputBinds` (per component) | `LinearReset.resolveCora`; `A`, `B` of the global inputs (if any), `c` |
+| `linearReset.nonlinearReset` | `A`, `B`, `c` | `LinearReset.nonlinearResetCora`; the trees `f` |
+| `nonlinearReset.lift` | `program`, `f` (step indices), `N`, `M`, `stateBind`, `inputBind`, `identity` | `NonlinearReset.liftCora`; `f` or `raised` |
+| `nonlinearReset.synchronize` | `program`, `resets` (step indices each), `q`, `idStates` | `NonlinearReset.synchronizeCora`; `f` or `raised` |
+| `nonlinearReset.resolve` | `program`, `f`, `n`, `outputs` (step indices per component), `inputBinds` | `NonlinearReset.resolveCora`; `f` or `raised` |
+| `parallelHybridAutomaton.mergeFlows` | `N`, `components` | `ParallelHybridAutomaton.mergeFlowsLinearCora`; `A`, `B` (if global inputs), `c` |
+| `parallelHybridAutomaton.mergeTransitionSets` | `N`, `components` | `ParallelHybridAutomaton.mergeTransitionSetsCora`; `transitions` (`guard`, `A`, `B`, `c`, `target`) |
+
+The `program` is that of `global.expr`, the trees are printed as its `trees`. A component in its location has
+`stateBind`, `inputBinds`, the output `C` (default the identity), the flow `A`, `B`, `c`, `locations`, `location`, the
+`labels` of all its transitions (in any location) and the `transitions` of its location (`guard` polytope, `A`, `B`,
+`c`, `target`, `label`). The invariants of a location product are `polytope.lift` and `polytope.and`.
+
 `hybridAutomaton.reach` (`Ops/HybridOps.lean`): CORA's loop of `hybridAutomaton/reach`, `HybridAutomaton.reachQueueFloat`.
 Fields: `locations` (a list; each has the flow `A`, `B`, `c`, `E`, the sets `U`, `W`, `timeStep`, the `invariant` polytope
 and `transitions`, a list of `{"guard" (polytope), "W", "w", "target"}`, the reset `x -> W x + w`), `startLoc`, `R0`,

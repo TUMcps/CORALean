@@ -211,6 +211,14 @@ def handleExpr (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   pure [("trees", Json.arr trees), ("raised", Json.arr raised), ("values", Json.arr values),
     ("ranges", Json.arr ranges), ("matrices", matrices), ("nonzero", nonzero)]
 
+/-- The tree of an expression as the replies print it, for the ops that reply expressions. -/
+def exprTreeText (dops : DtypeOps 𝕋) (e : ExprData 𝕋) : String := aux_tree dops e
+
+/-- The expressions of a program's steps (`program` of `global.expr`), each or its error. -/
+def exprProgram (dops : DtypeOps 𝕋) (steps : Array Json) :
+    Except String (Array (Except String (ExprData 𝕋))) :=
+  steps.foldlM (fun acc step => do pure (acc.push (← aux_step dops acc step))) #[]
+
 end CORALean.Oracle
 
 

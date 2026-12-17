@@ -208,6 +208,18 @@ src/CORALean/Specification/KleeneSignal/Operations/UntilCora.lean | CORA.cpp's K
 src/CORALean/Specification/KleeneSignal/Theorems/UntilCoraFf.lean | the theorem that a False of UntilCora is the exact one, not a refutation
 src/CORALean/Specification/FourValuedSignal/Operations/UntilCora.lean | CORA.cpp's four-valued until through the Kleene UntilCora, not a refutation: the name says whose algorithm it is
 src/CORALean/Specification/FiniteSignal/Operations/UntilCora.lean | CORA.cpp's finite-signal until(I, rhs, low, up) in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Operations/LinearResetSynchronizeCora.lean | CORA.cpp's LinearReset::synchronize in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Operations/LinearResetResolveCora.lean | CORA.cpp's LinearReset::resolve in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Operations/LinearResetNonlinearResetCora.lean | CORA.cpp's LinearReset::nonlinear_reset tree, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Operations/NonlinearResetLiftCora.lean | CORA.cpp's NonlinearReset::lift by substitution, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Operations/NonlinearResetSynchronizeCora.lean | CORA.cpp's NonlinearReset::synchronize in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Operations/NonlinearResetResolveCora.lean | CORA.cpp's NonlinearReset::resolve by substitution, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Parallel/Definitions/ComponentCora.lean | a component as CORA.cpp's merges read it, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Parallel/Definitions/TransitionCora.lean | a transition as CORA.cpp's merge reads it, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Parallel/Definitions/JointCora.lean | a joint transition as CORA.cpp's merge returns it, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Parallel/Operations/OutputsCora.lean | CORA.cpp's outputs of the components on the joint state, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Parallel/Operations/MergeFlowsLinearCora.lean | CORA.cpp's merge_flows of linear flows in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/HybridDynamics/Parallel/Operations/MergeTransitionSetsCora.lean | CORA.cpp's merge_transition_sets in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSys/Operations/SupportCounterexample.lean | the corrected counterexample of [1, Sec. 4.2], which the verification search extracts a run from; a repair, not a refutation
 src/CORALean/ContDynamics/LinearSys/Theorems/HeldSimSupportCounterexample.lean | the corrected counterexample reaches the lower bound exactly; a repair that other theorems use
 src/CORALean/ContDynamics/LinearSys/Theorems/HeldSimLeSupportCounterexample.lean | the corrected counterexample is a support vector; a repair that other theorems use

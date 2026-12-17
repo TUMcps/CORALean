@@ -28,6 +28,9 @@ public import CORALean.HybridDynamics.Parallel.Operations.ZonotopeStackProd
 public import CORALean.HybridDynamics.Parallel.Operations.ConZonotopeStackProd
 public import CORALean.HybridDynamics.Parallel.Operations.InvariantCutDocumented
 public import CORALean.HybridDynamics.Parallel.Operations.MergeFlowsLinearSys
+public import CORALean.HybridDynamics.Parallel.Operations.OutputsCora
+public import CORALean.HybridDynamics.Parallel.Operations.MergeFlowsLinearCora
+public import CORALean.HybridDynamics.Parallel.Operations.MergeTransitionSetsCora
 
 /-!
 # What a parallel hybrid automaton computes, collected
