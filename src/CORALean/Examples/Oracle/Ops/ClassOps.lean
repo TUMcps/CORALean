@@ -16,6 +16,7 @@ import CORALean.Examples.Oracle.Ops.LevelSetOps
 import CORALean.Examples.Oracle.Ops.LogicOps
 import CORALean.Examples.Oracle.Ops.LinParamSysOps
 import CORALean.Examples.Oracle.Ops.LinearSysOps
+import CORALean.Examples.Oracle.Ops.LinearSysDTOps
 import CORALean.Examples.Oracle.Ops.GlobalOps
 import CORALean.Examples.Oracle.Ops.MatZonotopeOps
 import CORALean.Examples.Oracle.Ops.NnOps
@@ -102,6 +103,7 @@ def classOpNames : List String :=
   onlineReachSetAnalyzerOpNames.map ("onlineReachSetAnalyzer." ++ ·) ++
   -- the systems and the networks
   linearSysOpNames.map ("linearSys." ++ ·) ++ krylovOpNames.map ("krylov." ++ ·) ++
+  linearSysDTOpNames.map ("linearSysDT." ++ ·) ++
   locationOpNames.map ("location." ++ ·) ++
   linParamSysOpNames.map ("linParamSys." ++ ·) ++ nonlinearSysOpNames.map ("nonlinearSys." ++ ·) ++
   nonlinDASysOpNames.map ("nonlinDASys." ++ ·) ++
@@ -143,6 +145,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "sparseMatrix" => handleSparseMatrixOp dops name req
   -- the dynamics, flat and hybrid
   | "linearSys" => handleLinearSysOp dops name req
+  | "linearSysDT" => handleLinearSysDTOp dops name req
   | "krylov" => handleKrylovOp dops name req
   | "location" => handleLocationOp dops name req
   | "linParamSys" => handleLinParamSysOp dops name req

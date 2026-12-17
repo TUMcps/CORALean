@@ -59,3 +59,10 @@ readings the paper leaves open, and the two senses of `FSS_k`, are under Finding
 **One bound on the parameter change, or one per parameter.** `Assumption 2` takes a scalar `γ`, and `Sec. 3` writes `θ_{k+1} = θ_k ⊕ γ Bⁿ` and `[H  γ I]`; the example in `Sec. 4` takes `γ = (0.01, 0.01, 0.01, 0.01, 0.05)`, one bound per parameter, and the expansion `[Ĥ(λ*)  Iγ]` with a vector `γ` has to read `diag(γ)`. The formalization takes the vector, a scalar being the constant vector.
 
 **Not a finding but a disclosure on the volume.** `Thm. 1` states the volume of the zonotope that bounds the intersection; it is proved on the page of Alamo et al. as an identity for `Zonotope.volume`, the quoted sum of `2ⁿ |det|`, not for the Lebesgue measure beyond zonotopes with `n` generators.
+
+## Cited without a result
+
+These name the paper as a whole. A locator would put each in a row above.
+
+* [`ObserveStripCutCora.lean`](../../src/CORALean/ContDynamics/LinearSysDT/Definitions/ObserveStripCutCora.lean)
+* [`ObserveStripBasedCoraFloat.lean`](../../src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveStripBasedCoraFloat.lean)

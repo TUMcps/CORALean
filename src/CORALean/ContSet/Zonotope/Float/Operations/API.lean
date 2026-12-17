@@ -45,6 +45,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.ReduceMat
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceAdaptive
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceGirardBox
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceCombastel
+public import CORALean.ContSet.Zonotope.Float.Operations.ReduceCombastelCora
 public import CORALean.ContSet.Zonotope.Float.Operations.Reduce
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceAndAbsorb
 public import CORALean.ContSet.Zonotope.Float.Operations.Reindex

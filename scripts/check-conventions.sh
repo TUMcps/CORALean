@@ -196,6 +196,12 @@ src/CORALean/ContSet/Interval/Float/Operations/QuadMapCora.lean | CORA.cpp's qua
 src/CORALean/ContSet/Interval/Float/Theorems/QuadMapCoraOuter.lean | the enclosure theorem of QuadMapCora, not a refutation
 src/CORALean/ContSet/Zonotope/Float/Operations/IntersectStripCora.lean | CORA.cpp's intersectStrip at a given gain in its own center order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContSet/Zonotope/Float/Theorems/IntersectStripCoraOuter.lean | the enclosure theorem of IntersectStripCora, not a refutation
+src/CORALean/ContSet/Zonotope/Float/Operations/ReduceCombastelCora.lean | CORA.cpp's reduce_combastel in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContDynamics/LinearSysDT/Definitions/ObserveStripCutCora.lean | the cuts of CORA.cpp's strip-based observers, not a refutation: the name says whose algorithm it is
+src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveDataCoraFloat.lean | CORA.cpp's data of the observers in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveStripBasedCoraFloat.lean | CORA.cpp's strip-based observers in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContDynamics/LinearSysDT/Operations/ObservePropagationCoraFloat.lean | CORA.cpp's intersection-free observers in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveIntervalCoraFloat.lean | CORA.cpp's interval observer in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContSet/HPolytope/Float/Operations/NormalizeConstraintsCora.lean | CORA.cpp's normalizeConstraints by division, not a refutation: the name says whose algorithm it is
 src/CORALean/ContSet/HPolytope/Float/Theorems/NormalizeConstraintsCoraOuter.lean | the enclosure theorem of NormalizeConstraintsCora, not a refutation
 src/CORALean/Specification/KleeneSignal/Operations/UntilCora.lean | CORA.cpp's Kleene until, both refinements shifted to nearest, not a refutation: the name says whose algorithm it is
