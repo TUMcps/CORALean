@@ -1,8 +1,10 @@
+import CORALean.ContSet.Interval.Float.Instances
 import CORALean.Examples.Oracle.Ops.Interfaces
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.StlCodec
 import CORALean.Global.Float.DecidableToReal
 import CORALean.Global.Float.TimeOrder
+import CORALean.Specification.AtomicProposition.AtomicProposition
 import CORALean.Specification.FiniteSignal.Operations.Mk
 import CORALean.Specification.FourValued.Operations.Basic
 import CORALean.Specification.FourValuedSignal.FourValuedSignal
@@ -221,6 +223,30 @@ def timeField (dops : DtypeOps 𝕋) (req : Json) (name : String) : Except Strin
   let t ← dops.readExact name (← scalarField req name)
   if !(ExactLe.le zero t) then throw s!"`{name}`: the time must be non-negative (CORA:wrongValue)"
   pure t
+
+open CORALean.Float in
+/-- An atomic proposition `{"name","set","dims","locs"}` of the request with its name, over `n`
+coordinates. -/
+def parseBoxAp (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
+    Except String (String × AtomicProposition ℐ𝒱[𝕋] n) := do
+  let name ← strField j "name"
+  let b ← parseBox dops.readExact (← field j "set")
+  -- the coordinates read, by default the first ones
+  let dims ← match fieldOpt j "dims" with
+    | none => pure (List.range b.n)
+    | some _ => (← arrField j "dims").toList.mapM fun d => match d.getNat? with
+      | .ok k => pure k
+      | .error _ => throw s!"`{name}`: `dims` must be natural numbers"
+  let locs ← match fieldOpt j "locs" with
+    | none => pure []
+    | some _ => (← arrField j "locs").toList.mapM fun d => match d.getNat? with
+      | .ok k => pure k
+      | .error _ => throw s!"`{name}`: `locs` must be natural numbers"
+  if h : dims.length = b.n ∧ ∀ d ∈ dims, d < n then
+    let read : Fin b.n → Fin n := fun i =>
+      ⟨dims[i.val]'(by omega), h.2 _ (List.getElem_mem _)⟩
+    pure (name, ⟨b.n, b.I, read, locs⟩)
+  else throw s!"`{name}`: `dims` must name one of the {n} coordinates per dimension of the set"
 
 end CORALean.Oracle
 

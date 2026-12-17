@@ -1,3 +1,4 @@
+import CORALean.Examples.Oracle.Ops.AnalyzerOps
 import CORALean.Examples.Oracle.Ops.CapsuleOps
 import CORALean.Examples.Oracle.Ops.ConPolyZonoOps
 import CORALean.Examples.Oracle.Ops.ConZonotopeOps
@@ -21,12 +22,14 @@ import CORALean.Examples.Oracle.Ops.NnOps
 import CORALean.Examples.Oracle.Ops.NnSystemOps
 import CORALean.Examples.Oracle.Ops.NonlinDASysOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
+import CORALean.Examples.Oracle.Ops.OnlineAnalyzerOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps
 import CORALean.Examples.Oracle.Ops.PolygonOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps2
 import CORALean.Examples.Oracle.Ops.PolytopeOps
 import CORALean.Examples.Oracle.Ops.PolytopeProgramOps
 import CORALean.Examples.Oracle.Ops.ProbZonotopeOps
+import CORALean.Examples.Oracle.Ops.RtlOps
 import CORALean.Examples.Oracle.Ops.SignalOps
 import CORALean.Examples.Oracle.Ops.SparseMatrixOps
 import CORALean.Examples.Oracle.Ops.NeurNetContrSysOps
@@ -93,6 +96,10 @@ def classOpNames : List String :=
   levelSetOpNames.map ("levelSet." ++ ·) ++
   finiteKleeneSignalBuilderOpNames.map ("finiteKleeneSignalBuilder." ++ ·) ++
   atomicPropositionOpNames.map ("atomicProposition." ++ ·) ++
+  rtlOpNames.map ("rtl." ++ ·) ++
+  trajectoryAnalyzerOpNames.map ("trajectoryAnalyzer." ++ ·) ++
+  reachSetAnalyzerOpNames.map ("reachSetAnalyzer." ++ ·) ++
+  onlineReachSetAnalyzerOpNames.map ("onlineReachSetAnalyzer." ++ ·) ++
   -- the systems and the networks
   linearSysOpNames.map ("linearSys." ++ ·) ++ krylovOpNames.map ("krylov." ++ ·) ++
   locationOpNames.map ("location." ++ ·) ++
@@ -158,6 +165,11 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "levelSet" => handleLevelSetOp dops name req
   | "finiteKleeneSignalBuilder" => handleFiniteKleeneSignalBuilderOp dops name req
   | "atomicProposition" => handleAtomicPropositionOp name req
+  -- the temporal logic of reachable sets and the analyzers
+  | "rtl" => handleRtlOp dops name req
+  | "trajectoryAnalyzer" => handleTrajectoryAnalyzerOp dops name req
+  | "reachSetAnalyzer" => handleReachSetAnalyzerOp dops name req
+  | "onlineReachSetAnalyzer" => handleOnlineReachSetAnalyzerOp dops name req
   -- the networks
   | "nnLayer" => handleNnLayerOp dops name req
   | "neuralNetwork" => (handleNeuralNetworkOp dops name req).orElse fun _ =>
