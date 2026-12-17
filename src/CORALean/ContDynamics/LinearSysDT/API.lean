@@ -23,6 +23,7 @@ public import CORALean.ContDynamics.LinearSysDT.Theorems.API
 public import CORALean.ContDynamics.LinearSysDT.Counterexamples.API
 public import CORALean.ContDynamics.LinearSysDT.Definitions.ConsistentSet
 public import CORALean.ContDynamics.LinearSysDT.Definitions.ExactUncertainSet
+public import CORALean.ContDynamics.LinearSysDT.Definitions.ObserveStripCutCora
 public import CORALean.ContDynamics.LinearSysDT.Definitions.ObserveStripOptions
 public import CORALean.ContDynamics.LinearSysDT.Definitions.DescriptorPredictSet
 public import CORALean.ContDynamics.LinearSysDT.Definitions.MeasurementSet

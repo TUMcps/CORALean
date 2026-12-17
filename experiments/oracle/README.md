@@ -587,6 +587,20 @@ at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA
 
 `Pu` is the Taylor form, no `A⁻¹` (CORA's constant input multiplies by `A⁻¹(e^{AΔt} − I)` for invertible `A`; here the singular-`A` branch is used for all `A`). The exponential is the *interval* Taylor sum with directed roundings, not a point sum or Padé.
 
+`linearSysDT.` (`Ops/LinearSysDTOps.lean`) serves the set-based observers of CORA.cpp's
+`LinearSysDT::observe` in its order, at `nearest` only. Every request has the system (`A`; `C`,
+`B`, `c`, `D`, `k`, `E`, `F` when it has them), `u` (one row per step, optional) and `y` (one row
+per step), `X0`, and `W` (in the space of `E`) and `V` (in that of `F`) if there are any. The data is
+`LinearSysDT.observeDataCoraFloat`: `y - D u - k`, `0 + B u + c`, `W` and `V` mapped by `E` and `F`.
+CORA.cpp's gains from an inverse or a solve (FRad-B, FRad-C) and VolMin-B's choice (singular
+values) are inputs.
+
+| op | fields besides the system | float definition |
+|---|---|---|
+| `observeStripBased` | `cut` (`alamoFRad`; `columns`, `gain` with `gain` or `gains`, one per step; `bravo` with `choices`, per step per strip the generator, `-1` none), `order` | `LinearSysDT.observeStripBasedCoraFloat` (FRad-A, VolMin-B, PRad-A to PRad-D, FRad-B); `R`, a zonotope per measurement |
+| `observePropagation` | `gain` or `gains`, `order` | `LinearSysDT.observePropagationCoraFloat` (PRad-E, Nom-G, FRad-C); `R` |
+| `observeInterval` | `gain` | `LinearSysDT.observeIntervalCoraFloat` (Hinf-G); `R`, a box per measurement |
+
 `krylov.` (`Ops/KrylovOps.lean`) takes `A` a square matrix, `c` a column, `eps` the breakdown threshold,
 `tf` or `tFinal` the final time, `tol` the tolerance, `p` Newton steps per norm and `q` squarings
 of the exponential (default 20 and 10). Scalars are exact, matrices `{"rows","cols","data"}`. `V` is

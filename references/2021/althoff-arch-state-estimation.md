@@ -74,3 +74,9 @@ nothing about `x_0` (`S_0 = {0}`, `x̂_0 = 0`, `x_0 = 1`, `A = 1`, `L = 0`, `V =
 `S_k = {0}` while `x_k = 1`). The further condition that `V` and `W` contain the origin is not
 used: the true state is `(A - LC) x_k + B u_k + L y_k + (-L) v_k + w_k`, a point of each summand
 whatever `V` and `W` are. `observePropagation_outer` assumes `x_0 ∈ S_0` and nothing on `V`, `W`.
+
+## Cited without a result
+
+These name the paper as a whole. A locator would put each in a row above.
+
+* [`ObserveDataCoraFloat.lean`](../../src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveDataCoraFloat.lean)
