@@ -1,6 +1,7 @@
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 import CORALean.Global.Float.ExactLe
+import CORALean.Specification.Rtl.Rtl
 import CORALean.Specification.STL.Definitions.Tree
 import CORALean.Specification.STLInterval.Operations.StlIntervalBounds
 
@@ -175,6 +176,29 @@ def printStlInterval (dops : DtypeOps 𝕋) : STLInterval 𝕋 → Json
   | .empty => Json.mkObj [("empty", Json.bool true)]
   | .nonempty l u lc rc _ _ _ => Json.mkObj [("lb", Json.str (dops.showExact l)),
       ("ub", printUpperBound dops u), ("lc", Json.bool lc), ("rc", Json.bool rc)]
+
+/-- An RTL formula: `{"op":"all","args":[φ]}`, `and`, `or`, or `next` with its `time`. -/
+partial def parseRtl (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
+    Except String (Rtl 𝕋 (STL.Tree 𝕋 𝕋 n)) := do
+  let op ← strField j "op"
+  let args ← arrField j "args"
+  match op, args.toList with
+  | "all", [φ] => pure (.all (← parseStlTree dops n φ))
+  | "and", [a, b] => pure (.and (← parseRtl dops n a) (← parseRtl dops n b))
+  | "or", [a, b] => pure (.or (← parseRtl dops n a) (← parseRtl dops n b))
+  | "next", [a] =>
+    pure (.next (← dops.readExact "time" (← scalarField j "time")) (← parseRtl dops n a))
+  | _, _ => throw s!"unknown RTL formula `{op}` or wrong number of arguments"
+
+/-- An RTL formula of a reply. -/
+def printRtl (dops : DtypeOps 𝕋) {n : Nat} : Rtl 𝕋 (STL.Tree 𝕋 𝕋 n) → Json
+  | .all φ => Json.mkObj [("args", Json.arr #[printStlTree dops φ]), ("op", Json.str "all")]
+  | .and a b => Json.mkObj [("args", Json.arr #[printRtl dops a, printRtl dops b]),
+      ("op", Json.str "and")]
+  | .or a b => Json.mkObj [("args", Json.arr #[printRtl dops a, printRtl dops b]),
+      ("op", Json.str "or")]
+  | .next t a => Json.mkObj [("args", Json.arr #[printRtl dops a]), ("op", Json.str "next"),
+      ("time", Json.str (dops.showExact t))]
 
 end CORALean.Oracle
 

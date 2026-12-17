@@ -867,6 +867,9 @@ windows are closed. A formula reply is `phi`, a list of formulas is `list`, an e
 | `isequal` | `phi`, `psi` | CORA's `isequal` in CORA.cpp's order: `&`, `\|`, `+`, `*` commute, numbers and windows by value; `value` |
 | `getTimes` | `phi` | CORA.cpp's `get_times` on the formula `assignIdentifiers` numbers: per identifier `timeInt` (windows) and `timePoint` (points), one entry in one of them |
 | `modelCheckTrace` | `phi`, `x` (`m × n`), `t` (`m × 1`), `tol` | CORA.cpp's `model_check_trace` at `nearest` only; `value` |
+| `in` | one of `I` (box), `P` (`A`, `b`, `Ae`, `be`), `Z` with `p`, `zB` with `p` | `STL.Tree.inFloat` on the conversion to a polytope; `phi` |
+| `convert2set` | `phi` | `STL.Tree.convert2setFloat` of a linear predicate at `nearest` only; `P`; CORA.cpp's level set of a nonlinear one is not served |
+| `consistentTimeStep`, `sampledTime`, `stl2rtl` | `phi`, `dt`, `tol`; `nnf` (true), `isSampled` (false) | `scaleTimeFloat tol dt dt`, `sampledTimeFloat`, `stl2rtlFloat` at `nearest` only; `phi`, or the RTL formula `psi` and its `clauses` |
 
 `stlInterval.` (`Ops/StlIntervalOps.lean`) serves the float operations of CORA's `@stlInterval`
 (Specification/STLInterval/Operations/). An interval is `{"lb","ub","lc","rc"}` (`ub` may be
@@ -905,6 +908,11 @@ The STL ops beside CORALean's definitions (batch spec-1):
   order: `A x <= b`, then `Ae x <= be`, then `Ae x >= be`, where `STL.Tree.polytope2stl`
   interleaves the two halves of each equality. A term with coefficient 1 is the variable, one with
   0 is left out, a row without terms is the truth of `0 <= b`.
+* `polytope2stl` and `in` are `STL.Tree.polytope2stlFloat` and `inFloat`; the sets reach the
+  polytope by `Interval.hPolytope`, `Zonotope.hPolytopeFacets` and `ZonoBundle.hPolytopeAll`.
+* `consistentTimeStep`, `sampledTime` and `stl2rtl` follow CORA.cpp's `priv_scale_time` and its
+  `Rewriter` (without predicate tables); `tol` is CORA.cpp's `kStepMultiple`. `nearest` only:
+  the windows in steps are rounded. A negated temporal formula left by `nnf = false` is refused.
 * Not served: `robustness` (polytopes of the predicates, a quadratic program for the distance)
   and `disp` (decimal printing).
 

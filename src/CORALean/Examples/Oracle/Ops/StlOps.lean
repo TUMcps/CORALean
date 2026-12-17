@@ -1,3 +1,6 @@
+import CORALean.ContSet.Conversion.Float.Operations.Basic
+import CORALean.ContSet.Conversion.Float.Operations.Interval_to_HPolytope
+import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytope
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.StlCodec
 import CORALean.Global.Float.DecidableToReal
@@ -5,10 +8,13 @@ import CORALean.Specification.STL.Operations.Basic
 import CORALean.Specification.STL.Operations.TreeCombineNextFloat
 import CORALean.Specification.STL.Operations.TreeCompare
 import CORALean.Specification.STL.Operations.TreeConjunctiveNormalForm
+import CORALean.Specification.STL.Operations.TreeConvert2setFloat
 import CORALean.Specification.STL.Operations.TreeDesugar
 import CORALean.Specification.STL.Operations.TreeDisjunctiveNormalForm
 import CORALean.Specification.STL.Operations.TreeGetVariables
+import CORALean.Specification.STL.Operations.TreeInFloat
 import CORALean.Specification.STL.Operations.TreeIsLinearPredicate
+import CORALean.Specification.STL.Operations.TreeStl2rtlFloat
 import CORALean.Specification.STL.Operations.TreeTemporal
 import CORALean.Specification.STLInterval.Operations.Plus
 import CORALean.Specification.STLInterval.Operations.PlusNum
@@ -21,9 +27,9 @@ import CORALean.Specification.STLInterval.Operations.PlusNum
 reply but `modelCheckTrace` is a structure, served at every dtype; `maximumTime`, `minimumTime`,
 `combineNext` and `getTimes` round their sums outward (nearest at `nearest`). `isequal`,
 `getTimes` and `modelCheckTrace` have no definition in Specification/STL/ and follow CORA.cpp's
-code in its order; `modelCheckTrace` is served at `nearest` only. `polytope2stl` writes the rows
-in CORA.cpp's order (`A x <= b`, then `Ae x <= be`, then `Ae x >= be`), where
-`STL.Tree.polytope2stl` interleaves the two halves of each equality.
+code in its order; `modelCheckTrace` is served at `nearest` only. `polytope2stl` and `in` are
+`STL.Tree.polytope2stlFloat` and `STL.Tree.inFloat` (CORA.cpp's row order), the set converted as
+`interval.polytope`, `zonotope.polytope` and `zonoBundle.polytope` convert.
 
 ## Inputs
 * `dops` – dtype operations
@@ -223,28 +229,6 @@ private def aux_traceCheck {n : Nat} (op : String) (tol : 𝕋) (rows : Array (F
   valueBool ((aux_check tol rows t φ).getD 0 false)
 
 
--- (polytope2stl in CORA.cpp's order)
-
-/-- One row `a x <= c` (or `>= c`) of `polytope2stl`, in CORA.cpp's order: the nonzero entries
-summed from the left, `x_j` for an entry `1`, else `a_j * x_j`; a row without one is the truth
-value of `0 <= c` (`0 >= c`). -/
-private def aux_row {n : Nat} (a : Fin n → 𝕋) (c : 𝕋) (below : Bool) : STL.Tree 𝕋 𝕋 n :=
-  let term (j : Fin n) : STL.Expr 𝕋 n :=
-    if aux_eq (a j) one then .var j else STL.Expr.times (.num (a j)) (.var j)
-  let lhs := (List.finRange n).foldl (fun acc j =>
-    if aux_eq (a j) zero then acc else some (acc.elim (term j) (STL.Expr.plus · (term j)))) none
-  match lhs with
-  | some e => STL.Tree.compare (if below then .le else .ge) e (.num c)
-  | none => if (if below then ExactLe.le zero c else ExactLe.le c zero) then .tt else .ff
-
-/-- `polytope2stl(x, P)` of CORA.cpp: the rows of `A x <= b`, of `Ae x <= be`, then of
-`Ae x >= be`, joined by `&` from the left; `true` without rows. -/
-private def aux_polytope2stl {n : Nat} (rows : List ((Fin n → 𝕋) × 𝕋 × Bool)) :
-    STL.Tree 𝕋 𝕋 n :=
-  (rows.foldl (fun φ r =>
-    some (φ.elim (aux_row r.1 r.2.1 r.2.2) (.and · (aux_row r.1 r.2.1 r.2.2)))) none).getD .tt
-
-
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `op` of `stl.`, run; `none` for a name this file does not serve. -/
@@ -391,20 +375,61 @@ def handleStlOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp 
   -- the formula of a polytope: A (m x n), b (m x 1), and the equalities Ae, be
   | "polytope2stl" => some (do
     checkFields op req ["n", "A", "b", "Ae", "be"]
+    replyTree (STL.Tree.polytope2stlFloat (← parseHPolytopeFixed dops.readExact (← nv) req)))
+  -- the formula of a set: a box I, a zonotope Z or a bundle zB (with p), or a polytope P
+  | "in" => some (do
+    checkFields op req ["n", "I", "Z", "zB", "p", "P"]
     let n ← nv
-    let rowsOf (nameA nameB : String) (below : Bool) :
-        Except String (List ((Fin n → 𝕋) × 𝕋 × Bool)) := do
-      match fieldOpt req nameA with
-      | none => pure []
-      | some _ =>
-        let A ← parseMatDyn dops.readExact (← field req nameA)
-        let B ← parseMatDyn dops.readExact (← field req nameB)
-        if h : A.c = n ∧ B.r = A.r ∧ B.c = 1 then
-          pure ((List.finRange A.r).map fun i =>
-            (fun j => A.M i (j.cast h.1.symm), B.M (i.cast h.2.1.symm) ⟨0, by omega⟩, below))
-        else throw s!"{op}: give {nameA} as (m, n) and {nameB} as (m, 1)"
-    let rows := (← rowsOf "A" "b" true) ++ (← rowsOf "Ae" "be" true) ++ (← rowsOf "Ae" "be" false)
-    replyTree (aux_polytope2stl rows))
+    let toPoly : Except String (HPolytope 𝕋 (Vec 𝕋 n)) := do
+      if let some j := fieldOpt req "I" then
+        return Interval.hPolytope (← parseIntervalVecFixed dops.readExact n j)
+      if let some j := fieldOpt req "P" then return ← parseHPolytopeFixed dops.readExact n j
+      -- the facets of a zonotope or a bundle need one dimension at least
+      match hn : n with
+      | 0 => throw s!"{op}: a zonotope or bundle needs at least one dimension"
+      | m + 1 =>
+        if let some j := fieldOpt req "Z" then
+          let d ← parseZonotope dops.readExact j
+          if h : d.n = m + 1 then
+            let Z : Zonotope (Vec 𝕋 (m + 1)) := cast (by rw [h]) d.Z
+            return cast (congrArg (fun k => HPolytope 𝕋 (Vec 𝕋 k)) hn.symm)
+              (Zonotope.hPolytopeFacets (← natField req "p") Z)
+          throw s!"{op}: Z must have dimension n"
+        let zB ← parseZonoBundleFixed dops.readExact (m + 1) (← field req "zB")
+        return cast (congrArg (fun k => HPolytope 𝕋 (Vec 𝕋 k)) hn.symm)
+          (ZonoBundle.hPolytopeAll (← natField req "p") zB)
+    replyTree (STL.Tree.inFloat id (← toPoly)))
+  -- the windows on multiples of dt, sampled time and RTL, at nearest: the bounds are rounded
+  | "consistentTimeStep" | "sampledTime" | "stl2rtl" => some (do
+    checkFields op req ["n", "phi", "dt", "tol", "nnf", "isSampled"]
+    if dops.guaranteed then
+      throw s!"{op}: not served at the guaranteed dtype `{dops.label}`: the windows are rounded to \
+        nearest; use dtype `nearest`"
+    let ⟨_, φ⟩ ← tree "phi"
+    let dt ← time "dt"
+    let tol ← time "tol"
+    if ExactLe.le dt zero then throw s!"{op}: the time step must be positive (CORA:wrongValue)"
+    -- the windows on multiples of dt, the formula in sampled time, or its RTL form and clauses
+    match op with
+    | "consistentTimeStep" => replyTree (φ.scaleTimeFloat tol dt dt)
+    | "sampledTime" =>
+      match φ.sampledTimeFloat tol dt (← boolFieldOr req "nnf" true) 1000000 with
+      | some ψ => replyTree ψ
+      | none => throw s!"{op}: the rewriting did not end, or a negated temporal formula"
+    | _ =>
+      let (ψ, clauses) ← φ.stl2rtlFloat tol dt (← boolFieldOr req "isSampled" false) 1000000
+      let row (c : List (Rtl 𝕋 (STL.Tree 𝕋 𝕋 _))) := Json.arr (c.toArray.map (printRtl dops))
+      pure [("psi", printRtl dops ψ), ("clauses", Json.arr (clauses.toArray.map row))])
+  -- the polytope of a linear predicate, at nearest: the coefficients are rounded
+  | "convert2set" => some (do
+    checkFields op req ["n", "phi"]
+    if dops.guaranteed then
+      throw s!"{op}: not served at the guaranteed dtype `{dops.label}`: the coefficients are \
+        rounded to nearest; use dtype `nearest`"
+    let ⟨_, φ⟩ ← tree "phi"
+    match φ.convert2setFloat with
+    | some ⟨_, P⟩ => pure [("P", printHPolytope dops.showExact P)]
+    | none => throw s!"{op}: not a linear predicate; CORA.cpp's level set is not served")
   -- the check of a uniformly sampled trace, at nearest
   | "modelCheckTrace" => some (do
     checkFields op req ["n", "phi", "x", "t", "tol"]
@@ -429,7 +454,8 @@ def stlOpNames : List String :=
     "le", "gt", "ge", "plus", "minus", "times", "power", "desugar", "negationNormalForm",
     "eliminateTrueFalse", "combineNext", "conjunctiveNormalForm", "disjunctiveNormalForm",
     "assignIdentifiers", "getClauses", "getVariables", "isPredicate", "isLinearPredicate",
-    "maximumTime", "minimumTime", "isequal", "getTimes", "modelCheckTrace", "polytope2stl" ]
+    "maximumTime", "minimumTime", "isequal", "getTimes", "modelCheckTrace", "polytope2stl",
+    "in", "consistentTimeStep", "sampledTime", "stl2rtl", "convert2set" ]
 
 end CORALean.Oracle
 

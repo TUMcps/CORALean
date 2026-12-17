@@ -59,6 +59,7 @@ public import CORALean.Specification.STL.Operations.TreeCombineNextFloat
 public import CORALean.Specification.STL.Operations.TreeCompare
 public import CORALean.Specification.STL.Operations.TreeConjoin
 public import CORALean.Specification.STL.Operations.TreeConjunctiveNormalForm
+public import CORALean.Specification.STL.Operations.TreeConvert2setFloat
 public import CORALean.Specification.STL.Operations.TreeDesugar
 public import CORALean.Specification.STL.Operations.TreeDisjunctiveNormalForm
 public import CORALean.Specification.STL.Operations.TreeDnfLoop
@@ -66,6 +67,7 @@ public import CORALean.Specification.STL.Operations.TreeDnfRewrite
 public import CORALean.Specification.STL.Operations.TreeEliminateTrueFalseWith
 public import CORALean.Specification.STL.Operations.TreeGetVariables
 public import CORALean.Specification.STL.Operations.TreeHalfspace2set
+public import CORALean.Specification.STL.Operations.TreeInFloat
 public import CORALean.Specification.STL.Operations.TreeIsLinearPredicate
 public import CORALean.Specification.STL.Operations.TreeMap
 public import CORALean.Specification.STL.Operations.TreeMaximumTimeFrom
@@ -74,6 +76,10 @@ public import CORALean.Specification.STL.Operations.TreeMinimumTimeFrom
 public import CORALean.Specification.STL.Operations.TreeMinimumTimeFromFloat
 public import CORALean.Specification.STL.Operations.TreeNnfWith
 public import CORALean.Specification.STL.Operations.TreePolytope2stl
+public import CORALean.Specification.STL.Operations.TreePolytope2stlFloat
+public import CORALean.Specification.STL.Operations.TreeSampledTimeFloat
+public import CORALean.Specification.STL.Operations.TreeScaleTimeFloat
+public import CORALean.Specification.STL.Operations.TreeStl2rtlFloat
 public import CORALean.Specification.STL.Operations.TreeTemporal
 public import CORALean.Specification.STL.Operations.TreeToReal
 public import CORALean.Specification.STL.Operations.UnsafeFactors

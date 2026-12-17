@@ -39,35 +39,12 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- An RTL formula of the request (see the module docstring). -/
-private partial def aux_parseRtl (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
-    Except String (Rtl 𝕋 (STL.Tree 𝕋 𝕋 n)) := do
-  let op ← strField j "op"
-  let args ← arrField j "args"
-  match op, args.toList with
-  | "all", [φ] => pure (.all (← parseStlTree dops n φ))
-  | "and", [a, b] => pure (.and (← aux_parseRtl dops n a) (← aux_parseRtl dops n b))
-  | "or", [a, b] => pure (.or (← aux_parseRtl dops n a) (← aux_parseRtl dops n b))
-  | "next", [a] =>
-    pure (.next (← dops.readExact "time" (← scalarField j "time")) (← aux_parseRtl dops n a))
-  | _, _ => throw s!"unknown RTL formula `{op}` or wrong number of arguments"
-
-/-- An RTL formula of a reply. -/
-private def aux_printRtl (dops : DtypeOps 𝕋) {n : Nat} : Rtl 𝕋 (STL.Tree 𝕋 𝕋 n) → Json
-  | .all φ => Json.mkObj [("args", Json.arr #[printStlTree dops φ]), ("op", Json.str "all")]
-  | .and a b => Json.mkObj [("args", Json.arr #[aux_printRtl dops a, aux_printRtl dops b]),
-      ("op", Json.str "and")]
-  | .or a b => Json.mkObj [("args", Json.arr #[aux_printRtl dops a, aux_printRtl dops b]),
-      ("op", Json.str "or")]
-  | .next t a => Json.mkObj [("args", Json.arr #[aux_printRtl dops a]), ("op", Json.str "next"),
-      ("time", Json.str (dops.showExact t))]
-
 /-- The optional formula field `name`: absent is CORA's empty object. -/
 private def aux_rtlOpt (dops : DtypeOps 𝕋) (n : Nat) (req : Json) (name : String) :
     Except String (Option (Rtl 𝕋 (STL.Tree 𝕋 𝕋 n))) :=
   match fieldOpt req name with
   | none => pure none
-  | some j => some <$> aux_parseRtl dops n j
+  | some j => some <$> parseRtl dops n j
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -78,7 +55,7 @@ def handleRtlOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp 
   -- the reply: a formula, or none for CORA's empty object
   let reply {n : Nat} (ψ : Option (Rtl 𝕋 (STL.Tree 𝕋 𝕋 n))) : Resp :=
     pure [("psi", match ψ with
-      | some ψ => aux_printRtl dops ψ
+      | some ψ => printRtl dops ψ
       | none => Json.null)]
   let binary (f : ∀ {n : Nat}, Option (Rtl 𝕋 (STL.Tree 𝕋 𝕋 n)) →
       Option (Rtl 𝕋 (STL.Tree 𝕋 𝕋 n)) → Option (Rtl 𝕋 (STL.Tree 𝕋 𝕋 n))) : Resp := do
@@ -97,7 +74,7 @@ def handleRtlOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp 
   | "next" => some (do
     checkFields op req ["n", "psi", "time"]
     let n ← natField req "n"
-    let ψ ← aux_parseRtl dops n (← field req "psi")
+    let ψ ← parseRtl dops n (← field req "psi")
     match ψ.nextFloat? (← dops.readExact "time" (← scalarField req "time")) with
     | some ψ' => reply (some ψ')
     | none => throw "next: the time must be a multiple of 0.5 (CORA:wrongValue)")
