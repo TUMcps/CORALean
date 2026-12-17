@@ -7,6 +7,7 @@ public import CORALean.Global.SparseMatrixData
 public import CORALean.Global.SparseMatrixFloat
 public import CORALean.Global.ExprData
 public import CORALean.Global.ExprFloat
+public import CORALean.Global.ExprSubstituteFloat
 public import CORALean.Global.ExprEvalFloat
 public import CORALean.Global.ExprSystemFloat
 public import CORALean.Global.TrajectoryFloat

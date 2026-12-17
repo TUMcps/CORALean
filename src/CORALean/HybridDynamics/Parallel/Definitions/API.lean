@@ -14,6 +14,9 @@ public import CORALean.HybridDynamics.Parallel.Definitions.LiftingExact
 public import CORALean.HybridDynamics.Parallel.Definitions.SyncLabels
 public import CORALean.HybridDynamics.Parallel.Definitions.SyncLifting
 public import CORALean.HybridDynamics.Parallel.Definitions.IsSyncRun
+public import CORALean.HybridDynamics.Parallel.Definitions.TransitionCora
+public import CORALean.HybridDynamics.Parallel.Definitions.JointCora
+public import CORALean.HybridDynamics.Parallel.Definitions.ComponentCora
 
 /-!
 # What a parallel hybrid automaton means

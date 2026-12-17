@@ -39,6 +39,13 @@ public import CORALean.HybridDynamics.Operations.LinearResetLift
 public import CORALean.HybridDynamics.Operations.LinearResetSynchronize
 public import CORALean.HybridDynamics.Operations.LinearResetSynchronizeFloat
 public import CORALean.HybridDynamics.Operations.LinearResetResolveFloat
+public import CORALean.HybridDynamics.Operations.LinearResetLiftInput
+public import CORALean.HybridDynamics.Operations.LinearResetSynchronizeCora
+public import CORALean.HybridDynamics.Operations.LinearResetResolveCora
+public import CORALean.HybridDynamics.Operations.LinearResetNonlinearResetCora
+public import CORALean.HybridDynamics.Operations.NonlinearResetLiftCora
+public import CORALean.HybridDynamics.Operations.NonlinearResetSynchronizeCora
+public import CORALean.HybridDynamics.Operations.NonlinearResetResolveCora
 public import CORALean.HybridDynamics.Operations.Basic
 public import CORALean.HybridDynamics.Operations.TransitionToNonlinearResetFloat
 public import CORALean.HybridDynamics.Operations.SdcFlow
