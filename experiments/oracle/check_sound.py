@@ -43,7 +43,8 @@ arithmetic -- never floats:
   `polytope.compactRows`, `zonotope.encloseCut`, and CORA.cpp's Taylor-model
   expansion (`taylm.sin`, ..., `taylm.tanh`, `taylm.sqrt`, `rdivide`, `mrdivide`), `taylm.affine`,
   the conversions `taylm.fromPolyZonotope`, `taylm.polyZonotope`, `taylm.conPolyZono`, and
-  `conPolyZono.quadMap`, `conPolyZono.rescale` in CORA.cpp's order: served at `nearest` only (no
+  `conPolyZono.quadMap`, `conPolyZono.rescale` in CORA.cpp's order, and the four
+  `onlineReachSetAnalyzer` ops (CORA's epsilon test for ties): served at `nearest` only (no
   soundness theorem); the sound oracle must refuse them, an `ok` reply is a finding
   (`NEAREST_ONLY_OPS`).
 * `nnLayer.mergeBuckets`: the activation's finite limits; `nnLayer.groupSort`: every group of `y`
@@ -2670,7 +2671,10 @@ NEAREST_ONLY_OPS = ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyHeurist
                     "taylm.acos", "taylm.atan", "taylm.sinh", "taylm.cosh", "taylm.tanh",
                     "taylm.sqrt", "taylm.rdivide", "taylm.mrdivide", "taylm.affine",
                     "taylm.fromPolyZonotope", "taylm.polyZonotope", "taylm.conPolyZono",
-                    "conPolyZono.quadMap", "conPolyZono.rescale")
+                    "conPolyZono.quadMap", "conPolyZono.rescale",
+                    "onlineReachSetAnalyzer.onlineReachSetAnalyzer",
+                    "onlineReachSetAnalyzer.observeSet", "onlineReachSetAnalyzer.forcePropagation",
+                    "onlineReachSetAnalyzer.getVerdict")
 
 CPZ_OPS = ("conPolyZono.dim", "conPolyZono.center", "conPolyZono.representsa",
            "conPolyZono.interval")

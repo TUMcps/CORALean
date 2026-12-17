@@ -901,6 +901,10 @@ The STL ops beside CORALean's definitions (batch spec-1):
   from the first sample at the end of its window on. Only a uniformly sampled trace is served:
   its steps must be within `2^-52` of each other. `nearest` only, because the comparisons decide
   on rounded values.
+* `polytope2stl` (`n`, `A`, `b`, optional `Ae`, `be`; reply `phi`) writes the rows in CORA.cpp's
+  order: `A x <= b`, then `Ae x <= be`, then `Ae x >= be`, where `STL.Tree.polytope2stl`
+  interleaves the two halves of each equality. A term with coefficient 1 is the variable, one with
+  0 is left out, a row without terms is the truth of `0 <= b`.
 * Not served: `robustness` (polytopes of the predicates, a quadratic program for the distance)
   and `disp` (decimal printing).
 
@@ -944,6 +948,33 @@ signals on the eighths and halves up to 8, a fifth of the times not dyadic (`0.1
 (`100 eps`, `within_tol` and `x + tol` rounded to nearest; the oracle's containment of a point or
 a set is exact); `findLast`, `allTrue` and `anyTrue` of Kleene and four-valued signals, which
 CORALean does not define.
+
+RTL and the analyzers of CORA.cpp's PR #610 (`Ops/RtlOps.lean`, `Ops/AnalyzerOps.lean`,
+`Ops/OnlineAnalyzerOps.lean`). An RTL formula is `{"op":"all","args":[φ]}` (φ in `StlCodec`'s
+format), `and`, `or` with two arguments, or `{"op":"next","args":[ψ],"time":t}`. An atomic
+proposition is `{"name","set","dims","locs"}`: a box, the 0-based coordinates it constrains
+(default the first ones), the locations it holds in (CORA's numbers from 1; none: all). A
+reachable set is a list of branches `{"parent","loc","sets"}` (parent 0 for a root, else the
+1-based index of an earlier branch), each step `{"set","lo","hi"}` over the closed `[lo, hi]`.
+Every set is a box, tested by the box instances of `Specification/Instances.lean`
+(`containsBoxOuter`, `isDisjointBoxOuter`). The signals of a reply are by name, in the finite
+signal format above.
+
+| ops | fields | definition |
+|---|---|---|
+| `rtl.rtl`, `and`, `or`, `next` | `n`; `phi`, or `lhs`, `rhs` (either may be absent), or `psi`, `time` | `Rtl.all`, `Rtl.and?`, `Rtl.or?`, `Rtl.nextFloat?` (CORA's test that `time` is a multiple of 0.5); `psi`, `null` where CORA returns `[]` |
+| `trajectoryAnalyzer.analyze` | `n`, `aps`, `t`, `x` (`K x n`), `loc` (per sample, from 1) | `TrajectoryAnalyzer.analyze` of the first trajectory; the Boolean `sigs` |
+| `reachSetAnalyzer.reachSetAnalyzer`, `analyzeTimeInterval`, `signals` | `n`, `aps`, `dur`, `masks` (finite Boolean signals by name), `steps` (`{"set","loc","lo","hi"}`) | `ReachSetAnalyzer.mk?`, then `.analyzeTimeInterval` per step, `.signals`; the Kleene `sigs` |
+| `reachSetAnalyzer.analyzeSingle`, `analyze` | the same, `R` (a branch, or the branches) | `.analyzeSingle`, `.analyze` (a fresh analyzer per path, the branches in CORA's order); `sigs`, or `branches` |
+| `onlineReachSetAnalyzer.onlineReachSetAnalyzer`, `observeSet`, `forcePropagation`, `getVerdict` | `n`, `aps`, `phi` (desugared, over `{"op":"ap","name"}`), `propFreq`, `drop`, `eps`, `obs` (`{"set","I","loc"}`), `force` | `OnlineReachSetAnalyzer.mk?`, `.observeSetFloat` per observation, `.forcePropagationFloat` if `force`, `.getVerdict`; `verdict` (four-valued) and `numObservations`. `nearest` only: ties are CORA's epsilon test |
+
+The structure ops answer alike at every dtype: they copy the numbers or compare them. Bit for bit
+against CORA.cpp at `nearest` (`test_lean_spec_analyzers`, random formulas, polytopes,
+trajectories, reachable sets and online runs): fixtures 11720-11747 of `requests.jsonl` and
+11720-11728 of `requests-unsound.jsonl`. CORA's `rtl/next` accepts a time within `1e-8` of a
+multiple of 0.5 on one side only; CORA.cpp's tolerance is symmetric, so the test draws exact
+multiples and clear non-multiples. Not served: `onlineAnalyzerNode` by itself (the online ops
+run its `observeSet`, `propagate` and `setPropagated` through the analyzer).
 
 `specification.dockingPolytope` evaluates, in this order (CORA.cpp's `aux_docking_polytope(n, sides)` of
 `benchmark_neur_net_contr_reach_arch26_ainncs_b.cpp` in brackets; at `nearest` the result is bit for bit its

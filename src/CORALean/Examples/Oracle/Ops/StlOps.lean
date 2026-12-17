@@ -21,7 +21,9 @@ import CORALean.Specification.STLInterval.Operations.PlusNum
 reply but `modelCheckTrace` is a structure, served at every dtype; `maximumTime`, `minimumTime`,
 `combineNext` and `getTimes` round their sums outward (nearest at `nearest`). `isequal`,
 `getTimes` and `modelCheckTrace` have no definition in Specification/STL/ and follow CORA.cpp's
-code in its order; `modelCheckTrace` is served at `nearest` only.
+code in its order; `modelCheckTrace` is served at `nearest` only. `polytope2stl` writes the rows
+in CORA.cpp's order (`A x <= b`, then `Ae x <= be`, then `Ae x >= be`), where
+`STL.Tree.polytope2stl` interleaves the two halves of each equality.
 
 ## Inputs
 * `dops` – dtype operations
@@ -221,6 +223,28 @@ private def aux_traceCheck {n : Nat} (op : String) (tol : 𝕋) (rows : Array (F
   valueBool ((aux_check tol rows t φ).getD 0 false)
 
 
+-- (polytope2stl in CORA.cpp's order)
+
+/-- One row `a x <= c` (or `>= c`) of `polytope2stl`, in CORA.cpp's order: the nonzero entries
+summed from the left, `x_j` for an entry `1`, else `a_j * x_j`; a row without one is the truth
+value of `0 <= c` (`0 >= c`). -/
+private def aux_row {n : Nat} (a : Fin n → 𝕋) (c : 𝕋) (below : Bool) : STL.Tree 𝕋 𝕋 n :=
+  let term (j : Fin n) : STL.Expr 𝕋 n :=
+    if aux_eq (a j) one then .var j else STL.Expr.times (.num (a j)) (.var j)
+  let lhs := (List.finRange n).foldl (fun acc j =>
+    if aux_eq (a j) zero then acc else some (acc.elim (term j) (STL.Expr.plus · (term j)))) none
+  match lhs with
+  | some e => STL.Tree.compare (if below then .le else .ge) e (.num c)
+  | none => if (if below then ExactLe.le zero c else ExactLe.le c zero) then .tt else .ff
+
+/-- `polytope2stl(x, P)` of CORA.cpp: the rows of `A x <= b`, of `Ae x <= be`, then of
+`Ae x >= be`, joined by `&` from the left; `true` without rows. -/
+private def aux_polytope2stl {n : Nat} (rows : List ((Fin n → 𝕋) × 𝕋 × Bool)) :
+    STL.Tree 𝕋 𝕋 n :=
+  (rows.foldl (fun φ r =>
+    some (φ.elim (aux_row r.1 r.2.1 r.2.2) (.and · (aux_row r.1 r.2.1 r.2.2)))) none).getD .tt
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `op` of `stl.`, run; `none` for a name this file does not serve. -/
@@ -364,6 +388,23 @@ def handleStlOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp 
       | .point t => Json.arr #[Json.str (dops.showExact t)]
       | _ => Json.arr #[]
     pure [("timeInt", Json.arr ints), ("timePoint", Json.arr pts)])
+  -- the formula of a polytope: A (m x n), b (m x 1), and the equalities Ae, be
+  | "polytope2stl" => some (do
+    checkFields op req ["n", "A", "b", "Ae", "be"]
+    let n ← nv
+    let rowsOf (nameA nameB : String) (below : Bool) :
+        Except String (List ((Fin n → 𝕋) × 𝕋 × Bool)) := do
+      match fieldOpt req nameA with
+      | none => pure []
+      | some _ =>
+        let A ← parseMatDyn dops.readExact (← field req nameA)
+        let B ← parseMatDyn dops.readExact (← field req nameB)
+        if h : A.c = n ∧ B.r = A.r ∧ B.c = 1 then
+          pure ((List.finRange A.r).map fun i =>
+            (fun j => A.M i (j.cast h.1.symm), B.M (i.cast h.2.1.symm) ⟨0, by omega⟩, below))
+        else throw s!"{op}: give {nameA} as (m, n) and {nameB} as (m, 1)"
+    let rows := (← rowsOf "A" "b" true) ++ (← rowsOf "Ae" "be" true) ++ (← rowsOf "Ae" "be" false)
+    replyTree (aux_polytope2stl rows))
   -- the check of a uniformly sampled trace, at nearest
   | "modelCheckTrace" => some (do
     checkFields op req ["n", "phi", "x", "t", "tol"]
@@ -388,7 +429,7 @@ def stlOpNames : List String :=
     "le", "gt", "ge", "plus", "minus", "times", "power", "desugar", "negationNormalForm",
     "eliminateTrueFalse", "combineNext", "conjunctiveNormalForm", "disjunctiveNormalForm",
     "assignIdentifiers", "getClauses", "getVariables", "isPredicate", "isLinearPredicate",
-    "maximumTime", "minimumTime", "isequal", "getTimes", "modelCheckTrace" ]
+    "maximumTime", "minimumTime", "isequal", "getTimes", "modelCheckTrace", "polytope2stl" ]
 
 end CORALean.Oracle
 
