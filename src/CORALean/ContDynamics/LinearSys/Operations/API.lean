@@ -177,6 +177,8 @@ public import CORALean.ContDynamics.LinearSys.Operations.ErrorSolutionOrderFloat
 public import CORALean.ContDynamics.LinearSys.Operations.InputTaylorSumTailFloat
 public import CORALean.ContDynamics.LinearSys.Operations.AffineTimePointNextFloat
 public import CORALean.ContDynamics.LinearSys.Operations.StandardStepsFloat
+public import CORALean.ContDynamics.LinearSys.Operations.ReachInnerCora
+public import CORALean.ContDynamics.LinearSys.Operations.ReachInnerStatesCora
 public import CORALean.ContDynamics.LinearSys.Operations.WrappingFreeStepsFloat
 public import CORALean.ContDynamics.LinearSys.Operations.BlockStepFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ExpmOneParamSeriesFloat

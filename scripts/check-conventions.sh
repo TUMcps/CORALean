@@ -220,6 +220,12 @@ src/CORALean/HybridDynamics/Parallel/Definitions/JointCora.lean | a joint transi
 src/CORALean/HybridDynamics/Parallel/Operations/OutputsCora.lean | CORA.cpp's outputs of the components on the joint state, not a refutation: the name says whose algorithm it is
 src/CORALean/HybridDynamics/Parallel/Operations/MergeFlowsLinearCora.lean | CORA.cpp's merge_flows of linear flows in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/HybridDynamics/Parallel/Operations/MergeTransitionSetsCora.lean | CORA.cpp's merge_transition_sets in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContSet/Zonotope/Float/Operations/ReduceUnderApproxSumCora.lean | CORA.cpp's reduce_under_approx "sum" in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContDynamics/LinearSys/Operations/ReachInnerCora.lean | CORA.cpp's Inner reachable sets of a linear system in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContDynamics/LinearSys/Operations/ReachInnerStatesCora.lean | CORA.cpp's Inner state sets of a linear system in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContSet/Ellipsoid/Float/Operations/GeneratorColumnsCora.lean | CORA.cpp's priv_generator_columns of an ellipsoid in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContSet/Conversion/Float/Operations/Ellipsoid_to_ConPolyZonoCora.lean | CORA.cpp's Ellipsoid::con_poly_zono in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContSet/Conversion/Float/Operations/Ellipsoid_to_PolyZonotopeCora.lean | CORA.cpp's Ellipsoid::poly_zonotope in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSys/Operations/SupportCounterexample.lean | the corrected counterexample of [1, Sec. 4.2], which the verification search extracts a run from; a repair, not a refutation
 src/CORALean/ContDynamics/LinearSys/Theorems/HeldSimSupportCounterexample.lean | the corrected counterexample reaches the lower bound exactly; a repair that other theorems use
 src/CORALean/ContDynamics/LinearSys/Theorems/HeldSimLeSupportCounterexample.lean | the corrected counterexample is a support vector; a repair that other theorems use

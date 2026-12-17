@@ -8,6 +8,7 @@ public import CORALean.ContSet.Ellipsoid.Float.Operations.CartProd
 public import CORALean.ContSet.Ellipsoid.Float.Operations.CartProdVec
 public import CORALean.ContSet.Ellipsoid.Float.Operations.CenterResidual
 public import CORALean.ContSet.Ellipsoid.Float.Operations.CholFactor
+public import CORALean.ContSet.Ellipsoid.Float.Operations.GeneratorColumnsCora
 public import CORALean.ContSet.Ellipsoid.Float.Operations.ContainsPoint
 public import CORALean.ContSet.Ellipsoid.Float.Operations.EllipsoidNormUb
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Enclose

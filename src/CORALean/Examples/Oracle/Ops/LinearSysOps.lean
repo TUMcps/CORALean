@@ -2,6 +2,7 @@ import CORALean.ContDynamics.LinearSys.MatExp.Operations.AdmissibleOrderFloat
 import CORALean.Examples.Oracle.Ops.LinErrorBoundOps
 import CORALean.Examples.Oracle.Ops.ReachAdaptiveOps
 import CORALean.Examples.Oracle.Ops.StandardStepsOps
+import CORALean.Examples.Oracle.Ops.ReachInnerOps
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpEnclosureFuelFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpRemainderEntrywiseFloat
 import CORALean.ContDynamics.LinearSys.Operations.TaylorMatricesFloat
@@ -765,7 +766,7 @@ def linearSysOpNames : List String :=
   [ "reach", "canonicalForm", "isCanonicalForm", "outputSet", "taylorMatrices", "oneStep",
     "oneStepClosedForm", "verifyCorrection", "expBall", "energyGrowth", "verifySupportFunc",
     "verifyZonotopePass", "verifyZonotopeRun", "verifyKrylovPass", "linErrorBound", "reachAdaptive",
-    "standardSteps", "wrappingFreeSteps", "blockStep",
+    "standardSteps", "wrappingFreeSteps", "blockStep", "reachInner",
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
     "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov" ]
 
@@ -795,6 +796,7 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
   | "standardSteps" => some (handleStandardSteps dops req)
   | "wrappingFreeSteps" => some (handleWrappingFreeSteps dops req)
   | "blockStep" => some (handleBlockStep dops req)
+  | "reachInner" => some (handleReachInner dops req)
   | "oneStep" | "oneStepClosedForm" | "homogeneousSolution" | "post" | "initReach"
   | "errorSolution_adaptive"
   | "affineSolution" | "particularSolution_constant" | "particularSolution_timeVarying" =>
