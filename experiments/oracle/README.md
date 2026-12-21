@@ -1649,20 +1649,39 @@ Where CORA.cpp deliberately differs and the test stays off: `i = 0` of `corrCoef
 `half` of a subnormal result (NaN in CORALean, the subnormal in CORA.cpp's `halved`), and the signed zero
 (the wire has none).
 
-### `global.exactTime` and the programs over a polytope
+### `global.exactTime`, `global.linprog` and the programs over a polytope
 
-CORA.cpp's exact time and its linear programs over a halfspace polytope (all `nearest` only: the
-solver and `ratUp` branch on rounded values; fixtures 11500-11532).
+CORA.cpp's exact time, its simplex solver and its linear programs over a halfspace polytope
+(fixtures 11095, 11500-11533). At `nearest` each op answers as CORA.cpp does, in its order. The
+solver branches on rounded values, so `exactTime`, `hullPrograms`, `factorPrograms` and
+`compactRows` are `nearest` only. `global.linprog`, `polytope.programs` and `polytope.boxPrograms`
+serve the guaranteed dtypes by checking the solver's answers (`LinProg.certify`, proved by
+`LinProg.certify_sound`; `check-axioms.lean` question 10). A lower bound comes from the
+multipliers by weak duality, in ℚ, after a repair of the residual on the columns without two
+bounds. A point is kept only if it is exactly feasible, and emptiness comes from the multipliers
+of a phase-1 program (Farkas). Each is `null` (or `false`) where the check fails. A guaranteed dtype has no infinity, so
+the bounds `lb`, `ub` are rows there (`LinProg.withBoundRows`, `withBoundRows_feasible`: the same
+feasible set; a polytope and a box by `ofHalfspaces`, `ofHalfspaces_feasible`), `"inf"`, `"-inf"`
+and `null` meaning no bound. Fixtures 11095, 11506-11509 (linprog:
+optimal with bounds, equalities, a Farkas certificate, binary32), 11510, 11515-11517 (programs:
+bounded, empty, unbounded at `dyadic:24`), 11530, 11533 (boxPrograms) are checked by
+`check_sound.py` against the exact program (Fourier-Motzkin over `Fraction`).
+
+`global.linprog` takes `n`, `Aineq`, `bineq`, `Aeq`, `beq`, `lb`, `ub` (scalars, the matrices
+row-major with `n` columns) and `costs`. The reply is `raised` (CORA.cpp's error or `null`) and
+the results. Per cost they are `status`, `x`, `fval`, `dualIneq`, `dualEq` at `nearest`, and at a
+guaranteed dtype `lower` (at most the cost of every feasible point), `x` (a feasible point),
+`upper` (at least its cost) and `empty` (no feasible point).
 
 | op | fields | reply |
 | --- | --- | --- |
 | `global.exactTime` | `a`, `b` (lists of doubles, `b` optional), `k` | `sum`, `diff`, `times` as `N*2^-1074`, `lt`, `le`, `nearest`, `diffNearest`, `ratUp`, `diffRatUp` (`ExactTime`: ℚ arithmetic, `ratUp` of the time left) |
-| `polytope.programs` | `P` (`n`, `A`, `b`, `Ae`, `be`: rows as lists), `directions` | per direction the `upper` and `lower` support (`status`, `value`, `x`), `isEmpty`, `isBounded` (`null` in 1D), `boxBounds`, `chebyshev` (`priv_linear_programs.cpp`) |
+| `polytope.programs` | `P` (`n`, `A`, `b`, `Ae`, `be`: rows as lists), `directions` | per direction the `upper` and `lower` support (`status`, `value`, `x`), `isEmpty`, `isBounded` (`null` in 1D), `boxBounds`, `chebyshev` (`priv_linear_programs.cpp`). Guaranteed dtypes: a support is `upper` (at least the largest value) and `lower` (at most the least), `boxBounds` the same per coordinate, `isEmpty` `true` by Farkas or `false` by a point, `isBounded` `true` where every coordinate has both bounds, `chebyshev` `null`; `null` where unproved |
 | `polytope.hullPrograms` | `points`, `queries` | `inHull` per query, the `extreme` indices |
 | `conZonotope.factorPrograms` | `Z` (`n`, `m`, `c`, `G`, `A`, `b`), `directions` | `isEmpty`, `factorRanges`, per direction `range` and `support` (`priv_linear_programs.cpp` of ConZonotope; fixtures 11540-11541) |
 | `conZonotope.cut` | `Z` (as `factorPrograms`), `P` (`A`, `b`, `Ae`, `be`) | `C`, `d`: the rows of the polytope on the factors (`ConZonotope::cut`; fixtures 11560-11561) |
 | `sparseMatrix.ops` | `rows`, `cols`, `i`, `j`, `v`, `x`, `u` | `matrix`, `dense`, `transpose`, `matvec`, `matvecDown`, and for a square matrix `augmented` and `quadBoundUp` (`SparseMatrix`; fixtures 11550-11552) |
-| `polytope.boxPrograms` | `P`, `lb`, `ub`, `costs` | `empty`, per cost `ranges` and `maxima`, `bounds`, `chebyshev` (`Polytope::linear_programs`) |
+| `polytope.boxPrograms` | `P`, `lb`, `ub`, `costs` | `empty`, per cost `ranges` and `maxima`, `bounds`, `chebyshev` (`Polytope::linear_programs`). Guaranteed dtypes: `ranges` and `bounds` outer bounds, a maximum an upper bound `value` and a feasible point `x`, `empty` as `isEmpty`, `chebyshev` `null`; `null` where unproved |
 | `polytope.compactRows` | `P`, `f` (`normalizeOffsets`, `normalizeRows`, `equalityToInequality`, `compactZeros`, `compactToEquality`), `tol` | the rows `A`, `b` (and `Ae`, `be` but for `equalityToInequality`), for `compactZeros` `empty` (`priv_compact.cpp`, `HalfspaceCompact.lean`; fixtures 11702-11705) |
 
 ## `neuralNetwork.verifyPgd`

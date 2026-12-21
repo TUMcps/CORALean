@@ -22,7 +22,7 @@ round-to-nearest as CORA does. A false axiom taints exactly the declarations
 whose proof terms reach it, and `Lean.collectAxioms` is what says which those
 are. `CORALean.Global.Float.Instances.Flint` assumes `trustedFlint` instead,
 true but opt-in: the same sweep says whether anything outside that backend and
-its bench reaches it, whether or not the axiom itself is true. Nine questions:
+its bench reaches it, whether or not the axiom itself is true. Ten questions:
 
 1. Are `trustedHardware`, `nearestUnsound` and `trustedFlint` the only axioms
    any `CORALean` module declares?
@@ -57,6 +57,14 @@ its bench reaches it, whether or not the axiom itself is true. Nine questions:
    (`dynModelFloat_encloses`, `isSmooth_of_isSmoothCheck`, both required to exist); a handler
    behind that gate must build its model by `dynModelFloat`. Nothing is listed by hand. The
    positive control is the set of handlers found: it must not be empty, and each is shown.
+
+10. Does every oracle handler that runs CORA.cpp's simplex solver (`linprogFloat`, untrusted: it
+   branches on rounded values) either keep to `nearest` or check the solver's answers? The sweep
+   finds every `CORALean.Oracle.handle*` whose definition reaches `linprogFloat`, through its
+   private helpers too, and requires it to reach `DtypeOps.requireNearestSolver`, the refusal at
+   every dtype with a guarantee, or `LinProg.certify`, which keeps of the solver's answers only
+   what an exact check proves (`LinProg.certify_sound`, required to exist). Nothing is listed by
+   hand; the positive control is the set of handlers found, not empty, each shown.
 
 Every failure is an error, so `lean` exits nonzero.
 -/
@@ -304,3 +312,31 @@ run_cmd do
   if found.isEmpty then
     logError m!"no oracle handler builds on a model — the check sees nothing, or the model ops \
       were removed: update scripts/check-axioms.lean"
+
+-- 10. the handlers that run the untrusted solver keep to `nearest` or check its answers
+run_cmd do
+  let env ← getEnv
+  let modules := env.header.moduleNames
+  let moduleOf (n : Name) : Option Name := (env.getModuleIdxFor? n).map (modules[·.toNat]!)
+  let solver : Name := `CORALean.linprogFloat
+  let refuse : Name := `CORALean.Oracle.DtypeOps.requireNearestSolver
+  let certify : Name := `CORALean.LinProg.certify
+  for t in [solver, refuse, certify, `CORALean.LinProg.certify_sound] do
+    unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
+  let mut found : Array Name := #[]
+  for (n, _) in env.constants.map₁.toList do
+    unless ((moduleOf n).map isOurs).getD false do continue
+    unless (`CORALean.Oracle).isPrefixOf n && n.isStr && n.getString!.startsWith "handle" do continue
+    let cl := closureWithPrivate env n
+    if cl.contains solver then
+      found := found.push n
+      let (r, c) := (cl.contains refuse, cl.contains certify)
+      if r && c then logInfo m!"ok      {n} runs the solver behind both gates (a dispatcher)"
+      else if r then logInfo m!"ok      {n} runs the solver and keeps to `nearest`"
+      else if c then
+        logInfo m!"ok      {n} runs the solver and checks its answers by `LinProg.certify`"
+      else logError m!"{n} runs `linprogFloat` (untrusted) and neither calls \
+        `DtypeOps.requireNearestSolver` nor checks the answers by `LinProg.certify`"
+  if found.isEmpty then
+    logError m!"no oracle handler runs `linprogFloat` — the check sees nothing, or the ops were \
+      removed: update scripts/check-axioms.lean"

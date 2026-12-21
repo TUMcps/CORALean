@@ -40,13 +40,19 @@ arithmetic -- never floats:
 * `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`, `neuralNetwork.verifyPgd`,
   `neurNetContrSys.verify`, `levelSet.intersect`, `nonlinearSys.polyWindow`,
   `linearSys.reachKrylov`, `nonlinDASys.linError`, `global.expr`, `global.trajectory`,
-  `polytope.compactRows`, `zonotope.encloseCut`, and CORA.cpp's Taylor-model
+  `polytope.compactRows`, `polytope.hullPrograms`, `conZonotope.factorPrograms`,
+  `zonotope.encloseCut`, and CORA.cpp's Taylor-model
   expansion (`taylm.sin`, ..., `taylm.tanh`, `taylm.sqrt`, `rdivide`, `mrdivide`), `taylm.affine`,
   the conversions `taylm.fromPolyZonotope`, `taylm.polyZonotope`, `taylm.conPolyZono`, and
   `conPolyZono.quadMap`, `conPolyZono.rescale` in CORA.cpp's order, and the four
   `onlineReachSetAnalyzer` ops (CORA's epsilon test for ties): served at `nearest` only (no
   soundness theorem); the sound oracle must refuse them, an `ok` reply is a finding
   (`NEAREST_ONLY_OPS`).
+* `global.linprog`, `polytope.programs`, `polytope.boxPrograms` at a guaranteed dtype: every
+  certified lower bound is at most, every upper bound at least, the exact least or largest value
+  of its cost over the exact program (Fourier-Motzkin over `Fraction`, `fm_range`); a certified
+  point satisfies every row exactly; `empty`/`isEmpty` agree with the exact feasibility
+  (`check_linprog_op`).
 * `nnLayer.mergeBuckets`: the activation's finite limits; `nnLayer.groupSort`: every group of `y`
   is its group of `x` sorted; `nnLayer.generatorReduction`: the center is kept and the input's
   hull lies in the output's; `neuralNetwork.normalForm`: the exact product of every fused run of
@@ -119,7 +125,7 @@ only the standard library.
 
 # Authors:       Tobias Ladner, Claude Opus 5.5, Claude Sonnet 5.5
 # Written:       30-September-2026
-# Last update:   25-November-2026
+# Last update:   21-December-2026
 # Last revision: ---
 
 
@@ -2662,10 +2668,153 @@ def check_cpz_op(op, req, resp, fails):
 
 # The ops served at `nearest` only (requireUnguaranteed): CORA.cpp's verify loop and its
 # heuristics, with no soundness theorem; the sound oracle must refuse every request of them.
+def lp_bound(x):
+    """A bound of the wire: `None` for `null`, `"inf"`, `"-inf"` (no bound)."""
+    if x is None or x in ("inf", "-inf"):
+        return None
+    return parse_scalar(x)
+
+
+def fm_range(n, rows, f):
+    """Fourier-Motzkin over `Fraction`: whether `{x | a.x <= b for (a, b) in rows}` has a point,
+    and the least and the largest value of `f.x` on it (`None` where unbounded). Exact; for the
+    small fixtures only (the rows can grow quadratically per eliminated variable)."""
+    R = [(list(a) + [F(0)], F(b)) for a, b in rows]
+    R += [(list(f) + [F(-1)], F(0)), ([-v for v in f] + [F(1)], F(0))]
+    for k in range(n):
+        pos = [r for r in R if r[0][k] > 0]
+        neg = [r for r in R if r[0][k] < 0]
+        new = [r for r in R if r[0][k] == 0]
+        for ap, bp in pos:
+            for an, bn in neg:
+                lp, ln = ap[k], -an[k]
+                new.append(([ap[i] * ln + an[i] * lp for i in range(n + 1)], bp * ln + bn * lp))
+        seen, R = set(), []
+        for a, b in new:
+            scale = max([abs(v) for v in a] + [F(0)])
+            key = (tuple(v / scale for v in a), b / scale) if scale else (tuple(a), b)
+            if key not in seen:
+                seen.add(key)
+                R.append((list(key[0]), key[1]))
+    lo, hi, feasible = None, None, True
+    for a, b in R:
+        c = a[n]
+        if c == 0:
+            feasible = feasible and b >= 0
+        elif c > 0:
+            hi = b / c if hi is None else min(hi, b / c)
+        else:
+            lo = b / c if lo is None else max(lo, b / c)
+    if lo is not None and hi is not None and lo > hi:
+        feasible = False
+    return feasible, lo, hi
+
+
+def lp_rows(n, A, b, Ae, be, lb, ub):
+    """The rows `a.x <= b` of `A x <= b`, `Ae x = be` and the finite bounds."""
+    rows = [(A[i], b[i]) for i in range(len(b))]
+    rows += [(Ae[i], be[i]) for i in range(len(be))]
+    rows += [([-v for v in Ae[i]], -be[i]) for i in range(len(be))]
+    for j in range(n):
+        e = [F(0)] * n
+        e[j] = F(1)
+        if j < len(lb) and lb[j] is not None:
+            rows.append(([-v for v in e], -lb[j]))
+        if j < len(ub) and ub[j] is not None:
+            rows.append((e, ub[j]))
+    return rows
+
+
+def lp_point_ok(rows, x):
+    return all(sum(a[j] * x[j] for j in range(len(x))) <= b for a, b in rows)
+
+
+def check_lp_certificates(tag, n, rows, items, fails):
+    """`items`: `(f, lower, upper, x, empty)`, the wire values. `lower` must be at most `f.x` on
+    the set, `x` (with `upper` at least `f.x`) a point of it, `empty` only for an empty set."""
+    for k, (f, lower, upper, x, empty) in enumerate(items):
+        feasible, lo, _ = fm_range(n, rows, f)
+        where = f"{tag} cost {k}"
+        if empty and feasible:
+            fails.append(f"{where}: `empty` but the set has a point")
+        if lower is not None and feasible and (lo is None or parse_scalar(lower) > lo):
+            fails.append(f"{where}: lower {lower} above the least value {lo}")
+        if x is not None:
+            xs = [parse_scalar(v) for v in x]
+            if len(xs) != n or not lp_point_ok(rows, xs):
+                fails.append(f"{where}: `x` is not a point of the set")
+            elif upper is None or parse_scalar(upper) < sum(f[j] * xs[j] for j in range(n)):
+                fails.append(f"{where}: upper {upper} below the cost of `x`")
+        elif upper is not None:
+            fails.append(f"{where}: an upper bound without its point")
+
+
+def check_linprog_op(op, req, resp, fails):
+    """`global.linprog`, `polytope.programs` and `polytope.boxPrograms` at a guaranteed dtype:
+    every certified bound against the exact program (`fm_range`)."""
+    tag = f"id {req.get('id')}: {op}"
+    if op == "global.linprog":
+        if resp.get("raised") is not None:
+            return
+        n = req["n"]
+        flat = lambda key: [parse_scalar(v) for v in (req.get(key) or [])]
+        A, b, Ae, be = flat("Aineq"), flat("bineq"), flat("Aeq"), flat("beq")
+        rows = lp_rows(n, [A[i * n:(i + 1) * n] for i in range(len(b)) if A],
+                       b if A else [], [Ae[i * n:(i + 1) * n] for i in range(len(be)) if Ae],
+                       be if Ae else [], [lp_bound(v) for v in (req.get("lb") or [])],
+                       [lp_bound(v) for v in (req.get("ub") or [])])
+        costs = [[parse_scalar(v) for v in c] or [F(0)] * n for c in req["costs"]]
+        items = [(f, r["lower"], r["upper"], r["x"], r["empty"])
+                 for f, r in zip(costs, resp["results"])]
+        check_lp_certificates(tag, n, rows, items, fails)
+        return
+    P = req["P"]
+    n = P["n"]
+    mat = lambda key: [[parse_scalar(v) for v in row] for row in (P.get(key) or [])]
+    vec = lambda key: [parse_scalar(v) for v in (P.get(key) or [])]
+    box = ([lp_bound(v) for v in (req.get("lb") or [])],
+           [lp_bound(v) for v in (req.get("ub") or [])]) if op == "polytope.boxPrograms" else ([], [])
+    rows = lp_rows(n, mat("A"), vec("b"), mat("Ae"), vec("be"), *box)
+    feasible, _, _ = fm_range(n, rows, [F(0)] * n)
+    empty = resp["isEmpty"] if op == "polytope.programs" else resp["empty"]
+    if empty is True and feasible or empty is False and not feasible:
+        fails.append(f"{tag}: emptiness {empty} is wrong")
+    units = [[F(int(i == j)) for i in range(n)] for j in range(n)]
+    bounds = resp["boxBounds"] if op == "polytope.programs" else resp["bounds"]
+    pairs = [(e, bounds["lower"][j], bounds["upper"][j]) for j, e in enumerate(units)]
+    if op == "polytope.programs":
+        dirs = [[parse_scalar(v) for v in d] for d in req["directions"]]
+        pairs += [(d, s["lower"], s["upper"]) for d, s in zip(dirs, resp["supports"])]
+        if resp["isBounded"] is True and feasible and any(
+                lo is None or hi is None for _, lo, hi in (fm_range(n, rows, e) for e in units)):
+            fails.append(f"{tag}: `isBounded` but the set is unbounded")
+    else:
+        costs = [[parse_scalar(v) for v in c] for c in req["costs"]]
+        pairs += [(f, r[0], r[1]) for f, r in zip(costs, resp["ranges"])]
+        for k, (f, m) in enumerate(zip(costs, resp["maxima"])):
+            if m["x"] is not None:
+                xs = [parse_scalar(v) for v in m["x"]]
+                if not lp_point_ok(rows, xs):
+                    fails.append(f"{tag}: maximum {k}: `x` is not a point of the set")
+            pairs.append((f, None, m["value"]))
+    for k, (f, lower, upper) in enumerate(pairs):
+        if not feasible:
+            continue
+        _, lo, hi = fm_range(n, rows, f)
+        if lower is not None and (lo is None or parse_scalar(lower) > lo):
+            fails.append(f"{tag}: bound {k}: lower {lower} above the least value {lo}")
+        if upper is not None and (hi is None or parse_scalar(upper) < hi):
+            fails.append(f"{tag}: bound {k}: upper {upper} below the largest value {hi}")
+
+
+LINPROG_OPS = ("global.linprog", "polytope.programs", "polytope.boxPrograms")
+
+
 NEAREST_ONLY_OPS = ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyHeuristic",
                     "neuralNetwork.verifyPgd", "neurNetContrSys.verify", "levelSet.intersect",
                     "nonlinearSys.polyWindow", "linearSys.reachKrylov", "nonlinDASys.linError",
                     "global.expr", "global.trajectory", "polytope.compactRows",
+                    "polytope.hullPrograms", "conZonotope.factorPrograms",
                     "zonotope.encloseCut",
                     "linearReset.lift", "linearReset.synchronize", "linearReset.resolve",
                     "linearReset.nonlinearReset", "nonlinearReset.lift",
@@ -2755,6 +2904,8 @@ def main() -> int:
                 check_stl_op(op, req, resp, fails)
             elif op == "conZonotope.dualBound":
                 check_dual_bound(req, resp, fails)
+            elif op in LINPROG_OPS:
+                check_linprog_op(op, req, resp, fails)
             elif op.startswith("probZonotope."):
                 check_probzono_op(op, req, resp, fails)
             elif op in SETS1_OPS:

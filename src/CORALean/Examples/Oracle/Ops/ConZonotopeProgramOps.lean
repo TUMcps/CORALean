@@ -61,9 +61,7 @@ private def aux_option {α : Type} (f : α → Json) : Option α → Json
 /-- `conZonotope.factorPrograms`. -/
 def handleConZonotopePrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "factorPrograms" req ["Z", "directions"]
-  if dops.guaranteed then
-    throw s!"factorPrograms: not served at the guaranteed dtype `{dops.label}`: the solver \
-      branches on rounded values; use dtype `nearest`"
+  dops.requireNearestSolver "factorPrograms"
   let Z ← aux_zonotope dops req
   -- per direction the range of dᵀ(c + G x) and its support
   let directions ← readFloatRows dops req "directions" Z.n

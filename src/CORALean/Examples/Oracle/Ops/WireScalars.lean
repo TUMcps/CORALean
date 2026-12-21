@@ -5,7 +5,10 @@ import CORALean.Examples.Oracle.Ops.OpCommon
 
 `null` is NaN, `"inf"` and `"-inf"` the infinities, anything else the exact text of the dtype.
 The ops that run CORA.cpp's solver (`global.linprog`, the programs over polytopes) send and read
-scalars this way.
+scalars this way. A dtype with a guarantee has no infinity (`divUp one zero` is no bound there), so
+the bounds of a program are read as options at those dtypes, none for an infinite or NaN entry,
+and a certified value is sent as `null` where there is none. `DtypeOps.requireNearestSolver` is the
+refusal of an op that runs the solver and has no certificate at a guaranteed dtype.
 
 ## Inputs
 * `dops` – dtype operations
@@ -16,9 +19,9 @@ scalars this way.
 * the scalar, the list of scalars, or the JSON of them
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.5
 -- Written:       16-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -73,6 +76,30 @@ def readFloatRows (dops : DtypeOps 𝕋) (j : Json) (name : String) (n : ℕ) :
     if v.size ≠ n then throw s!"`{name}`: a row has {v.size} entries, expected {n}"
     pure v
   | some _ => throw s!"polytope programs: field `{name}` must be a list of rows"
+
+/-- The gate of an op that runs the solver and has no certificate: served at `nearest`, refused at a
+guaranteed dtype; `check-axioms.lean` requires it, or `LinProg.certify`, of every handler that
+reaches `linprogFloat`. -/
+def DtypeOps.requireNearestSolver (dops : DtypeOps 𝕋) (op : String) : Except String Unit :=
+  if dops.guaranteed then
+    throw s!"{op}: not served at the guaranteed dtype `{dops.label}`: the solver branches on \
+      rounded values; use dtype `nearest`"
+  else pure ()
+
+/-- A list of bounds, none for `"inf"`, `"-inf"` and `null`; `#[]` if the field is missing. -/
+def readFloatBounds (dops : DtypeOps 𝕋) (req : Json) (name : String) :
+    Except String (Array (Option 𝕋)) :=
+  match fieldOpt req name with
+  | none | some Json.null => pure #[]
+  | some (Json.arr a) => a.mapM fun
+    | Json.null | Json.str "inf" | Json.str "-inf" => pure none
+    | j => some <$> readFloatScalar dops name j
+  | some _ => throw s!"linprog: field `{name}` must be a list of scalars"
+
+/-- A certified scalar for the wire, `null` if there is none. -/
+def showCertified (dops : DtypeOps 𝕋) : Option 𝕋 → Json
+  | some x => Json.str (dops.showExact x)
+  | none => Json.null
 
 end CORALean.Oracle
 
