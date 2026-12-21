@@ -28,6 +28,7 @@ public import CORALean.NN.Definitions.Cat
 public import CORALean.NN.Definitions.CatDomain
 public import CORALean.NN.Definitions.SetBasedLoss
 public import CORALean.NN.Definitions.IntervalChainFloat
+public import CORALean.NN.Definitions.ReluLayerFloat
 public import CORALean.NN.Definitions.IntervalChainFloatEncloses
 public import CORALean.NN.Definitions.HeldChain
 public import CORALean.NN.Definitions.HeldChainFloat

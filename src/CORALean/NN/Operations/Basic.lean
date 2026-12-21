@@ -2,6 +2,12 @@ module
 
 public import CORALean.ContSet.Interval.Float.Interval
 public import CORALean.Global.Float.FloatOps
+public import CORALean.Global.Float.SoundFloatArithmetic
+public import CORALean.NN.Definitions.IntervalChain
+public import CORALean.NN.Definitions.IntervalChainFloat
+public import CORALean.NN.Definitions.HeldChain
+public import CORALean.NN.Definitions.HeldChainFloat
+public import CORALean.NN.Layers.Definitions.Relu
 public import CORALean.NN.Definitions.Cat
 public import CORALean.NN.Definitions.Schedule
 public import CORALean.NN.Definitions.WeightAcc
@@ -75,6 +81,30 @@ end CORALean
 
 namespace CORALean.Float
 
+section
+
+open SoundFloatArithmetic
+
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
+
+
+-- ====================================  `HeldChain.toReal`  ==================================== --
+-- Authors:       Claude Opus 5.5
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The real held chain a float one denotes: every weight and slope read as a real. -/
+def HeldChain.toReal : ∀ {n k : ℕ}, HeldChain 𝕋 n k → Real.HeldChain n k
+  | _, _, .nil => .nil
+  | _, _, .linear W rest => .linear (toRealMat W) rest.toReal
+  | _, _, .slope s rest => .slope (toRealVec s) rest.toReal
+
+end
+
+
+section
+
 open FloatOps
 
 variable {𝕋 : Type} [FloatOps 𝕋]
@@ -88,6 +118,37 @@ variable {𝕋 : Type} [FloatOps 𝕋]
 
 /-- The identity's derivative is `1` everywhere, so the enclosure is the point `[1, 1]`. -/
 def identityDerEnclosure (_ : Interval 𝕋) : Interval 𝕋 := ⟨one, one⟩
+
+end
+
+
+section
+
+open SoundFloatArithmetic
+
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
+
+
+-- =================================  `IntervalChain.reluReal`  ================================= --
+-- Authors:       Claude Opus 5.5
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The real network a ReLU chain reads as: `relu`, its derivative `1` above zero, else `0`. -/
+noncomputable def IntervalChain.reluReal : ∀ {n k}, IntervalChain 𝕋 n k → Real.IntervalChain n k
+  | _, _, .nil => .nil
+  | _, _, .linear W b rest => .linear (toRealMat W) (toRealVec b) rest.reluReal
+  | _, _, .act _ _ rest => .act Real.relu (fun x => if 0 < x then 1 else 0) rest.reluReal
+
+end
+
+
+section
+
+open FloatOps
+
+variable {𝕋 : Type} [FloatOps 𝕋]
 
 
 -- ====================================  `reluDerEnclosure`  ==================================== --
@@ -111,6 +172,8 @@ def reluDerEnclosure (I : Interval 𝕋) : Interval 𝕋 :=
 
 /-- `[max 0 l, max 0 u]` of the box `[l, u]`: the activation `max 0` is monotone. -/
 def reluEnclosure (I : Interval 𝕋) : Interval 𝕋 := ⟨maximum zero I.inf, maximum zero I.sup⟩
+
+end
 
 end CORALean.Float
 

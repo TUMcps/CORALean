@@ -40,6 +40,7 @@ public import CORALean.NN.Theorems.IntervalChainBackpropAdjoint
 public import CORALean.NN.Theorems.IntervalChainFwdHasDerivAt
 public import CORALean.NN.Theorems.IntervalChainFwdFloatOuter
 public import CORALean.NN.Theorems.IntervalChainBackpropFloatOuter
+public import CORALean.NN.Theorems.IntervalChainOfReluLayersFloatBackpropOuter
 public import CORALean.NN.Theorems.IsMinSuffExplanationGreedyAbstractExplanation
 public import CORALean.NN.Theorems.IsMinSuffExplanationGreedyMinimalExplanation
 public import CORALean.NN.Theorems.LinearSigmoidConverges
@@ -121,6 +122,10 @@ public import CORALean.NN.Theorems.EncloseUnsafeInputsSound
 public import CORALean.NN.Theorems.ForwardLatent
 public import CORALean.NN.Theorems.LeForwardH
 public import CORALean.NN.Theorems.IsVerifySound
+public import CORALean.NN.Theorems.VerifyFloatFalsified
+public import CORALean.NN.Theorems.VerifyFloatVerifiedOfLower
+public import CORALean.NN.Theorems.VerifyHeuristicFloatCandidate
+public import CORALean.NN.Theorems.VerifyPgdFloatFound
 public import CORALean.NN.Theorems.IntervalChainBackpropDegenerate
 public import CORALean.NN.Theorems.IntervalChainBackpropAtFloatOuter
 public import CORALean.NN.Theorems.IntervalChainSensitivityFloatOuter
@@ -128,6 +133,7 @@ public import CORALean.NN.Theorems.IntervalChainFwdFloatEqImpl
 public import CORALean.NN.Theorems.IntervalChainBackpropFloatEqImpl
 public import CORALean.NN.Theorems.IntervalChainSensitivityFloatEqImpl
 public import CORALean.NN.Theorems.HeldChainBackpropFloatOuter
+public import CORALean.NN.Theorems.HeldChainBackpropFloatToRealOuter
 public import CORALean.NN.Theorems.SoftmaxLossDerEncloses
 public import CORALean.NN.Theorems.FgsmAttackFloatOuter
 public import CORALean.NN.Theorems.PgdAttackFloatOuter

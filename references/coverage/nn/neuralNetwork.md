@@ -15,7 +15,7 @@ CORA methods of `nn/@neuralNetwork/`, one row each, and where CORALean answers t
 | `castWeights` | out-of-scope | n/a — io/conversion-to-matlab-objects |  |
 | `clearVisualizationLayerPlots` | out-of-scope | n/a — plotting/display |  |
 | `computeFGSMAttack` | float | [`Chain.fgsmAttack`](../../../src/CORALean/NN/Operations/FgsmAttack.lean), [`Chain.fgsmAttack_dist_le`](../../../src/CORALean/NN/Theorems/FgsmAttackDistLe.lean) · float: [`IntervalChain.fgsmAttack`](../../../src/CORALean/NN/Operations/FgsmAttackFloat.lean), [`IntervalChain.fgsmAttack_outer`](../../../src/CORALean/NN/Theorems/FgsmAttackFloatOuter.lean) | route a — `x + ε .* sign(grad)` with `grad` the `Chain.backprop` of the loss derivative (an argument, as CORA's `lossDer`); `‖z - x‖∞ ≤ ε` for `ε ≥ 0`. Only the numeric attack, every layer (`idxLayer` default). Float: `IntervalChain.fgsmAttack` runs the same three steps in boxes, `y` the forward box, `grad` the box of `IntervalChain.backpropAt`, `z = x + ε .* sign(grad)` with `Interval.sign` of the gradient box (`[-1, 1]` where it contains `0`); the loss derivative is a float enclosure of CORA's `lossDer` handed in as it is. `fgsmAttack_outer`: for a float chain standing for a smooth real one (`IntervalChain.Encloses`, `IsSmooth`) and an enclosing `lossDerF`, the real `fgsmAttack` of the chain of its layers lies in the box; the box inputs (`X`, the step box) let the result feed the next pass of `computePGDAttack` |
-| `computePGDAttack` | float | [`Chain.pgdAttack`](../../../src/CORALean/NN/Operations/PgdAttack.lean), [`Chain.pgdStep`](../../../src/CORALean/NN/Operations/PgdStep.lean), [`Chain.pgdAttack_mem_box`](../../../src/CORALean/NN/Theorems/PgdAttackMemBox.lean) · float: [`IntervalChain.pgdAttack`](../../../src/CORALean/NN/Operations/PgdAttackFloat.lean), [`IntervalChain.pgdAttack_outer`](../../../src/CORALean/NN/Theorems/PgdAttackFloatOuter.lean), [`SetBasedNet.verifyPgd`](../../../src/CORALean/NN/Operations/VerifyPgdFloat.lean) | route a — deterministic (no `rand` in the body): `Q` passes of an FGSM step then a clip to `[max(l, x - ε), min(u, x + ε)]`, the step size decaying at the listed iterations; the result lies in `[l, u]` and within `ε` of `x`, when that box is nonempty and `Q ≥ 1`. CORA's default `l = -∞`, `u = +∞` is the caller's. Float: `IntervalChain.pgdAttack` runs the `Q` passes on boxes, one `IntervalChain.fgsmAttack` per pass at the box the last left, the step size a scalar box multiplied by the decay at the listed iterations, the bounds `max(l, x - ε)` and `min(u, x + ε)` rounded outward and the clip `min(u, max(l, z))` monotone, lower bound with lower bound. `pgdAttack_outer`: the real `pgdAttack` of the chain of the layers (`IntervalChain.Encloses`, `IsSmooth`, enclosing `lossDerF`) lies in the final box. `verifyPgd`: CORA.cpp's attacks of verify, at nearest |
+| `computePGDAttack` | float | [`Chain.pgdAttack`](../../../src/CORALean/NN/Operations/PgdAttack.lean), [`Chain.pgdStep`](../../../src/CORALean/NN/Operations/PgdStep.lean), [`Chain.pgdAttack_mem_box`](../../../src/CORALean/NN/Theorems/PgdAttackMemBox.lean) · float: [`IntervalChain.pgdAttack`](../../../src/CORALean/NN/Operations/PgdAttackFloat.lean), [`IntervalChain.pgdAttack_outer`](../../../src/CORALean/NN/Theorems/PgdAttackFloatOuter.lean), [`SetBasedNet.verifyPgd`](../../../src/CORALean/NN/Operations/VerifyPgdFloat.lean) | route a — deterministic (no `rand` in the body): `Q` passes of an FGSM step then a clip to `[max(l, x - ε), min(u, x + ε)]`, the step size decaying at the listed iterations; the result lies in `[l, u]` and within `ε` of `x`, when that box is nonempty and `Q ≥ 1`. CORA's default `l = -∞`, `u = +∞` is the caller's. Float: `IntervalChain.pgdAttack` runs the `Q` passes on boxes, one `IntervalChain.fgsmAttack` per pass at the box the last left, the step size a scalar box multiplied by the decay at the listed iterations, the bounds `max(l, x - ε)` and `min(u, x + ε)` rounded outward and the clip `min(u, max(l, z))` monotone, lower bound with lower bound. `pgdAttack_outer`: the real `pgdAttack` of the chain of the layers (`IntervalChain.Encloses`, `IsSmooth`, enclosing `lossDerF`) lies in the final box. `verifyPgd`: CORA.cpp's attacks of verify. Details below. |
 | `computeReducedNetwork` | float | [`reduceOnTheFly`](../../../src/CORALean/NN/Operations/ReduceOnTheFly.lean), [`reduceOnTheFlyFrom`](../../../src/CORALean/NN/Operations/ReduceOnTheFlyFrom.lean), [`neuronMerging_network_outer`](../../../src/CORALean/NN/Theorems/NeuronMergingNetworkOuter.lean), [`neuronMerging_sandwich_outer`](../../../src/CORALean/NN/Theorems/NeuronMergingOuter.lean), [`reduceOnTheFly_outer`](../../../src/CORALean/NN/Theorems/ReduceOnTheFlyOuter.lean) | route b — `reduceOnTheFly` and its soundness are stated for any `FloatOps 𝕋`, computable |
 | `convertDLToolboxNetwork` | out-of-scope | n/a — io/conversion-to-matlab-objects |  |
 | `convertToDLToolboxNetwork` | out-of-scope | n/a — io/conversion-to-matlab-objects |  |
@@ -92,6 +92,27 @@ ties to the real `σ`, `σ'`. Given for ReLU
 ([`identityDerEnclosure`](../../../src/CORALean/NN/Operations/Basic.lean)), any other activation
 needs its own enclosure proof.
 
+**`backpropIntervalBatch` — a ReLU network, no hypothesis left.** The chain
+[`IntervalChain.ofReluLayers`](../../../src/CORALean/NN/Operations/IntervalChainOfReluLayersFloat.lean)
+builds from layers `{W, b, relu}` (the oracle's) stands for the real ReLU network it reads as
+([`IntervalChain.reluReal`](../../../src/CORALean/NN/Operations/Basic.lean): `relu`, its derivative
+`1` above zero, `0` elsewhere): the box `[max(l, 0), max(u, 0)]` encloses `relu`, and
+[`reluDerEnclosure_encloses`](../../../src/CORALean/NN/Theorems/ReluDerEnclosureEncloses.lean) its
+derivative. So
+[`IntervalChain.backprop_ofReluLayers_outer`](../../../src/CORALean/NN/Theorems/IntervalChainOfReluLayersFloatBackpropOuter.lean)
+is `backprop_outer` with nothing to assume. The derivative box once took `0` at the upper end
+unless `0 < u` was certified, which the strict test cannot do below `2⁻⁶⁴`, so a box
+`[2⁻⁷⁰, 2⁻⁷⁰]` got the derivative `[0, 0]` against `relu' = 1`; `reluDerEnclosure` takes `0` only
+for a certified `u ≤ 0`.
+
+**`computePGDAttack` — CORA.cpp's attacks.** `SetBasedNet.verifyPgd` runs CORA.cpp's attacks of
+verify at round-to-nearest. A point it reports lies in a case's box and its float output in a
+polytope of that case, every row holding in the reals
+([`SetBasedNet.verifyPgd_found`](../../../src/CORALean/NN/Theorems/VerifyPgdFloatFound.lean)), as a
+row summed from the left with every step rounded up bounds the real sum
+([`sum_mul_le_foldl_addUp_mulUp`](../../../src/CORALean/Global/Float/FoldlDotUp.lean)). It is a
+candidate, as the float function it is given is not the real network.
+
 **`getInputNeuronOrder` — the float layer.** Float: `IntervalChain.getInputNeuronOrder` is the same
 ranking at float: `in-order` and `snake` the same index lists, `sensitivity` the stable sort of the
 neurons by the sensitivity of the float chain (`IntervalChain.sensitivity`, the box in place of
@@ -143,6 +164,19 @@ the split pieces bounded by `ConZonotope.fourierMotzkinIter` (Prop. 3) and store
 zonotope, an empty piece dropped. The queue (`aux_pop`, `aux_push`) is a list processed one set at a
 time, `max_verif_iter` the budget ending in `UNKNOWN`. `VERIFIED` and `FALSIFIED(x)` are sound for
 any split covering the factor box (`aux_dimSplitConstraints`, the neuron splits, are parameters).
+
+**`verify` — the float layer, CORA.cpp's order.** `SetBasedNet.verify` of `VerifyFloat.lean` is
+CORA.cpp's loop at round-to-nearest, every operation rounded "up". Its `FALSIFIED(x)` holds at every
+dtype ([`SetBasedNet.verify_falsified`](../../../src/CORALean/NN/Theorems/VerifyFloatFalsified.lean)):
+`x` lies in a case's box and `Φ x` in a polytope of that case, `Φ` being the float function it is
+given. Its `VERIFIED` does not:
+[`SetBasedNet.verify_verified_counterexample`](../../../src/CORALean/NN/Counterexamples/VerifyFloatVerified.lean)
+runs it at `dyadic:2` on the identity network, where the lower bound (8), rounded up, excludes a
+polytope that the input `x = 1` of the box reaches
+([`SetBasedNet.verify_verified_of_lower`](../../../src/CORALean/NN/Theorems/VerifyFloatVerifiedOfLower.lean)
+says when one box verifies). The error box `enclose` returns is not read either. Its heuristics
+choose only the candidates they may
+([`SetBasedNet.computeHeuristic_candidate`](../../../src/CORALean/NN/Theorems/VerifyHeuristicFloatCandidate.lean)).
 
 **`verify` — not modelled.** Not modelled: one refinement per set where `aux_refineInputSet` repeats
 it `refinement_max_iter` times with re-propagation, safe-set (`safeSet`) and union specifications,
