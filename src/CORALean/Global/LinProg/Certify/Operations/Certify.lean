@@ -9,13 +9,14 @@ public import CORALean.Global.Float.RatUp
 /-!
 # What the solver's answer proves: a certificate check in exact arithmetic
 
-`linprogFloat` is not trusted: its answer is checked over ℚ (`ToRat`) and only what the check
-proves is kept. A lower bound comes from the multipliers by weak duality with the bounds of the
-variables, `cᵀx ≥ -yᵀbineq - zᵀbeq + Σⱼ min rⱼxⱼ`, `r = c + Aineqᵀy + Aeqᵀz` (`y` clamped at `0`),
-which needs no exactly feasible multipliers; a column whose `rⱼ` has no bound to pay it is first
-repaired to `rⱼ = 0` over ℚ. A point is kept if it is exactly feasible, its cost rounded up;
-emptiness is a positive lower bound for the cost `0` of a phase-1 program (Farkas). A rational
-becomes a scalar by checked candidates, the last cut to 53 bits (met at round-to-nearest too).
+`linprogFloat` is not trusted: its answer is checked over ℚ (`ToRat`) and only what the check proves
+is kept. A lower bound comes from the multipliers by weak duality with the bounds of the variables,
+`cᵀx ≥ -yᵀbineq - zᵀbeq + Σⱼ min rⱼxⱼ`, `r = c + Aineqᵀy + Aeqᵀz` (`y` clamped at `0`), which needs
+no exactly feasible multipliers; a column whose `rⱼ` has no bound to pay it is first repaired to `rⱼ
+= 0` over ℚ, on the solver's rows or one more (a basis that misses a facet). A point is kept if it
+is exactly feasible, its cost rounded up; emptiness is a positive lower bound for the cost `0` of a
+phase-1 program (Farkas). A rational becomes a scalar by checked candidates, the last cut to 53 bits
+(met at round-to-nearest too).
 
 ## Inputs
 * `lp` – the program
@@ -27,7 +28,7 @@ becomes a scalar by checked candidates, the last cut to 53 bits (met at round-to
 
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -143,15 +144,13 @@ def step_solveQ (M : Array (Array ℚ)) (t : Array ℚ) (cols : ℕ) : Option (A
   return some (pivots.foldl (fun δ (i, c) => δ.set! c ((rows.getD i #[]).getD cols 0))
     (Array.replicate cols 0))
 
-/-- The multipliers with `y` clamped at `0`, then its positive entries and `z` moved so that the
-residual is zero on the columns not bounded on both sides (else on those without a minimum);
-unchanged where the system has no solution. Untrusted. -/
+/-- The multipliers `y` (clamped at `0`) on the rows `act` and `z` moved so that the residual is
+zero on the columns not bounded on both sides (else on those without a minimum); none where the
+system has no solution. Untrusted. -/
 @[step_of certify]
-def step_repair (lp : LinProg 𝕋) (c : Array 𝕋) (y z : Array ℚ) : Array ℚ × Array ℚ :=
-  let y : Array ℚ := (List.range lp.rowsIneq).toArray.map fun i => max (y.getD i 0) 0
-  let z : Array ℚ := (List.range lp.rowsEq).toArray.map fun k => z.getD k 0
-  -- the rows the multipliers use, and the system of the columns `cols` on them
-  let act := (List.range lp.rowsIneq).filter fun i => 0 < y.getD i 0
+def step_repairOn (lp : LinProg 𝕋) (c : Array 𝕋) (y z : Array ℚ) (act : List ℕ) :
+    Option (Array ℚ × Array ℚ) :=
+  -- the system of the columns `cols` on the rows `act` and the equalities
   let solve := fun (cols : List ℕ) => step_solveQ
     (cols.toArray.map fun j => (act.toArray.map fun i => ToRat.toRat (lp.ineqAt i j)) ++
       (List.range lp.rowsEq).toArray.map fun k => ToRat.toRat (lp.eqAt k j))
@@ -160,13 +159,49 @@ def step_repair (lp : LinProg 𝕋) (c : Array 𝕋) (y z : Array ℚ) : Array �
   let bad := (List.range lp.n).filter fun j =>
     (lp.step_columnMin (lp.step_residual c y z j) j).isNone
   let open_ := (List.range lp.n).filter fun j => (lp.lowerAt j).isNone || (lp.upperAt j).isNone
-  if bad.isEmpty then (y, z) else
-    match (solve open_).orElse fun _ => solve bad with
-    | none => (y, z)
-    | some δ =>
-      ((List.range act.length).foldl (fun y a =>
-          y.modify (act.getD a 0) (· + δ.getD a 0)) y,
-        z.mapIdx fun k zk => zk + δ.getD (act.length + k) 0)
+  ((solve open_).orElse fun _ => solve bad).map fun δ =>
+    ((List.range act.length).foldl (fun y a => y.modify (act.getD a 0) (· + δ.getD a 0)) y,
+      z.mapIdx fun k zk => zk + δ.getD (act.length + k) 0)
+
+/-- Whether a column of the residual of `y`, `z` has no minimum. -/
+@[step_of certify]
+def step_hasBadColumn (lp : LinProg 𝕋) (c : Array 𝕋) (y z : Array ℚ) : Bool :=
+  (List.range lp.n).any fun j => (lp.step_columnMin (lp.step_residual c y z j) j).isNone
+
+/-- Per column `j` without a minimum, the row outside `act` whose entry has the sign of `-rⱼ` and
+the largest magnitude (the first of equal ones), if any: a facet the solver's basis left out. -/
+@[step_of certify]
+def step_extraRows (lp : LinProg 𝕋) (c : Array 𝕋) (y z : Array ℚ) (act : List ℕ) : List ℕ :=
+  (List.range lp.n).foldl (fun picks j =>
+    let r := lp.step_residual c y z j
+    if (lp.step_columnMin r j).isSome then picks else
+      let cands := (List.range lp.rowsIneq).filter fun i =>
+        !act.contains i && !picks.contains i && 0 < -r * ToRat.toRat (lp.ineqAt i j)
+      match cands.foldl (fun best i => match best with
+          | none => some i
+          | some b => if |ToRat.toRat (lp.ineqAt b j)| < |ToRat.toRat (lp.ineqAt i j)|
+              then some i else some b) none with
+      | some i => picks ++ [i]
+      | none => picks) []
+
+/-- The multipliers `y` (clamped at `0`) and `z` repaired on the solver's rows, else with the first
+extra row that leaves every column a minimum (a degenerate basis), else `step_extraRows`. -/
+@[step_of certify]
+def step_repair (lp : LinProg 𝕋) (c : Array 𝕋) (y z : Array ℚ) : Array ℚ × Array ℚ :=
+  let y : Array ℚ := (List.range lp.rowsIneq).toArray.map fun i => max (y.getD i 0) 0
+  let z : Array ℚ := (List.range lp.rowsEq).toArray.map fun k => z.getD k 0
+  -- the rows the multipliers use
+  let act := (List.range lp.rowsIneq).filter fun i => 0 < y.getD i 0
+  let good := fun (m : Array ℚ × Array ℚ) => !lp.step_hasBadColumn c m.1 m.2
+  if good (y, z) then (y, z) else
+    let first := (lp.step_repairOn c y z act).getD (y, z)
+    if good first then first else
+      -- one more row of the facets the basis left out, then a row per column
+      let single := ((List.range lp.rowsIneq).filter fun i => !act.contains i).findSome? fun i =>
+        (lp.step_repairOn c y z (act ++ [i])).filter good
+      match single with
+      | some m => m
+      | none => (lp.step_repairOn c y z (act ++ lp.step_extraRows c y z act)).getD first
 
 /-- The phase-1 program: minimize `Σ u + Σ v + Σ w ≥ 0` over `Aineq x - u ≤ bineq`,
 `Aeq x + v - w = beq` and the bounds of `x`, the bounds as rows after the rows of `lp`. Its

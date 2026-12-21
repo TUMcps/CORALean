@@ -1681,6 +1681,10 @@ exactly and drops an extreme point only then (`inHullCertified`, `extremePointsC
 Fixtures 12400-12408 (`oracle-unsound`) are linprog of `{3x <= 1, -x <= 0, 0 <= y <= 1}`, whose
 largest `x` is 1/3, with bounds, a Farkas certificate and an unbounded cost, then programs,
 boxPrograms and hullPrograms (an interior point `(0.2, 0.2)` whose weights no double holds).
+Fixtures 12413 and 12414 are the box programs of a polygon and a polytope of a zonotope whose
+facets are tilted by rounding: the solver's basis leaves out the facet that pays the residual, and
+the repair adds it (`step_repair`, one more row). Fixture 12415 is a cube whose face `x >= -0.6`
+tilts toward `y` and `z`: no single row repairs it, a row per column does (`step_extraRows`).
 
 `global.linprog` takes `n`, `Aineq`, `bineq`, `Aeq`, `beq`, `lb`, `ub` (scalars, the matrices
 row-major with `n` columns) and `costs`. The reply is `raised` (CORA.cpp's error or `null`) and
