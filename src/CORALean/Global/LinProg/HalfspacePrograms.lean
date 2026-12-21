@@ -1,6 +1,7 @@
 module
 
 public import CORALean.Global.LinProg.LinprogFloat
+public import CORALean.Global.LinProg.Certify.Operations.Certify
 public import CORALean.Global.LinProg.HalfspaceRows
 public import CORALean.Global.Float.Sqrt
 
@@ -14,7 +15,9 @@ in its order: the support function, emptiness, boundedness, the box of the coord
 Chebyshev center, membership in a hull and its extreme points (rows `A x ≤ b`, `Ae x = be`, free
 variables), and the programs over such rows cut by a box. A norm is the format's machine root
 (`sqrtUp 0`): meaningful at the round-to-nearest scalar. The one-dimensional emptiness and
-boundedness (CORA.cpp reads the vertices) are not here.
+boundedness (CORA.cpp reads the vertices) are not here. `inHullCertified` and
+`extremePointsCertified` keep a membership only where the hull program's weights hold exactly
+(`LinProg.certify`), CORA.cpp's checked `priv_in_hull` and `priv_extreme_points`.
 
 ## Inputs
 * `H` – the rows of the polytope
@@ -24,9 +27,9 @@ boundedness (CORA.cpp reads the vertices) are not here.
 * each operation's result, or the error `linprogFloat` raises
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.5
 -- Written:       16-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -299,6 +302,33 @@ def extremePointsFloat (points : Array (Array 𝕋)) : Except String (Array ℕ)
     let i := points.size - 1 - i'
     let others := step_othersFloat points keep i
     if !others.isEmpty && (← inHullFloat others (points.getD i #[])) then
+      keep := keep.set! i false
+  -- 3. the indices of the points that are kept
+  pure ((List.range points.size).filter (fun i => keep.getD i false)).toArray
+
+/-- `priv_in_hull`, checked: whether `x` is proved in the hull of the points, by weights of the
+feasibility program that hold exactly (`LinProg.certify`). -/
+def inHullCertified [SoundFloatArithmetic 𝕋] [ToRat 𝕋] (points : Array (Array 𝕋)) (x : Array 𝕋) :
+    Except String Bool := do
+  -- 1. no point has no hull
+  if points.isEmpty then return false
+  -- 2. the program: weights λ ≥ 0 that sum to 1 and combine the points to x
+  let lp := step_hullProgramFloat points x
+  -- 3. the point is in the hull if the solver's weights hold exactly
+  let qs ← lp.certify [lp.f]
+  pure (qs.any fun q => q.2.point.isSome)
+
+/-- `priv_extreme_points`, checked: the indices of the points not proved in the hull of the others
+kept, in order; of equal points the first is kept. -/
+def extremePointsCertified [SoundFloatArithmetic 𝕋] [ToRat 𝕋] (points : Array (Array 𝕋)) :
+    Except String (Array ℕ) := do
+  -- 1. which points are kept
+  let mut keep := Array.replicate points.size true
+  -- 2. from the back (of equal points the first stays): a point proved in the others' hull goes
+  for i' in List.range points.size do
+    let i := points.size - 1 - i'
+    let others := step_othersFloat points keep i
+    if !others.isEmpty && (← inHullCertified others (points.getD i #[])) then
       keep := keep.set! i false
   -- 3. the indices of the points that are kept
   pure ((List.range points.size).filter (fun i => keep.getD i false)).toArray

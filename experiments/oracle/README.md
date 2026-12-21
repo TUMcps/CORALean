@@ -1659,13 +1659,27 @@ serve the guaranteed dtypes by checking the solver's answers (`LinProg.certify`,
 `LinProg.certify_sound`; `check-axioms.lean` question 10). A lower bound comes from the
 multipliers by weak duality, in ℚ, after a repair of the residual on the columns without two
 bounds. A point is kept only if it is exactly feasible, and emptiness comes from the multipliers
-of a phase-1 program (Farkas). Each is `null` (or `false`) where the check fails. A guaranteed dtype has no infinity, so
+of a phase-1 program (Farkas). Each is `null` (or `false`) where the check fails.
+
+A guaranteed dtype has no infinity, so
 the bounds `lb`, `ub` are rows there (`LinProg.withBoundRows`, `withBoundRows_feasible`: the same
 feasible set; a polytope and a box by `ofHalfspaces`, `ofHalfspaces_feasible`), `"inf"`, `"-inf"`
 and `null` meaning no bound. Fixtures 11095, 11506-11509 (linprog:
 optimal with bounds, equalities, a Farkas certificate, binary32), 11510, 11515-11517 (programs:
 bounded, empty, unbounded at `dyadic:24`), 11530, 11533 (boxPrograms) are checked by
 `check_sound.py` against the exact program (Fourier-Motzkin over `Fraction`).
+
+With the field
+`certify` true the three ops answer from the checked answers at `nearest` too, as CORA.cpp's
+`linprog_certify` and the programs built on it do: the exact check needs nothing of the dtype, and
+a rational becomes a scalar by checked candidates, the last the rational cut to 53 bits, which a
+round-to-nearest scalar meets. `nearest` has the infinities, so there the bounds stay `lb`, `ub` as
+the solver reads them (`boxPrograms`: `ofHalfspaces` of the polytope with the box as `lb`, `ub`).
+`hullPrograms` with `certify` (`nearest` only) puts a point in a hull only with weights that hold
+exactly and drops an extreme point only then (`inHullCertified`, `extremePointsCertified`).
+Fixtures 12400-12408 (`oracle-unsound`) are linprog of `{3x <= 1, -x <= 0, 0 <= y <= 1}`, whose
+largest `x` is 1/3, with bounds, a Farkas certificate and an unbounded cost, then programs,
+boxPrograms and hullPrograms (an interior point `(0.2, 0.2)` whose weights no double holds).
 
 `global.linprog` takes `n`, `Aineq`, `bineq`, `Aeq`, `beq`, `lb`, `ub` (scalars, the matrices
 row-major with `n` columns) and `costs`. The reply is `raised` (CORA.cpp's error or `null`) and

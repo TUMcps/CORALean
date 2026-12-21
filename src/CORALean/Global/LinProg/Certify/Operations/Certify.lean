@@ -13,10 +13,9 @@ public import CORALean.Global.Float.RatUp
 proves is kept. A lower bound comes from the multipliers by weak duality with the bounds of the
 variables, `cᵀx ≥ -yᵀbineq - zᵀbeq + Σⱼ min rⱼxⱼ`, `r = c + Aineqᵀy + Aeqᵀz` (`y` clamped at `0`),
 which needs no exactly feasible multipliers; a column whose `rⱼ` has no bound to pay it is first
-repaired to `rⱼ = 0` over ℚ, a proposal like the solver's. A point is kept if it is exactly
-feasible, its cost rounded up; emptiness is the same lower bound for the cost `0` from the
-multipliers of a phase-1 program (a Farkas certificate), if positive. A rational becomes a scalar
-by checked candidates, so no rounding is trusted either.
+repaired to `rⱼ = 0` over ℚ. A point is kept if it is exactly feasible, its cost rounded up;
+emptiness is a positive lower bound for the cost `0` of a phase-1 program (Farkas). A rational
+becomes a scalar by checked candidates, the last cut to 53 bits (met at round-to-nearest too).
 
 ## Inputs
 * `lp` – the program
@@ -70,20 +69,33 @@ def step_dualValue (lp : LinProg 𝕋) (c : Array 𝕋) (y z : Array ℚ) : Opti
       ∑ j : Fin lp.n, (term j).getD 0)
   else none
 
+/-- `q > 0` cut to 53 significant bits, down or `up`: `⌊q 2ᵏ⌋ / 2ᵏ` or `⌈q 2ᵏ⌉ / 2ᵏ` with
+`2⁵² ≤ q 2ᵏ < 2⁵³`. A binary64 number where it is in range, so `ratUp` meets it exactly even where
+every operation rounds to nearest. -/
+@[step_of certify]
+def step_cut53 (q : ℚ) (up : Bool) : ℚ :=
+  -- `2ᵉ⁻¹ < q < 2ᵉ⁺¹` from the bit lengths of the numerator and the denominator
+  let e : ℤ := (q.num.toNat.log2 : ℤ) - (q.den.log2 : ℤ)
+  let k : ℤ := if q * (2 : ℚ) ^ (52 - e) < (2 : ℚ) ^ (52 : ℕ) then 53 - e else 52 - e
+  let s : ℚ := q * (2 : ℚ) ^ k
+  ((if up then ⌈s⌉ else ⌊s⌋ : ℤ) : ℚ) / (2 : ℚ) ^ k
+
 /-- A scalar at most `q`: the first candidate that is (`q` itself where it is a scalar, else one
-below it). -/
+below it; last `q` cut down to 53 bits, which a round-to-nearest scalar meets). -/
 @[step_of certify]
 def step_roundDownChecked (q : ℚ) : Option 𝕋 :=
-  let candidates : List 𝕋 := if q < 0 then [neg (ratUp (-q))] else if q = 0 then [zero]
-    else [ratUp q, divDown one (ratUp q⁻¹)]
+  let candidates : List 𝕋 := if q < 0 then [neg (ratUp (-q)), neg (ratUp (step_cut53 (-q) true))]
+    else if q = 0 then [zero]
+    else [ratUp q, divDown one (ratUp q⁻¹), ratUp (step_cut53 q false)]
   candidates.find? fun v => ToRat.toRat v ≤ q
 
 /-- A scalar at least `q`: the first candidate that is (`q` itself where it is a scalar, else one
-above it). -/
+above it; last `q` cut up to 53 bits, which a round-to-nearest scalar meets). -/
 @[step_of certify]
 def step_roundUpChecked (q : ℚ) : Option 𝕋 :=
-  let candidates : List 𝕋 := if 0 < q then [ratUp q] else if q = 0 then [zero]
-    else [neg (ratUp (-q)), neg (divDown one (ratUp (-q)⁻¹))]
+  let candidates : List 𝕋 := if 0 < q then [ratUp q, ratUp (step_cut53 q true)]
+    else if q = 0 then [zero]
+    else [neg (ratUp (-q)), neg (divDown one (ratUp (-q)⁻¹)), neg (ratUp (step_cut53 (-q) false))]
   candidates.find? fun v => q ≤ ToRat.toRat v
 
 /-- Whether `p` is a point of the program, exactly: `n` entries, every row and every bound. -/
