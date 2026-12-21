@@ -337,6 +337,7 @@ public import CORALean.ContDynamics.LinearSys.Theorems.DotProductLeOfMemInputRea
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyKrylovBoundsFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyKrylovWindowsFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyKrylovPassFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.ReachKrylovSoundFloatOuter
 
 /-!
 # What `LinearSys` guarantees
