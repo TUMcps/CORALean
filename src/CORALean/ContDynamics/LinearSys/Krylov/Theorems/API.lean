@@ -20,6 +20,7 @@ public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.StartErrorFloatBou
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.DecayProductFloatBound
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.ErrorBoundFloatOuter
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.ArnoldiFloatHessenberg
+public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.ArnoldiFloatRelation
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.SubspaceFloatSound
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.WindowsFloatOuter
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.PowMulVecOfHessenberg

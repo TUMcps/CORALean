@@ -124,7 +124,9 @@ assembled in [`Krylov.error_le_errorBoundFloat`](../../../src/CORALean/ContDynam
 
 [`Krylov.subspaceFloat`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Operations/SubspaceFloat.lean)
 searches the order with it (Arnoldi: [`Krylov.arnoldiFloat`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Operations/ArnoldiFloat.lean),
-upper Hessenberg by [`Krylov.arnoldiFloat_hessenberg`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Theorems/ArnoldiFloatHessenberg.lean))
+upper Hessenberg by [`Krylov.arnoldiFloat_hessenberg`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Theorems/ArnoldiFloatHessenberg.lean);
+its output, as `krylov.arnoldi` returns it, meets the Krylov identity up to the computed start error and residuals,
+[`Krylov.arnoldiFloat_relation`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Theorems/ArnoldiFloatRelation.lean))
 and [`Krylov.subspaceFloat_error_le`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Theorems/SubspaceFloatSound.lean)
 says an accepted order meets the tolerance on all of `[0, t_f]`, whatever `A`.
 
