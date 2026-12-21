@@ -9063,11 +9063,11 @@
     },
     "theorems": {
       "paper": 1892,
-      "float": 2804,
+      "float": 2851,
       "float_conditional": 63,
-      "helper": 2460,
-      "lemma": 3481,
-      "total": 10700,
+      "helper": 2465,
+      "lemma": 3484,
+      "total": 10755,
       "examples": 150
     }
   }

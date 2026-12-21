@@ -37,8 +37,10 @@ arithmetic -- never floats:
   grid of the box lie in the box; `conZonotope.dualBound`: `h <= w' beta` at the feasible points of a grid of the box;
   `neuralNetwork.backwardBound`: `lower <= C N(x)` at the corners and the center of the input box,
   where every ReLU's input lies in its box `[l, u]` (else the fixture itself is wrong).
-* `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`, `neuralNetwork.verifyPgd`,
-  `neurNetContrSys.verify`, `levelSet.intersect`, `nonlinearSys.polyWindow`,
+* `neuralNetwork.verifyZonotack` (`SetBasedNet.verify_encloseChain_verified`): `unsat` leaves the
+  exact network's output at the corners and the center of every case's box above a row of each of
+  its polytopes by more than the margin; `sat`'s `x` lies in its case's box.
+* `neuralNetwork.verifyPgd`, `neurNetContrSys.verify`, `levelSet.intersect`, `nonlinearSys.polyWindow`,
   `linearSys.reachKrylov`, `nonlinDASys.linError`, `global.expr`, `global.trajectory`,
   `polytope.compactRows`, `polytope.hullPrograms`, `conZonotope.factorPrograms`,
   `zonotope.encloseCut`, and CORA.cpp's Taylor-model
@@ -1548,9 +1550,53 @@ def check_nn_batch10(op, req, resp, fails):
     inside("C", [v for r in J for v in r], flat(resp["C"]))
 
 
+def check_verify_zonotack(req, resp, fails):
+    """`neuralNetwork.verifyZonotack`: `unsat` -- at the corners and the center of every case's box
+    the exact network (`Fraction`) has a row of each of the case's polytopes with
+    `A y - b > margin`; `sat` -- `x` lies in a box of a case (`SetBasedNet.verify_falsified`)."""
+    import itertools
+    rid = req.get("id")
+    _, n, lo = parse_mat(req["lo"])
+    _, _, hi = parse_mat(req["hi"])
+    _, k, A = parse_mat(req["A"])
+    bv = parse_vec(req["b"])
+    K, cases = req["K"], req["cases"]
+    margin = parse_scalar(req.get("verified_margin", "0"))
+    if resp.get("status") == "sat":
+        x = parse_vec(resp["x"])
+        if not any(all(lo[c][j] <= x[j] <= hi[c][j] for j in range(n)) for c in set(cases)):
+            fails.append(f"id {rid}: neuralNetwork.verifyZonotack: sat's x lies in no case's box")
+        return
+    if resp.get("status") != "unsat":
+        return
+    layers = []
+    for layer in req["layers"]:
+        _, _, W = parse_mat(layer["W"])
+        layers.append((W, parse_vec(layer["b"]), layer.get("activation") == "relu"))
+    for p, c in enumerate(cases):
+        mid = [(lo[c][j] + hi[c][j]) / 2 for j in range(n)]
+        pts = [mid] + [[lo[c][j] if s_ else hi[c][j] for j, s_ in enumerate(sg)]
+                       for sg in itertools.product([0, 1], repeat=n)]
+        for x in pts:
+            for W, b, relu in layers:
+                x = [sum(W[i][j] * x[j] for j in range(len(x))) + b[i] for i in range(len(W))]
+                if relu:
+                    x = [max(v, F(0)) for v in x]
+            rows = range(p * K, (p + 1) * K)
+            if not any(sum(A[i][j] * x[j] for j in range(k)) - bv[i] > margin for i in rows):
+                fails.append(f"id {rid}: neuralNetwork.verifyZonotack: unsat, yet a point of "
+                             f"case {c}'s box has its output in polytope {p}")
+                return
+
+
 def check_nn_op(op, req, resp, fails):
     """`nnLayer.*` and `neuralNetwork.evaluate`: the exact network's outputs at points of the input
     set lie in the output set's hull (`c +- sum |G| +- sum |GI| +- E`)."""
+    if op == "neuralNetwork.verifyZonotack":
+        check_verify_zonotack(req, resp, fails)
+        return
+    if op == "neuralNetwork.verifyHeuristic":
+        return  # its `candidate` is `computeHeuristic_candidate`'s; nothing exact to compare
     if op == "nnLayer.relaxation":
         check_nn_relaxation(req, resp, fails)
         return
@@ -2666,8 +2712,6 @@ def check_cpz_op(op, req, resp, fails):
                 fails.append(f"id {rid}: {op}: coordinate {i} does not hold the input's box")
 
 
-# The ops served at `nearest` only (requireUnguaranteed): CORA.cpp's verify loop and its
-# heuristics, with no soundness theorem; the sound oracle must refuse every request of them.
 def lp_bound(x):
     """A bound of the wire: `None` for `null`, `"inf"`, `"-inf"` (no bound)."""
     if x is None or x in ("inf", "-inf"):
@@ -2810,8 +2854,9 @@ def check_linprog_op(op, req, resp, fails):
 LINPROG_OPS = ("global.linprog", "polytope.programs", "polytope.boxPrograms")
 
 
-NEAREST_ONLY_OPS = ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyHeuristic",
-                    "neuralNetwork.verifyPgd", "neurNetContrSys.verify", "levelSet.intersect",
+# The ops served at `nearest` only (requireUnguaranteed), with no soundness theorem: the sound
+# oracle must refuse every request of them.
+NEAREST_ONLY_OPS = ("neuralNetwork.verifyPgd", "neurNetContrSys.verify", "levelSet.intersect",
                     "nonlinearSys.polyWindow", "linearSys.reachKrylov", "nonlinDASys.linError",
                     "global.expr", "global.trajectory", "polytope.compactRows",
                     "polytope.hullPrograms", "conZonotope.factorPrograms",

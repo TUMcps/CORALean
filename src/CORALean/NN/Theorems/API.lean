@@ -123,7 +123,9 @@ public import CORALean.NN.Theorems.ForwardLatent
 public import CORALean.NN.Theorems.LeForwardH
 public import CORALean.NN.Theorems.IsVerifySound
 public import CORALean.NN.Theorems.VerifyFloatFalsified
-public import CORALean.NN.Theorems.VerifyFloatVerifiedOfLower
+public import CORALean.NN.Theorems.VerifyFloatChildrenCover
+public import CORALean.NN.Theorems.VerifyFloatVerified
+public import CORALean.NN.Theorems.VerifyFloatEncloseChainVerified
 public import CORALean.NN.Theorems.VerifyHeuristicFloatCandidate
 public import CORALean.NN.Theorems.VerifyPgdFloatFound
 public import CORALean.NN.Theorems.IntervalChainBackpropDegenerate
@@ -144,7 +146,9 @@ public import CORALean.NN.Theorems.CrownNetBackwardLe
 public import CORALean.NN.Theorems.CrownNetBackwardBoundLe
 public import CORALean.NN.Theorems.CrownNetBackwardLeFloat
 public import CORALean.NN.Theorems.CrownNetBackwardBoundLeFloat
+public import CORALean.NN.Theorems.EvaluateGraphContainsAt
 public import CORALean.NN.Theorems.EvaluateGraphEncloses
+public import CORALean.NN.Theorems.ReluLayerEncloseChainEnclosesSharing
 public import CORALean.NN.Theorems.GraphNetMaxPoolEval
 public import CORALean.NN.Theorems.GraphNetMaxPoolEncloses
 public import CORALean.NN.Theorems.GraphNetProductSumEval
