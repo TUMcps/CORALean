@@ -22,7 +22,7 @@ round-to-nearest as CORA does. A false axiom taints exactly the declarations
 whose proof terms reach it, and `Lean.collectAxioms` is what says which those
 are. `CORALean.Global.Float.Instances.Flint` assumes `trustedFlint` instead,
 true but opt-in: the same sweep says whether anything outside that backend and
-its bench reaches it, whether or not the axiom itself is true. Ten questions:
+its bench reaches it, whether or not the axiom itself is true. Eleven questions:
 
 1. Are `trustedHardware`, `nearestUnsound` and `trustedFlint` the only axioms
    any `CORALean` module declares?
@@ -65,6 +65,15 @@ its bench reaches it, whether or not the axiom itself is true. Ten questions:
    every dtype with a guarantee, or `LinProg.certify`, which keeps of the solver's answers only
    what an exact check proves (`LinProg.certify_sound`, required to exist). Nothing is listed by
    hand; the positive control is the set of handlers found, not empty, each shown.
+
+11. Does every oracle op that runs the set-based verification `SetBasedNet.verify` or its
+   heuristics `SetBasedNet.computeHeuristic` rest on a proof? An op (a declaration of
+   `CORALean.Oracle` whose definition names one of them) must reach `DtypeOps.requireUnguaranteed`,
+   or, for `verify`, reach `step_requireProvedVerify` and pass the enclosure
+   `ReluLayer.encloseChain` that `SetBasedNet.verify_encloseChain_verified` is about; for
+   `computeHeuristic`, `SetBasedNet.computeHeuristic_candidate` has no hypothesis. Both theorems
+   must exist and avoid both axioms. The positive control: `verifyZonotackOp` and
+   `verifyHeuristicOp` must be among the ops found.
 
 Every failure is an error, so `lean` exits nonzero.
 -/
@@ -340,3 +349,39 @@ run_cmd do
   if found.isEmpty then
     logError m!"no oracle handler runs `linprogFloat` — the check sees nothing, or the ops were \
       removed: update scripts/check-axioms.lean"
+
+-- 11. the ops of the set-based verification: proved, or kept to `nearest`
+run_cmd do
+  let env ← getEnv
+  let unguarded : Name := `CORALean.Oracle.DtypeOps.requireUnguaranteed
+  let verifyGate : Name := `CORALean.Oracle.step_requireProvedVerify
+  let verifyDef : Name := `CORALean.Float.SetBasedNet.verify
+  let chain : Name := `CORALean.Float.ReluLayer.encloseChain
+  let verifyThm : Name := `CORALean.Float.SetBasedNet.verify_encloseChain_verified
+  let heurDef : Name := `CORALean.Float.SetBasedNet.computeHeuristic
+  let heurThm : Name := `CORALean.Float.SetBasedNet.computeHeuristic_candidate
+  for t in [unguarded, verifyGate, verifyDef, chain, verifyThm, heurDef, heurThm] do
+    unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
+  for t in [verifyThm, heurThm] do
+    if env.contains t then
+      let axs ← collectAxioms t
+      if axs.contains unsoundAxiom || axs.contains flintAxiom then
+        logError m!"{t} depends on {unsoundAxiom} or {flintAxiom}"
+  let mut found : Array Name := #[]
+  for (n, ci) in env.constants.map₁.toList do
+    unless (`CORALean.Oracle).isPrefixOf n do continue
+    let used := usedConstants ci
+    let runsVerify := used.contains verifyDef
+    let runsHeur := used.contains heurDef
+    unless runsVerify || runsHeur do continue
+    found := found.push n
+    let cl := closureOf env n
+    if cl.contains unguarded then logInfo m!"ok      {n} runs the verification and keeps to `nearest`"
+    else if runsVerify && !(cl.contains verifyGate && used.contains chain) then
+      logError m!"{n} runs `SetBasedNet.verify` at a guaranteed dtype without \
+        `step_requireProvedVerify` on `ReluLayer.encloseChain`, the enclosure `{verifyThm}` is about"
+    else logInfo m!"ok      {n} serves every dtype: {if runsVerify then verifyThm else heurThm}"
+  for n in [`CORALean.Oracle.verifyZonotackOp, `CORALean.Oracle.verifyHeuristicOp] do
+    unless found.contains n do
+      logError m!"{n} is not among the ops found — the check sees nothing: update \
+        scripts/check-axioms.lean"

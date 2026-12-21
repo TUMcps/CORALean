@@ -1,9 +1,7 @@
 import CORALean.NN.Operations.VerifyFloat
 import CORALean.NN.Operations.VerifyHeuristicFloat
 import CORALean.NN.Operations.VerifyPgdFloat
-import CORALean.NN.Operations.EvaluateGraph
-import CORALean.NN.Layers.Operations.ReluRelaxation
-import CORALean.NN.Layers.Operations.ReluSlope
+import CORALean.NN.Operations.ReluLayerEncloseChain
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 
@@ -11,11 +9,12 @@ import CORALean.Examples.Oracle.Codec
 # The set-based verification of a ReLU chain: CORA.cpp's verify at round-to-nearest
 
 `neuralNetwork.verifyZonotack` runs `Float.SetBasedNet.verify` on a chain of CORA.cpp's layers
-`{W, b, activation}` (`relu` or `identity`): the enclosure `neuralNetwork.evaluateGraph`'s
-(CORA.cpp's `ZonoNet::forward`), `Φ` the point `W x + b`, then `max(x, 0)`, a point rounded to
-binary32 to nearest. The boxes `lo`, `hi` are rows (one per case) of binary32 values, the polytopes
-`K` rows each of `A`, `b` with their `cases`. CORA's ReLU rows are only counted (`relu_rows`): a
-run that refines with any is refused. Served at `nearest` only. `neuralNetwork.
+`{W, b, activation}` (`relu` or `identity`): the enclosure `Float.ReluLayer.encloseChain`
+(`neuralNetwork.evaluateGraph`'s, CORA.cpp's `ZonoNet::forward`), `Φ` the point `W x + b`, then
+`max(x, 0)`, a point rounded to binary32 to nearest. The boxes `lo`, `hi` are rows (one per case)
+of binary32 values, the polytopes `K` rows each of `A`, `b` with their `cases`. CORA's ReLU rows are
+only counted (`relu_rows`): a run that refines with any is refused. At a guaranteed dtype `unsat` is
+`SetBasedNet.verify_encloseChain_verified`'s (`step_requireProvedVerify`). `neuralNetwork.
 verifyHeuristic` is `Float.SetBasedNet.computeHeuristic` (`candidate` false: CORA's `-inf`).
 
 ## Inputs
@@ -42,19 +41,26 @@ open Lean (Json)
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 
--- ----------------------------------------  AUXILIARY  ----------------------------------------- --
+-- ------------------------------------------  STEPS  ------------------------------------------- --
 
-/-- One layer of the chain: `W` (`m` rows), `b`, and whether a ReLU follows. -/
-private structure aux_Layer (𝕋 : Type) where
-  m : ℕ
-  c : ℕ
-  W : Mat 𝕋 m c
-  b : Vec 𝕋 m
-  relu : Bool
+/-- The gate of `verifyZonotack`: at a guaranteed dtype its `unsat` is
+`SetBasedNet.verify_encloseChain_verified`'s, every output a row above `b + margin`, which leaves
+the polytopes only for a margin of at least zero; `check-axioms.lean` requires the theorem. -/
+@[step_of verifyZonotackOp]
+def step_requireProvedVerify (dops : DtypeOps 𝕋) (op : String) (margin : 𝕋) :
+    Except String Unit :=
+  if dops.guaranteed && !FloatOps.le FloatOps.zero margin then
+    throw s!"{op}: at the guaranteed dtype `{dops.label}` the `verified_margin` must be at least \
+      zero, else `unsat` does not keep the outputs out of the polytopes; use dtype `nearest`"
+  else pure ()
+
+
+-- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
 /-- The layers of the request, each reading the outputs of the one before (`n` inputs first);
 the chain's output dimension. -/
-private def aux_layers (dops : DtypeOps 𝕋) : ℕ → List Json → Except String (List (aux_Layer 𝕋) × ℕ)
+private def aux_layers (dops : DtypeOps 𝕋) :
+    ℕ → List Json → Except String (List (Float.ReluLayer 𝕋) × ℕ)
   | n, [] => pure ([], n)
   | n, layer :: rest => do
     checkFields "layer" layer ["W", "b", "activation"]
@@ -67,24 +73,8 @@ private def aux_layers (dops : DtypeOps 𝕋) : ℕ → List Json → Except Str
     let (tail, k) ← aux_layers dops m rest
     pure (⟨m, n, W, b, relu⟩ :: tail, k)
 
-/-- The ReLU of CORA.cpp's verify, CORALean's line at the bounds of the set. -/
-private def aux_relu : Relaxation 𝕋 := reluRelaxation reluSlope
-
-/-- One layer on a zonotope of its input dimension, as `evaluateGraph` runs it. -/
-private def aux_layerSet (L : aux_Layer 𝕋) (Z : Zonotope (Vec 𝕋 L.c)) : Zonotope (Vec 𝕋 L.m) :=
-  let G : GraphLayer 𝕋 [L.c] L.m :=
-    ⟨⟨0, Nat.zero_lt_one⟩, L.W, L.b, [], if L.relu then .elementwise aux_relu true else .identity⟩
-  (GraphNet.layer G .done).evaluateGraph Z
-
-/-- The chain on a zonotope of dimension `d`, `none` where a layer does not fit. -/
-private def aux_enclose : List (aux_Layer 𝕋) → (Σ d, Zonotope (Vec 𝕋 d)) →
-    Option (Σ d, Zonotope (Vec 𝕋 d))
-  | [], s => some s
-  | L :: rest, ⟨d, Z⟩ =>
-    if h : d = L.c then aux_enclose rest ⟨L.m, (aux_layerSet L (h ▸ Z)).materialise⟩ else none
-
 /-- The chain at a point of dimension `d`: `W x + b`, then `max(x, 0)` after a ReLU. -/
-private def aux_point : List (aux_Layer 𝕋) → (Σ d, Vector 𝕋 d) → Option (Σ d, Vector 𝕋 d)
+private def aux_point : List (Float.ReluLayer 𝕋) → (Σ d, Vector 𝕋 d) → Option (Σ d, Vector 𝕋 d)
   | [], s => some s
   | L :: rest, ⟨d, x⟩ =>
     if h : d = L.c then
@@ -201,14 +191,13 @@ private def aux_mat (dops : DtypeOps 𝕋) {n : ℕ} (xs : Array (Vector 𝕋 n)
 the request; `status` (`sat`, `unsat`, `unknown`), `x`, `y` for `sat`, `batches`, the counts. -/
 def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let op := "verifyZonotack"
-  dops.requireUnguaranteed s!"neuralNetwork.{op}"
   checkFields op req ["layers", "lo", "hi", "A", "b", "K", "cases", "mini_batch_size",
     "max_verif_iter", "verify_dequeue_type", "verify_enqueue_type", "bab_falsification_method",
     "falsification_order", "root_check_first", "max_candidates", "num_splits", "num_dimensions",
     "input_split_heuristic", "refinement_max_iter", "refinement_min_move",
     "polytope_bound_approx_max_iter", "verified_margin", "project_stale_factors", "frad_smoothing",
     "heuristic_gradient", "num_relu_constraints", "relu_constraints_all"]
-  -- the boxes, the chain and the polytopes
+  -- the boxes
   let ld ← parseMatDyn dops.readExact (← field req "lo")
   let n := ld.c
   let lo ← aux_rows dops "lo" n (← field req "lo")
@@ -218,7 +207,9 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   if (lo ++ hi).any fun v => (List.finRange n).any fun j => !(FloatOps.le (round32 (v j)) (v j) &&
       FloatOps.le (v j) (round32 (v j))) then
     throw s!"{op}: the boxes must hold binary32 values"
-  let (layers, k) ← aux_layers dops n (← arrField req "layers").toList
+  -- the chain and the polytopes
+  let (layers, _) ← aux_layers dops n (← arrField req "layers").toList
+  let k := Float.ReluLayer.outDim n layers
   let Kr ← natField req "K"
   let Ad ← parseMatDyn dops.readExact (← field req "A")
   if Ad.c ≠ k then throw s!"{op}: `A` has {Ad.c} columns, not the network's {k} outputs"
@@ -228,13 +219,9 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     throw s!"{op}: `A` needs `K` > 0 rows for each of the {cases.length} polytopes of `cases`"
   if cases.any (· ≥ lo.length) then throw s!"{op}: a polytope of a case without a box"
   let o ← aux_options dops req
+  step_requireProvedVerify dops s!"neuralNetwork.{op}" o.margin
   -- the network's enclosure and function
-  let none₀ : Zonotope (Vec 𝕋 k) :=
-    ⟨0, fun _ => FloatOps.zero, Fin.elim0, ⟨fun _ => FloatOps.zero, fun _ => FloatOps.zero⟩⟩
-  let enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k) := fun Z =>
-    match aux_enclose layers ⟨n, Z⟩ with
-    | some ⟨d, Y⟩ => if h : d = k then h ▸ Y else none₀
-    | none => none₀
+  let enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k) := Float.ReluLayer.encloseChain n layers
   let Φ : Vec 𝕋 n → Vec 𝕋 k := fun x =>
     match aux_point layers ⟨n, Vector.ofFn x⟩ with
     | some ⟨d, y⟩ => if h : d = k then fun i => (h ▸ y).get i else fun _ => FloatOps.zero
@@ -269,10 +256,9 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- `neuralNetwork.verifyHeuristic`: the scores of the heuristic `name` on the bounds `l`, `u`, the
 errors `er`, the sensitivities `sens` and the gradients `grad` (absent: zero), with the ids split
-before (`splits`, signed) from `first_id`; `score` and `candidate`. -/
+before (`splits`, signed) from `first_id`; `score`, `candidate` (`computeHeuristic_candidate`). -/
 def verifyHeuristicOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let op := "verifyHeuristic"
-  dops.requireUnguaranteed s!"neuralNetwork.{op}"
   checkFields op req ["name", "l", "u", "er", "sens", "grad", "offset", "splits", "first_id",
     "only_unstable"]
   let ⟨n, l⟩ ← parseVecDyn dops.readExact (← field req "l")

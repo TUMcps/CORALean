@@ -166,17 +166,30 @@ time, `max_verif_iter` the budget ending in `UNKNOWN`. `VERIFIED` and `FALSIFIED
 any split covering the factor box (`aux_dimSplitConstraints`, the neuron splits, are parameters).
 
 **`verify` — the float layer, CORA.cpp's order.** `SetBasedNet.verify` of `VerifyFloat.lean` is
-CORA.cpp's loop at round-to-nearest, every operation rounded "up". Its `FALSIFIED(x)` holds at every
-dtype ([`SetBasedNet.verify_falsified`](../../../src/CORALean/NN/Theorems/VerifyFloatFalsified.lean)):
+CORA.cpp's loop; at round-to-nearest every operation rounds alike and the run is CORA.cpp's, bit for
+bit. Its `FALSIFIED(x)` holds at every dtype
+([`SetBasedNet.verify_falsified`](../../../src/CORALean/NN/Theorems/VerifyFloatFalsified.lean)):
 `x` lies in a case's box and `Φ x` in a polytope of that case, `Φ` being the float function it is
-given. Its `VERIFIED` does not:
-[`SetBasedNet.verify_verified_counterexample`](../../../src/CORALean/NN/Counterexamples/VerifyFloatVerified.lean)
-runs it at `dyadic:2` on the identity network, where the lower bound (8), rounded up, excludes a
-polytope that the input `x = 1` of the box reaches
-([`SetBasedNet.verify_verified_of_lower`](../../../src/CORALean/NN/Theorems/VerifyFloatVerifiedOfLower.lean)
-says when one box verifies). The error box `enclose` returns is not read either. Its heuristics
-choose only the candidates they may
+given. Its heuristics choose only the candidates they may
 ([`SetBasedNet.computeHeuristic_candidate`](../../../src/CORALean/NN/Theorems/VerifyHeuristicFloatCandidate.lean)).
+
+**`verify` — the float `VERIFIED`.** At every sound dtype no input of a case's box has its real
+output in a polytope of that case, up to the margin
+([`SetBasedNet.verify_verified`](../../../src/CORALean/NN/Theorems/VerifyFloatVerified.lean)), for
+any enclosure that keeps the input's weights (`SetBasedNet.EnclosesSharing`), since a child of an
+open set holds each of its inputs
+([`SetBasedNet.verify_children_cover`](../../../src/CORALean/NN/Theorems/VerifyFloatChildrenCover.lean)).
+On a ReLU chain with the oracle's `ReluLayer.encloseChain` no hypothesis is left
+([`SetBasedNet.verify_encloseChain_verified`](../../../src/CORALean/NN/Theorems/VerifyFloatEncloseChainVerified.lean),
+by [`ReluLayer.encloseChain_enclosesSharing`](../../../src/CORALean/NN/Theorems/ReluLayerEncloseChainEnclosesSharing.lean)).
+The lower bound (8) is rounded down, the error box read, the boxes and the rescaling rounded outward,
+a point child kept; all skipped at round-to-nearest.
+
+**`verify` — CORA.cpp's rounding (counterexample).** CORA.cpp's order as it was, every operation
+rounded up and the error box unread, is the model `SetBasedNet.verifyCora`. Its `VERIFIED` is wrong
+at `dyadic:2` on the identity network: the lower bound (8), rounded up, excludes a polytope that the
+input `x = 1` of the box reaches
+([`SetBasedNet.verifyCora_counterexample`](../../../src/CORALean/NN/Counterexamples/VerifyCora.lean)).
 
 **`verify` — not modelled.** Not modelled: one refinement per set where `aux_refineInputSet` repeats
 it `refinement_max_iter` times with re-propagation, safe-set (`safeSet`) and union specifications,

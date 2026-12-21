@@ -106,6 +106,9 @@ public import CORALean.NN.Operations.InputNeuronOrderFloat
 public import CORALean.NN.Operations.CrownBackward
 public import CORALean.NN.Operations.CrownBackwardBound
 public import CORALean.NN.Operations.EvaluateGraph
+public import CORALean.NN.Operations.ReluLayerEncloseChain
+public import CORALean.NN.Operations.ReluLayerChainReal
+public import CORALean.NN.Operations.ReluLayerOutDim
 public import CORALean.NN.Operations.GraphEnvCons
 public import CORALean.NN.Operations.GraphNetMaxPool
 public import CORALean.NN.Operations.GraphNetMaxPoolFloat

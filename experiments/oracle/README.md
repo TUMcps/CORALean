@@ -1684,6 +1684,20 @@ guaranteed dtype `lower` (at most the cost of every feasible point), `x` (a feas
 | `polytope.boxPrograms` | `P`, `lb`, `ub`, `costs` | `empty`, per cost `ranges` and `maxima`, `bounds`, `chebyshev` (`Polytope::linear_programs`). Guaranteed dtypes: `ranges` and `bounds` outer bounds, a maximum an upper bound `value` and a feasible point `x`, `empty` as `isEmpty`, `chebyshev` `null`; `null` where unproved |
 | `polytope.compactRows` | `P`, `f` (`normalizeOffsets`, `normalizeRows`, `equalityToInequality`, `compactZeros`, `compactToEquality`), `tol` | the rows `A`, `b` (and `Ae`, `be` but for `equalityToInequality`), for `compactZeros` `empty` (`priv_compact.cpp`, `HalfspaceCompact.lean`; fixtures 11702-11705) |
 
+## `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`
+
+CORA.cpp's verify at the bounding `"conzonotope"` (`verify.cpp`, `priv_verify_zonotack.cpp`):
+`Float.SetBasedNet.verify` on a chain of `layers` (`relu` or `identity`) with the enclosure
+`Float.ReluLayer.encloseChain`, the binary32 boxes `lo`, `hi` and the polytopes `A`, `b`, `K`, `cases`,
+the options under CORA.cpp's names. Reply: `status` (`sat` with `x`, `y`; `unsat`; `unknown`), `batches`
+and the counts. At round-to-nearest the run is CORA.cpp's, bit for bit. At a guaranteed dtype `unsat`
+is `SetBasedNet.verify_encloseChain_verified`: no input of a case's box has its real output in a
+polytope of that case (fixture 10512); `sat` is `verify_falsified`'s, about the float `Φ` only
+(10510); served there for `verified_margin >= 0` only (`step_requireProvedVerify`, 10513).
+`verifyHeuristic` is `Float.SetBasedNet.computeHeuristic`, its `candidate`
+`computeHeuristic_candidate`'s at every dtype (10511). `scripts/check-axioms.lean` (question 11)
+requires both theorems and the gate; `check_sound.py` checks `unsat` at the box's corners and center.
+
 ## `neuralNetwork.verifyPgd`
 
 CORA.cpp's attacks `"pgd"`, `"fgsm"` (by its options) and `"center"` of verify

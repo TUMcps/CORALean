@@ -14,8 +14,7 @@ exactly, not rounded: `x` lies in the box of a case `c` (its ends as `round32` g
 themselves for binary32 boxes), `y` is the network function `Φ` at `x`, and `y` lies in a polytope
 of case `c`, every row `A_r y ≤ b_r` holding in the reals, since the check sums each row from the
 left with every step rounded up. Nothing is said of the real network: `Φ` is the float function the
-caller passes. Its `VERIFIED` is not sound at a guaranteed dtype
-(`SetBasedNet.verify_verified_counterexample`).
+caller passes. Its `VERIFIED` is `SetBasedNet.verify_verified`'s.
 
 ## Inputs
 * `enclose` – the network's output zonotope of an input zonotope
