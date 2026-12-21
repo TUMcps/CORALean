@@ -1,16 +1,20 @@
 import CORALean.Global.LinProg.HalfspacePrograms
 import CORALean.Global.LinProg.HalfspaceCompact
+import CORALean.Global.LinProg.Certify.Operations.Certify
+import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
 import CORALean.Examples.Oracle.Ops.WireScalars
 
 /-!
 # `polytope.programs`, `polytope.hullPrograms`, `polytope.boxPrograms`: CORA.cpp's linear programs
 
-CORA.cpp's `priv_linear_programs.cpp` and `linear_programs.cpp` on `linprogFloat`
-(`Global/LinProg/HalfspacePrograms.lean`), at `nearest` only. The polytope `P` is `{"n", "A", "b",
-"Ae", "be"}` (rows as lists; `Ae`, `be` optional). `programs` takes `directions` and answers the
-supports, `isEmpty`, `isBounded` (`null` in 1D), `boxBounds` and `chebyshev`; `hullPrograms` takes
-`points` and `queries` (`inHull`, `extreme`); `boxPrograms` takes `lb`, `ub`, `costs`;
-`compactRows` takes `f` and `tol` and answers the rows (`HalfspaceCompact.lean`).
+CORA.cpp's `priv_linear_programs.cpp` and `linear_programs.cpp` on `linprogFloat`; `P` is
+`{"n", "A", "b", "Ae", "be"}`. `programs` (`directions`), `hullPrograms` (`points`, `queries`),
+`boxPrograms` (`lb`, `ub`, `costs`), `compactRows` (`f`, `tol`). At a guaranteed dtype
+`hullPrograms` is refused; `programs` and `boxPrograms` answer from the checked answers
+(`LinProg.certify_sound` on `LinProg.ofHalfspaces`), `null` where unproved: a support
+`{"upper", "lower"}` bounds the largest and least value, so do `boxBounds`, `bounds`, `ranges`;
+emptiness is `true` by Farkas, `false` by a point; `isBounded` `true` where every coordinate has
+both bounds; a maximum is a bound `value` and a point `x`; `chebyshev` is `null`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -20,9 +24,9 @@ supports, `isEmpty`, `isBounded` (`null` in 1D), `boxBounds` and `chebyshev`; `h
 * the response fields, or an error message
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.5
 -- Written:       16-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -74,12 +78,61 @@ private def aux_showSupport (dops : DtypeOps 𝕋) (s : HalfspaceSupport 𝕋) :
   Json.mkObj [("status", Json.str status), ("value", showFloatScalar dops s.value),
     ("x", showFloatScalars dops s.x)]
 
-/-- The refusal of a guaranteed dtype: the solver branches on rounded values. -/
-private def aux_refuse (dops : DtypeOps 𝕋) (op : String) : Except String Unit :=
-  if dops.guaranteed then
-    throw s!"{op}: not served at the guaranteed dtype `{dops.label}`: the solver branches on \
-      rounded values; use dtype `nearest`"
-  else pure ()
+/-- The unit costs `e_j`, `-e_j` of every coordinate, after `costs` and their negations. -/
+private def aux_costs (n : ℕ) (costs : List (Array 𝕋)) : List (Array 𝕋) :=
+  (costs ++ (List.range n).map fun j => (Array.replicate n zero).set! j one).flatMap
+    fun f => [f, f.map neg]
+
+/-- The lower bound of the cost `2k` and the upper bound of its negation `2k + 1` (negated). -/
+private def aux_bounds (qs : List (Array 𝕋 × LinProgCertificate 𝕋)) (k : ℕ) :
+    Option 𝕋 × Option 𝕋 :=
+  ((qs.getD (2 * k) (#[], ⟨none, none, none, false⟩)).2.lower,
+    (qs.getD (2 * k + 1) (#[], ⟨none, none, none, false⟩)).2.lower.map neg)
+
+/-- Emptiness from the certificates: `true` if proved empty, `false` if a point is, else `null`. -/
+private def aux_empty (qs : List (Array 𝕋 × LinProgCertificate 𝕋)) : Json :=
+  if qs.any (·.2.empty) then Json.bool true
+  else if qs.any (·.2.point.isSome) then Json.bool false else Json.null
+
+/-- The certified box of the coordinates `m, …, m + n - 1` of the costs, `null` where unproved. -/
+private def aux_box (dops : DtypeOps 𝕋) (qs : List (Array 𝕋 × LinProgCertificate 𝕋)) (m n : ℕ) :
+    Json × Bool :=
+  let b := (List.range n).map fun j => aux_bounds qs (m + j)
+  (Json.mkObj [("lower", Json.arr (b.map (showCertified dops ·.1)).toArray),
+    ("upper", Json.arr (b.map (showCertified dops ·.2)).toArray)],
+    b.all fun (lo, hi) => lo.isSome && hi.isSome)
+
+/-- `polytope.programs` at a guaranteed dtype: the supports and the box certified. -/
+private def aux_programsCertified (dops : DtypeOps 𝕋) (H : HalfspaceRows 𝕋)
+    (directions : Array (Array 𝕋)) : Resp := do
+  if H.n = 0 then throw "programs: at a guaranteed dtype the polytope needs a coordinate"
+  -- the programs of the directions and of the coordinates, checked
+  let qs ← (LinProg.ofHalfspaces H #[] #[]).certify (aux_costs H.n directions.toList)
+  let supports := (List.range directions.size).map fun k =>
+    let (lo, hi) := aux_bounds qs k
+    Json.mkObj [("upper", showCertified dops hi), ("lower", showCertified dops lo)]
+  let (box, bounded) := aux_box dops qs directions.size H.n
+  pure [("supports", Json.arr supports.toArray), ("isEmpty", aux_empty qs),
+    ("isBounded", if bounded then Json.bool true else Json.null), ("boxBounds", box),
+    ("chebyshev", Json.null)]
+
+/-- `polytope.boxPrograms` at a guaranteed dtype: the ranges, maxima and bounds certified. -/
+private def aux_boxProgramsCertified (dops : DtypeOps 𝕋) (H : HalfspaceRows 𝕋)
+    (lo hi : Array (Option 𝕋)) (costs : Array (Array 𝕋)) : Resp := do
+  if H.n = 0 then throw "boxPrograms: at a guaranteed dtype the polytope needs a coordinate"
+  -- the programs of the costs and of the coordinates, checked
+  let qs ← (LinProg.ofHalfspaces H lo hi).certify (aux_costs H.n costs.toList)
+  let ranges := (List.range costs.size).map fun k =>
+    let (l, u) := aux_bounds qs k
+    Json.arr #[showCertified dops l, showCertified dops u]
+  let maxima := (List.range costs.size).map fun k =>
+    Json.mkObj [("value", showCertified dops (aux_bounds qs k).2),
+      ("x", match (qs.getD (2 * k + 1) (#[], ⟨none, none, none, false⟩)).2.point with
+        | some p => Json.arr (p.map fun v => Json.str (dops.showExact v))
+        | none => Json.null)]
+  pure [("empty", aux_empty qs), ("ranges", Json.arr ranges.toArray),
+    ("maxima", Json.arr maxima.toArray), ("bounds", (aux_box dops qs costs.size H.n).1),
+    ("chebyshev", Json.null)]
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -87,8 +140,8 @@ private def aux_refuse (dops : DtypeOps 𝕋) (op : String) : Except String Unit
 /-- `polytope.programs`: CORA.cpp's `priv_linear_programs.cpp` on a polytope. -/
 def handlePolytopePrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "programs" req ["P", "directions"]
-  aux_refuse dops "programs"
   let H ← aux_polytope dops req "P"
+  if dops.guaranteed then return ← aux_programsCertified dops H (← aux_points dops req "directions")
   -- the support functions along the directions, to the upper and the lower side
   let supports ← (← aux_points dops req "directions").mapM fun d => do
     let up ← supportFloat H d true
@@ -108,7 +161,7 @@ def handlePolytopePrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 /-- `polytope.hullPrograms`: membership in a hull and the extreme points of a cloud. -/
 def handlePolytopeHullPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "hullPrograms" req ["points", "queries"]
-  aux_refuse dops "hullPrograms"
+  dops.requireNearestSolver "hullPrograms"
   let points ← aux_points dops req "points"
   let inHull ← (← aux_points dops req "queries").mapM fun x => do
     pure (Json.bool (← inHullFloat points x))
@@ -119,8 +172,10 @@ def handlePolytopeHullPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 /-- `polytope.boxPrograms`: `Polytope::linear_programs`, the programs over a polytope and a box. -/
 def handlePolytopeBoxPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "boxPrograms" req ["P", "lb", "ub", "costs"]
-  aux_refuse dops "boxPrograms"
   let H ← aux_polytope dops req "P"
+  if dops.guaranteed then
+    return ← aux_boxProgramsCertified dops H (← readFloatBounds dops req "lb")
+      (← readFloatBounds dops req "ub") (← aux_points dops req "costs")
   let programs := boxProgramsFloat H (← readFloatScalars dops req "lb")
     (← readFloatScalars dops req "ub")
   let costs ← aux_points dops req "costs"

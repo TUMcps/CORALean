@@ -12,12 +12,13 @@ CORA.cpp's `LinProg` (`linprog.h`) holds it: the matrices row-major, an empty `A
 meaning no such rows and an empty `lb` or `ub` meaning no such bound. A bound may be infinite.
 `LinProgResult` is what the solver returns for one cost: how it ended, and at an optimum the
 minimizer, the value and the multipliers of the inequality and equality rows. `LinProgTableau` is
-the solver's state after phase 1, which every cost starts from.
+the solver's state after phase 1, which every cost starts from. `LinProgCertificate` is what is
+proved of one cost from the solver's answer.
 -/
 
 -- Authors:       Claude Opus 5.5
 -- Written:       16-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -69,6 +70,18 @@ structure LinProgResult (𝕋 : Type) where
   dualIneq : Array 𝕋
   /-- The multipliers of the equality rows. -/
   dualEq : Array 𝕋
+
+/-- What is proved of one cost from the solver's answer (`LinProg.certify`): each field is either
+absent or carries a theorem (`LinProg.IsCertificate`). -/
+structure LinProgCertificate (𝕋 : Type) where
+  /-- A lower bound on the cost over the feasible set. -/
+  lower : Option 𝕋
+  /-- An upper bound on the cost of a feasible point. -/
+  upper : Option 𝕋
+  /-- A feasible point. -/
+  point : Option (Array 𝕋)
+  /-- Whether the feasible set is proved empty. -/
+  empty : Bool
 
 /-- The program after phase 1, which does not depend on the cost: the standard form
 `M y = r, y ≥ 0` in a tableau of `m` rows of width `W` (the `N` columns of the standard form, the

@@ -1,0 +1,106 @@
+module
+
+public import CORALean.Global.LinProg.LinearProgram
+public import CORALean.Global.Float.FloatOps
+
+@[expose] public section
+
+/-!
+# `Global/LinProg/Certify/Operations`: small declarations
+
+How the solver reads a program's arrays: its rows, their entries and the finite bounds of its
+variables. One section per declaration, at most five code lines each; alphabetical, after the
+sections each one uses (CONTRIBUTING, "Small declarations").
+-/
+
+
+-- ----------------------------------------  BEGIN CODE  ---------------------------------------- --
+
+
+namespace CORALean
+
+namespace LinProg
+
+open CORALean.Float FloatOps
+
+variable {𝕋 : Type} [FloatOps 𝕋]
+
+
+-- ==========================================  `eqAt`  ========================================== --
+-- Authors:       Claude Opus 5.5
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The entry `(i, j)` of the equality rows, `zero` where missing. -/
+def eqAt (lp : LinProg 𝕋) (i j : ℕ) : 𝕋 := lp.Aeq.getD (i * lp.n + j) zero
+
+
+-- =========================================  `ineqAt`  ========================================= --
+-- Authors:       Claude Opus 5.5
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The entry `(i, j)` of the inequality rows, `zero` where missing. -/
+def ineqAt (lp : LinProg 𝕋) (i j : ℕ) : 𝕋 := lp.Aineq.getD (i * lp.n + j) zero
+
+
+-- =====================================  `isFiniteBound`  ====================================== --
+-- Authors:       Claude Opus 5.5
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether a stored bound is finite, the solver's test: `-∞ < a < ∞`. -/
+def isFiniteBound (a : 𝕋) : Bool :=
+  ltStrict (neg (divUp one zero)) a && ltStrict a (divUp one zero)
+
+
+-- ========================================  `lowerAt`  ========================================= --
+-- Authors:       Claude Opus 5.5
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The lower bound of variable `j`, none if `lb` is empty or the entry is not finite. -/
+def lowerAt (lp : LinProg 𝕋) (j : ℕ) : Option 𝕋 :=
+  if !lp.lb.isEmpty && isFiniteBound (lp.lb.getD j zero) then some (lp.lb.getD j zero) else none
+
+
+-- =========================================  `rowsEq`  ========================================= --
+-- Authors:       Claude Opus 5.5
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The number of equality rows the solver reads: none without `Aeq`. -/
+def rowsEq (lp : LinProg 𝕋) : ℕ := if lp.Aeq.isEmpty then 0 else lp.beq.size
+
+
+-- ========================================  `rowsIneq`  ======================================== --
+-- Authors:       Claude Opus 5.5
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The number of inequality rows the solver reads: none without `Aineq`. -/
+def rowsIneq (lp : LinProg 𝕋) : ℕ := if lp.Aineq.isEmpty then 0 else lp.bineq.size
+
+
+-- ========================================  `upperAt`  ========================================= --
+-- Authors:       Claude Opus 5.5
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The upper bound of variable `j`, none if `ub` is empty or the entry is not finite. -/
+def upperAt (lp : LinProg 𝕋) (j : ℕ) : Option 𝕋 :=
+  if !lp.ub.isEmpty && isFiniteBound (lp.ub.getD j zero) then some (lp.ub.getD j zero) else none
+
+end LinProg
+
+end CORALean
+
+
+-- ---------------------------------------  END OF CODE  ---------------------------------------- --

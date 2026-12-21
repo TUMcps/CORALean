@@ -1,0 +1,13 @@
+module
+
+public import CORALean.Global.LinProg.Certify.Theorems.CertifySound
+public import CORALean.Global.LinProg.Certify.Theorems.OfHalfspacesFeasible
+public import CORALean.Global.LinProg.Certify.Theorems.WithBoundRowsFeasible
+
+/-!
+# What the certificate check guarantees, collected
+
+`LinProg.certify_sound`: every certificate `certify` returns holds, whatever the solver answered.
+`LinProg.withBoundRows_feasible`: the bounds written as rows give the program with those bounds;
+`LinProg.ofHalfspaces_feasible`: the program of a polytope and a box is that polytope and box.
+-/
