@@ -28,6 +28,7 @@ import CORALean.ContDynamics.LinearSys.Operations.OneStepFloat
 import CORALean.ContDynamics.LinearSys.Operations.OneStepClosedFormFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovFloat
+import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovSoundFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachFloatInput
 import CORALean.ContDynamics.LinearSys.Operations.ReachStepkWrappingFreeFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachWrappingFreeFloat
@@ -47,8 +48,8 @@ A system is `{"A","B","c","C","D","k","E","F"}` (`ẋ = Ax + Bu + c + Ew`, `y = 
 Fv`), `A` square and the rest optional: `B`, `E` no columns, `C` the identity, `c`, `k` zero.
 Sets are zonotopes `{"c","G","E"}`, `timeStep`, `taylorTerms`, `zonotopeOrder` CORA's names.
 `reach` takes `linAlg` `standard` or `wrapping-free`; with `U` or `c` it runs the input variant;
-`verifyKrylovPass` takes CORA.cpp's tuning and a certificate `P`, `L`, `a` of `A'`, the
-`verifyZonotope` ops one of `A`. Not served: `reachBackward`, `reachInner`, `verify`,
+`verifyKrylovPass` and `reachKrylovSound` take CORA.cpp's tuning and a certificate `P`, `L`, `a`
+of `A'`, the `verifyZonotope` ops one of `A`. Not served: `reachBackward`, `reachInner`, `verify`,
 `initReach_adaptive`, `trajectoryError`, `linearSysDT`, `nonlinearSys`.
 
 ## Inputs
@@ -59,9 +60,9 @@ Sets are zonotopes `{"c","G","E"}`, `timeStep`, `taylorTerms`, `zonotopeOrder` C
 * the system, or an error message
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.5
 -- Written:       02-November-2026
--- Last update:   16-December-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -759,6 +760,65 @@ def handleLinearSysReachKrylov (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       [("timePoint", printZonotope dops.showExact tp),
        ("timeInterval", printZonotope dops.showExact ti)]))] ++ split)
 
+/-- A plan of restart windows, `[[order, steps], …]`. -/
+private def aux_plan (j : Json) : Except String (List (ℕ × ℕ)) := do
+  let a ← match j.getArr? with
+    | .ok a => pure a
+    | .error _ => throw "a plan must be an array"
+  a.toList.mapM fun jp => match jp.getArr? with
+    | .ok #[jk, jm] => match jk.getNat?, jm.getNat? with
+      | .ok k, .ok m => pure (k, m)
+      | _, _ => throw "a plan entry must be two naturals"
+    | _ => throw "a plan entry must be `[order, steps]`"
+
+/-- `linearSys.reachKrylovSound`: `LinearSys.reachKrylovSoundFloat`, served at every dtype since
+`LinearSys.reachKrylovSoundFloat_outer` proves it an enclosure at every sound one. -/
+@[noinline, nospecialize]
+def handleLinearSysReachKrylovSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reachKrylovSound" req
+    ["A", "B", "C", "x0", "G0", "uc", "GU", "plans", "P", "L", "a", "eps", "p", "q", "timeStep",
+      "steps", "zonotopeOrder"]
+  let dA ← parseMatDyn dops.readExact (← field req "A")
+  if hA : dA.r = dA.c then
+    let n := dA.r
+    let A : Mat 𝕋 n n := cast (congrArg (Mat 𝕋 dA.r) hA.symm) dA.M
+    -- the output matrix, the initial set and the input set
+    let ⟨_, C⟩ ← match fieldOpt req "C" with
+      | none => pure ⟨n, aux_eye n⟩
+      | some j => parseMatColsFixed dops.readExact n j
+    let x0 ← parseVecFixed dops.readExact n (← field req "x0")
+    let ⟨_, G⟩ ← parseMatRowsFixed dops.readExact n (← field req "G0")
+    let ⟨m, B⟩ ← match fieldOpt req "B" with
+      | none => pure ⟨0, fun _ l => l.elim0⟩
+      | some j => parseMatRowsFixed dops.readExact n j
+    let cU ← aux_vec dops req "uc" m
+    -- the input set's generators, none if absent
+    let ⟨_, GU⟩ ← match fieldOpt req "GU" with
+      | none => pure ⟨0, fun _ k => k.elim0⟩
+      | some j => parseMatRowsFixed dops.readExact m j
+    -- the windows' plans and the certificate of `A'`, if given
+    let plans ← (← arrField req "plans").toList.mapM aux_plan
+    let square := fun (name : String) => do
+      let ⟨r, M⟩ ← parseMatColsFixed dops.readExact n (← field req name)
+      if h : r = n then pure (h ▸ M : Mat 𝕋 n n) else throw s!"`{name}` must be {n}×{n}"
+    let cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋) ← match fieldOpt req "P" with
+      | none => pure none
+      | some _ => pure (some (← square "P", ← square "L", ← aux_scalar dops req "a"))
+    -- the options and the reach
+    let p := match fieldOpt req "p" with | none => 20 | some j => (j.getNat?).toOption.getD 20
+    let q := match fieldOpt req "q" with | none => 10 | some j => (j.getNat?).toOption.getD 10
+    let εb ← aux_scalar dops req "eps"
+    let Δt ← aux_timeStep dops req
+    let N ← natField req "steps"
+    let ρ ← natField req "zonotopeOrder"
+    match LinearSys.reachKrylovSoundFloat p q εb A B C x0 G cU GU plans cert Δt N ρ with
+    | none => throw "reachKrylovSound: a window could not be built or the plans end early, or \
+        `timeStep` ≤ 0 or `q` = 0"
+    | some out => pure [("steps", Json.arr (out.toArray.map fun (tp, ti) => Json.mkObj
+        [("timePoint", printZonotope dops.showExact tp),
+         ("timeInterval", printZonotope dops.showExact ti)]))]
+  else throw s!"`A` must be square, got {dA.r}×{dA.c}"
+
 end
 
 /-- Every op of this file, without the `linearSys.` prefix. -/
@@ -768,7 +828,8 @@ def linearSysOpNames : List String :=
     "verifyZonotopePass", "verifyZonotopeRun", "verifyKrylovPass", "linErrorBound", "reachAdaptive",
     "standardSteps", "wrappingFreeSteps", "blockStep", "reachInner",
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
-    "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov" ]
+    "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov",
+    "reachKrylovSound" ]
 
 /-- `op` of `linearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -792,7 +853,9 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
   | "verifyKrylovPass" => some (handleLinearSysVerifyKrylovPass dops req)
   | "linErrorBound" => some (handleLinErrorBound dops req)
   | "reachAdaptive" => some (handleReachAdaptive dops req)
+  -- the Krylov reaches: CORA.cpp's steps (`nearest`), the proved one (every dtype)
   | "reachKrylov" => some (handleLinearSysReachKrylov dops req)
+  | "reachKrylovSound" => some (handleLinearSysReachKrylovSound dops req)
   | "standardSteps" => some (handleStandardSteps dops req)
   | "wrappingFreeSteps" => some (handleWrappingFreeSteps dops req)
   | "blockStep" => some (handleBlockStep dops req)

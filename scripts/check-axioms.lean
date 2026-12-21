@@ -22,7 +22,7 @@ round-to-nearest as CORA does. A false axiom taints exactly the declarations
 whose proof terms reach it, and `Lean.collectAxioms` is what says which those
 are. `CORALean.Global.Float.Instances.Flint` assumes `trustedFlint` instead,
 true but opt-in: the same sweep says whether anything outside that backend and
-its bench reaches it, whether or not the axiom itself is true. Eleven questions:
+its bench reaches it, whether or not the axiom itself is true. Twelve questions:
 
 1. Are `trustedHardware`, `nearestUnsound` and `trustedFlint` the only axioms
    any `CORALean` module declares?
@@ -74,6 +74,13 @@ its bench reaches it, whether or not the axiom itself is true. Eleven questions:
    `computeHeuristic`, `SetBasedNet.computeHeuristic_candidate` has no hypothesis. Both theorems
    must exist and avoid both axioms. The positive control: `verifyZonotackOp` and
    `verifyHeuristicOp` must be among the ops found.
+
+12. Does every oracle handler that runs a Krylov reach rest on a proof? A handler that reaches
+   `LinearSys.reachKrylovFloat` (CORA's steps on supplied exponentials, no theorem) must reach
+   `DtypeOps.requireUnguaranteed`; one that reaches only `LinearSys.reachKrylovSoundFloat` serves
+   every dtype, so `LinearSys.reachKrylovSoundFloat_outer` must exist and avoid both axioms. The
+   positive control: `handleLinearSysReachKrylov` and `handleLinearSysReachKrylovSound` must be
+   among the handlers found.
 
 Every failure is an error, so `lean` exits nonzero.
 -/
@@ -384,4 +391,37 @@ run_cmd do
   for n in [`CORALean.Oracle.verifyZonotackOp, `CORALean.Oracle.verifyHeuristicOp] do
     unless found.contains n do
       logError m!"{n} is not among the ops found — the check sees nothing: update \
+        scripts/check-axioms.lean"
+
+-- 12. the ops of the Krylov reach: proved, or kept to `nearest`
+run_cmd do
+  let env ← getEnv
+  let unguarded : Name := `CORALean.Oracle.DtypeOps.requireUnguaranteed
+  let model : Name := `CORALean.LinearSys.reachKrylovFloat
+  let sound : Name := `CORALean.LinearSys.reachKrylovSoundFloat
+  let soundThm : Name := `CORALean.LinearSys.reachKrylovSoundFloat_outer
+  for t in [unguarded, model, sound, soundThm] do
+    unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
+  if env.contains soundThm then
+    let axs ← collectAxioms soundThm
+    if axs.contains unsoundAxiom || axs.contains flintAxiom then
+      logError m!"{soundThm} depends on {unsoundAxiom} or {flintAxiom}"
+  let mut found : Array Name := #[]
+  for (n, _) in env.constants.map₁.toList do
+    unless (`CORALean.Oracle).isPrefixOf n && n.isStr && n.getString!.startsWith "handle" do continue
+    let cl := closureWithPrivate env n
+    let (runsModel, runsSound) := (cl.contains model, cl.contains sound)
+    unless runsModel || runsSound do continue
+    found := found.push n
+    if runsModel && !cl.contains unguarded then
+      logError m!"{n} runs `{model}` (CORA's Krylov reach, no theorem) and does not call \
+        `DtypeOps.requireUnguaranteed`"
+    else if runsModel && runsSound then
+      logInfo m!"ok      {n} runs both Krylov reaches behind the refusal (a dispatcher)"
+    else if runsModel then logInfo m!"ok      {n} runs CORA's Krylov reach and keeps to `nearest`"
+    else logInfo m!"ok      {n} serves every dtype: {soundThm}"
+  for n in [`CORALean.Oracle.handleLinearSysReachKrylov,
+      `CORALean.Oracle.handleLinearSysReachKrylovSound] do
+    unless found.contains n do
+      logError m!"{n} is not among the handlers found — the check sees nothing: update \
         scripts/check-axioms.lean"
