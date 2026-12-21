@@ -24,9 +24,9 @@ bounds are nonnegative, and stay nested otherwise.
 * the two formulas hold of the same traces
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Sonnet 5.6
 -- Written:       26-October-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -44,17 +44,20 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 
 /-- The test of `combineNextFloat` certifies a nonnegative, exact sum. -/
 private theorem aux_exact (a b : 𝕋)
-    (h : (le zero a && le zero b && le (addUp a b) (addDown a b)) = true) : -- --- CONCL ---
+    (h : (le zero a && le zero b && le (subUp (addUp a b) (maximum a b)) (minimum a b)
+      && le (minimum a b) (subDown (addUp a b) (maximum a b))) = true) : -- --- CONCL ---
     0 ≤ toReal a ∧ 0 ≤ toReal b ∧ toReal (addUp a b) = toReal a + toReal b := by -- --- PROOF ---
   simp only [Bool.and_eq_true] at h
-  obtain ⟨⟨h1, h2⟩, h3⟩ := h
+  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
   have ha := toReal_le_of_le h1
   have hb := toReal_le_of_le h2
-  have hc := toReal_le_of_le h3
-  have := add_le_addUp a b
-  have := addDown_le_add a b
+  -- the difference brackets the smaller time from both sides
+  have hup := le_trans (sub_le_subUp _ _) (toReal_le_of_le h3)
+  have hdn := le_trans (toReal_le_of_le h4) (subDown_le_sub _ _)
+  rw [toReal_maximum, toReal_minimum] at hup hdn
+  have hsum := max_add_min (toReal a) (toReal b)
   rw [toReal_zero] at ha hb
-  exact ⟨ha, hb, le_antisymm (by linarith) (by linarith)⟩
+  exact ⟨ha, hb, by linarith⟩
 
 /-- `combineNextFloat` read as reals keeps the traces the formula holds of. -/
 private theorem aux_sat (φ : STL.Tree 𝕋 𝕋 n) (ξ : ℝ≥0 → Fin n → ℝ) : -- --- CONCL ---

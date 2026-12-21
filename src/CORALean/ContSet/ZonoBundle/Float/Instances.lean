@@ -73,8 +73,7 @@ instance {n : ℕ} : Plus (ZonoBundle (Vec 𝕋 n)) (Vec ℝ n) where
   plus zB₁ zB₂ := (zB₁.plus zB₂).materialise
   plus_outer zB₁ zB₂ := by
     rw [ZonoBundle.materialise_eq]
-    exact SetIntersection.pairwise_outer (· + ·) (fun _ _ _ _ => Set.add_subset_add) fun p =>
-      ⟨(finProdFinEquiv.symm p).1, (finProdFinEquiv.symm p).2, Zonotope.plus_outer _ _⟩
+    exact ZonoBundle.plus_outer zB₁ zB₂
 
 instance {n : ℕ} : LinComb (ZonoBundle (Vec 𝕋 n)) (Vec ℝ n) where
   linComb zB₁ zB₂ := (zB₁.linComb zB₂).materialise
@@ -97,22 +96,19 @@ instance {n : ℕ} : Reduce (ZonoBundle (Vec 𝕋 n)) (Vec ℝ n) where
   reduce zB o := (zB.reduce o).materialise
   reduce_outer zB o := by
     rw [ZonoBundle.materialise_eq]
-    exact SetIntersection.memberwise_outer id monotone_id fun i =>
-      ⟨i, Zonotope.reduce_outer (zB.Z i) o⟩
+    exact ZonoBundle.reduce_outer zB o
 
 instance : Reindex 𝒵ℬ[𝕋] where
   reindex e zB := (ZonoBundle.reindex e zB).materialise
   reindex_exact e zB := by
     rw [ZonoBundle.materialise_eq]
-    exact SetIntersection.memberwise_image_exact (reindexLin e) (reindexLin_bijective e) fun i =>
-      Zonotope.reindex_exact e (zB.Z i)
+    exact ZonoBundle.reindex_exact e zB
 
 instance : Mtimes (Mat 𝕋) 𝒵ℬ[𝕋] where
   mtimes M zB := (ZonoBundle.mtimes M zB).materialise
   mtimes_outer M zB := by
     simp only [ContSet.toSet_mat, Set.biUnion_singleton, ZonoBundle.materialise_eq]
-    exact SetIntersection.memberwise_outer _ Set.monotone_image fun i =>
-      ⟨i, Zonotope.mtimes_outer M (zB.Z i)⟩
+    exact ZonoBundle.mtimes_outer M zB
 
 /-- The same operation at a float interval matrix, member by member, as `Zonotope`'s is. -/
 instance : Mtimes ℐ[𝕋] 𝒵ℬ[𝕋] where

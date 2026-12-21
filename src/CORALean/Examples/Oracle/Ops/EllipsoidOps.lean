@@ -374,7 +374,9 @@ def handleEllipsoidOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option
       checkFields op req ["E", "U", "s"]
       let d ← parseEllipsoid dops.readExact (← field req "E")
       let (U, s) ← aux_svdInput dops d.n req
-      let P := nonzeroIndepGens (Ellipsoid.polyZonotopeCora d.E U s (hashedColumnOrder #[]))
+      -- the conversion, then the zero generators dropped
+      let P := PolyZonotope.nonzeroIndepGens
+        (Ellipsoid.polyZonotopeCora d.E U s (hashedColumnOrder #[]))
       pure [("P", printPolyZonotopeIds dops.showExact P.materialise
         ((Array.range d.n).map (· + 1)))])
   | "zonotope" => some (do

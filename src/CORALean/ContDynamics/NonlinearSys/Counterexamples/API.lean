@@ -18,6 +18,7 @@ public import CORALean.ContDynamics.NonlinearSys.Counterexamples.ReachInnerScali
 public import CORALean.ContDynamics.NonlinearSys.Counterexamples.RowNormExpansion
 public import CORALean.ContDynamics.NonlinearSys.Counterexamples.ValidateOptionsTimeStepInnerCora
 public import CORALean.ContDynamics.NonlinearSys.Counterexamples.VarInputsEq
+public import CORALean.ContDynamics.NonlinearSys.Counterexamples.DynExprLogBelowOne
 
 /-!
 # Counterexamples of `NonlinearSys`, collected

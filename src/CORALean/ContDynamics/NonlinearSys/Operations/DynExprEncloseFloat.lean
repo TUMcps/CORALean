@@ -9,6 +9,7 @@ public import CORALean.ContSet.Interval.Float.Operations.Sin
 public import CORALean.ContSet.Interval.Float.Operations.Cos
 public import CORALean.ContSet.Interval.Float.Operations.Sqrt
 public import CORALean.ContSet.Interval.Float.Operations.Log
+public import CORALean.Global.Float.LogDownPos
 public import CORALean.ContSet.Interval.Float.Operations.Tan
 public import CORALean.ContSet.Interval.Float.Operations.Atan
 
@@ -37,7 +38,7 @@ the positive one. On the fragment `DynExpr.IsSmooth` it holds the tree's value
 
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -72,7 +73,10 @@ def DynExpr.encloseFloat {n m : Nat} (p : Nat) (X : Interval (Vec 𝕋 n))
   | .cos a => Interval.cos p (encloseFloat p X U a)
   | .exp a => Interval.exp p (encloseFloat p X U a)
   | .sqrt a => Interval.sqrt p (encloseFloat p X U a)
-  | .log a => Interval.log p p (encloseFloat p X U a)
+  -- `logDown` is a bound from above `1` only, `logDownPos` at every positive end
+  | .log a =>
+    let A := encloseFloat p X U a
+    ⟨fun i => logDownPos p p (A.inf i), fun i => logUp p p (A.sup i)⟩
   | .atan a => Interval.atan p p (encloseFloat p X U a)
   -- 1. a `tan` not certified bounded poisons its box with a NaN, which no interval op absorbs
   | .tan a =>

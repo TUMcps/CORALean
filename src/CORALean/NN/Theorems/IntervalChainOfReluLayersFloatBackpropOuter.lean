@@ -2,7 +2,7 @@ module
 
 public import CORALean.NN.Operations.IntervalChainOfReluLayersFloat
 public import CORALean.NN.Theorems.IntervalChainBackpropFloatOuter
-public import CORALean.NN.Theorems.ReluDerEnclosureEncloses
+public import CORALean.NN.Theorems.IntervalChainOfReluLayersFloatEncloses
 
 @[expose] public section
 
@@ -49,36 +49,6 @@ open FloatOps SoundFloatArithmetic
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 
--- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
-/-- The ReLU's box image encloses `relu`, which is monotone. -/
-private theorem IntervalChain.aux_reluBox_encloses :
-    EnclosesScalar (IntervalChain.step_reluBox (𝕋 := 𝕋)) Real.relu := by
-  intro I x hl hu
-  simp only [IntervalChain.step_reluBox, toReal_maximum, toReal_zero, Real.relu]
-  exact ⟨max_le_max hl le_rfl, max_le_max hu le_rfl⟩
-
-/-- The chain of ReLU layers stands for the real ReLU network it reads as. -/
-private theorem IntervalChain.aux_encloses_reluReal (n : ℕ)
-    (L : List (ReluLayer 𝕋)) : -- --- CONCL ---
-    (IntervalChain.ofReluLayers n L).2.Encloses
-      (IntervalChain.ofReluLayers n L).2.reluReal := by -- --- PROOF ---
-  induction L generalizing n with
-  | nil => exact .nil
-  | cons L rest ih =>
-    obtain ⟨m, c, W, b, relu⟩ := L
-    by_cases h : c = n
-    · subst h
-      rw [IntervalChain.ofReluLayers, dif_pos rfl]
-      dsimp only
-      refine .linear ?_
-      cases relu
-      · exact ih m
-      · exact .act IntervalChain.aux_reluBox_encloses reluDerEnclosure_encloses (ih m)
-    · rw [IntervalChain.ofReluLayers, dif_neg h]
-      exact IntervalChain.Encloses.nil
-
-
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem IntervalChain.backprop_ofReluLayers_outer (n : ℕ) (L : List (ReluLayer 𝕋))
@@ -92,7 +62,7 @@ theorem IntervalChain.backprop_ofReluLayers_outer (n : ℕ) (L : List (ReluLayer
         ((IntervalChain.ofReluLayers n L).2.backprop P G).1.toSet ∧
       ((IntervalChain.ofReluLayers n L).2.reluReal.backprop p g).2 ∈
         ((IntervalChain.ofReluLayers n L).2.backprop P G).2.toSet := by -- --- PROOF ---
-  exact IntervalChain.backprop_outer (IntervalChain.aux_encloses_reluReal n L) P p G g hp₁ hp₂
+  exact IntervalChain.backprop_outer (IntervalChain.ofReluLayers_encloses n L) P p G g hp₁ hp₂
     hg₁ hg₂
 
 end CORALean.Float

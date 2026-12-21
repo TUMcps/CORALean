@@ -13,6 +13,9 @@ import CORALean.NN.Layers.Operations.Linear
 import CORALean.NN.Layers.Operations.Conv
 import CORALean.NN.Layers.Operations.ElementwiseAffine
 import CORALean.NN.Layers.Operations.BatchNorm
+import CORALean.NN.Layers.Operations.AvgPoolStencil
+import CORALean.NN.Layers.Operations.BatchNormFold
+import CORALean.NN.Layers.Operations.LipConstrLinearFold
 import CORALean.NN.Layers.Operations.ActivationPowers
 import CORALean.NN.Layers.Operations.Activation
 import CORALean.NN.Layers.Operations.SignRelaxation
@@ -126,7 +129,7 @@ at the stencil matrix, `Layer.conv`'s `tapMat` with the taps on a pad dropped (t
 every entry is a stored weight or zero. -/
 private def aux_convLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)]
     [∀ n, Plus (S n) (Vec ℝ n)] [Mtimes (Mat 𝕋) S] [IntervalOuter S 𝕋] [OfInterval S 𝕋]
-    (layer : Json) (n : ℕ) (X : S n) : Except String (Σ m, S m) := do
+    [AddError S 𝕋] (layer : Json) (n : ℕ) (X : S n) : Except String (Σ m, S m) := do
   checkFields "conv" layer
     ["kind", "kernel", "kshape", "input", "stride", "dilation", "pads", "groups", "b"]
   -- the geometry
@@ -178,11 +181,11 @@ private def aux_perGroup (dops : DtypeOps 𝕋) (layer : Json) (name : String) (
   else if h' : len = k then pure fun i => v ⟨i.1, by omega⟩
   else throw s!"`{name}` needs one entry or {k}, not {len}"
 
-/-- The average pool `layer` (CORA.cpp's `Layer::avg_pool2d`): the depthwise convolution of the
-window's ones times `1 / (pool area)` (rounded up), the stride the pool's unless given, no bias. -/
+/-- The average pool `layer` (CORA.cpp's `Layer::avg_pool2d`): `Layer.avgPoolStencil` at the
+window's taps, the stride the pool's unless given, no bias. -/
 private def aux_avgPoolLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)]
     [∀ n, Plus (S n) (Vec ℝ n)] [Mtimes (Mat 𝕋) S] [IntervalOuter S 𝕋] [OfInterval S 𝕋]
-    (layer : Json) (n : ℕ) (X : S n) : Except String (Σ m, S m) := do
+    [AddError S 𝕋] (layer : Json) (n : ℕ) (X : S n) : Except String (Σ m, S m) := do
   checkFields "avgPool" layer ["kind", "pool", "input", "stride", "pads"]
   let dims ← aux_nats layer "input" 3 []
   let pool ← aux_nats layer "pool" 2 []
@@ -191,24 +194,29 @@ private def aux_avgPoolLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, C
   if kh = 0 ∨ kw = 0 then throw "avgPool: the pool must be positive"
   let areaJ := Json.mkObj [("pool", Json.str s!"{kh * kw}*2^0")]
   let area ← dops.readExact "pool" (← scalarField areaJ "pool")
-  let winv := FloatOps.divUp FloatOps.one area
-  -- the kernel, one row per channel
-  let kernel := Json.mkObj [("rows", Lean.toJson C), ("cols", Lean.toJson (kh * kw)),
-    ("data", Json.arr ((List.replicate (C * kh * kw) (Json.str (dops.showExact winv))).toArray))]
-  let pads := (fieldOpt layer "pads").getD (Lean.toJson [0, 0, 0, 0])
-  -- the output size, from the geometry, for the bias of zeros
+  if !FloatOps.ltStrict FloatOps.zero area then throw "avgPool: the pool must be positive"
+  -- the geometry of the windows on the padded input
   let pd ← aux_nats layer "pads" 4 [0, 0, 0, 0]
   let (H, Wd) := (dims.getD 1 0, dims.getD 2 0)
   let (sh, sw) := (st.getD 0 1, st.getD 1 1)
   if sh = 0 ∨ sw = 0 then throw "avgPool: the stride must be positive"
-  let (Hp, Wp) := (H + pd.getD 0 0 + pd.getD 2 0, Wd + pd.getD 1 0 + pd.getD 3 0)
+  let (pt, pl) := (pd.getD 0 0, pd.getD 1 0)
+  let (Hp, Wp) := (H + pt + pd.getD 2 0, Wd + pl + pd.getD 3 0)
   if Hp < kh ∨ Wp < kw then throw "avgPool: the pool is larger than the padded input"
-  let m := C * ((Hp - kh) / sh + 1) * ((Wp - kw) / sw + 1)
-  let b := Json.mkObj [("rows", Lean.toJson m), ("cols", Lean.toJson 1),
-    ("data", Json.arr ((List.replicate m (Json.str "0*2^0")).toArray))]
-  aux_convLayer dops (Json.mkObj [("kind", Json.str "conv"), ("kernel", kernel),
-    ("kshape", Lean.toJson [kh, kw]), ("input", ← field layer "input"),
-    ("stride", Lean.toJson [sh, sw]), ("pads", pads), ("groups", Lean.toJson C), ("b", b)]) n X
+  if C * H * Wd ≠ n then
+    throw s!"avgPool: the input {C}x{H}x{Wd} is not the set's dimension {n}"
+  if C = 0 then throw "avgPool: no channels"
+  let (Ho, Wo) := ((Hp - kh) / sh + 1, (Wp - kw) / sw + 1)
+  let m := C * Ho * Wo
+  -- tap `l = (ky, kx)` of output `j = (o, y, x)`: the input it reads, none on a pad
+  let tap : Fin m → Fin (kh * kw) → Option (Fin n) := fun j l =>
+    let (o, y, x) := (j.1 / (Ho * Wo), j.1 / Wo % Ho, j.1 % Wo)
+    let (py, px) := (y * sh + l.1 / kw, x * sw + l.1 % kw)
+    if pt ≤ py ∧ py < pt + H ∧ pl ≤ px ∧ px < pl + Wd then
+      let a := (o * H + (py - pt)) * Wd + (px - pl)
+      if h : a < n then some ⟨a, h⟩ else none
+    else none
+  pure ⟨m, (Layer.avgPoolStencil (S := S) area tap).enclose X⟩
 
 /-- `2ᵏ⁻¹` from below by doublings, the bound `expUp k` asks of its argument. -/
 private def aux_expBound (k : ℕ) : 𝕋 := (fun x => FloatOps.addDown x x)^[k - 1] FloatOps.one
@@ -261,6 +269,7 @@ private def aux_lineRelaxation (dops : DtypeOps 𝕋) (method : PolyMethod) (lay
 dimension. `method` picks the relaxation for sigmoid and tanh. -/
 private def aux_runLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)]
     [∀ n, Plus (S n) (Vec ℝ n)] [Mtimes (Mat 𝕋) S] [IntervalOuter S 𝕋] [OfInterval S 𝕋]
+    [AddError S 𝕋]
     (method : PolyMethod) (layer : Json) (s : Σ n, S n) : Except String (Σ n, S n) := do
   let ⟨n, X⟩ := s
   -- the layer by its kind, its weights read at the scalar of the dtype
@@ -327,25 +336,23 @@ private def aux_runLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContS
       let offset ← aux_perGroup dops layer "offset" C
       let mean ← aux_perGroup dops layer "mean" C
       let var ← aux_perGroup dops layer "var" C
-      -- CORA.cpp's fold: factor = scale / sqrt(var + epsilon), bias = offset - mean factor
-      let factor : Vec 𝕋 C := fun c =>
-        FloatOps.divUp (scale c) (sqrtUp p (FloatOps.addUp (var c) ε))
-      let bias : Vec 𝕋 C := fun c => subUp (offset c) (FloatOps.mulUp (mean c) (factor c))
+      -- the layer is defined where the root of every channel is positive
+      if (List.finRange C).any fun c => !FloatOps.ltStrict FloatOps.zero
+          (sqrtDownCora p (FloatOps.addDown (var c) ε)) then
+        throw "batchNorm: `var + epsilon` must be positive"
+      -- each coordinate's channel, `px` coordinates to each
       have hC : 0 < C := Nat.pos_of_ne_zero hC0
       let chan : Fin n → Fin C := fun i =>
         ⟨min (i.1 / px) (C - 1), lt_of_le_of_lt (min_le_right _ _) (Nat.sub_lt hC Nat.one_pos)⟩
-      pure ⟨n, (Layer.batchNorm (S := S) chan factor bias).enclose X⟩
+      pure ⟨n, (Layer.batchNormFold (S := S) chan p scale offset mean var ε).enclose X⟩
   | "avgPool" => aux_avgPoolLayer dops layer n X
   | "lipLinear" =>
     checkFields "lipLinear" layer ["kind", "W", "b", "lambda"]
     let ⟨m, W⟩ ← parseMatColsFixed dops.readExact n (← field layer "W")
     let b ← parseVecFixed dops.readExact m (← field layer "b")
     let lam ← dops.readExact "lambda" (← scalarField layer "lambda")
-    -- CORA.cpp's rows scaled by max(1, |W_i| 1 / lambda), each entry divided by it
-    let norm : Vec 𝕋 m := fun i =>
-      FloatOps.maximum (FloatOps.divUp (sumUp fun j => absolute (W i j)) lam) FloatOps.one
-    pure ⟨m, (Layer.linear (S := S) (fun i j => FloatOps.divUp (W i j) (norm i))
-      fun i => FloatOps.divUp (b i) (norm i)).enclose X⟩
+    if !FloatOps.ltStrict FloatOps.zero lam then throw "lipLinear: `lambda` must be positive"
+    pure ⟨m, (Layer.lipConstrLinearFold (S := S) W b lam).enclose X⟩
   | k => throw s!"a layer's `kind` must be linear, conv, relu, leakyRelu, sigmoid, tanh, sign, \
       square, exp, reciprocal, cube, inverse, softplus, root, invSqrt, elementwiseAffine, \
       batchNorm, avgPool or lipLinear, not `{k}` (`poly` only as the one layer of \
@@ -494,6 +501,7 @@ private def aux_softmaxSumBounds (dops : DtypeOps 𝕋) (req : Json) : Resp := d
 /-- The layers of the list, in order, on the set. -/
 private def aux_runLayers (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)]
     [∀ n, Plus (S n) (Vec ℝ n)] [Mtimes (Mat 𝕋) S] [IntervalOuter S 𝕋] [OfInterval S 𝕋]
+    [AddError S 𝕋]
     (method : PolyMethod) (layers : List Json) (s : Σ n, S n) : Except String (Σ n, S n) :=
   layers.foldlM (fun s l => aux_runLayer dops method l s) s
 

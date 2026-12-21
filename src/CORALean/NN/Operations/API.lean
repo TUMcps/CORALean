@@ -116,6 +116,7 @@ public import CORALean.NN.Operations.GraphNetProductSum
 public import CORALean.NN.Operations.GraphNetProductSumFloat
 public import CORALean.NN.Operations.CrownBackwardFloat
 public import CORALean.NN.Operations.CrownBackwardBoundFloat
+public import CORALean.NN.Operations.IntervalChainPropagateBoundsFloat
 
 /-!
 # What a network does, collected

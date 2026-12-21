@@ -4,7 +4,9 @@ public import CORALean.ContSet.Interval.Float.Operations.Basic
 public import CORALean.ContSet.PolyZonotope.Float.Operations.BilinGDown
 public import CORALean.ContSet.PolyZonotope.Float.Operations.BilinGUp
 public import CORALean.ContSet.PolyZonotope.Float.Operations.CenterResidual
+public import CORALean.ContSet.PolyZonotope.Float.Operations.CompactFactors
 public import CORALean.ContSet.PolyZonotope.Float.Operations.GetSubset
+public import CORALean.ContSet.PolyZonotope.Float.Operations.NonzeroIndepGens
 public import CORALean.ContSet.PolyZonotope.Float.Operations.SplitGen
 public import CORALean.ContSet.PolyZonotope.Float.Operations.SubsXprod
 public import CORALean.ContSet.PolyZonotope.Float.PolyZonotope
@@ -54,6 +56,18 @@ def PolyZonotope.bilinGDiff (Q : Fin m → Mat 𝕋 n n) (pZ₁ pZ₂ : PolyZono
 unchanged. It carries no guarantee of its own; `center_mem_toSet` says when it lies in
 the set. -/
 def PolyZonotope.center (pZ : PolyZonotope (Vec 𝕋 n)) : Vec 𝕋 n := pZ.c
+
+
+-- ================================  `PolyZonotope.dropUnused`  ================================= --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- CORA.cpp's last step of `getSubset` and `resolve`: the factors no column reads removed, the
+zero independent generators dropped. -/
+def PolyZonotope.dropUnused (pZ : PolyZonotope (Vec 𝕋 n)) : PolyZonotope (Vec 𝕋 n) :=
+  pZ.compactFactors.nonzeroIndepGens
 
 
 -- ==================================  `PolyZonotope.fiberUp`  ================================== --

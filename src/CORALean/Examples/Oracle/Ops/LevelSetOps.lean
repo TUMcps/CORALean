@@ -95,7 +95,7 @@ def handleLevelSetIntersect (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       ("hi", printVec dops.showExact u)]
   | some (.inr P₀) =>
     -- CORA.cpp's constructor: zero generators dropped, equal exponents added
-    let P := nonzeroIndepGens (P₀.construct (hashedColumnOrder #[]))
+    let P := PolyZonotope.nonzeroIndepGens (P₀.construct (hashedColumnOrder #[]))
     pure [("empty", Json.bool false), ("box", Json.bool false), ("c", printVec dops.showExact P.c),
       ("G", aux_printRows dops P.G), ("GI", aux_printRows dops P.GI),
       ("E", Json.arr (Array.ofFn fun l : Fin P.h =>

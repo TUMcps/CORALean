@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContSet.Interval.Float.Interval
 public import CORALean.ContSet.Interval.Float.Operations.Basic
+public import CORALean.ContSet.Interval.Float.Operations.BoundDotCora
 public import CORALean.ContSet.Interval.Float.Operations.CenterBox
 public import CORALean.ContSet.Interval.Float.Operations.Ctranspose
 public import CORALean.ContSet.Interval.Float.Operations.Materialise
@@ -43,6 +44,19 @@ section
 open FloatOps SoundFloatArithmetic Pointwise Matrix
 
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {m n : ℕ}
+
+
+-- ===============================  `Interval.boundDotMidRad_le`  =============================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- CORA's `a' c + |a|' r`, as computed, bounds the functional on the box. -/
+theorem Interval.boundDotMidRad_le (I : Interval (Vec 𝕋 n)) {c : Vec ℝ n →ₗ[ℝ] ℝ} (a : Vec 𝕋 n)
+    (hc : ∀ x : Vec ℝ n, c x = ∑ j, toReal (a j) * x j) :
+    ∀ x ∈ I.toSet, c x ≤ toReal (I.boundDotCora a hc).val :=
+  (I.boundDotCora a hc).le
 
 
 -- =============================  `Interval.center_mem_centerBox`  ============================== --

@@ -150,6 +150,10 @@ public import CORALean.NN.Layers.Operations.AffineTaylm
 public import CORALean.NN.Layers.Operations.ReluSinghQuadRelaxation
 public import CORALean.NN.Layers.Operations.SoundLayerActivationTaylmFit
 public import CORALean.NN.Layers.Operations.SoundLayerAffineTaylm
+public import CORALean.NN.Layers.Operations.LinearFolded
+public import CORALean.NN.Layers.Operations.AvgPoolStencil
+public import CORALean.NN.Layers.Operations.BatchNormFold
+public import CORALean.NN.Layers.Operations.LipConstrLinearFold
 
 /-!
 # The standard layers, collected

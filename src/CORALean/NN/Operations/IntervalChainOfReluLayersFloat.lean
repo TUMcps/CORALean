@@ -3,7 +3,6 @@ module
 public import CORALean.NN.Definitions.IntervalChainFloat
 public import CORALean.NN.Definitions.ReluLayerFloat
 public import CORALean.NN.Operations.Basic
-public import CORALean.Global.StepOf
 
 @[expose] public section
 
@@ -38,14 +37,6 @@ open FloatOps
 variable {𝕋 : Type} [FloatOps 𝕋]
 
 
--- ------------------------------------------  STEPS  ------------------------------------------- --
-
-/-- The ReLU's image of a box: `[max(l, 0), max(u, 0)]`. -/
-@[step_of IntervalChain.ofReluLayers]
-def IntervalChain.step_reluBox (I : Interval 𝕋) : Interval 𝕋 :=
-  ⟨maximum I.inf zero, maximum I.sup zero⟩
-
-
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- The chain of the layers `L` from `n` inputs on, with its output width. -/
@@ -55,7 +46,7 @@ def IntervalChain.ofReluLayers (n : ℕ) : List (ReluLayer 𝕋) → Σ k, Inter
     if h : L.c = n then
       let tail := IntervalChain.ofReluLayers L.m rest
       ⟨tail.1, .linear (h ▸ L.W) L.b
-        (if L.relu then .act IntervalChain.step_reluBox reluDerEnclosure tail.2 else tail.2)⟩
+        (if L.relu then .act reluBoxEnclosure reluDerEnclosure tail.2 else tail.2)⟩
     else ⟨n, .nil⟩
 
 end CORALean.Float
