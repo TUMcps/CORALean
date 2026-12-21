@@ -10,6 +10,7 @@ public import CORALean.ContDynamics.LinearSys.Counterexamples.ReachAdaptiveOutpu
 public import CORALean.ContDynamics.LinearSys.Counterexamples.ReachCurvatureInputCora
 public import CORALean.ContDynamics.LinearSys.Counterexamples.ReachDecompCora
 public import CORALean.ContDynamics.LinearSys.Counterexamples.ReachFromStartCora
+public import CORALean.ContDynamics.LinearSys.Counterexamples.ReachKrylovFloatRounding
 public import CORALean.ContDynamics.LinearSys.Counterexamples.SupportLowerTimeInterval
 public import CORALean.ContDynamics.LinearSys.Counterexamples.SupportUpperCenter
 public import CORALean.ContDynamics.LinearSys.Counterexamples.VerifyHalfspacePrintedStall
