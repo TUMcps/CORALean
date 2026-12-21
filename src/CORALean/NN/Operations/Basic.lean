@@ -151,6 +151,17 @@ open FloatOps
 variable {𝕋 : Type} [FloatOps 𝕋]
 
 
+-- ====================================  `reluBoxEnclosure`  ==================================== --
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The ReLU's image of a box, `[max l 0, max u 0]`: `reluEnclosure` with CORA.cpp's order of the
+arguments of each maximum, which round-to-nearest tells apart at `-0`. -/
+def reluBoxEnclosure (I : Interval 𝕋) : Interval 𝕋 := ⟨maximum I.inf zero, maximum I.sup zero⟩
+
+
 -- ====================================  `reluDerEnclosure`  ==================================== --
 -- Authors:       Claude Opus 5.5
 -- Written:       12-October-2026

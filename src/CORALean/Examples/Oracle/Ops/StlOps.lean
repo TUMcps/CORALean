@@ -24,10 +24,10 @@ import CORALean.Specification.STLInterval.Operations.PlusNum
 
 `stl.<name>` runs CORALean's definition of CORA's `@stl/<name>.m` on `STL.Tree 𝕋 𝕋 n`
 (Specification/STL/Operations/), the formulas in `StlCodec`'s format with `n` variables. Every
-reply but `modelCheckTrace` is a structure, served at every dtype; `maximumTime`, `minimumTime`,
-`combineNext` and `getTimes` round their sums outward (nearest at `nearest`). `isequal`,
-`getTimes` and `modelCheckTrace` have no definition in Specification/STL/ and follow CORA.cpp's
-code in its order; `modelCheckTrace` is served at `nearest` only. `polytope2stl` and `in` are
+reply but `modelCheckTrace` is a structure, served at every dtype; `maximumTime`, `minimumTime` and
+`getTimes` round their sums outward, `combineNext` merges two `next` only where the sum is exact.
+`isequal`, `getTimes` and `modelCheckTrace` follow CORA.cpp's code in its order, with no definition
+in Specification/STL/; `modelCheckTrace` is served at `nearest` only. `polytope2stl` and `in` are
 `STL.Tree.polytope2stlFloat` and `STL.Tree.inFloat` (CORA.cpp's row order), the set converted as
 `interval.polytope`, `zonotope.polytope` and `zonoBundle.polytope` convert.
 

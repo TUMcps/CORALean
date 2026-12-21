@@ -108,7 +108,7 @@ private def aux_dropZero {n : Nat} (P : PolyZonotope (Vec 𝕋 n)) : PolyZonotop
   let live : Array ℕ := ((List.finRange P.h).filter fun l =>
     !(List.finRange n).all fun i => FloatOps.le (P.G l i) FloatOps.zero &&
       FloatOps.le FloatOps.zero (P.G l i)).toArray.map Fin.val
-  nonzeroIndepGens (P.pick live.size fun t => live[t.val]!)
+  PolyZonotope.nonzeroIndepGens (P.pick live.size fun t => live[t.val]!)
 
 /-- The two halves of a split through CORA's constructor, the zero independent generators
 dropped. -/
@@ -116,7 +116,7 @@ private def aux_halves (dops : DtypeOps 𝕋) {n : Nat}
     (H : PolyZonotope (Vec 𝕋 n) × PolyZonotope (Vec 𝕋 n)) (ids : Array Nat) :
     List (String × Json) :=
   let out := fun P : PolyZonotope (Vec 𝕋 n) => printPolyZonotopeIds dops.showExact
-    (nonzeroIndepGens (P.construct (hashedColumnOrder #[]))).materialise ids
+    (PolyZonotope.nonzeroIndepGens (P.construct (hashedColumnOrder #[]))).materialise ids
   [("P1", out H.1), ("P2", out H.2)]
 
 /-- Two sets over the union of their identifiers, sorted (CORA's `mergeExpMatrix`): the
@@ -325,7 +325,8 @@ def handlePolyZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
     if h : e.n = d.n then
       let Q : PolyZonotope (Vec 𝕋 d.n) := h ▸ e.pZ
       let A := aux_align d.pZ Q d.id e.id
-      let R := nonzeroIndepGens ((A.P.exactPlus A.Q A.hp).construct (hashedColumnOrder #[]))
+      let R := PolyZonotope.nonzeroIndepGens
+        ((A.P.exactPlus A.Q A.hp).construct (hashedColumnOrder #[]))
       pure [("P", printPolyZonotopeIds dops.showExact R.materialise A.ids)]
     else throw s!"exactPlus: the sets differ in dimension, {d.n} and {e.n}")
   -- `isIntersecting_(pZ, S, 'approx')`: `false` (certain) if the box of `A zonotope(pZ)` misses

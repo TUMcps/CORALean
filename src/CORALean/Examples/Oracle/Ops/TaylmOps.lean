@@ -164,7 +164,7 @@ private def aux_toSet (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp :
   dops.requireUnguaranteed s!"taylm.{op}"
   checkFields op req ["T"]
   let ⟨k, _, T⟩ ← aux_parseList dops op (← arrField req "T").toList
-  let P := nonzeroIndepGens (Taylm.polyZonotopeCora T (hashedColumnOrder #[]))
+  let P := PolyZonotope.nonzeroIndepGens (Taylm.polyZonotopeCora T (hashedColumnOrder #[]))
   if op == "polyZonotope" then
     pure [("P", printPolyZonotopeIds dops.showExact P.materialise
       ((Array.range k).map (· + 1)))]

@@ -127,6 +127,10 @@ public import CORALean.NN.Layers.Theorems.CrownReluLinesHold
 public import CORALean.NN.Layers.Theorems.ActivationTaylmFitEncloses
 public import CORALean.NN.Layers.Theorems.AffineTaylmEncloses
 public import CORALean.NN.Layers.Theorems.ReluSinghQuadRelaxationEncloses
+public import CORALean.NN.Layers.Theorems.LinearFoldedEncloses
+public import CORALean.NN.Layers.Theorems.AvgPoolStencilEncloses
+public import CORALean.NN.Layers.Theorems.BatchNormFoldEncloses
+public import CORALean.NN.Layers.Theorems.LipConstrLinearFoldEncloses
 
 /-!
 # What the standard layers enclose, collected

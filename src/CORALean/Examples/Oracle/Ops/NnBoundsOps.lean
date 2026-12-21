@@ -5,6 +5,7 @@ import CORALean.NN.Operations.FgsmAttackFloat
 import CORALean.NN.Operations.SoftmaxLossDer
 import CORALean.NN.Operations.InputNeuronOrderFloat
 import CORALean.NN.Operations.IntervalChainOfReluLayersFloat
+import CORALean.NN.Operations.IntervalChainPropagateBoundsFloat
 import CORALean.NN.Theorems.IntervalChainFwdFloatEqImpl
 import CORALean.NN.Theorems.IntervalChainBackpropFloatEqImpl
 import CORALean.NN.Theorems.IntervalChainSensitivityFloatEqImpl
@@ -17,12 +18,12 @@ import CORALean.Examples.Oracle.Codec
 
 A network is CORA.cpp's list of layers `{W, b, activation}` (`relu` or `identity`), read as a
 `Float.IntervalChain` (`IntervalChain.ofReluLayers`): `linear W b`, then the ReLU's box image and
-its derivative's box `reluDerEnclosure`. `propagateBounds` is `IntervalChain.fwd` from layer `i`'s
-ReLU to the next ReLU, met with the bounds stored there; `backpropIntervalBatch`, `backprop` (at a
-point) and `computeFGSMAttack` (CORA's loss `softmax(y) - t`, `softmaxLossDer`) run
-`IntervalChain.backprop`; `sensitivity` and `getInputNeuronOrder` run `IntervalChain.sensitivity`.
-The theorems are `fwd_outer`, `backprop_ofReluLayers_outer` (no hypothesis left),
-`sensitivity_outer`, `fgsmAttack_outer` and `getInputNeuronOrder_eq`.
+its derivative's box `reluDerEnclosure`. `propagateBounds` is `IntervalChain.propagateBounds`;
+`backpropIntervalBatch`, `backprop` (at a point) and `computeFGSMAttack` (CORA's loss
+`softmax(y) - t`, `softmaxLossDer`) run `IntervalChain.backprop`; `sensitivity` and
+`getInputNeuronOrder` run `IntervalChain.sensitivity`. The theorems are `propagateBounds_outer`,
+`backprop_ofReluLayers_outer` (no hypothesis left), `sensitivity_outer`, `fgsmAttack_outer` and
+`getInputNeuronOrder_eq`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -50,10 +51,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- The ReLU's image of a box: `[max(l, 0), max(u, 0)]`. -/
-private def aux_reluBox (I : Interval 𝕋) : Interval 𝕋 :=
-  ⟨FloatOps.maximum I.inf FloatOps.zero, FloatOps.maximum I.sup FloatOps.zero⟩
-
 /-- The activation of a layer: whether it is a ReLU (`identity` is none). -/
 private def aux_isRelu (layer : Json) : Except String Bool := do
   match (← strField layer "activation") with
@@ -76,20 +73,21 @@ private def aux_chain (dops : DtypeOps 𝕋) (n : ℕ) (layers : List Json) :
     Except String (Σ k, IntervalChain 𝕋 n k) := do
   pure (IntervalChain.ofReluLayers n (← aux_layers dops n layers))
 
-/-- From layer `i`'s ReLU on: its box image, then the linear maps up to and including the first
-layer `j > i` with a ReLU, whose index the result names (`none`: no ReLU follows). -/
+/-- The layers from `i`'s successor up to and including the first one with a ReLU, the ReLUs off
+(`IntervalChain.propagateBounds` applies the maps only), and that layer's index (`none`: no ReLU
+follows). -/
 private def aux_segment (dops : DtypeOps 𝕋) :
-    (n : ℕ) → ℕ → List Json → Except String (Option (ℕ × Σ k, IntervalChain 𝕋 n k))
+    (n : ℕ) → ℕ → List Json → Except String (Option (ℕ × List (ReluLayer 𝕋)))
   | _, _, [] => pure none
   | n, j, layer :: rest => do
     checkFields "layer" layer ["W", "b", "activation"]
     let ⟨m, W⟩ ← parseMatColsFixed dops.readExact n (← field layer "W")
     let b ← parseVecFixed dops.readExact m (← field layer "b")
-    if ← aux_isRelu layer then pure (some (j, ⟨m, .linear W b .nil⟩))
+    if ← aux_isRelu layer then pure (some (j, [⟨m, n, W, b, false⟩]))
     else
       match ← aux_segment dops m (j + 1) rest with
       | none => pure none
-      | some (j', ⟨k, tail⟩) => pure (some (j', ⟨k, .linear W b tail⟩))
+      | some (j', tail) => pure (some (j', ⟨m, n, W, b, false⟩ :: tail))
 
 /-- The bounds `{l, u}` of a layer, if they are set (not `null`). -/
 private def aux_bounds? (dops : DtypeOps 𝕋) (n : ℕ) (j : Json) :
@@ -122,16 +120,9 @@ def propagateBoundsOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   | some (l, u) =>
     match ← aux_segment dops n (i + 1) (layers.drop (i + 1)) with
     | none => unchanged
-    | some (j, ⟨k, seg⟩) =>
-      -- the ReLU's image of the box, then the maps
-      let start : IntervalChain 𝕋 n k := .act aux_reluBox reluDerEnclosure seg
-      let (lo, hi) := start.fwd (Interval.point l, Interval.point u)
-      let lo' := lo.inf
-      let hi' := hi.sup
-      let met ← match ← aux_bounds? dops k bounds[j]! with
-        | none => pure (lo', hi')
-        | some (sl, su) => pure (fun r => FloatOps.maximum (lo' r) (sl r),
-            fun r => FloatOps.minimum (hi' r) (su r))
+    | some (j, seg) =>
+      let known ← aux_bounds? dops (IntervalChain.ofReluLayers n seg).1 bounds[j]!
+      let met := IntervalChain.propagateBounds n seg l u known
       let out := Json.mkObj [("l", printVec dops.showExact met.1),
         ("u", printVec dops.showExact met.2)]
       pure [("bounds", Json.arr (bounds.set! j out))]

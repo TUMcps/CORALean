@@ -153,6 +153,9 @@ public import CORALean.NN.Theorems.GraphNetMaxPoolEval
 public import CORALean.NN.Theorems.GraphNetMaxPoolEncloses
 public import CORALean.NN.Theorems.GraphNetProductSumEval
 public import CORALean.NN.Theorems.GraphNetProductSumEncloses
+public import CORALean.NN.Theorems.IntervalChainOfReluLayersFloatEncloses
+public import CORALean.NN.Theorems.ReluBoxEnclosureEncloses
+public import CORALean.NN.Theorems.IntervalChainPropagateBoundsFloatOuter
 
 /-!
 # What a network's enclosure guarantees, collected

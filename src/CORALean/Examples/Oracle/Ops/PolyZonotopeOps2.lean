@@ -24,6 +24,9 @@ import CORALean.ContSet.PolyZonotope.Float.Operations.Restructure
 import CORALean.ContSet.PolyZonotope.Float.Operations.RmId
 import CORALean.ContSet.PolyZonotope.Float.Operations.SplitBox
 import CORALean.ContSet.PolyZonotope.Float.Operations.Sum
+import CORALean.ContSet.PolyZonotope.Float.Operations.SubstituteFactors
+import CORALean.ContSet.PolyZonotope.Float.Operations.MergeColumns
+import CORALean.ContSet.PolyZonotope.Float.Operations.Basic
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
@@ -79,17 +82,17 @@ private def aux_parse (dops : DtypeOps 𝕋) (j : Json) : Except String (Dyn �
 /-- CORA.cpp's constructor on a set: zero generators dropped, equal exponent columns added in the
 order of CORA's hash. -/
 private def aux_construct {n : Nat} (P : PolyZonotope (Vec 𝕋 n)) : PolyZonotope (Vec 𝕋 n) :=
-  nonzeroIndepGens (P.construct (hashedColumnOrder #[]))
+  PolyZonotope.nonzeroIndepGens (P.construct (hashedColumnOrder #[]))
 
 /-- CORA's ending of `getSubset`: equal columns merged, the constants into the center, the factors
 no column reads dropped (with their identifiers). -/
 private def aux_merged {n : Nat} (R : PolyZonotope (Vec 𝕋 n)) (id : Array Nat) :
     PolyZonotope (Vec 𝕋 n) × Array Nat :=
-  let F : PolyZonotope (Vec 𝕋 n) := (R.construct (hashedColumnOrder #[])).foldConstants
+  let F : PolyZonotope (Vec 𝕋 n) := R.mergeColumns (hashedColumnOrder #[])
   let used := (Array.range F.p).filter fun k =>
     (List.range F.h).any fun l => if hk : k < F.p then
       if hl : l < F.h then F.E ⟨k, hk⟩ ⟨l, hl⟩ != 0 else false else false
-  (nonzeroIndepGens F.compactFactors, used.map fun k => id.getD k 0)
+  (F.dropUnused, used.map fun k => id.getD k 0)
 
 /-- The factors whose identifier is one of `ids`. -/
 private def aux_factors {n : Nat} (P : PolyZonotope (Vec 𝕋 n)) (id ids : Array Nat) :
@@ -110,13 +113,16 @@ private def aux_known (id ids : Array Nat) (op : String) : Except String Unit :=
   | some i => throw s!"{op}: {i} is not an identifier of the set"
   | none => pure ()
 
-/-- The sets of `ids` after one `getSubset` each at the value (zero radius), in the order given. -/
-private def aux_subsets {n : Nat} (P : PolyZonotope (Vec 𝕋 n)) (pid : Array Nat)
-    (pairs : List (Nat × 𝕋)) : PolyZonotope (Vec 𝕋 n) :=
-  pairs.foldl (fun R iv =>
-    match pid.findIdx? (· == iv.1) with
-    | some t => if h : t < R.p then R.getSubset ⟨t, h⟩ iv.2 FloatOps.zero else R
-    | none => R) P
+/-- The set of `ids` after one `getSubset` each at the value (zero radius), in the order given
+(`PolyZonotope.substituteFactors`); the values after the first one have to lie in `[-1, 1]`, where
+`substituteFactors_outer` covers the composition. -/
+private def aux_subsets {n : Nat} (op : String) (P : PolyZonotope (Vec 𝕋 n)) (pid : Array Nat)
+    (pairs : List (Nat × 𝕋)) : Except String (PolyZonotope (Vec 𝕋 n)) := do
+  if pairs.tail.any fun iv => !(FloatOps.le (FloatOps.neg FloatOps.one) iv.2 &&
+      FloatOps.le iv.2 FloatOps.one) then
+    throw s!"{op}: several factors take values in [-1, 1] only"
+  pure (P.substituteFactors (pairs.filterMap fun iv =>
+    (pid.findIdx? (· == iv.1)).map fun t => (t, iv.2)))
 
 /-- A matrix-valued set from a set of the vectors of its columns, one after the other. -/
 private def aux_toMat {n k : Nat} (P : PolyZonotope (Vec 𝕋 (k * n))) : PolyZonotope (Mat 𝕋 n k) :=
@@ -353,7 +359,7 @@ def handlePolyZonotopeOp2 (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
     aux_known d.id ids op
     let ⟨m, v⟩ ← parseVecDyn dops.readExact (← field req "val")
     if m < ids.size then throw "getSubset: `val` needs one value per identifier"
-    let (R, kept) := aux_merged (aux_subsets d.pZ d.id ((ids.toList.zip (List.ofFn v)))) d.id
+    let (R, kept) := aux_merged (← aux_subsets op d.pZ d.id (ids.toList.zip (List.ofFn v))) d.id
     pure [("P", printPolyZonotopeIds dops.showExact R.materialise kept)])
   -- `resolve`: the factors in ascending order of their identifier
   | "resolve" => some (do
@@ -367,7 +373,7 @@ def handlePolyZonotopeOp2 (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
     let ⟨m, v⟩ ← parseVecDyn dops.readExact (← field req "x")
     if m ≠ ids.size then throw "resolve: the length of id should match the length of x"
     let pairs := (ids.toList.zip (List.ofFn v)).toArray.qsort (fun a b => a.1 < b.1) |>.toList
-    let (R, kept) := aux_merged (aux_subsets d.pZ d.id pairs) d.id
+    let (R, kept) := aux_merged (← aux_subsets op d.pZ d.id pairs) d.id
     pure [("P", printPolyZonotopeIds dops.showExact R.materialise kept)])
   -- the product of two matrix-valued sets, the matrices stored column by column
   | "matMap" => some (do

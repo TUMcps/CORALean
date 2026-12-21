@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.Float.FloatOps
 public import CORALean.Global.Float.Interfaces
 public import CORALean.Specification.STL.Definitions.Tree
 public import CORALean.Specification.STL.Operations.TreeTemporal
@@ -10,8 +11,10 @@ public import CORALean.Specification.STL.Operations.TreeTemporal
 # Moving next inwards, at float
 
 `combineNext` over time bounds of a float scalar. Two nested `next` are merged only when both
-bounds are nonnegative and the rounded-up and rounded-down sums agree, so the stored sum is the
-exact one; otherwise they stay nested, which means the same.
+bounds are nonnegative and the stored sum `s` is the exact one; otherwise they stay nested, which
+means the same. Exactness is read off the difference `s - max a b`, which must be `min a b` from
+both sides: at round-to-nearest that difference is computed exactly (Dekker's Fast2Sum), so the test
+decides exactness there too, where the rounded-up and rounded-down sums always agree.
 
 ## Inputs
 * none
@@ -20,9 +23,9 @@ exact one; otherwise they stay nested, which means the same.
 * the formula with next moved inwards
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Sonnet 5.6
 -- Written:       26-October-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -49,7 +52,9 @@ def STL.Tree.combineNextFloat : STL.Tree 𝕋 κ n → STL.Tree 𝕋 κ n
     else .next a (.or φ ψ)
   | .next a (.not φ) => .not (combineNextFloat (.next a φ))
   | .next a (.next b φ) =>
-    if le zero a && le zero b && le (addUp a b) (addDown a b) then
+    -- the sum is exact where it less the larger time is the smaller one (Dekker's test)
+    if le zero a && le zero b && le (subUp (addUp a b) (maximum a b)) (minimum a b)
+        && le (minimum a b) (subDown (addUp a b) (maximum a b)) then
       combineNextFloat (.next (addUp a b) φ)
     else .next a (combineNextFloat (.next b φ))
   | .next a φ => .next a φ

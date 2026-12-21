@@ -43,6 +43,7 @@ public import CORALean.ContDynamics.NonlinearSys.Definitions.HasTrackedStaticErr
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExpr
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprEval
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprIsSmooth
+public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprIsInDomain
 
 /-!
 # What `NonlinearSys` means beyond the system itself

@@ -22,10 +22,10 @@ public import CORALean.ContSet.Conversion.Float.Interfaces
 /-!
 # The box classes over a floating-point scalar, at each representation
 
-The instances of `IntervalOuter` and `OfInterval` over `𝕋`, here and not with the classes in
-`Definitions/` because each field is the guarantee of a conversion. The instance list is the exact
-layer's, minus `HPolytope`: a box from halfspaces is `2n` linear programs, so `interval` there takes
-certificates and is no function of the representation alone. A vertex list needs none
+The instances of `IntervalOuter`, `OfInterval` and `AddError` over `𝕋`, here and not with the
+classes in `Definitions/` because each field is the guarantee of a conversion. The instance list is
+the exact layer's, minus `HPolytope`: a box from halfspaces is `2n` linear programs, so `interval`
+there takes certificates and is no function of the representation alone. A vertex list needs none
 (`boundProj`/`boundNegProj`). An exact representation is one at `𝕋 := ℝ`, through its own class, so
 an algorithm written once over the scalar runs on `Real.Zonotope` as well. Nothing here rounds: each
 conversion pays what its own centering costs.
@@ -40,6 +40,8 @@ conversion pays what its own centering costs.
 -- ----------------------------------------  BEGIN CODE  ---------------------------------------- --
 
 namespace CORALean.Float
+
+open Pointwise
 
 open ContSet ContSetLike
 
@@ -83,6 +85,24 @@ instance {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)] [Real.Interva
     IntervalOuter S ℝ where
   interval s := ⟨(Real.IntervalOuter.interval s).inf, (Real.IntervalOuter.interval s).sup⟩
   interval_outer s := Real.IntervalOuter.interval_outer s
+
+-- the box goes where the representation keeps its rounding, so a box of zeros changes nothing
+instance : AddError 𝒵[𝕋] 𝕋 where
+  addError E Z := { Z with I_error := Z.I_error.plus E }
+  addError_outer E Z := by
+    change (Z.nominal.toSet + Z.I_error.toSet) + E.toSet
+      ⊆ Z.nominal.toSet + (Z.I_error.plus E).toSet
+    rw [add_assoc]
+    exact Set.add_subset_add_left (Interval.plus_outer _ _)
+
+-- the polynomial zonotope keeps its rounding in the same field
+instance : AddError 𝒫𝒵[𝕋] 𝕋 where
+  addError E pZ := { pZ with I_error := pZ.I_error.plus E }
+  addError_outer E pZ := by
+    change (pZ.nominal.toSet + pZ.I_error.toSet) + E.toSet
+      ⊆ pZ.nominal.toSet + (pZ.I_error.plus E).toSet
+    rw [add_assoc]
+    exact Set.add_subset_add_left (Interval.plus_outer _ _)
 
 instance : OfInterval ℐ𝒱[𝕋] 𝕋 where
   ofInterval I := I

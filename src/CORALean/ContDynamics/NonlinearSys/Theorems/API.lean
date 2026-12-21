@@ -157,6 +157,7 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatLinReachP
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatReachAdaptiveFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatReachAlgFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatReachLoopFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseFloatMemOfIsInDomain
 
 /-!
 # What `NonlinearSys` guarantees

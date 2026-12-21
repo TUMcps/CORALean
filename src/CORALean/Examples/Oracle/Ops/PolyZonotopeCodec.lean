@@ -1,3 +1,4 @@
+import CORALean.ContSet.PolyZonotope.Float.Operations.NonzeroIndepGens
 import CORALean.ContSet.ConPolyZono.Float.Operations.ToPolyZonotope
 import CORALean.ContSet.PolyZonotope.Float.PolyZonotope
 import CORALean.ContSet.PolyZonotope.Real.Operations.IdentE
@@ -96,14 +97,6 @@ def usedPolyZonotopeIds {n : Nat} (pZ : PolyZonotope (Vec 𝕋 n)) (kept : List 
   (Array.ofFn fun k : Fin pZ.p => k).filterMap fun k =>
     if kept.any (fun l => if hl : l < pZ.h then pZ.E k ⟨l, hl⟩ != 0 else false) then ids[k.val]?
     else none
-
-/-- The independent generators that are not zero, in their order: CORA.cpp's constructor drops
-the zero ones, which add nothing to the set. -/
-def nonzeroIndepGens {n : Nat} (P : PolyZonotope (Vec 𝕋 n)) : PolyZonotope (Vec 𝕋 n) :=
-  let ks : Array (Fin P.q) := (Array.ofFn id).filter fun j =>
-    !((List.finRange n).all fun i => FloatOps.le (P.GI j i) FloatOps.zero &&
-      FloatOps.le FloatOps.zero (P.GI j i))
-  { P with q := ks.size, GI := fun j => P.GI (ks[j.val]'j.isLt) }
 
 /-- `cPZ` as the wire constrained polynomial zonotope (`printPolyZonotope` of its polynomial part,
 the rows `A`, `b`, `b_error`, `EC`), without identifiers. -/
