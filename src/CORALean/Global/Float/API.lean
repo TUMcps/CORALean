@@ -28,6 +28,7 @@ public import CORALean.Global.Float.GenBlockDiag
 public import CORALean.Global.Float.ToRealMatMulVec
 public import CORALean.Global.Float.MulDownGap
 public import CORALean.Global.Float.ListSum
+public import CORALean.Global.Float.FoldlDotUp
 public import CORALean.Global.Float.PowUp
 public import CORALean.Global.Float.PowDown
 public import CORALean.Global.Float.DivFact
