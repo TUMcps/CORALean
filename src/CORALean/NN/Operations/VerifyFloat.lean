@@ -18,8 +18,8 @@ public import CORALean.Global.StepOf
 factors cut into pieces, each refined by [1, Prop. 2] with [1, Prop. 3]; the attack `"zonotack"`
 around the loop. `VERIFIED` is sound at every sound dtype (`SetBasedNet.verify_verified`): the
 bound (8) is rounded down, `enclose`'s error box read, centers, radii and rescaling rounded
-outward, a point child kept. At round-to-nearest (`step_nearest`) those additions are skipped and
-both directions round alike: the run is CORA.cpp's, bit for bit.
+outward; at every dtype the rows keep the input factors and a point child stays queued. At
+round-to-nearest (`step_nearest`) only the rounding terms, zero there, are skipped: bit for bit.
 
 ## Inputs
 * `enclose` – the network's output zonotope of an input zonotope
@@ -44,7 +44,7 @@ both directions round alike: the run is CORA.cpp's, bit for bit.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       03-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -280,11 +280,11 @@ def SetBasedNet.step_bounds (o : SetBasedNet.VerifyOptions 𝕋) (A : Fin P → 
   | _ => some (Vector.ofFn fun g => (SetBasedNet.step_least (boxes.map (·.1.get g))).getD zero,
       Vector.ofFn fun g => (SetBasedNet.step_largest (boxes.map (·.2.get g))).getD zero)
 
-/-- One pass of [1, Prop. 2] on a child, to its factor box `[bl, bu]`: the input set `(cx, Gx)`
-rescaled, its error radii `s` (the rescaling's rounding), the rows `C β ≤ d` (input factors only,
-but at round-to-nearest) and whether the box did not move (by at most `minMove`). -/
+/-- One pass of [1, Prop. 2] to the factor box `[bl, bu]`: the input set `(cx, Gx)` rescaled, its
+error radii `s`, the rows `C β ≤ d` shifted over all factors and kept on the input ones (the others'
+share in `d`), and whether the box did not move (by at most `minMove`). -/
 @[step_of SetBasedNet.verify]
-def SetBasedNet.step_rescale (o : SetBasedNet.VerifyOptions 𝕋) (it : ℕ) (cx : Vector 𝕋 n)
+def SetBasedNet.step_rescale (o : SetBasedNet.VerifyOptions 𝕋) (cx : Vector 𝕋 n)
     (Gx : Vector (Vector 𝕋 n) n) (s : Vector 𝕋 n) (C : Array (Array 𝕋)) (d : Array 𝕋)
     (Y : Zonotope (Vec 𝕋 k)) (bl bu : Vector 𝕋 Y.h) :
     Vector 𝕋 n × Vector (Vector 𝕋 n) n × Vector 𝕋 n × Array (Array 𝕋) × Array 𝕋 × Bool :=
@@ -301,20 +301,17 @@ def SetBasedNet.step_rescale (o : SetBasedNet.VerifyOptions 𝕋) (it : ℕ) (cx
         (sumDown fun g : Fin n => mulDown (ix bc g.val) ((Gx.get g).get j)))))
       (sumUp fun g : Fin n => subUp (mulUp ((Gx.get g).get j) (ix br g.val))
         (mulDown ((Gx.get g).get j) (ix br g.val)))
-  -- the rows to the new box, `d - C β_c`, `C Diag(β_r)`, and their rounding
-  let d' : Array 𝕋 := if near then (C.zip d).map fun (row, e) =>
-      subUp e (sumUp fun g : Fin Y.h => mulUp (row.getD g.val zero) (bc.get g))
-    else (C.zip d).map fun (row, e) =>
-      addUp (subUp e (sumDown fun g : Fin n => mulDown (row.getD g.val zero) (ix bc g.val)))
-        (sumUp fun g : Fin n => subUp (mulUp (row.getD g.val zero) (ix br g.val))
-          (mulDown (row.getD g.val zero) (ix br g.val)))
+  -- the rows to the new box over all factors, `d - C β_c`, `C Diag(β_r)`, and their rounding
+  let d' : Array 𝕋 := (C.zip d).map fun (row, e) =>
+    let off := subUp e (sumDown fun g : Fin Y.h => mulDown (row.getD g.val zero) (ix bc g.val))
+    if near then off else addUp off (sumUp fun g : Fin n =>
+      subUp (mulUp (row.getD g.val zero) (ix br g.val))
+        (mulDown (row.getD g.val zero) (ix br g.val)))
   let C' : Array (Array 𝕋) := C.map fun row => row.mapIdx fun g v => mulUp v (ix br g)
-  -- the stale factors dropped: once at round-to-nearest, by `project`; always otherwise
-  let project := it = 1 && o.project && n < Y.h
-  let d'' : Array 𝕋 := if project then (C'.zip d').map fun (row, e) =>
+  -- the stale factors dropped on every pass, their share moved into the offsets
+  let d'' : Array 𝕋 := if n < Y.h then (C'.zip d').map fun (row, e) =>
       addUp e (sumUp fun g : Fin (Y.h - n) => absolute (row.getD (n + g.val) zero)) else d'
-  let C'' : Array (Array 𝕋) := if project || !near then
-    C'.map fun row => row.mapIdx fun g v => if g < n then v else zero else C'
+  let C'' : Array (Array 𝕋) := C'.map fun row => row.mapIdx fun g v => if g < n then v else zero
   let still := (List.range n).all fun g =>
     if ltStrict zero o.minMove then
       le (absolute (ix bc g)) o.minMove && le (subUp one o.minMove) (ix br g)
@@ -335,7 +332,7 @@ def SetBasedNet.step_refine (o : SetBasedNet.VerifyOptions 𝕋) (enclose : Zono
     match SetBasedNet.step_bounds o A b Y C d members with
     | none => (cx, Gx, s, true)
     | some (bl, bu) =>
-      let (cx', Gx', s', C'', d'', still) := SetBasedNet.step_rescale o it cx Gx s C d Y bl bu
+      let (cx', Gx', s', C'', d'', still) := SetBasedNet.step_rescale o cx Gx s C d Y bl bu
       -- the last pass, or a box that did not move
       if o.refineIter ≤ it + 1 || still then (cx', Gx', s', false) else
       let X : Zonotope (Vec 𝕋 n) := ⟨n, fun j => cx'.get j, fun g j => (Gx'.get g).get j,
@@ -408,13 +405,10 @@ def SetBasedNet.step_batch (enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec �
       SetBasedNet.step_children o enclose A b x r c Y e
     let live := kids.filterMap id
     let points := live.filter fun (_, r, _) => r.toList.all fun v => SetBasedNet.step_eq v zero
-    -- a point child is dropped at round-to-nearest only, where `Φ` stands for the network
-    let rest := if SetBasedNet.step_nearest (𝕋 := 𝕋) then
-      live.filter fun (_, r, _) => !r.toList.all fun v => SetBasedNet.step_eq v zero else live
     match (if points.isEmpty then none else check (points.map fun (x, _, c) => (x, c))) with
     | some f => (some f, [], trace, batch.length - opened.length, kids.length - live.length, 0,
         kids.length)
-    | none => (none, rest, trace, batch.length - opened.length, kids.length - live.length,
+    | none => (none, live, trace, batch.length - opened.length, kids.length - live.length,
         points.length, kids.length)
 
 /-- The branch and bound from the queue `Q` (l. 5-22), at most `fuel` batches: the run, its

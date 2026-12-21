@@ -201,8 +201,9 @@ falsifications.
 `docs/nn_verification.md`, the soundness table) and witnessed there on random 2-input ReLU
 networks. First, `aux_refineInputSet` rescales the split rows `C` and the ReLU rows `At` in every
 refinement iteration, but the propagations after the first put new error factors under the same
-columns, so the rows bound factors they were not computed for. CORA.cpp repairs it by keeping only
-the input factors after iteration 1 and moving the error factors' share into the offsets.
+columns, so the rows bound factors they were not computed for. CORA.cpp repairs it, always, by
+keeping only the input factors after every iteration and moving the error factors' share into the
+offsets, as `Float.SetBasedNet.verify` does on every pass.
 
 **`verify` — dummy splits.** `isDummySplit` marks a set without a split neuron. Its children are
 counted as verified (`isVerified = ... | isDummySplit`), although nothing was shown for them, and
