@@ -1,0 +1,80 @@
+module
+
+public import CORALean.ContDynamics.NonlinearSys.Definitions.FloatHessModel
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprEncloseFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprDiff
+
+@[expose] public section
+
+/-!
+# The oracle's model of a field given as dynamics trees
+
+The `FloatHessModel` the oracle evaluates for the field `f` (`nonlinearSys.*`,
+`neurNetContrSys.reach`): each component's tree over the boxes for the field, its first
+derivatives (`DynExpr.diff`) for the Jacobian boxes and its second derivatives for the Hessian
+boxes, every tree by `DynExpr.encloseFloat`. The derivative trees are built once, as tables
+indexed by the variables, the inputs' columns after the `n` states'; an entry outside a table
+reads as `[0, 0]`.
+
+## Inputs
+* `p` – the tuning of the elementary functions
+* `n` – the number of states
+* `m` – the number of inputs
+* `f` – the tree of each component
+
+## Output
+* the model of the field, its Jacobian and its Hessian
+-/
+
+-- Authors:       Claude Opus 5.5
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+
+-- ----------------------------------------  BEGIN CODE  ---------------------------------------- --
+
+namespace CORALean
+
+open CORALean.Float
+
+variable {𝕋 : Type} [FloatOps 𝕋]
+
+
+-- =====================================  MAIN DEFINITION  ====================================== --
+
+/-- The `FloatHessModel` of the field `f`: its tree evaluated for the field, its first and its
+second derivatives for the Jacobian and Hessian boxes. Each call evaluates every entry once. -/
+def NonlinearSys.dynModelFloat (p n m : Nat) (f : Fin n → DynExpr 𝕋) :
+    NonlinearSys.FloatHessModel 𝕋 n m :=
+  -- 1. the derivative trees, built once, as tables indexed by the variables
+  let d1 : Array (Array (DynExpr 𝕋)) :=
+    Array.ofFn fun (i : Fin n) => Array.ofFn fun (a : Fin (n + m)) => (f i).diff n a
+  let d2 : Array (Array (Array (DynExpr 𝕋))) := d1.map fun row => row.map fun e =>
+    Array.ofFn fun (b : Fin (n + m)) => e.diff n b
+  -- 2. the boxes of one row of trees over `X`, `U`, and an entry of a row of boxes
+  let evalRow := fun (X : Interval (Vec 𝕋 n)) (U : Interval (Vec 𝕋 m)) (es : Array (DynExpr 𝕋)) =>
+    es.map (DynExpr.encloseFloat p X U)
+  let entry := fun (r : Array (Interval (Vec 𝕋 1))) (j : Nat) =>
+    r.getD j (Interval.point fun _ => FloatOps.zero)
+  -- 3. the model: each field evaluates its table once per call
+  { f := fun X U =>
+      let r := Array.ofFn fun (i : Fin n) => (f i).encloseFloat p X U
+      ⟨fun i => (entry r i).inf 0, fun i => (entry r i).sup 0⟩
+    jacX := fun X U =>
+      let T := d1.map (evalRow X U)
+      ⟨fun i j => (entry (T.getD i #[]) j).inf 0, fun i j => (entry (T.getD i #[]) j).sup 0⟩
+    -- the input columns come after the `n` state columns
+    jacU := fun X U =>
+      let T := d1.map (evalRow X U)
+      ⟨fun i j => (entry (T.getD i #[]) (n + j)).inf 0,
+        fun i j => (entry (T.getD i #[]) (n + j)).sup 0⟩
+    -- the Hessian box of component `i` over the joint variables
+    hess := fun X U i =>
+      let T := (d2.getD i #[]).map (·.map (DynExpr.encloseFloat p X U))
+      ⟨fun a b => (entry (T.getD a #[]) b).inf 0, fun a b => (entry (T.getD a #[]) b).sup 0⟩ }
+
+end CORALean
+
+
+-- ---------------------------------------  END OF CODE  ---------------------------------------- --

@@ -1,0 +1,237 @@
+module
+
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprDiffHasDerivAt
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprDiffIsSmooth
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseFloatMem
+public import CORALean.ContSet.Interval.Float.Theorems.MemPoint
+public import Mathlib.Analysis.Calculus.Deriv.MeanValue
+
+@[expose] public section
+
+/-!
+# The oracle's model of a dynamics tree encloses the real field
+
+The model the oracle builds from the request's trees (`dynModelFloat`) encloses, to second order,
+the system whose field is the trees' real value (`DynExpr.eval`), when every tree lies in the
+fragment `DynExpr.IsSmooth`. Along a segment of the box each component has the derivative its
+symbolic derivatives give (`hasDerivAt_eval_line`), and so has that derivative (`IsSmooth.diff`):
+the mean value theorem gives the slope, Rolle's theorem twice the expansion with its Lagrange
+remainder, and the derivative trees' values on the segment lie in their ranges
+(`encloseFloat_mem`), the model's boxes. This discharges the float reach theorems' hypothesis.
+
+## Inputs
+* `p` – the tuning of the elementary functions
+* `f` – the tree of each component
+* `sys` – the system
+
+## Hypotheses
+* `hf` – every tree lies in the fragment
+* `hsys` – the system's field is the trees' value
+
+## Conclusion
+* the model encloses the system
+-/
+
+-- Authors:       Claude Opus 5.5
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+
+-- ----------------------------------------  BEGIN CODE  ---------------------------------------- --
+
+namespace CORALean
+
+open CORALean.Float SoundFloatArithmetic Matrix
+
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m : ℕ}
+
+
+-- ----------------------------------------  AUXILIARY  ----------------------------------------- --
+
+/-- A box holds the segment from one of its points to another. -/
+private theorem aux_segment_mem {k : ℕ} {I : Interval (Vec 𝕋 k)} {y y' : Vec ℝ k}
+    (hy : y ∈ I.toSet) (hy' : y' ∈ I.toSet) {s : ℝ} (hs : s ∈ Set.Icc (0 : ℝ) 1) : -- --- CONCL ---
+    y' + s • (y - y') ∈ I.toSet := by -- --- PROOF ---
+  intro i
+  have h1 : toReal (I.inf i) ≤ (y i : ℝ) := (hy i).1
+  have h2 : (y i : ℝ) ≤ toReal (I.sup i) := (hy i).2
+  have h3 : toReal (I.inf i) ≤ (y' i : ℝ) := (hy' i).1
+  have h4 : (y' i : ℝ) ≤ toReal (I.sup i) := (hy' i).2
+  obtain ⟨hs0, hs1⟩ := hs
+  show toReal (I.inf i) ≤ (y' i : ℝ) + s * ((y i : ℝ) - y' i)
+    ∧ (y' i : ℝ) + s * ((y i : ℝ) - y' i) ≤ toReal (I.sup i)
+  constructor <;> nlinarith
+
+/-- The second-order expansion on `[0, 1]` with a Lagrange remainder, by Rolle's theorem twice. -/
+private theorem aux_taylor {g G₁ G₂ : ℝ → ℝ} (hg : ∀ s, HasDerivAt g (G₁ s) s)
+    (hG : ∀ s, HasDerivAt G₁ (G₂ s) s) : -- --- CONCL ---
+    ∃ c ∈ Set.Icc (0 : ℝ) 1, g 1 = g 0 + G₁ 0 + G₂ c / 2 := by -- --- PROOF ---
+  set K := g 1 - g 0 - G₁ 0
+  -- 1. `φ = g - g 0 - G₁ 0 s - K s²` vanishes at both ends, so `φ'` at some `s₁ ∈ (0, 1)`
+  have hφ : ∀ s, HasDerivAt (fun s => g s - g 0 - G₁ 0 * s - K * s ^ 2)
+      (G₁ s - G₁ 0 - K * (2 * s)) s := fun s =>
+    ((((hg s).sub_const (g 0)).sub ((hasDerivAt_id s).const_mul (G₁ 0))).sub
+      ((hasDerivAt_pow 2 s).const_mul K)).congr_deriv (by simp)
+  obtain ⟨s₁, hs₁, h₁⟩ := exists_hasDerivAt_eq_zero
+    (f' := fun s => G₁ s - G₁ 0 - K * (2 * s)) zero_lt_one
+    (fun s _ => (hφ s).continuousAt.continuousWithinAt) (by simp [K]) (fun s _ => hφ s)
+  -- 2. `ψ = G₁ - G₁ 0 - 2 K s` vanishes at `0` and `s₁`, so `ψ' = G₂ - 2K` at some `c`
+  have hψ : ∀ s, HasDerivAt (fun s => G₁ s - G₁ 0 - K * (2 * s)) (G₂ s - K * 2) s := fun s =>
+    (((hG s).sub_const (G₁ 0)).sub (((hasDerivAt_id s).const_mul 2).const_mul K)).congr_deriv
+      (by simp)
+  obtain ⟨c, hc, h₂⟩ := exists_hasDerivAt_eq_zero (f' := fun s => G₂ s - K * 2) hs₁.1
+    (fun s _ => (hψ s).continuousAt.continuousWithinAt) (by simp; linarith) (fun s _ => hψ s)
+  refine ⟨c, ⟨hc.1.le, (hc.2.trans hs₁.2).le⟩, ?_⟩
+  linarith
+
+/-- The `i`-th box of a row of boxes built by `Array.ofFn`. -/
+private theorem aux_getD_ofFn {α : Type} {k : ℕ} (g : Fin k → α) (d : α) (i : Fin k) :
+    (Array.ofFn g).getD i d = g i := by
+  simp [Array.getD_eq_getD_getElem?]
+
+/-- A tree's value at a point of the boxes lies between the ends of its range. -/
+private theorem aux_mem {p : ℕ} {e : DynExpr 𝕋} (he : e.IsSmooth n m) {X : Interval (Vec 𝕋 n)}
+    {U : Interval (Vec 𝕋 m)} {x : Vec ℝ n} {u : Vec ℝ m} (hx : x ∈ X.toSet)
+    (hu : u ∈ U.toSet) : -- --- CONCL ---
+    toReal ((e.encloseFloat p X U).inf 0) ≤ e.eval x u
+      ∧ e.eval x u ≤ toReal ((e.encloseFloat p X U).sup 0) := by -- --- PROOF ---
+  exact e.encloseFloat_mem he p hx hu 0
+
+/-- The field box holds the trees' values. -/
+private theorem aux_f_mem {p : ℕ} {f : Fin n → DynExpr 𝕋} (hf : ∀ i, (f i).IsSmooth n m)
+    {X : Interval (Vec 𝕋 n)} {U : Interval (Vec 𝕋 m)} {x : Vec ℝ n} {u : Vec ℝ m}
+    (hx : x ∈ X.toSet) (hu : u ∈ U.toSet) : -- --- CONCL ---
+    (fun i => (f i).eval x u)
+      ∈ ((NonlinearSys.dynModelFloat p n m f).f X U).toSet := by -- --- PROOF ---
+  intro i
+  set M := NonlinearSys.dynModelFloat p n m f with hM
+  show toReal ((M.f X U).inf i) ≤ (f i).eval x u ∧ (f i).eval x u ≤ toReal ((M.f X U).sup i)
+  simpa [hM, NonlinearSys.dynModelFloat, aux_getD_ofFn] using aux_mem (p := p) (hf i) hx hu
+
+/-- The state Jacobian box holds, in row `i`, the first derivatives at a point `(xs i, us i)` of
+the boxes. -/
+private theorem aux_jacX_mem {p : ℕ} {f : Fin n → DynExpr 𝕋} (hf : ∀ i, (f i).IsSmooth n m)
+    {X : Interval (Vec 𝕋 n)} {U : Interval (Vec 𝕋 m)} {xs : Fin n → Vec ℝ n}
+    {us : Fin n → Vec ℝ m} (hx : ∀ i, xs i ∈ X.toSet) (hu : ∀ i, us i ∈ U.toSet) : -- --- CONCL ---
+    (fun i j => ((f i).diff n j).eval (xs i) (us i) : Mat ℝ n n)
+      ∈ ((NonlinearSys.dynModelFloat p n m f).jacX X U).toSet := by -- --- PROOF ---
+  rintro ⟨i, j⟩
+  set M := NonlinearSys.dynModelFloat p n m f with hM
+  set e := (f i).diff n j
+  show toReal ((M.jacX X U).inf i j) ≤ e.eval (xs i) (us i)
+    ∧ e.eval (xs i) (us i) ≤ toReal ((M.jacX X U).sup i j)
+  have hj : (j : ℕ) < n + m := by omega
+  simpa [hM, e, NonlinearSys.dynModelFloat, aux_getD_ofFn, Array.getD_eq_getD_getElem?,
+    Array.getElem?_ofFn, hj] using aux_mem (p := p) ((hf i).diff j) (hx i) (hu i)
+
+/-- The input Jacobian box holds, in row `i`, the first derivatives by the inputs at a point
+`(xs i, us i)` of the boxes. -/
+private theorem aux_jacU_mem {p : ℕ} {f : Fin n → DynExpr 𝕋} (hf : ∀ i, (f i).IsSmooth n m)
+    {X : Interval (Vec 𝕋 n)} {U : Interval (Vec 𝕋 m)} {xs : Fin n → Vec ℝ n}
+    {us : Fin n → Vec ℝ m} (hx : ∀ i, xs i ∈ X.toSet) (hu : ∀ i, us i ∈ U.toSet) : -- --- CONCL ---
+    (fun i j => ((f i).diff n (n + j)).eval (xs i) (us i) : Mat ℝ n m)
+      ∈ ((NonlinearSys.dynModelFloat p n m f).jacU X U).toSet := by -- --- PROOF ---
+  rintro ⟨i, j⟩
+  set M := NonlinearSys.dynModelFloat p n m f with hM
+  set e := (f i).diff n (n + j)
+  show toReal ((M.jacU X U).inf i j) ≤ e.eval (xs i) (us i)
+    ∧ e.eval (xs i) (us i) ≤ toReal ((M.jacU X U).sup i j)
+  simpa [hM, e, NonlinearSys.dynModelFloat, aux_getD_ofFn, Array.getD_eq_getD_getElem?] using
+    aux_mem (p := p) ((hf i).diff _) (hx i) (hu i)
+
+/-- The Hessian box of component `i` holds its second derivatives at a point of the boxes. -/
+private theorem aux_hess_mem {p : ℕ} {f : Fin n → DynExpr 𝕋} (hf : ∀ i, (f i).IsSmooth n m)
+    {X : Interval (Vec 𝕋 n)} {U : Interval (Vec 𝕋 m)} {x : Vec ℝ n} {u : Vec ℝ m}
+    (hx : x ∈ X.toSet) (hu : u ∈ U.toSet) (i : Fin n) : -- --- CONCL ---
+    (fun a b => (((f i).diff n a).diff n b).eval x u : Mat ℝ (n + m) (n + m))
+      ∈ ((NonlinearSys.dynModelFloat p n m f).hess X U i).toSet := by -- --- PROOF ---
+  rintro ⟨a, b⟩
+  set M := NonlinearSys.dynModelFloat p n m f with hM
+  set e := ((f i).diff n a).diff n b
+  show toReal ((M.hess X U i).inf a b) ≤ e.eval x u ∧ e.eval x u ≤ toReal ((M.hess X U i).sup a b)
+  simpa [hM, e, NonlinearSys.dynModelFloat, aux_getD_ofFn, Array.getD_eq_getD_getElem?] using
+    aux_mem (p := p) (((hf i).diff a).diff b) hx hu
+
+
+-- =======================================  MAIN THEOREM  ======================================= --
+
+theorem NonlinearSys.dynModelFloat_encloses {p : ℕ} {f : Fin n → DynExpr 𝕋}
+    (hf : ∀ i, (f i).IsSmooth n m) {sys : NonlinearSys n m}
+    (hsys : ∀ x u, sys.f x u = fun i => (f i).eval x u) : -- --- CONCL ---
+    (NonlinearSys.dynModelFloat p n m f).Encloses sys := by -- --- PROOF ---
+  have hline := fun i => (f i).hasDerivAt_eval_line (hf i)
+  -- a sum over the stacked variables is one over the states and one over the inputs
+  have hsplit : ∀ (J : Fin (n + m) → ℝ) (dx : Vec ℝ n) (du : Vec ℝ m),
+      ∑ v, J v * Fin.append dx du v
+        = ∑ j : Fin n, J (Fin.castAdd m j) * dx j + ∑ j : Fin m, J (Fin.natAdd n j) * du j := by
+    intro J dx du
+    rw [Fin.sum_univ_add]
+    simp
+  refine ⟨⟨fun X U x hx u hu => ?_, fun X U x hx x' hx' u hu u' hu' => ?_⟩,
+    fun X U xs us hxs hus x hx u hu => ?_⟩
+  -- 1. the field
+  · rw [hsys]
+    exact aux_f_mem hf hx hu
+  -- 2. the slope: per row the mean value theorem on the segment
+  · set dx := x - x'
+    set du := u - u'
+    have hrow : ∀ i, ∃ c ∈ Set.Ioo (0 : ℝ) 1, (f i).eval x u - (f i).eval x' u'
+        = ∑ v : Fin (n + m), ((f i).diff n v).eval (x' + c • dx) (u' + c • du)
+          * Fin.append dx du v := by
+      intro i
+      obtain ⟨c, hc, hceq⟩ := exists_hasDerivAt_eq_slope
+        (fun s => (f i).eval (x' + s • dx) (u' + s • du))
+        (fun s => ∑ v : Fin (n + m), ((f i).diff n v).eval (x' + s • dx) (u' + s • du)
+          * Fin.append dx du v)
+        zero_lt_one (fun s _ => (hline i x' dx u' du s).continuousAt.continuousWithinAt)
+        (fun s _ => hline i x' dx u' du s)
+      refine ⟨c, hc, ?_⟩
+      rw [hceq]
+      simp [dx, du]
+    -- the slope's rows: the derivatives at that row's point, inside the boxes
+    choose c hc hceq using hrow
+    have hcI : ∀ i, c i ∈ Set.Icc (0 : ℝ) 1 := fun i => Set.Ioo_subset_Icc_self (hc i)
+    refine ⟨_, aux_jacX_mem (p := p) hf (fun i => aux_segment_mem hx hx' (hcI i))
+      (fun i => aux_segment_mem hu hu' (hcI i)), _, aux_jacU_mem (p := p) hf
+      (fun i => aux_segment_mem hx hx' (hcI i)) (fun i => aux_segment_mem hu hu' (hcI i)), ?_⟩
+    rw [hsys, hsys]
+    funext i
+    rw [Pi.sub_apply, hceq i, hsplit]
+    simp [Matrix.mulVec, dotProduct, dx, du]
+  -- 3. the expansion: per row Rolle's theorem twice on the segment from the point
+  · set x₀ := toRealVec xs
+    set u₀ := toRealVec us
+    set dx := x - x₀
+    set du := u - u₀
+    have hrow : ∀ i, ∃ c ∈ Set.Icc (0 : ℝ) 1, (f i).eval x u = (f i).eval x₀ u₀
+        + ∑ v : Fin (n + m), ((f i).diff n v).eval x₀ u₀ * Fin.append dx du v
+        + (∑ v : Fin (n + m), (∑ w : Fin (n + m), (((f i).diff n v).diff n w).eval
+            (x₀ + c • dx) (u₀ + c • du) * Fin.append dx du w) * Fin.append dx du v) / 2 := by
+      intro i
+      obtain ⟨c, hc, h⟩ := aux_taylor (g := fun s => (f i).eval (x₀ + s • dx) (u₀ + s • du))
+        (fun s => hline i x₀ dx u₀ du s)
+        (fun s => HasDerivAt.fun_sum fun v _ =>
+          ((((f i).diff n v).hasDerivAt_eval_line ((hf i).diff v) x₀ dx u₀ du s).mul_const _))
+      refine ⟨c, hc, ?_⟩
+      simpa [dx, du] using h
+    -- the Jacobian at the point, the Hessian at each row's point of the segment
+    choose c hc hceq using hrow
+    have hp : x₀ ∈ (Interval.point xs).toSet := Interval.mem_point (α := Vec 𝕋 n) xs
+    have hq : u₀ ∈ (Interval.point us).toSet := Interval.mem_point (α := Vec 𝕋 m) us
+    refine ⟨_, aux_jacX_mem (p := p) (xs := fun _ => x₀) (us := fun _ => u₀) hf (fun _ => hp)
+      (fun _ => hq), _, aux_jacU_mem (p := p) (xs := fun _ => x₀) (us := fun _ => u₀) hf
+      (fun _ => hp) (fun _ => hq), _, fun i => aux_hess_mem (p := p) hf
+      (aux_segment_mem hx hxs (hc i)) (aux_segment_mem hu hus (hc i)) i, ?_⟩
+    rw [hsys, hsys]
+    funext i
+    rw [Pi.sub_apply, hceq i, hsplit]
+    simp only [Pi.add_apply, Matrix.mulVec, dotProduct, Fin.val_castAdd, Fin.val_natAdd]
+    simp only [dx, du, mul_comm (Fin.append _ _ _)]
+    ring
+
+end CORALean
+
+
+-- ---------------------------------------  END OF CODE  ---------------------------------------- --

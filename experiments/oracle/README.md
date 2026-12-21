@@ -737,15 +737,23 @@ trees. A leaf is `{"x":i}`, `{"u":j}` or `{"const":scalar}`; an operation is `{"
 `tan` (one) and `pow` (one argument, plus an integer `"exponent"`, negative allowed). `tan` is bounded only
 where the range is certified free of poles; a box of the run where it is not poisons the result with a NaN,
 and the op answers with an error (a dtype without a NaN, `dyadic:p` or `fixedpoint:k`, refuses `tan` at once).
+
 The tree is evaluated over boxes by the interval natural extension and differentiated symbolically, which
-gives the `FloatHessModel` (`f`, `jacX`, `jacU`, `hess`); that this model encloses the field is by
-construction and not proved in Lean, which is the hypothesis of `linReachFloat_outer`. So both ops are served
-at `nearest` only (`oracle-unsound`), and the sound `oracle` refuses them at every dtype with an error
-(`DtypeOps.requireUnguaranteed`); `scripts/check-axioms.lean` fails when a handler that builds such a model
-does not call it. An operand outside a function's domain (a divisor box holding 0,
-`sqrt` of a negative box) is not refused but evaluated by CORALean's definition. The elementary functions are
-CORALean's interval definitions, tuned by `p`; their cost grows with `p` and the tree depth, and is high at the
-sound dtypes.
+gives the `FloatHessModel` (`f`, `jacX`, `jacU`, `hess`) of `NonlinearSys.dynModelFloat`. That this model
+encloses the field, the hypothesis of `linReachFloat_outer`, is proved for trees of the fragment
+`DynExpr.IsSmooth` (`dynModelFloat_encloses`): states, inputs, constants, `add`, `sub`, `mul`, `neg`, `sin`,
+`cos`, `exp` where the dtype has its own (the series of the sound dtypes is sound only up to `2^p/2`), and
+`pow` with `exponent >= 0` whose coefficients the dtype holds exactly. `reach`, `linReach`, `linReachPoly`,
+`reachAdaptive`, `linReachAdaptive` and `linReachAdaptivePass` serve every dtype for such trees
+(`requireProvedDynModel`, which decides the fragment by `DynExpr.isSmoothCheck`) and refuse the others at a
+guaranteed dtype; the other ops are served at `nearest` only (`DtypeOps.requireUnguaranteed`).
+`scripts/check-axioms.lean` fails when a handler that builds a model calls neither gate. `div`, `sqrt`, `log`,
+`tan`, `atan` and negative powers stay outside the fragment: their derivatives have poles, and their boxes are
+sound only away from them.
+
+An operand outside a function's domain (a divisor box holding 0, `sqrt` of a negative box) is not refused but
+evaluated by CORALean's definition. The elementary functions are CORALean's interval definitions, tuned by
+`p`; their cost grows with `p` and the tree depth, and is high at the sound dtypes.
 
 | op | fields | float definition |
 |---|---|---|
