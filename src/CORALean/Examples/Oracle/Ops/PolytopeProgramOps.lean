@@ -9,12 +9,12 @@ import CORALean.Examples.Oracle.Ops.WireScalars
 
 CORA.cpp's `priv_linear_programs.cpp` and `linear_programs.cpp` on `linprogFloat`; `P` is
 `{"n", "A", "b", "Ae", "be"}`. `programs` (`directions`), `hullPrograms` (`points`, `queries`),
-`boxPrograms` (`lb`, `ub`, `costs`), `compactRows` (`f`, `tol`). At a guaranteed dtype
-`hullPrograms` is refused; `programs` and `boxPrograms` answer from the checked answers
-(`LinProg.certify_sound` on `LinProg.ofHalfspaces`), `null` where unproved: a support
-`{"upper", "lower"}` bounds the largest and least value, so do `boxBounds`, `bounds`, `ranges`;
-emptiness is `true` by Farkas, `false` by a point; `isBounded` `true` where every coordinate has
-both bounds; a maximum is a bound `value` and a point `x`; `chebyshev` is `null`.
+`boxPrograms` (`lb`, `ub`, `costs`), `compactRows` (`f`, `tol`). At a guaranteed dtype, or with
+`certify` true at `nearest` (the box as `lb`, `ub`), `programs` and `boxPrograms` answer from the
+checked answers (`LinProg.certify_sound`), `null` where unproved: a support `{"upper", "lower"}`
+bounds the largest and least value, so do `boxBounds`, `bounds`, `ranges`; emptiness is `true` by
+Farkas, `false` by a point; `isBounded` where every coordinate has both bounds; a maximum is a
+bound and a point; `chebyshev` `null`. `hullPrograms` (`nearest`) with `certify`: proved weights.
 
 ## Inputs
 * `dops` – dtype operations
@@ -105,7 +105,7 @@ private def aux_box (dops : DtypeOps 𝕋) (qs : List (Array 𝕋 × LinProgCert
 /-- `polytope.programs` at a guaranteed dtype: the supports and the box certified. -/
 private def aux_programsCertified (dops : DtypeOps 𝕋) (H : HalfspaceRows 𝕋)
     (directions : Array (Array 𝕋)) : Resp := do
-  if H.n = 0 then throw "programs: at a guaranteed dtype the polytope needs a coordinate"
+  if H.n = 0 then throw "programs: checked, the polytope needs a coordinate"
   -- the programs of the directions and of the coordinates, checked
   let qs ← (LinProg.ofHalfspaces H #[] #[]).certify (aux_costs H.n directions.toList)
   let supports := (List.range directions.size).map fun k =>
@@ -116,12 +116,13 @@ private def aux_programsCertified (dops : DtypeOps 𝕋) (H : HalfspaceRows 𝕋
     ("isBounded", if bounded then Json.bool true else Json.null), ("boxBounds", box),
     ("chebyshev", Json.null)]
 
-/-- `polytope.boxPrograms` at a guaranteed dtype: the ranges, maxima and bounds certified. -/
-private def aux_boxProgramsCertified (dops : DtypeOps 𝕋) (H : HalfspaceRows 𝕋)
-    (lo hi : Array (Option 𝕋)) (costs : Array (Array 𝕋)) : Resp := do
-  if H.n = 0 then throw "boxPrograms: at a guaranteed dtype the polytope needs a coordinate"
+/-- `polytope.boxPrograms` checked: the ranges, maxima and bounds certified, over the program `lp`
+of the polytope and the box. -/
+private def aux_boxProgramsCertified (dops : DtypeOps 𝕋) (H : HalfspaceRows 𝕋) (lp : LinProg 𝕋)
+    (costs : Array (Array 𝕋)) : Resp := do
+  if H.n = 0 then throw "boxPrograms: checked, the polytope needs a coordinate"
   -- the programs of the costs and of the coordinates, checked
-  let qs ← (LinProg.ofHalfspaces H lo hi).certify (aux_costs H.n costs.toList)
+  let qs ← lp.certify (aux_costs H.n costs.toList)
   let ranges := (List.range costs.size).map fun k =>
     let (l, u) := aux_bounds qs k
     Json.arr #[showCertified dops l, showCertified dops u]
@@ -139,9 +140,10 @@ private def aux_boxProgramsCertified (dops : DtypeOps 𝕋) (H : HalfspaceRows �
 
 /-- `polytope.programs`: CORA.cpp's `priv_linear_programs.cpp` on a polytope. -/
 def handlePolytopePrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "programs" req ["P", "directions"]
+  checkFields "programs" req ["P", "directions", "certify"]
   let H ← aux_polytope dops req "P"
-  if dops.guaranteed then return ← aux_programsCertified dops H (← aux_points dops req "directions")
+  if dops.guaranteed || (← certifyField req) then
+    return ← aux_programsCertified dops H (← aux_points dops req "directions")
   -- the support functions along the directions, to the upper and the lower side
   let supports ← (← aux_points dops req "directions").mapM fun d => do
     let up ← supportFloat H d true
@@ -160,9 +162,15 @@ def handlePolytopePrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- `polytope.hullPrograms`: membership in a hull and the extreme points of a cloud. -/
 def handlePolytopeHullPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "hullPrograms" req ["points", "queries"]
+  checkFields "hullPrograms" req ["points", "queries", "certify"]
   dops.requireNearestSolver "hullPrograms"
   let points ← aux_points dops req "points"
+  -- checked at `nearest`: a membership only with weights that hold exactly
+  if ← certifyField req then
+    let inHull ← (← aux_points dops req "queries").mapM fun x => do
+      pure (Json.bool (← inHullCertified points x))
+    return [("inHull", Json.arr inHull),
+      ("extreme", Json.arr ((← extremePointsCertified points).map fun i => Json.num (i : Nat)))]
   let inHull ← (← aux_points dops req "queries").mapM fun x => do
     pure (Json.bool (← inHullFloat points x))
   let extreme ← extremePointsFloat points
@@ -171,11 +179,17 @@ def handlePolytopeHullPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- `polytope.boxPrograms`: `Polytope::linear_programs`, the programs over a polytope and a box. -/
 def handlePolytopeBoxPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "boxPrograms" req ["P", "lb", "ub", "costs"]
+  checkFields "boxPrograms" req ["P", "lb", "ub", "costs", "certify"]
   let H ← aux_polytope dops req "P"
+  -- checked: at a guaranteed dtype with the box as rows, at `nearest` as the solver's bounds
   if dops.guaranteed then
-    return ← aux_boxProgramsCertified dops H (← readFloatBounds dops req "lb")
-      (← readFloatBounds dops req "ub") (← aux_points dops req "costs")
+    let lp := LinProg.ofHalfspaces H (← readFloatBounds dops req "lb")
+      (← readFloatBounds dops req "ub")
+    return ← aux_boxProgramsCertified dops H lp (← aux_points dops req "costs")
+  if ← certifyField req then
+    let lp := { LinProg.ofHalfspaces H #[] #[] with
+      lb := ← readFloatScalars dops req "lb", ub := ← readFloatScalars dops req "ub" }
+    return ← aux_boxProgramsCertified dops H lp (← aux_points dops req "costs")
   let programs := boxProgramsFloat H (← readFloatScalars dops req "lb")
     (← readFloatScalars dops req "ub")
   let costs ← aux_points dops req "costs"

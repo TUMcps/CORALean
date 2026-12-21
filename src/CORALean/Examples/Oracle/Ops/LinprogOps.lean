@@ -12,7 +12,9 @@ row-major with `n` columns, a missing field meaning none) for each cost of `cost
 error CORA.cpp raises. At `nearest` per cost `status`, `x`, `fval`, `dualIneq`, `dualEq`. At a
 guaranteed dtype the bounds are rows (`LinProg.withBoundRows`) and the answers are checked
 (`LinProg.certify_sound`): per cost `lower` (below every feasible cost), `x` (a feasible point),
-`upper` (above its cost), `empty` (no feasible point), `null` or `false` where unproved.
+`upper` (above its cost), `empty` (no feasible point), `null` or `false` where unproved. With
+`certify` true the answers are checked at `nearest` too, CORA.cpp's `linprog_certify`: the program
+as it is, its bounds `lb`, `ub` read as the solver reads them (the dtype has the infinities).
 
 ## Inputs
 * `dops` – dtype operations
@@ -63,7 +65,8 @@ private def aux_showCertificate (dops : DtypeOps 𝕋) (q : LinProgCertificate �
 
 /-- `global.linprog`: CORA.cpp's solver on the program for each cost. -/
 def handleLinprog (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "linprog" req ["n", "Aineq", "bineq", "Aeq", "beq", "lb", "ub", "costs"]
+  checkFields "linprog" req ["n", "Aineq", "bineq", "Aeq", "beq", "lb", "ub", "costs", "certify"]
+  let certify ← certifyField req
   -- the program and its costs
   let lp : LinProg 𝕋 :=
     { n := ← natField req "n", f := #[], Aineq := ← readFloatScalars dops req "Aineq",
@@ -79,9 +82,11 @@ def handleLinprog (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   if (lp.lb.size ≠ 0 && lp.lb.size ≠ lp.n) || (lp.ub.size ≠ 0 && lp.ub.size ≠ lp.n) ||
       costs.any (fun c => c.size ≠ 0 && c.size ≠ lp.n) then
     throw "linprog: `lb`, `ub` and every cost must have `n` entries or none"
-  -- at a guaranteed dtype: the bounds as rows, the answers checked
-  if dops.guaranteed then
-    let lp := lp.withBoundRows (← readFloatBounds dops req "lb") (← readFloatBounds dops req "ub")
+  -- the answers checked: at a guaranteed dtype with the bounds as rows, else as they are
+  if dops.guaranteed || certify then
+    let lp ← if dops.guaranteed then
+        pure (lp.withBoundRows (← readFloatBounds dops req "lb") (← readFloatBounds dops req "ub"))
+      else pure lp
     match lp.certify costs with
     | .error e => pure [("raised", Json.str e), ("results", Json.arr #[])]
     | .ok qs => pure [("raised", Json.null),

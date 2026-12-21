@@ -7,8 +7,9 @@ import CORALean.Examples.Oracle.Ops.OpCommon
 The ops that run CORA.cpp's solver (`global.linprog`, the programs over polytopes) send and read
 scalars this way. A dtype with a guarantee has no infinity (`divUp one zero` is no bound there), so
 the bounds of a program are read as options at those dtypes, none for an infinite or NaN entry,
-and a certified value is sent as `null` where there is none. `DtypeOps.requireNearestSolver` is the
-refusal of an op that runs the solver and has no certificate at a guaranteed dtype.
+and a certified value is sent as `null` where there is none. With the field `certify` true
+(`certifyField`) the ops answer from the checked answers at `nearest` too.
+`DtypeOps.requireNearestSolver` refuses an op without a certificate at a guaranteed dtype.
 
 ## Inputs
 * `dops` – dtype operations
@@ -95,6 +96,15 @@ def readFloatBounds (dops : DtypeOps 𝕋) (req : Json) (name : String) :
     | Json.null | Json.str "inf" | Json.str "-inf" => pure none
     | j => some <$> readFloatScalar dops name j
   | some _ => throw s!"linprog: field `{name}` must be a list of scalars"
+
+/-- The field `certify` of a request that runs the solver: whether its answers are to be checked
+at `nearest` too (`LinProg.certify`); false when it is missing. -/
+def certifyField (req : Json) : Except String Bool :=
+  match fieldOpt req "certify" with
+  | none | some Json.null => pure false
+  | some j => match j.getBool? with
+    | .ok b => pure b
+    | .error _ => throw "field `certify` must be true or false"
 
 /-- A certified scalar for the wire, `null` if there is none. -/
 def showCertified (dops : DtypeOps 𝕋) : Option 𝕋 → Json
