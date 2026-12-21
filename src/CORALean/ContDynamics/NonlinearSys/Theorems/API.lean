@@ -143,6 +143,20 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.PrecompStatErrorAdapti
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachPolyAdaptivePassFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachPolyAdaptiveFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.ReachPolyAdaptiveFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.Basic
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprDiffHasDerivAt
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprDiffIsSmooth
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseFloatMem
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsSmoothCheckSound
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatEncloses
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatLinReachAdaptiveFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatLinReachAdaptivePassFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatLinReachFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatLinReachLoopFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatLinReachPolyFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatReachAdaptiveFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatReachAlgFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatReachLoopFloatOuter
 
 /-!
 # What `NonlinearSys` guarantees

@@ -100,6 +100,10 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.InnerLagrangeRemaind
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachInner
 public import CORALean.ContDynamics.NonlinearSys.Operations.ReachInnerMinkdiff
 public import CORALean.ContDynamics.NonlinearSys.Operations.PolyOpsAdaptiveFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprDiff
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprEncloseFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprIsSmoothCheck
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
 
 /-!
 # What a linearization computes

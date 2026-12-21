@@ -52,8 +52,11 @@ its bench reaches it, whether or not the axiom itself is true. Nine questions:
    at run time from a request. The sweep finds every `CORALean.Oracle.handle*` whose definition,
    transitively through definitions, mentions such a structure (a name `M…Model` with a constant
    `M…Model.Encloses`), and requires it to reach `DtypeOps.requireUnguaranteed`, the refusal at
-   every dtype with a guarantee. Nothing is listed by hand. The positive control is the set of
-   handlers found: it must not be empty, and each is shown.
+   every dtype with a guarantee, or `requireProvedDynModel`, which serves a guaranteed dtype only
+   for dynamics whose model `dynModelFloat` is proved to enclose the system
+   (`dynModelFloat_encloses`, `isSmooth_of_isSmoothCheck`, both required to exist); a handler
+   behind that gate must build its model by `dynModelFloat`. Nothing is listed by hand. The
+   positive control is the set of handlers found: it must not be empty, and each is shown.
 
 Every failure is an error, so `lean` exits nonzero.
 -/
@@ -254,12 +257,38 @@ partial def closureOf (env : Environment) (root : Name) : NameSet := Id.run do
         if !seen.contains c && (`CORALean).isPrefixOf c then todo := todo.push c
   return seen
 
+/-- `closureOf`, through CORALean's private declarations too (a handler's `aux_` helpers). -/
+partial def closureWithPrivate (env : Environment) (root : Name) : NameSet := Id.run do
+  let ours (c : Name) : Bool :=
+    (`CORALean).isPrefixOf c || (toString c).startsWith "_private.CORALean"
+  let mut seen : NameSet := {}
+  let mut todo : Array Name := #[root]
+  while h : todo.size > 0 do
+    let n := todo.back
+    todo := todo.pop
+    if seen.contains n then continue
+    seen := seen.insert n
+    match env.find? n with
+    | none => continue
+    | some ci =>
+      for c in usedConstants ci do
+        if !seen.contains c && ours c then todo := todo.push c
+  return seen
+
 run_cmd do
   let env ← getEnv
   let modules := env.header.moduleNames
   let moduleOf (n : Name) : Option Name := (env.getModuleIdxFor? n).map (modules[·.toNat]!)
   let gate : Name := `CORALean.Oracle.DtypeOps.requireUnguaranteed
   unless env.contains gate do logError m!"{gate}: not found — renamed? update scripts/check-axioms.lean"
+  -- the gate of the proved model, with the theorems it rests on and the model it is about
+  let proved : Name := `CORALean.Oracle.requireProvedDynModel
+  let model : Name := `CORALean.NonlinearSys.dynModelFloat
+  for t in [proved, model, `CORALean.NonlinearSys.dynModelFloat_encloses,
+      `CORALean.DynExpr.isSmooth_of_isSmoothCheck] do
+    unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
+  unless (closureOf env proved).contains `CORALean.DynExpr.isSmoothCheck do
+    logError m!"{proved} does not reach `DynExpr.isSmoothCheck`, the check its theorem is about"
   let mut found : Array Name := #[]
   for (n, _) in env.constants.map₁.toList do
     unless ((moduleOf n).map isOurs).getD false do continue
@@ -268,6 +297,8 @@ run_cmd do
     if cl.toList.any (isModelPart env) then
       found := found.push n
       if cl.contains gate then logInfo m!"ok      {n} builds on a model and keeps to `nearest`"
+      else if cl.contains proved && (closureWithPrivate env n).contains model then
+        logInfo m!"ok      {n} builds on `dynModelFloat`, proved for the dynamics it serves"
       else logError m!"{n} builds on a hand-made model (its soundness rests on an `Encloses` \
         hypothesis nobody proves) and does not call `DtypeOps.requireUnguaranteed`"
   if found.isEmpty then
