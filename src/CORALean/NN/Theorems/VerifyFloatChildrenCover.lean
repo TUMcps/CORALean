@@ -56,7 +56,7 @@ radii, the rows rescaled outward). The child's box, rounded outward, holds `z`.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -378,6 +378,10 @@ private def SetBasedNet.aux_Valid (n : ℕ) (C : Array (Array 𝕋)) (d : Array 
       ∑ g ∈ Finset.range (C.getD i #[]).size,
         (if n ≤ g then |toReal ((C.getD i #[]).getD g zero)| else 0) ≤ toReal (d.getD i zero)
 
+/-- The rows have no weight on the factors from `n` on. -/
+private def SetBasedNet.aux_Stale (n : ℕ) (C : Array (Array 𝕋)) : Prop :=
+  ∀ i g, n ≤ g → toReal ((C.getD i #[]).getD g zero) = 0
+
 /-- A row at weights `γ` that extend `β` on the first `n`: its first `n` columns at `β`, the rest at
 most their absolute values. -/
 private theorem SetBasedNet.aux_tail (F γ β : ℕ → ℝ) {n N S : ℕ} (hF : ∀ g, S ≤ g → F g = 0)
@@ -543,15 +547,15 @@ private theorem SetBasedNet.aux_validMono {C : Array (Array 𝕋)} {d d' : Array
 
 /-- The rows rescaled to `β = β_c + β_r β'`, their rounding added to the offsets and the other
 factors' columns dropped, hold at `β'`. -/
-private theorem SetBasedNet.aux_rescaleRows {C : Array (Array 𝕋)} {d : Array 𝕋}
+private theorem SetBasedNet.aux_rescaleRows {C : Array (Array 𝕋)} {d : Array 𝕋} {N : ℕ}
     {β β' : ℕ → ℝ} (bcv brv : ℕ → 𝕋) (hV : SetBasedNet.aux_Valid n C d β)
-    (hβ' : ∀ g, |β' g| ≤ 1)
+    (hS : SetBasedNet.aux_Stale n C) (hN : n ≤ N) (hβ' : ∀ g, |β' g| ≤ 1)
     (hres : ∀ g < n, β g = toReal (bcv g) + toReal (brv g) * β' g) : -- --- CONCL ---
     SetBasedNet.aux_Valid n
       ((C.map fun row => row.mapIdx fun g v => mulUp v (brv g)).map
         fun row => row.mapIdx fun g v => if g < n then v else zero)
       ((C.zip d).map fun (row, e) =>
-        addUp (subUp e (sumDown fun g : Fin n => mulDown (row.getD g.val zero) (bcv g.val)))
+        addUp (subUp e (sumDown fun g : Fin N => mulDown (row.getD g.val zero) (bcv g.val)))
           (sumUp fun g : Fin n => subUp (mulUp (row.getD g.val zero) (brv g.val))
             (mulDown (row.getD g.val zero) (brv g.val)))) β' := by -- --- PROOF ---
   -- row `i` of the new rows and offsets
@@ -611,19 +615,24 @@ private theorem SetBasedNet.aux_rescaleRows {C : Array (Array 𝕋)} {d : Array 
         ∑ g ∈ Finset.range n, toReal (row.getD g zero) * toReal (bcv g) := by
     rw [← Finset.sum_sub_distrib]
     exact Finset.sum_congr rfl fun g _ => by ring
-  -- the center's part rounded down, the gaps rounded up
+  -- the center's part over all factors, rounded down, is that of the first `n`; the gaps up
   have e₂ := Fin.sum_univ_eq_sum_range (fun g => toReal (row.getD g zero) * toReal (bcv g)) n
+  have e₄ := Fin.sum_univ_eq_sum_range (fun g => toReal (row.getD g zero) * toReal (bcv g)) N
+  have e₅ : ∑ g ∈ Finset.range n, toReal (row.getD g zero) * toReal (bcv g) =
+      ∑ g ∈ Finset.range N, toReal (row.getD g zero) * toReal (bcv g) :=
+    Finset.sum_subset (Finset.range_subset_range.mpr hN) fun g _ hg => by
+      rw [hrow, hS i g (not_lt.mp (Finset.mem_range.not.mp hg)), zero_mul]
   have e₃ := Fin.sum_univ_eq_sum_range (fun g => toReal (subUp (mulUp (row.getD g zero) (brv g))
     (mulDown (row.getD g zero) (brv g)))) n
-  have hdn : toReal (sumDown fun g : Fin n => mulDown (row.getD g.val zero) (bcv g.val)) ≤
-      ∑ g : Fin n, toReal (row.getD g.val zero) * toReal (bcv g.val) :=
+  have hdn : toReal (sumDown fun g : Fin N => mulDown (row.getD g.val zero) (bcv g.val)) ≤
+      ∑ g : Fin N, toReal (row.getD g.val zero) * toReal (bcv g.val) :=
     (sumDown_le_sum _).trans (Finset.sum_le_sum fun g _ => mulDown_le_mul _ _)
   have hup := sum_le_sumUp fun g : Fin n => subUp (mulUp (row.getD g.val zero) (brv g.val))
     (mulDown (row.getD g.val zero) (brv g.val))
   have h1 := sub_le_subUp (d.getD i zero)
-    (sumDown fun g : Fin n => mulDown (row.getD g.val zero) (bcv g.val))
+    (sumDown fun g : Fin N => mulDown (row.getD g.val zero) (bcv g.val))
   have h2 := add_le_addUp (subUp (d.getD i zero)
-    (sumDown fun g : Fin n => mulDown (row.getD g.val zero) (bcv g.val)))
+    (sumDown fun g : Fin N => mulDown (row.getD g.val zero) (bcv g.val)))
     (sumUp fun g : Fin n => subUp (mulUp (row.getD g.val zero) (brv g.val))
       (mulDown (row.getD g.val zero) (brv g.val)))
   linarith
@@ -638,26 +647,40 @@ private theorem SetBasedNet.aux_raised {m : ℕ} (C : Array (Array 𝕋)) (d : A
   exact le_trans (Finset.sum_nonneg fun g _ => by rw [toReal_absolute]; exact abs_nonneg _)
     (sum_le_sumUp _)
 
+/-- Rows rescaled with the columns from `n` on dropped have no weight there. -/
+private theorem SetBasedNet.aux_staleProj (C : Array (Array 𝕋)) (brv : ℕ → 𝕋) : -- --- CONCL ---
+    SetBasedNet.aux_Stale n ((C.map fun row => row.mapIdx fun g v => mulUp v (brv g)).map
+      fun row => row.mapIdx fun g v => if g < n then v else zero) := by -- --- PROOF ---
+  intro i g hg
+  by_cases hi : i < C.size
+  · rw [SetBasedNet.aux_getD_map _ _ (by simpa using hi) #[],
+      SetBasedNet.aux_getD_map _ _ hi #[], SetBasedNet.aux_rowEntry,
+      if_neg (fun h => by omega), toReal_zero]
+  · have : ((C.map fun row => row.mapIdx fun g v => mulUp v (brv g)).map
+        fun row => row.mapIdx fun g v => if g < n then v else zero).getD i #[] = #[] := by
+      simp [Array.getD_eq_getD_getElem?, hi]
+    rw [this]
+    simp [Array.getD_eq_getD_getElem?, toReal_zero]
+
 /-- One pass keeps `z`: the input set rescaled to the factor box holds it at new weights `β'`,
 which the rows keep, and the old output weights are `β_c + β_r β'`. -/
-private theorem SetBasedNet.aux_rescale (o : SetBasedNet.VerifyOptions 𝕋) (it : ℕ)
+private theorem SetBasedNet.aux_rescale (o : SetBasedNet.VerifyOptions 𝕋)
     {z : Vec ℝ n} {cx : Vector 𝕋 n} {Gx : Vector (Vector 𝕋 n) n} {s : Vector 𝕋 n}
     {C : Array (Array 𝕋)} {d : Array 𝕋} {Y : Zonotope (Vec 𝕋 k)} {bl bu : Vector 𝕋 Y.h}
     {β γ : ℕ → ℝ} (hcov : SetBasedNet.aux_Covers z cx Gx s β) (hV : SetBasedNet.aux_Valid n C d β)
-    (hnY : n ≤ Y.h) (hγβ : ∀ g < n, γ g = β g)
+    (hS : SetBasedNet.aux_Stale n C) (hnY : n ≤ Y.h) (hγβ : ∀ g < n, γ g = β g)
     (hbb : ∀ g : Fin Y.h, toReal (bl.get g) ≤ γ g ∧ γ g ≤ toReal (bu.get g)) : -- --- CONCL ---
-    ∃ β', SetBasedNet.aux_Covers z (SetBasedNet.step_rescale o it cx Gx s C d Y bl bu).1
-        (SetBasedNet.step_rescale o it cx Gx s C d Y bl bu).2.1
-        (SetBasedNet.step_rescale o it cx Gx s C d Y bl bu).2.2.1 β' ∧
-      SetBasedNet.aux_Valid n (SetBasedNet.step_rescale o it cx Gx s C d Y bl bu).2.2.2.1
-        (SetBasedNet.step_rescale o it cx Gx s C d Y bl bu).2.2.2.2.1 β' := by -- --- PROOF ---
+    ∃ β', SetBasedNet.aux_Covers z (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).1
+        (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).2.1
+        (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).2.2.1 β' ∧
+      SetBasedNet.aux_Valid n (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).2.2.2.1
+        (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).2.2.2.2.1 β' := by -- --- PROOF ---
   -- the factor box's center and radii hold it
   have hbox := SetBasedNet.aux_box bl bu
   unfold SetBasedNet.step_rescale
   rcases hb : SetBasedNet.step_box bl bu with ⟨bc, br⟩
   rw [hb] at hbox
-  simp only [SetBasedNet.aux_nearest, Bool.false_eq_true, if_false, Bool.not_false, Bool.or_true,
-    if_true]
+  simp only [SetBasedNet.aux_nearest, Bool.false_eq_true, if_false]
   -- the new weights: `γ = β_c + β_r β'` on the factor box
   have hsc : ∀ g : Fin Y.h, ∃ σ : ℝ, |σ| ≤ 1 ∧ γ g = toReal (bc.get g) + toReal (br.get g) * σ :=
     fun g => SetBasedNet.aux_scale (abs_le.mpr ⟨by linarith [(hbox g).1, (hbb g).1],
@@ -682,13 +705,22 @@ private theorem SetBasedNet.aux_rescale (o : SetBasedNet.VerifyOptions 𝕋) (it
     ?_⟩
   · rw [SetBasedNet.aux_get_ofFn]
     simp [Vector.get]
-  -- the rows, raised by the dropped factors at `project`
-  have hR := SetBasedNet.aux_rescaleRows _ _ hV hβ' hres
+  -- the rows, raised by the dropped factors
+  have hR := SetBasedNet.aux_rescaleRows _ _ hV hS hnY hβ' hres
   split_ifs with hpj
   · refine SetBasedNet.aux_validMono hR (by simp) fun i hi => ?_
     simp only [Array.size_map, Array.size_zip] at hi
     exact SetBasedNet.aux_raised _ _ (by simp; omega) (by simp; omega)
   · exact hR
+
+/-- A pass leaves rows with no weight on the factors from `n` on. -/
+private theorem SetBasedNet.aux_rescaleStale (o : SetBasedNet.VerifyOptions 𝕋) (cx : Vector 𝕋 n)
+    (Gx : Vector (Vector 𝕋 n) n) (s : Vector 𝕋 n) (C : Array (Array 𝕋)) (d : Array 𝕋)
+    (Y : Zonotope (Vec 𝕋 k)) (bl bu : Vector 𝕋 Y.h) : -- --- CONCL ---
+    SetBasedNet.aux_Stale n
+      (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).2.2.2.1 := by -- --- PROOF ---
+  unfold SetBasedNet.step_rescale
+  exact SetBasedNet.aux_staleProj _ _
 
 /-- A row with one nonzero column `g`, of value `v`, holds when `v β_g` is below its offset. -/
 private theorem SetBasedNet.aux_rowSingle (row : Array 𝕋) (e : 𝕋) (g : Fin n) (v : ℝ) (β : ℕ → ℝ)
@@ -786,6 +818,33 @@ private theorem SetBasedNet.aux_pieces (q : ℕ) (hq : n ≤ q) (cuts : List �
   simpa only [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_map,
     List.getElem?_eq_getElem hi, Option.map_some, Option.getD_some] using this
 
+/-- The rows of the pieces have no weight on the factors from `n` on. -/
+private theorem SetBasedNet.aux_piecesStale (q : ℕ) (hq : n ≤ q) (cuts : List 𝕋)
+    (top : List (Fin n)) (t : List ℕ) : -- --- CONCL ---
+    SetBasedNet.aux_Stale n (SetBasedNet.step_pieceRows q cuts top t).1 := by -- --- PROOF ---
+  intro i g hg
+  unfold SetBasedNet.step_pieceRows
+  simp only [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_map]
+  -- row `i`, if any, is zero, or a unit row of an input factor, negated or not
+  rcases h : ((top.zip t).flatMap fun x : Fin n × ℕ =>
+      [if x.2 = 0 then (Array.replicate q (zero : 𝕋), (zero : 𝕋)) else
+        ((Array.ofFn fun c : Fin q => if c.val = x.1.val then one else zero).map neg,
+          neg (cuts.getD (x.2 - 1) zero)),
+       if x.2 + 1 = cuts.length + 1 then (Array.replicate q zero, zero) else
+        (Array.ofFn fun c : Fin q => if c.val = x.1.val then one else zero,
+          cuts.getD x.2 zero)])[i]? with _ | x
+  · simp [toReal_zero]
+  · have hx := List.mem_of_getElem? h
+    obtain ⟨⟨g', ii⟩, _, hx⟩ := List.mem_flatMap.mp hx
+    have hne : g ≠ g'.val := by omega
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+    simp only [Option.map_some, Option.getD_some, ← Array.getD_eq_getD_getElem?]
+    rcases hx with rfl | rfl <;> split_ifs
+    all_goals first
+      | exact SetBasedNet.aux_rep q g
+      | (rw [SetBasedNet.aux_hotNeg q g' hq g, if_neg hne])
+      | (rw [SetBasedNet.aux_hot q g' hq g, if_neg hne])
+
 /-- Every combination of digits below `m` is one `step_digits` produces: the fold of the last
 split fastest, from a number `q m^s + v`, leaves `q`. -/
 private theorem SetBasedNet.aux_digitsFold (m : ℕ) (F : List ℕ × ℕ → ℕ → List ℕ × ℕ)
@@ -840,8 +899,9 @@ private theorem SetBasedNet.aux_refine (o : SetBasedNet.VerifyOptions 𝕋)
     (hrow : ∀ r, ∑ j, toReal (A p r j) * f z j - toReal (b p r) ≤
       toReal o.margin) : -- --- CONCL ---
     ∀ fuel it cx Gx s C d (Y : Zonotope (Vec 𝕋 k)) (β γ : ℕ → ℝ),
-      SetBasedNet.aux_Covers z cx Gx s β → SetBasedNet.aux_Valid n C d β → n ≤ Y.h →
-      (∀ g, |γ g| ≤ 1) → (∀ g < n, γ g = β g) → Y.ContainsAt (fun g => γ g.1) (f z) →
+      SetBasedNet.aux_Covers z cx Gx s β → SetBasedNet.aux_Valid n C d β →
+      SetBasedNet.aux_Stale n C → n ≤ Y.h → (∀ g, |γ g| ≤ 1) → (∀ g < n, γ g = β g) →
+      Y.ContainsAt (fun g => γ g.1) (f z) →
       (SetBasedNet.step_refine o enclose A b members fuel it cx Gx s C d Y).2.2.2 = false ∧
         ∃ β', SetBasedNet.aux_Covers z (SetBasedNet.step_refine o enclose A b members fuel it cx Gx
           s C d Y).1 (SetBasedNet.step_refine o enclose A b members fuel it cx Gx s C d Y).2.1
@@ -850,10 +910,10 @@ private theorem SetBasedNet.aux_refine (o : SetBasedNet.VerifyOptions 𝕋)
   intro fuel
   induction fuel with
   | zero =>
-    intro it cx Gx s C d Y β γ hcov _ _ _ _ _
+    intro it cx Gx s C d Y β γ hcov _ _ _ _ _ _
     exact ⟨rfl, β, hcov⟩
   | succ fuel ih =>
-    intro it cx Gx s C d Y β γ hcov hV hnY hγ hγβ hY
+    intro it cx Gx s C d Y β γ hcov hV hS hnY hγ hγβ hY
     rw [SetBasedNet.step_refine]
     by_cases hit : o.refineIter ≤ it
     · rw [if_pos hit]
@@ -864,10 +924,11 @@ private theorem SetBasedNet.aux_refine (o : SetBasedNet.VerifyOptions 𝕋)
       (SetBasedNet.aux_validRows hV hγ hnY hγβ)
     simp only [hbd, SetBasedNet.aux_nearest, Bool.false_eq_true, if_false]
     -- the pass keeps `z`
-    obtain ⟨β', hcov', hV'⟩ := SetBasedNet.aux_rescale o it hcov hV hnY hγβ hbb
-    rcases hR : SetBasedNet.step_rescale o it cx Gx s C d Y bl bu with
+    obtain ⟨β', hcov', hV'⟩ := SetBasedNet.aux_rescale o hcov hV hS hnY hγβ hbb
+    have hS' := SetBasedNet.aux_rescaleStale o cx Gx s C d Y bl bu
+    rcases hR : SetBasedNet.step_rescale o cx Gx s C d Y bl bu with
       ⟨cx', Gx', s', C'', d'', still⟩
-    rw [hR] at hcov' hV'
+    rw [hR] at hcov' hV' hS'
     simp only []
     split_ifs with hc
     · exact ⟨rfl, β', hcov'⟩
@@ -884,7 +945,7 @@ private theorem SetBasedNet.aux_refine (o : SetBasedNet.VerifyOptions 𝕋)
       exact ⟨by linarith, by linarith⟩
     obtain ⟨hh, β'', hβ'', hagree, hY'⟩ := hE _ β' z hcov'.1 hX
     rw [Zonotope.materialise_eq]
-    exact ih (it + 1) cx' Gx' s' C'' d'' _ β' β'' hcov' hV' hh hβ'' hagree hY'
+    exact ih (it + 1) cx' Gx' s' C'' d'' _ β' β'' hcov' hV' hS' hh hβ'' hagree hY'
 
 /-- The box of the refined input set, its error radii added, holds `z`. -/
 private theorem SetBasedNet.aux_radius {z : Vec ℝ n} {cx : Vector 𝕋 n}
@@ -974,6 +1035,10 @@ theorem SetBasedNet.verify_children_cover (o : SetBasedNet.VerifyOptions 𝕋)
   rcases hP : SetBasedNet.step_pieceRows Y.h cuts top
     (SetBasedNet.step_digits o.pieces top.length h) with ⟨C, d⟩
   rw [hP] at hval
+  have hS0 : SetBasedNet.aux_Stale n C := by
+    have := SetBasedNet.aux_piecesStale Y.h hnY cuts top
+      (SetBasedNet.step_digits o.pieces top.length h)
+    rwa [hP] at this
   -- the refinement keeps `z`
   set Gx0 : Vector (Vector 𝕋 n) n :=
     Vector.ofFn fun g => Vector.ofFn fun j => if g = j then r.get g else zero with hGx0
@@ -988,7 +1053,7 @@ theorem SetBasedNet.verify_children_cover (o : SetBasedNet.VerifyOptions 𝕋)
     rw [this]
     simp
   obtain ⟨hemp, β', hcov⟩ := SetBasedNet.aux_refine o hE A b members hpm hbad o.refineIter 1 x _ _
-    C d Y β γ hcov0 hval hnY hγ hγβ hY
+    C d Y β γ hcov0 hval hS0 hnY hγ hγβ hY
   rcases hR : SetBasedNet.step_refine o enclose A b members o.refineIter 1 x Gx0
     (Vector.ofFn fun _ => zero) C d Y with ⟨cx, G, s, empty⟩
   rw [hR] at hemp hcov

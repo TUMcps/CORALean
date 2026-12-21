@@ -306,7 +306,7 @@ private theorem SetBasedNet.aux_batch {enclose : Zonotope (Vec 𝕋 n) → Zonot
     ⟨_, rfl⟩
   rw [← hR] at hfound hkids
   unfold SetBasedNet.step_batch at hR
-  simp only [SetBasedNet.aux_nearest, Bool.false_eq_true, if_false] at hR
+  simp only at hR
   rw [SetBasedNet.aux_zipMap] at hR
   -- an input of a batch set with a bad output keeps its polytope open
   intro B hB z hz p hpc

@@ -68,7 +68,7 @@ structure SetBasedNet.VerifyOptions (𝕋 : Type) where
   passes : ℕ
   /-- `verified_margin`, what a row's lower bound must exceed. -/
   margin : 𝕋
-  /-- `project_stale_factors`: after the first pass the rows keep the input factors only. -/
+  /-- `project_stale_factors`, read by `verifyCora` only: `verify` projects on every pass. -/
   project : Bool
   /-- `kFradSmoothing`, under the root of the F-radius. -/
   smoothing : 𝕋
