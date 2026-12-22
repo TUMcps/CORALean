@@ -1,0 +1,78 @@
+module
+
+public import CORALean.Global.Float.SoundFloatArithmetic
+public import Mathlib.Data.List.Forall2
+
+@[expose] public section
+
+/-!
+# A bounding of the set-based verification
+
+What CORA.cpp's `bounding_method` adds to the check of [1, Alg. 1, l. 6-8]: from the boxes of a
+batch with the zonotope's lower bounds of the rows (`SetBasedNet.rowLowerBounds`) it gives each
+box's better lower bounds and the polytopes it excludes. `KeepsReached` is all that
+`SetBasedNet.verify` needs of it: a polytope that some input of the box may reach is never
+excluded. How the bounds came about (CROWN's lines, slopes from an ascent) does not matter.
+
+## Inputs
+* `𝕋` – the dtype
+* `n` – the inputs
+
+## Output
+* the type of the boundings
+
+## References
+
+* [1] [L. Koller, T. Ladner and M. Althoff. "Out of the Shadows: Exploring a Latent Space for Neural
+      Network Verification". Proceedings of the International Conference on Learning
+      Representations, 2026.](../../../../references/2026/koller-iclr-latent-space.md)
+-/
+
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+
+-- ----------------------------------------  BEGIN CODE  ---------------------------------------- --
+
+namespace CORALean.Float
+
+open FloatOps SoundFloatArithmetic
+
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n k P K : ℕ}
+
+
+-- =====================================  MAIN DEFINITION  ====================================== --
+
+/-- From the boxes of a batch, each its center, radii, case and lower bounds of the rows, per box
+its lower bounds after the bounding and whether it excludes each polytope. -/
+abbrev SetBasedNet.Bounding (𝕋 : Type) (n : ℕ) : Type :=
+  List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋) → List (Array 𝕋 × List Bool)
+
+/-- Whether the lower bounds of the box `S` hold for `f` at every input of the box. -/
+def SetBasedNet.RowsHold (f : Vec ℝ n → Vec ℝ k) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K)
+    (S : Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋) : Prop :=
+  ∀ z : Vec ℝ n, (∀ j, |z j - toReal (S.1.get j)| ≤ toReal (S.2.1.get j)) → ∀ p (i : Fin K),
+    toReal (S.2.2.2.getD (p.val * K + i.val) zero) ≤
+      ∑ j, toReal (A p i j) * f z j - toReal (b p i)
+
+/-- Whether the flags `e` leave open every polytope of case `c` that `f` reaches, up to the margin,
+from the box `(x, r)`. -/
+def SetBasedNet.KeepsReached (f : Vec ℝ n → Vec ℝ k) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K)
+    (pc : Fin P → ℕ) (margin : 𝕋) (x r : Vector 𝕋 n) (c : ℕ) (e : List Bool) : Prop :=
+  ∀ z : Vec ℝ n, (∀ j, |z j - toReal (x.get j)| ≤ toReal (r.get j)) → ∀ p, pc p = c →
+    (∀ i, ∑ j, toReal (A p i j) * f z j - toReal (b p i) ≤ toReal margin) →
+      e.getD p.val true = false
+
+/-- Whether the bounding `B` is sound for `f`: on boxes whose lower bounds hold, box by box it
+excludes no polytope that `f` reaches. -/
+def SetBasedNet.Bounding.KeepsReached (B : SetBasedNet.Bounding 𝕋 n) (f : Vec ℝ n → Vec ℝ k)
+    (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ) (margin : 𝕋) : Prop :=
+  ∀ sets, (∀ S ∈ sets, SetBasedNet.RowsHold f A b S) → List.Forall₂ (fun S T =>
+    SetBasedNet.KeepsReached f A b pc margin S.1 S.2.1 S.2.2.1 T.2) sets (B sets)
+
+end CORALean.Float
+
+
+-- ---------------------------------------  END OF CODE  ---------------------------------------- --

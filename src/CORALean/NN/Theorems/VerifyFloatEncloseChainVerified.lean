@@ -1,7 +1,8 @@
 module
 
 public import CORALean.NN.Theorems.VerifyFloatVerified
-public import CORALean.NN.Theorems.ReluLayerEncloseChainEnclosesSharing
+public import CORALean.NN.Theorems.ReluLayerEnclosuresEncloses
+public import CORALean.NN.Theorems.SetBasedNetZonotopeBoundingKeepsReached
 
 @[expose] public section
 
@@ -19,6 +20,10 @@ such polytope `A_p y ≤ b_p`. `Φ` and `round32` only choose candidates and nee
 ## Inputs
 * `n` – the inputs
 * `L` – the layers
+* `gens` – the input dimensions with a generator in the check
+* `slots` – the neurons whose errors get a generator there
+* `openGens` – the input dimensions with a generator in an open box
+* `openSlots` – the neurons there
 * `Φ` – the network over floats, for the candidates
 * `round32` – the rounding to binary32
 * `lo` – the lower ends of the boxes, one per case
@@ -67,17 +72,23 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P K : ℕ}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SetBasedNet.verify_encloseChain_verified (n : ℕ) (L : List (ReluLayer 𝕋))
+    (gens : List (Fin n)) (slots : List (GraphSlots 𝕋))
+    (openGens : Vector 𝕋 n → Vector 𝕋 n → List (Fin n))
+    (openSlots : Vector 𝕋 n → List (GraphSlots 𝕋))
     (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋)
-    (hv : (SetBasedNet.verify (ReluLayer.encloseChain n L) Φ round32 lo hi A b pc o).verified =
-      true) {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}
+    (hv : (SetBasedNet.verify (ReluLayer.enclosures n L gens slots openGens openSlots)
+      (SetBasedNet.zonotopeBounding K o.margin pc) Φ round32 lo hi A b pc o).verified = true)
+    {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}
     (hz : ∀ j, toReal (l j) ≤ z j ∧ z j ≤ toReal (u j)) {p : Fin P}
     (hpc : pc p = c) : -- --- CONCL ---
     ∃ i, toReal o.margin <
       ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j - toReal (b p i) := by -- --- PROOF ---
-  exact SetBasedNet.verify_verified (ReluLayer.encloseChain_enclosesSharing n L) Φ round32 lo hi
-    A b pc o hv hl hu hz hpc
+  exact SetBasedNet.verify_verified
+    (ReluLayer.enclosures_encloses n L gens slots openGens openSlots)
+    (SetBasedNet.zonotopeBounding_keepsReached _ A b pc o.margin) Φ round32 lo hi hv hl hu
+    hz hpc
 
 end CORALean.Float
 

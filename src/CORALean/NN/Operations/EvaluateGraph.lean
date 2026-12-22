@@ -1,6 +1,7 @@
 module
 
 public import CORALean.NN.Definitions.GraphNetFloat
+public import CORALean.NN.Operations.GraphSlotsErrors
 public import CORALean.NN.Layers.Operations.ProductLine
 public import CORALean.NN.Layers.Operations.RelaxationBox
 public import CORALean.ContSet.Zonotope.Float.Operations.Materialise
@@ -41,7 +42,7 @@ splits, alpha slopes or source ranges. Sound by `GraphNet.evaluateGraph_encloses
 
 -- Authors:       Claude Opus 5.5
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -64,14 +65,6 @@ def GraphNet.step_padRows (Z : Zonotope (Vec 𝕋 n)) (rows : ℕ) : Zonotope (V
   G := fun j i => if hj : j.1 < Z.h then Z.G ⟨j.1, hj⟩ i else zero
   I_error := Z.I_error
 
-/-- The box `I` without generators: its center, and the error box of its radius. -/
-@[step_of GraphNet.evaluateGraph]
-def GraphNet.step_errorBox (I : Interval (Vec 𝕋 n)) : Zonotope (Vec 𝕋 n) where
-  h := 0
-  c := I.center
-  G := fun j => j.elim0
-  I_error := ⟨-I.radiusFrom, I.radiusFrom⟩
-
 /-- `Z₂`'s generators added to the first ones of `Z₁` (CORA.cpp's `aux_add_rows`), the sums
 rounded down with their gaps and `Z₂`'s box in the box: `Zonotope.exactPlus` at `Z₂.h` when
 `Z₂.h ≤ Z₁.h`, which a graph network's residual always has. -/
@@ -87,11 +80,6 @@ def GraphNet.step_addRows (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) : Zonotope (Vec �
     G := G
     I_error := ((Z₁.I_error.plus Z₂.I_error).plus (Zonotope.centerResidual Z₁.c Z₂.c)).plus
       (Zonotope.generatorError gap) }
-
-/-- The errors of a layer, the box `I`: a generator per neuron with `slots`, else the error box. -/
-@[step_of GraphNet.evaluateGraph]
-def GraphNet.step_errors (slots : Bool) (I : Interval (Vec 𝕋 n)) : Zonotope (Vec 𝕋 n) :=
-  if slots then I.zonotope else GraphNet.step_errorBox I
 
 /-- The linear part of layer `L` on the outputs `E`, `rows` the factors so far. -/
 @[step_of GraphNet.evaluateGraph]
@@ -125,6 +113,12 @@ def GraphNet.step_productBox (line : Fin n → 𝕋 × 𝕋) : Interval (Vec �
   ⟨Fin.addCases (fun i => subDown (line i).1 (line i).2) (fun _ => zero),
    Fin.addCases (fun i => addUp (line i).1 (line i).2) (fun _ => zero)⟩
 
+/-- The box of the errors on the inputs' box `I`, each neuron's at its own relaxation. -/
+@[step_of GraphNet.evaluateGraph]
+def GraphNet.step_bands (R : Fin n → Relaxation 𝕋) (I : Interval (Vec 𝕋 n)) :
+    Interval (Vec 𝕋 n) :=
+  ⟨fun i => ((R i).box I).inf i, fun i => ((R i).box I).sup i⟩
+
 /-- The activation on the layer's input set `Z`. -/
 @[step_of GraphNet.evaluateGraph]
 def GraphNet.step_activate : {m : ℕ} → GraphAct 𝕋 m → Zonotope (Vec 𝕋 m) → Zonotope (Vec 𝕋 m)
@@ -132,14 +126,15 @@ def GraphNet.step_activate : {m : ℕ} → GraphAct 𝕋 m → Zonotope (Vec �
   | _, .elementwise R slots, Z =>
     -- the box of the set, the slopes, and the box of the errors
     let I := Z.interval.materialise
-    let D := diagonalBlock fun i => R.slope (I.inf i) (I.sup i)
-    ((Zonotope.mtimes D Z).plus (GraphNet.step_errors slots (R.box I).materialise)).materialise
+    let D := diagonalBlock fun i => (R i).slope (I.inf i) (I.sup i)
+    ((Zonotope.mtimes D Z).plus
+      (GraphSlots.errors slots (GraphNet.step_bands R I).materialise)).materialise
   | _, .product _ p τ w₂ w₁ slots, Z =>
     -- the lines from the set itself
     let line := GraphNet.step_productLines p τ w₂ w₁ Z
     let B := (GraphNet.step_productBox line).materialise
     ((Zonotope.mtimes (GraphNet.step_productSlope Z.c) Z).plus
-      (GraphNet.step_errors slots B)).materialise
+      (GraphSlots.errors slots B)).materialise
 
 /-- The layers after the outputs `E`, `rows` the factors so far: the last output's zonotope. -/
 @[step_of GraphNet.evaluateGraph]

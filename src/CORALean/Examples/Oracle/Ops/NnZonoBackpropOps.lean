@@ -90,7 +90,7 @@ private def aux_held (dops : DtypeOps 𝕋) :
     | "relu" =>
       -- the slopes at the set's bounds, then the activation's set with its error generators
       let s := aux_slopes Z₁
-      let Z₂ := aux_layer W b (.elementwise aux_relu true) Z
+      let Z₂ := aux_layer W b (.elementwise (fun _ => aux_relu) .all) Z
       let (⟨k, tail⟩, ss, q) ← aux_held dops m rest Z₂
       pure (⟨k, .linear W (.slope s tail)⟩, printVec dops.showExact s :: ss, q)
     | a => throw s!"a layer's `activation` must be relu or identity, not `{a}`"

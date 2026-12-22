@@ -112,6 +112,9 @@ public import CORALean.NN.Theorems.CatEvalCompIff
 public import CORALean.NN.Theorems.CatMaxSegmentEvalIff
 public import CORALean.NN.Theorems.CatMaxSegmentsEvalIff
 public import CORALean.NN.Theorems.CatMaxPoolEvalIff
+public import CORALean.NN.Theorems.CrownNetAffineBabVerified
+public import CORALean.NN.Theorems.CrownNetAffineFormsHold
+public import CORALean.NN.Theorems.CrownNetAlphaBoundLe
 public import CORALean.NN.Theorems.SetBasedLossGradient
 public import CORALean.NN.Theorems.ReluDerEnclosureEncloses
 public import CORALean.NN.Theorems.ScalarEnclosesVecMem
@@ -146,6 +149,13 @@ public import CORALean.NN.Theorems.CrownNetBackwardLe
 public import CORALean.NN.Theorems.CrownNetBackwardBoundLe
 public import CORALean.NN.Theorems.CrownNetBackwardLeFloat
 public import CORALean.NN.Theorems.CrownNetBackwardBoundLeFloat
+public import CORALean.NN.Theorems.CrownNetCrownBabFalsified
+public import CORALean.NN.Theorems.CrownNetCrownBabVerified
+public import CORALean.NN.Theorems.CrownNetEncloseContainsAt
+public import CORALean.NN.Theorems.CrownNetMeetsSplit
+public import CORALean.NN.Theorems.CrownNetNodeBoundHolds
+public import CORALean.NN.Theorems.CrownNetRootNodeMeets
+public import CORALean.NN.Theorems.CrownNetTightenTraces
 public import CORALean.NN.Theorems.EvaluateGraphContainsAt
 public import CORALean.NN.Theorems.EvaluateGraphEncloses
 public import CORALean.NN.Theorems.ReluLayerEncloseChainEnclosesSharing
@@ -156,6 +166,23 @@ public import CORALean.NN.Theorems.GraphNetProductSumEncloses
 public import CORALean.NN.Theorems.IntervalChainOfReluLayersFloatEncloses
 public import CORALean.NN.Theorems.ReluBoxEnclosureEncloses
 public import CORALean.NN.Theorems.IntervalChainPropagateBoundsFloatOuter
+public import CORALean.NN.Theorems.CrownNetWithNodeBackwardBoundLe
+public import CORALean.NN.Theorems.GraphSlotsErrorsContainsAt
+public import CORALean.NN.Theorems.ReluLayerEncloseLayerContainsAt
+public import CORALean.NN.Theorems.ReluLayerEnclosuresEncloses
+public import CORALean.NN.Theorems.ReluLayerRecordTraces
+public import CORALean.NN.Theorems.SetBasedNetCenterBoxHolds
+public import CORALean.NN.Theorems.SetBasedNetCheckPointsConfirmed
+public import CORALean.NN.Theorems.SetBasedNetCrownBoundingKeepsReached
+public import CORALean.NN.Theorems.SetBasedNetErrorBoundLe
+public import CORALean.NN.Theorems.SetBasedNetExcludedEqFalse
+public import CORALean.NN.Theorems.SetBasedNetRowLowerBoundsLe
+public import CORALean.NN.Theorems.SetBasedNetZonotopeBoundingKeepsReached
+public import CORALean.NN.Theorems.VerifyCrownBabFalsified
+public import CORALean.NN.Theorems.VerifyCrownBabVerified
+public import CORALean.NN.Theorems.VerifyFloatCrownBoundingVerified
+public import CORALean.NN.Theorems.ZonotopeContainsAtOfRadii
+public import CORALean.NN.Theorems.ZonotopeContainsAtPlusExtend
 
 /-!
 # What a network's enclosure guarantees, collected

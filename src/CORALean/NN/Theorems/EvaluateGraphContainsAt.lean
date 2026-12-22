@@ -1,6 +1,8 @@
 module
 
 public import CORALean.NN.Operations.EvaluateGraph
+public import CORALean.NN.Theorems.GraphSlotsErrorsContainsAt
+public import CORALean.NN.Theorems.ZonotopeContainsAtPlusExtend
 public import CORALean.NN.Layers.Theorems.ProductLineEncloses
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsAtMtimes
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsAtPlus
@@ -174,57 +176,6 @@ private theorem GraphNet.aux_plusPoint {Z : Zonotope (Vec 𝕋 n)} {β : ℕ →
   convert key using 2
   exact (congrFun e _).symm
 
-/-- The plus of a layer's errors, at weights `γ`, extends `β` past `Z₁`'s generators by `γ`. -/
-private theorem GraphNet.aux_plusExtend {Z₁ Z₂ : Zonotope (Vec 𝕋 n)} {β : ℕ → ℝ} {γ : Vec ℝ Z₂.h}
-    {x₁ x₂ : Vec ℝ n} (hβ : ∀ j, |β j| ≤ 1) (h₁ : Z₁.ContainsAt (fun j => β j.1) x₁)
-    (h₂ : Z₂.ContainsAt γ x₂) : -- --- CONCL ---
-    ∃ β' : ℕ → ℝ, (∀ j, |β' j| ≤ 1) ∧ (∀ j < Z₁.h, β' j = β j) ∧
-      (Z₁.plus Z₂).ContainsAt (fun j => β' j.1) (x₁ + x₂) := by -- --- PROOF ---
-  let β' : ℕ → ℝ := fun j =>
-    if j < Z₁.h then β j else if hj : j - Z₁.h < Z₂.h then γ ⟨j - Z₁.h, hj⟩ else 0
-  refine ⟨β', fun j => ?_, fun j hj => if_pos hj, ?_⟩
-  · simp only [β']
-    split_ifs
-    · exact hβ j
-    · exact h₂.1 _
-    · simp
-  · have key := Zonotope.containsAt_plus h₁ h₂
-    have e : Fin.append (fun j : Fin Z₁.h => β j.1) γ = fun j : Fin (Z₁.h + Z₂.h) => β' j.1 := by
-      funext j
-      refine Fin.addCases (fun j' => ?_) (fun j' => ?_) j
-      · simp [β', j'.2]
-      · simp [β']
-    convert key using 2
-    exact (congrFun e _).symm
-
-/-- The box without generators holds every point of the box, at no weights. -/
-private theorem GraphNet.aux_errorBox (I : Interval (Vec 𝕋 n)) {x : Vec ℝ n} (hx : x ∈ I.toSet)
-    (γ : Vec ℝ 0) : -- --- CONCL ---
-    (GraphNet.step_errorBox I).ContainsAt γ x := by -- --- PROOF ---
-  refine ⟨fun j => j.elim0, fun i => x i - toReal (I.center i), fun i => ?_, fun i => ?_⟩
-  · have h1 : toReal (I.inf i) ≤ x i := (hx i).1
-    have h2 : x i ≤ toReal (I.sup i) := (hx i).2
-    have h3 := sub_le_subUp (I.sup i) (I.center i)
-    have h4 := sub_le_subUp (I.center i) (I.inf i)
-    show toReal (neg (I.radiusFrom i)) ≤ x i - toReal (I.center i)
-      ∧ x i - toReal (I.center i) ≤ toReal (I.radiusFrom i)
-    simp only [toReal_neg, Interval.radiusFrom, toReal_maximum]
-    constructor
-    · linarith [le_max_right (toReal (subUp (I.sup i) (I.center i)))
-        (toReal (subUp (I.center i) (I.inf i)))]
-    · linarith [le_max_left (toReal (subUp (I.sup i) (I.center i)))
-        (toReal (subUp (I.center i) (I.inf i)))]
-  · simp [GraphNet.step_errorBox]
-
-/-- A layer's errors hold every point of their box, at some weights. -/
-private theorem GraphNet.aux_errors (slots : Bool) (I : Interval (Vec 𝕋 n)) {x : Vec ℝ n}
-    (hx : x ∈ I.toSet) :
-    ∃ γ, (GraphNet.step_errors slots I).ContainsAt γ x := by
-  cases slots
-  · refine ⟨fun j => j.elim0, ?_⟩
-    exact GraphNet.aux_errorBox I hx _
-  · exact Zonotope.mem_toSet_iff_containsAt.mp (Interval.zonotope_contains I hx)
-
 /-- A point of the box `[subDown o e, addUp o e]` when it is within `e` of `o`. -/
 private theorem GraphNet.aux_mem_band {o e : 𝕋} {t : ℝ} (h : |t - toReal o| ≤ toReal e) :
     toReal (subDown o e) ≤ t ∧ t ≤ toReal (addUp o e) := by
@@ -265,11 +216,11 @@ private theorem GraphNet.aux_activate {m : ℕ} {a : GraphAct 𝕋 m} {r : Real.
   cases ha with
   | identity => exact ⟨β, hβ, fun _ _ => rfl, le_rfl, hz⟩
   | elementwise slots hR =>
-    rename_i R σ
+    rename_i σ R
     have hzI : z ∈ Z.interval.toSet :=
       Zonotope.interval_contains Z (Zonotope.mem_toSet_iff_containsAt.mpr ⟨_, hz⟩)
     let I := Z.interval
-    let s : Vec 𝕋 m := fun i => R.slope (I.inf i) (I.sup i)
+    let s : Vec 𝕋 m := fun i => (R i).slope (I.inf i) (I.sup i)
     -- the slope map, entrywise
     have hD : ∀ i, (toRealMat (diagonalBlock s) *ᵥ z) i = toReal (s i) * z i := fun i => by
       have : toRealMat (diagonalBlock s) = Matrix.diagonal (toRealVec s) := by
@@ -278,23 +229,25 @@ private theorem GraphNet.aux_activate {m : ℕ} {a : GraphAct 𝕋 m} {r : Real.
       rw [this, Matrix.mulVec_diagonal]
       rfl
     -- the errors, in the relaxation's box
-    have hw : (fun i => σ (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i) ∈ (R.box I).toSet := by
+    have hw : (fun i => σ (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i) ∈
+        (GraphNet.step_bands R I).toSet := by
       intro i
-      show toReal ((R.box I).inf i) ≤ σ (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i
-        ∧ σ (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i ≤ toReal ((R.box I).sup i)
+      show toReal ((GraphNet.step_bands R I).inf i) ≤ σ (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i
+        ∧ σ (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i ≤ toReal ((GraphNet.step_bands R I).sup i)
       rw [hD i]
       refine GraphNet.aux_mem_band ?_
-      have := hR.sound (hzI i).1 (hzI i).2
-      rw [show σ (z i) - toReal (s i) * z i - toReal (R.offset (I.inf i) (I.sup i)) =
-        σ (z i) - (toReal (R.slope (I.inf i) (I.sup i)) * z i
-          + toReal (R.offset (I.inf i) (I.sup i))) by simp only [s]; ring]
+      have := (hR i).sound (hzI i).1 (hzI i).2
+      rw [show σ (z i) - toReal (s i) * z i - toReal ((R i).offset (I.inf i) (I.sup i)) =
+        σ (z i) - (toReal ((R i).slope (I.inf i) (I.sup i)) * z i
+          + toReal ((R i).offset (I.inf i) (I.sup i))) by simp only [s]; ring]
       exact this
     -- the errors at new weights after the slope map's, which keeps `β`
-    obtain ⟨γ, hγ⟩ := GraphNet.aux_errors slots (R.box I) hw
+    obtain ⟨γ, hγ⟩ := GraphSlots.errors_containsAt slots (GraphNet.step_bands R I) hw
     obtain ⟨β', hβ', hagree, hmem⟩ :=
-      GraphNet.aux_plusExtend hβ (Zonotope.containsAt_mtimes (diagonalBlock s) hz) hγ
+      Zonotope.containsAt_plus_extend hβ (Zonotope.containsAt_mtimes (diagonalBlock s) hz) hγ
     have hstep : GraphNet.step_activate (.elementwise R slots) Z =
-        (Zonotope.mtimes (diagonalBlock s) Z).plus (GraphNet.step_errors slots (R.box I)) := by
+        (Zonotope.mtimes (diagonalBlock s) Z).plus
+          (GraphSlots.errors slots (GraphNet.step_bands R I)) := by
       simp [GraphNet.step_activate, s, I]
     rw [hstep]
     refine ⟨β', hβ', hagree, Nat.le_add_right _ _, ?_⟩
@@ -341,11 +294,11 @@ private theorem GraphNet.aux_activate {m : ℕ} {a : GraphAct 𝕋 m} {r : Real.
         rw [toReal_zero]
         simp
     -- the errors at new weights, as for an element-wise activation
-    obtain ⟨γ, hγ⟩ := GraphNet.aux_errors slots (GraphNet.step_productBox line) hw
+    obtain ⟨γ, hγ⟩ := GraphSlots.errors_containsAt slots (GraphNet.step_productBox line) hw
     obtain ⟨β', hβ', hagree, hmem⟩ :=
-      GraphNet.aux_plusExtend hβ (Zonotope.containsAt_mtimes D hz) hγ
+      Zonotope.containsAt_plus_extend hβ (Zonotope.containsAt_mtimes D hz) hγ
     have hstep : GraphNet.step_activate (.product k p τ w₂ w₁ slots) Z =
-        (Zonotope.mtimes D Z).plus (GraphNet.step_errors slots (GraphNet.step_productBox line)) :=
+        (Zonotope.mtimes D Z).plus (GraphSlots.errors slots (GraphNet.step_productBox line)) :=
       by simp [GraphNet.step_activate, D, line]
     rw [hstep]
     refine ⟨β', hβ', hagree, Nat.le_add_right _ _, ?_⟩

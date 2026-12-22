@@ -47,7 +47,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {m n : ℕ}
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-theorem GraphNet.maxPool_encloses (D B : Mat 𝕋 m n) (slots : Bool) (X : Zonotope (Vec 𝕋 n))
+theorem GraphNet.maxPool_encloses (D B : Mat 𝕋 m n) (slots : GraphSlots 𝕋) (X : Zonotope (Vec 𝕋 n))
     {x : Vec ℝ n} (hx : x ∈ X.toSet) : -- --- CONCL ---
     (fun i => max (((toRealMat D + toRealMat B) *ᵥ x) i) ((toRealMat B *ᵥ x) i)) ∈
       ((GraphNet.maxPool D B slots).evaluateGraph X).toSet := by -- --- PROOF ---
@@ -57,7 +57,7 @@ theorem GraphNet.maxPool_encloses (D B : Mat 𝕋 m n) (slots : Bool) (X : Zonot
     have := GraphNet.evaluateGraph_encloses hR X hx
     rwa [Real.GraphNet.maxPool_eval] at this
   have h : (GraphNet.maxPool D B slots).Images _ :=
-    .layer (.elementwise slots (reluRelaxation_encloses reluSlope)) (.layer .identity .done)
+    .layer (.elementwise slots fun _ => reluRelaxation_encloses reluSlope) (.layer .identity .done)
   convert h using 1
   -- the zero biases and the identity, read as reals
   simp only [Real.GraphNet.maxPool, GraphLayer.toReal, Real.GraphNet.layer.injEq,

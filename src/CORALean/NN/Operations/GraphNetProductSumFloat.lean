@@ -43,7 +43,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {k n o : ℕ}
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def GraphNet.productSum (A : Mat 𝕋 (k + k) n) (a : Vec 𝕋 (k + k)) (S : Mat 𝕋 o (k + k)) (p : ℕ)
-    (τ w₂ : 𝕋) (w₁ : ℕ → 𝕋) (slots : Bool) : GraphNet 𝕋 [n] o :=
+    (τ w₂ : 𝕋) (w₁ : ℕ → 𝕋) (slots : GraphSlots 𝕋) : GraphNet 𝕋 [n] o :=
   -- 1. the products of the factors A x + a
   .layer ⟨⟨0, Nat.succ_pos _⟩, A, a, [], .product k p τ w₂ w₁ slots⟩
     -- 2. their sums

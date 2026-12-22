@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Theorems.MulBetweenCorners
 public import CORALean.Global.Float.SoundFloatArithmetic
 public import CORALean.NN.Definitions.Basic
 public import CORALean.NN.Definitions.Encloses
@@ -25,6 +26,123 @@ sections each one uses (CONTRIBUTING, "Small declarations").
 
 
 -- ----------------------------------------  BEGIN CODE  ---------------------------------------- --
+
+
+namespace CORALean.Float
+
+open FloatOps SoundFloatArithmetic
+
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {I J : Bracket 𝕋} {a b : ℝ}
+
+
+-- ===================================  `Bracket.Holds.abs`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The absolute value lies in its bracket. -/
+theorem Bracket.Holds.abs (h : I.Holds a) : I.abs.Holds |a| := by
+  simp only [Bracket.Holds, Bracket.abs, toReal_maximum, toReal_zero, toReal_neg, max_le_iff]
+  exact ⟨⟨abs_nonneg a, h.1.trans (le_abs_self a), (neg_le_neg h.2).trans (neg_le_abs a)⟩,
+    abs_le'.mpr ⟨le_max_of_le_right h.2, le_max_of_le_left (neg_le_neg h.1)⟩⟩
+
+
+-- ===================================  `Bracket.Holds.add`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The sum lies in the brackets' sum. -/
+theorem Bracket.Holds.add (h : I.Holds a) (h' : J.Holds b) : (I + J).Holds (a + b) :=
+  ⟨(addDown_le_add _ _).trans (add_le_add h.1 h'.1),
+    (add_le_add h.2 h'.2).trans (add_le_addUp _ _)⟩
+
+
+-- ===================================  `Bracket.Holds.div`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The quotient by a positive float lies in the bracket's. -/
+theorem Bracket.Holds.div (h : I.Holds a) {d : 𝕋} (hd : 0 < toReal d) :
+    (I.div d).Holds (a / toReal d) :=
+  ⟨(divDown_le_div _ _ hd).trans (div_le_div_of_nonneg_right h.1 hd.le),
+    (div_le_div_of_nonneg_right h.2 hd.le).trans (div_le_divUp _ _ hd)⟩
+
+
+-- ===================================  `Bracket.Holds.mul`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The product lies in the brackets' product. -/
+theorem Bracket.Holds.mul (h : I.Holds a) (h' : J.Holds b) : (I * J).Holds (a * b) :=
+  Interval.mul_between_corners h.1 h.2 h'.1 h'.2
+
+
+-- ===================================  `Bracket.Holds.neg`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The negative lies in the bracket's. -/
+theorem Bracket.Holds.neg (h : I.Holds a) : (-I).Holds (-a) :=
+  ⟨(toReal_neg I.hi).trans_le (neg_le_neg h.2),
+    (neg_le_neg h.1).trans_eq (toReal_neg I.lo).symm⟩
+
+
+-- =================================  `Bracket.Holds.negPart`  ================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The negative part lies in the bracket's. -/
+theorem Bracket.Holds.negPart (h : I.Holds a) : I.negPart.Holds (min a 0) := by
+  simp only [Bracket.Holds, Bracket.negPart, toReal_minimum, toReal_zero]
+  exact ⟨min_le_min_right 0 h.1, min_le_min_right 0 h.2⟩
+
+
+-- ===================================  `Bracket.Holds.sub`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The difference lies in the brackets' difference. -/
+theorem Bracket.Holds.sub (h : I.Holds a) (h' : J.Holds b) : (I - J).Holds (a - b) :=
+  ⟨(subDown_le_sub _ _).trans (sub_le_sub h.1 h'.2),
+    (sub_le_sub h.2 h'.1).trans (sub_le_subUp _ _)⟩
+
+
+-- ==================================  `Bracket.holds_point`  =================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- A float lies in its bracket. -/
+theorem Bracket.holds_point (c : 𝕋) : (Bracket.point c).Holds (toReal c) := ⟨le_rfl, le_rfl⟩
+
+
+-- ===================================  `Bracket.holds_sum`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The sum of a family lies in the sum of its brackets. -/
+theorem Bracket.holds_sum {n : ℕ} {I : Fin n → Bracket 𝕋} {a : Fin n → ℝ}
+    (h : ∀ i, (I i).Holds (a i)) : (Bracket.sum I).Holds (∑ i, a i) :=
+  ⟨(sumDown_le_sum _).trans (Finset.sum_le_sum fun i _ => (h i).1),
+    (Finset.sum_le_sum fun i _ => (h i).2).trans (sum_le_sumUp _)⟩
+
+end CORALean.Float
 
 
 namespace CORALean

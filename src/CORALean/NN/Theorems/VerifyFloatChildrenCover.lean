@@ -1,6 +1,9 @@
 module
 
 public import CORALean.NN.Operations.VerifyFloat
+public import CORALean.NN.Theorems.ZonotopeContainsAtOfRadii
+public import CORALean.NN.Theorems.SetBasedNetCenterBoxHolds
+public import CORALean.NN.Theorems.SetBasedNetErrorBoundLe
 public import CORALean.NN.Definitions.SetBasedNetEnclosesSharing
 public import CORALean.ContSet.ConZonotope.Float.Theorems.FourierMotzkinIterOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.Basic
@@ -23,6 +26,7 @@ radii, the rows rescaled outward). The child's box, rounded outward, holds `z`.
 * `f` – the real network
 * `A` – rows of the unsafe polytopes
 * `b` – offsets of the rows
+* `gens` – the input dimensions with a generator
 * `x` – the center of the set
 * `r` – its radii
 * `c` – its case
@@ -36,7 +40,7 @@ radii, the rows rescaled outward). The child's box, rounded outward, holds `z`.
 ## Hypotheses
 * `hE` – `enclose` encloses `f`, sharing the input's weights
 * `hβ` – `β` lies in `[-1, 1]`
-* `hz` – `z` is the set's point `x + r β`
+* `hz` – `z` is the point of the set at `β`
 * `hnY` – `Y` has the input factors first
 * `hγ` – `γ` lies in `[-1, 1]`
 * `hγβ` – `γ` extends `β`
@@ -71,40 +75,11 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n k P K : �
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- A sound dtype does not round to nearest: `1 + 2⁻⁶⁴` rounds up above `1`. -/
-private theorem SetBasedNet.aux_nearest : -- --- CONCL ---
-    SetBasedNet.step_nearest (𝕋 := 𝕋) = false := by -- --- PROOF ---
-  unfold SetBasedNet.step_nearest
-  cases h : le (addUp (one : 𝕋) strictMargin) one
-  · rfl
-  · have h1 := toReal_le_of_le h
-    have h2 := add_le_addUp (one : 𝕋) strictMargin
-    have h3 := toReal_strictMargin_pos (𝕋 := 𝕋)
-    rw [toReal_one] at h1 h2
-    linarith
-
 /-- An entry of a vector built entry by entry. -/
 private theorem SetBasedNet.aux_get_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (j : Fin m) :
     (Vector.ofFn f).get j = f j := by
   rw [Vector.get]
   simp
-
-/-- The center and radii of a box hold it. -/
-private theorem SetBasedNet.aux_box (l u : Vector 𝕋 n) (j : Fin n) : -- --- CONCL ---
-    toReal ((SetBasedNet.step_box l u).1.get j) - toReal ((SetBasedNet.step_box l u).2.get j) ≤
-        toReal (l.get j) ∧
-      toReal (u.get j) ≤
-        toReal ((SetBasedNet.step_box l u).1.get j) +
-          toReal ((SetBasedNet.step_box l u).2.get j) := by -- --- PROOF ---
-  simp only [SetBasedNet.step_box, SetBasedNet.aux_nearest, Bool.false_eq_true, if_false,
-    SetBasedNet.aux_get_ofFn, toReal_half]
-  have h1 := add_le_addUp (u.get j) (l.get j)
-  have h2 := addDown_le_add (u.get j) (l.get j)
-  have h3 := sub_le_subUp (u.get j) (l.get j)
-  have h4 := sub_le_subUp (addUp (u.get j) (l.get j)) (addDown (u.get j) (l.get j))
-  have h5 := add_le_addUp (subUp (u.get j) (l.get j))
-    (subUp (addUp (u.get j) (l.get j)) (addDown (u.get j) (l.get j)))
-  constructor <;> linarith
 
 /-- A point within `r` of `c` is `c + r s` for an `s` in `[-1, 1]`. -/
 private theorem SetBasedNet.aux_scale {t c r : ℝ} (h : |t - c| ≤ r) : -- --- CONCL ---
@@ -120,31 +95,13 @@ private theorem SetBasedNet.aux_scale {t c r : ℝ} (h : |t - c| ≤ r) : -- ---
     · field_simp
       ring
 
-/-- The error box bounds `|a e|` by `Σ_j |a_j| ρ_j`. -/
-private theorem SetBasedNet.aux_errorBound (I : Interval (Vec 𝕋 k)) (a : Vec 𝕋 k) {e : Vec ℝ k}
-    (he : e ∈ I.toSet) : -- --- CONCL ---
-    |∑ j, toReal (a j) * e j| ≤ toReal (SetBasedNet.step_errorBound I a) := by -- --- PROOF ---
-  refine (Finset.abs_sum_le_sum_abs _ _).trans (le_trans ?_ (sum_le_sumUp _))
-  refine Finset.sum_le_sum fun j _ => ?_
-  have hρ : |e j| ≤ toReal (maximum (I.sup j) (neg (I.inf j))) := by
-    have h1 : toReal (I.inf j) ≤ e j := (he j).1
-    have h2 : e j ≤ toReal (I.sup j) := (he j).2
-    rw [toReal_maximum, toReal_neg, abs_le]
-    constructor
-    · linarith [le_max_right (toReal (I.sup j)) (-toReal (I.inf j))]
-    · linarith [le_max_left (toReal (I.sup j)) (-toReal (I.inf j))]
-  rw [abs_mul]
-  refine le_trans ?_ (mul_le_mulUp _ _)
-  rw [toReal_absolute]
-  exact mul_le_mul_of_nonneg_left hρ (abs_nonneg _)
-
 /-- A point of `Y` at `γ`, its row `a y - bb` at most `mg`: the row's weights `dotUp a G_g` meet
 the offset of [1, Prop. 3], raised by the error box and the rounding of the weights. -/
 private theorem SetBasedNet.aux_rowA (Y : Zonotope (Vec 𝕋 k)) (a : Vec 𝕋 k) (bb mg : 𝕋)
     {γ : Fin Y.h → ℝ} {y : Vec ℝ k} (hY : Y.ContainsAt γ y)
     (hrow : ∑ j, toReal (a j) * y j - toReal bb ≤ toReal mg) : -- --- CONCL ---
     ∑ g, toReal (dotUp a (Y.G g)) * γ g ≤ toReal (addUp (addUp (addUp (subUp bb (dotDown a Y.c)) mg)
-      (SetBasedNet.step_errorBound Y.I_error a))
+      (SetBasedNet.errorBound Y.I_error a))
         (sumUp fun g => subUp (dotUp a (Y.G g)) (dotDown a (Y.G g)))) := by -- --- PROOF ---
   obtain ⟨hγ, e, he, hy⟩ := hY
   -- the row at `y`: the center's, the generators' and the error's parts
@@ -158,7 +115,7 @@ private theorem SetBasedNet.aux_rowA (Y : Zonotope (Vec 𝕋 k)) (a : Vec 𝕋 k
     ring
   have hc := dotDown_le a Y.c
   have he' := neg_abs_le (∑ j, toReal (a j) * e j)
-  have hE := SetBasedNet.aux_errorBound Y.I_error a he
+  have hE := SetBasedNet.errorBound_le Y.I_error a he
   -- each weight rounded up, at most its gap above the exact one
   have hg : ∑ g, toReal (dotUp a (Y.G g)) * γ g ≤
       ∑ g, (∑ j, toReal (a j) * toReal (Y.G g j)) * γ g +
@@ -174,9 +131,9 @@ private theorem SetBasedNet.aux_rowA (Y : Zonotope (Vec 𝕋 k)) (a : Vec 𝕋 k
   have h1 := sub_le_subUp bb (dotDown a Y.c)
   have h2 := add_le_addUp (subUp bb (dotDown a Y.c)) mg
   have h3 := add_le_addUp (addUp (subUp bb (dotDown a Y.c)) mg)
-    (SetBasedNet.step_errorBound Y.I_error a)
+    (SetBasedNet.errorBound Y.I_error a)
   have h4 := add_le_addUp (addUp (addUp (subUp bb (dotDown a Y.c)) mg)
-    (SetBasedNet.step_errorBound Y.I_error a))
+    (SetBasedNet.errorBound Y.I_error a))
       (sumUp fun g => subUp (dotUp a (Y.G g)) (dotDown a (Y.G g)))
   linarith
 
@@ -247,26 +204,26 @@ private theorem SetBasedNet.aux_foldLargest (F : Option 𝕋 → 𝕋 → Option
 
 /-- `step_least` is at most each value. -/
 private theorem SetBasedNet.aux_least {xs : List 𝕋} {x : 𝕋} (hx : x ∈ xs) : -- --- CONCL ---
-    toReal ((SetBasedNet.step_least xs).getD zero) ≤ toReal x := by -- --- PROOF ---
+    toReal ((SetBasedNet.least xs).getD zero) ≤ toReal x := by -- --- PROOF ---
   have key : ∀ F : Option 𝕋 → 𝕋 → Option 𝕋, (∀ x, F none x = some x) →
       (∀ a x, F (some a) x = some (minimum a x)) →
       toReal ((xs.foldl F none).getD zero) ≤ toReal x := fun F h₀ h₁ => by
     obtain ⟨v, hv, hle⟩ := (SetBasedNet.aux_foldLeast F h₀ h₁ xs none).1 x hx
     rw [hv]
     exact hle
-  unfold SetBasedNet.step_least
+  unfold SetBasedNet.least
   exact key _ (by intro _; rfl) (by intro _ _; rfl)
 
 /-- `step_largest` is at least each value. -/
 private theorem SetBasedNet.aux_largest {xs : List 𝕋} {x : 𝕋} (hx : x ∈ xs) : -- --- CONCL ---
-    toReal x ≤ toReal ((SetBasedNet.step_largest xs).getD zero) := by -- --- PROOF ---
+    toReal x ≤ toReal ((SetBasedNet.largest xs).getD zero) := by -- --- PROOF ---
   have key : ∀ F : Option 𝕋 → 𝕋 → Option 𝕋, (∀ x, F none x = some x) →
       (∀ a x, F (some a) x = some (maximum x a)) →
       toReal x ≤ toReal ((xs.foldl F none).getD zero) := fun F h₀ h₁ => by
     obtain ⟨v, hv, hle⟩ := (SetBasedNet.aux_foldLargest F h₀ h₁ xs none).1 x hx
     rw [hv]
     exact hle
-  unfold SetBasedNet.step_largest
+  unfold SetBasedNet.largest
   exact key _ (by intro _; rfl) (by intro _ _; rfl)
 
 /-- An entry of an array before the appended one. -/
@@ -305,14 +262,14 @@ private theorem SetBasedNet.aux_bounds (o : SetBasedNet.VerifyOptions 𝕋) (A :
   have hrows : ∀ i, ∑ g, toReal ((SetBasedNet.step_polyRows o A b Y C d p).1 i g) * γ g ≤
       toReal ((SetBasedNet.step_polyRows o A b Y C d p).2 i) := by
     intro i
-    simp only [SetBasedNet.step_polyRows, SetBasedNet.aux_nearest, Bool.false_eq_true, if_false]
+    simp only [SetBasedNet.step_polyRows]
     by_cases hi : i.val < K
     · -- a row of the polytope
       have hs : i.val < (Array.ofFn fun r : Fin K => Array.ofFn fun g : Fin Y.h =>
           dotUp (A p r) (Y.G g)).size := by simpa using hi
       have hs' : i.val < (Array.ofFn fun r : Fin K =>
           addUp (addUp (addUp (subUp (b p r) (dotDown (A p r) Y.c)) o.margin)
-            (SetBasedNet.step_errorBound Y.I_error (A p r)))
+            (SetBasedNet.errorBound Y.I_error (A p r)))
             (sumUp fun g : Fin Y.h =>
               subUp (dotUp (A p r) (Y.G g)) (dotDown (A p r) (Y.G g)))).size :=
         by simpa using hi
@@ -328,7 +285,7 @@ private theorem SetBasedNet.aux_bounds (o : SetBasedNet.VerifyOptions 𝕋) (A :
           dotUp (A p r) (Y.G g)).size ≤ i.val := by simpa using hK
       have hs' : (Array.ofFn fun r : Fin K =>
           addUp (addUp (addUp (subUp (b p r) (dotDown (A p r) Y.c)) o.margin)
-            (SetBasedNet.step_errorBound Y.I_error (A p r)))
+            (SetBasedNet.errorBound Y.I_error (A p r)))
             (sumUp fun g : Fin Y.h =>
               subUp (dotUp (A p r) (Y.G g)) (dotDown (A p r) (Y.G g)))).size ≤
           i.val := by simpa using hK
@@ -437,53 +394,54 @@ private theorem SetBasedNet.aux_validRows {C : Array (Array 𝕋)} {d : Array �
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none hg, Option.getD_none, toReal_zero]
 
 /-- `z` is the input set `(cx, Gx)` at the weights `β` in `[-1, 1]`, up to the error radii `s`. -/
-private def SetBasedNet.aux_Covers (z : Vec ℝ n) (cx : Vector 𝕋 n) (Gx : Vector (Vector 𝕋 n) n)
+private def SetBasedNet.aux_Covers {q : ℕ} (z : Vec ℝ n) (cx : Vector 𝕋 n)
+    (Gx : Vector (Vector 𝕋 n) q)
     (s : Vector 𝕋 n) (β : ℕ → ℝ) : Prop :=
   (∀ g, |β g| ≤ 1) ∧ ∀ j : Fin n,
-    |z j - (toReal (cx.get j) + ∑ g : Fin n, toReal ((Gx.get g).get j) * β g)| ≤ toReal (s.get j)
+    |z j - (toReal (cx.get j) + ∑ g : Fin q, toReal ((Gx.get g).get j) * β g)| ≤ toReal (s.get j)
 
 /-- The input set rescaled to `β = β_c + β_r β'`, its rounding added to the error radii, holds `z`
 at `β'`. -/
-private theorem SetBasedNet.aux_rescaleSet {z : Vec ℝ n} {cx : Vector 𝕋 n}
-    {Gx : Vector (Vector 𝕋 n) n} {s : Vector 𝕋 n} {β β' : ℕ → ℝ} (bcv brv : ℕ → 𝕋)
+private theorem SetBasedNet.aux_rescaleSet {q : ℕ} {z : Vec ℝ n} {cx : Vector 𝕋 n}
+    {Gx : Vector (Vector 𝕋 n) q} {s : Vector 𝕋 n} {β β' : ℕ → ℝ} (bcv brv : ℕ → 𝕋)
     (hcov : SetBasedNet.aux_Covers z cx Gx s β) (hβ' : ∀ g, |β' g| ≤ 1)
-    (hres : ∀ g < n, β g = toReal (bcv g) + toReal (brv g) * β' g) (cx' : Vector 𝕋 n)
-    (Gx' : Vector (Vector 𝕋 n) n) (s' : Vector 𝕋 n)
+    (hres : ∀ g < q, β g = toReal (bcv g) + toReal (brv g) * β' g) (cx' : Vector 𝕋 n)
+    (Gx' : Vector (Vector 𝕋 n) q) (s' : Vector 𝕋 n)
     (hcx : ∀ j, cx'.get j =
-      addUp (cx.get j) (sumUp fun g : Fin n => mulUp (bcv g.val) ((Gx.get g).get j)))
+      addUp (cx.get j) (sumUp fun g : Fin q => mulUp (bcv g.val) ((Gx.get g).get j)))
     (hGx : ∀ g j, (Gx'.get g).get j = mulUp ((Gx.get g).get j) (brv g.val))
     (hs : ∀ j, s'.get j = addUp (addUp (s.get j) (subUp (cx'.get j) (addDown (cx.get j)
-        (sumDown fun g : Fin n => mulDown (bcv g.val) ((Gx.get g).get j)))))
-      (sumUp fun g : Fin n => subUp (mulUp ((Gx.get g).get j) (brv g.val))
+        (sumDown fun g : Fin q => mulDown (bcv g.val) ((Gx.get g).get j)))))
+      (sumUp fun g : Fin q => subUp (mulUp ((Gx.get g).get j) (brv g.val))
         (mulDown ((Gx.get g).get j) (brv g.val)))) : -- --- CONCL ---
     SetBasedNet.aux_Covers z cx' Gx' s' β' := by -- --- PROOF ---
   refine ⟨hβ', fun j => ?_⟩
   have hzj := abs_le.mp (hcov.2 j)
-  set lo := addDown (cx.get j) (sumDown fun g : Fin n => mulDown (bcv g.val) ((Gx.get g).get j))
-  set gap := sumUp fun g : Fin n => subUp (mulUp ((Gx.get g).get j) (brv g.val))
+  set lo := addDown (cx.get j) (sumDown fun g : Fin q => mulDown (bcv g.val) ((Gx.get g).get j))
+  set gap := sumUp fun g : Fin q => subUp (mulUp ((Gx.get g).get j) (brv g.val))
     (mulDown ((Gx.get g).get j) (brv g.val))
   -- the old weights, split at the new ones
-  have hsplit : ∑ g : Fin n, toReal ((Gx.get g).get j) * β g =
-      ∑ g : Fin n, toReal (bcv g) * toReal ((Gx.get g).get j) +
-        ∑ g : Fin n, toReal ((Gx.get g).get j) * toReal (brv g) * β' g := by
+  have hsplit : ∑ g : Fin q, toReal ((Gx.get g).get j) * β g =
+      ∑ g : Fin q, toReal (bcv g) * toReal ((Gx.get g).get j) +
+        ∑ g : Fin q, toReal ((Gx.get g).get j) * toReal (brv g) * β' g := by
     rw [← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun g _ => ?_
     rw [hres g g.2]
     ring
   -- the center rounded up and down
-  have hU : toReal (cx.get j) + ∑ g : Fin n, toReal (bcv g) * toReal ((Gx.get g).get j) ≤
+  have hU : toReal (cx.get j) + ∑ g : Fin q, toReal (bcv g) * toReal ((Gx.get g).get j) ≤
       toReal (cx'.get j) := by
     rw [hcx j]
     refine le_trans ?_ (add_le_addUp _ _)
     exact add_le_add le_rfl ((Finset.sum_le_sum fun g _ => mul_le_mulUp _ _).trans
       (sum_le_sumUp _))
   have hL : toReal lo ≤
-      toReal (cx.get j) + ∑ g : Fin n, toReal (bcv g) * toReal ((Gx.get g).get j) :=
+      toReal (cx.get j) + ∑ g : Fin q, toReal (bcv g) * toReal ((Gx.get g).get j) :=
     (addDown_le_add _ _).trans (add_le_add le_rfl ((sumDown_le_sum _).trans
       (Finset.sum_le_sum fun g _ => mulDown_le_mul _ _)))
   -- the generators rounded up, each within its gap
-  have hG : |∑ g : Fin n, toReal ((Gx.get g).get j) * toReal (brv g) * β' g -
-      ∑ g : Fin n, toReal ((Gx'.get g).get j) * β' g| ≤ toReal gap := by
+  have hG : |∑ g : Fin q, toReal ((Gx.get g).get j) * toReal (brv g) * β' g -
+      ∑ g : Fin q, toReal ((Gx'.get g).get j) * β' g| ≤ toReal gap := by
     rw [← Finset.sum_sub_distrib]
     refine (Finset.abs_sum_le_sum_abs _ _).trans (le_trans ?_ (sum_le_sumUp _))
     refine Finset.sum_le_sum fun g _ => ?_
@@ -664,23 +622,23 @@ private theorem SetBasedNet.aux_staleProj (C : Array (Array 𝕋)) (brv : ℕ �
 
 /-- One pass keeps `z`: the input set rescaled to the factor box holds it at new weights `β'`,
 which the rows keep, and the old output weights are `β_c + β_r β'`. -/
-private theorem SetBasedNet.aux_rescale (o : SetBasedNet.VerifyOptions 𝕋)
-    {z : Vec ℝ n} {cx : Vector 𝕋 n} {Gx : Vector (Vector 𝕋 n) n} {s : Vector 𝕋 n}
+private theorem SetBasedNet.aux_rescale (o : SetBasedNet.VerifyOptions 𝕋) {q : ℕ}
+    {z : Vec ℝ n} {cx : Vector 𝕋 n} {Gx : Vector (Vector 𝕋 n) q} {s : Vector 𝕋 n}
     {C : Array (Array 𝕋)} {d : Array 𝕋} {Y : Zonotope (Vec 𝕋 k)} {bl bu : Vector 𝕋 Y.h}
-    {β γ : ℕ → ℝ} (hcov : SetBasedNet.aux_Covers z cx Gx s β) (hV : SetBasedNet.aux_Valid n C d β)
-    (hS : SetBasedNet.aux_Stale n C) (hnY : n ≤ Y.h) (hγβ : ∀ g < n, γ g = β g)
+    {β γ : ℕ → ℝ} (hcov : SetBasedNet.aux_Covers z cx Gx s β) (hV : SetBasedNet.aux_Valid q C d β)
+    (hS : SetBasedNet.aux_Stale q C) (hnY : q ≤ Y.h) (hγβ : ∀ g < q, γ g = β g)
     (hbb : ∀ g : Fin Y.h, toReal (bl.get g) ≤ γ g ∧ γ g ≤ toReal (bu.get g)) : -- --- CONCL ---
     ∃ β', SetBasedNet.aux_Covers z (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).1
         (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).2.1
         (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).2.2.1 β' ∧
-      SetBasedNet.aux_Valid n (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).2.2.2.1
+      SetBasedNet.aux_Valid q (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).2.2.2.1
         (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).2.2.2.2.1 β' := by -- --- PROOF ---
   -- the factor box's center and radii hold it
-  have hbox := SetBasedNet.aux_box bl bu
+  have hbox := SetBasedNet.centerBox_holds bl bu
   unfold SetBasedNet.step_rescale
-  rcases hb : SetBasedNet.step_box bl bu with ⟨bc, br⟩
+  rcases hb : SetBasedNet.centerBox bl bu with ⟨bc, br⟩
   rw [hb] at hbox
-  simp only [SetBasedNet.aux_nearest, Bool.false_eq_true, if_false]
+  dsimp only at hbox ⊢
   -- the new weights: `γ = β_c + β_r β'` on the factor box
   have hsc : ∀ g : Fin Y.h, ∃ σ : ℝ, |σ| ≤ 1 ∧ γ g = toReal (bc.get g) + toReal (br.get g) * σ :=
     fun g => SetBasedNet.aux_scale (abs_le.mpr ⟨by linarith [(hbox g).1, (hbb g).1],
@@ -693,7 +651,7 @@ private theorem SetBasedNet.aux_rescale (o : SetBasedNet.VerifyOptions 𝕋)
     split_ifs with h
     · exact (hσ _).1
     · simp
-  have hres : ∀ g < n, β g = toReal (if h : g < Y.h then bc.get ⟨g, h⟩ else zero) +
+  have hres : ∀ g < q, β g = toReal (if h : g < Y.h then bc.get ⟨g, h⟩ else zero) +
       toReal (if h : g < Y.h then br.get ⟨g, h⟩ else zero) * β' g := fun g hg => by
     have hgY : g < Y.h := lt_of_lt_of_le hg hnY
     simp only [β', dif_pos hgY]
@@ -714,10 +672,10 @@ private theorem SetBasedNet.aux_rescale (o : SetBasedNet.VerifyOptions 𝕋)
   · exact hR
 
 /-- A pass leaves rows with no weight on the factors from `n` on. -/
-private theorem SetBasedNet.aux_rescaleStale (o : SetBasedNet.VerifyOptions 𝕋) (cx : Vector 𝕋 n)
-    (Gx : Vector (Vector 𝕋 n) n) (s : Vector 𝕋 n) (C : Array (Array 𝕋)) (d : Array 𝕋)
-    (Y : Zonotope (Vec 𝕋 k)) (bl bu : Vector 𝕋 Y.h) : -- --- CONCL ---
-    SetBasedNet.aux_Stale n
+private theorem SetBasedNet.aux_rescaleStale (o : SetBasedNet.VerifyOptions 𝕋) {q : ℕ}
+    (cx : Vector 𝕋 n) (Gx : Vector (Vector 𝕋 n) q) (s : Vector 𝕋 n) (C : Array (Array 𝕋))
+    (d : Array 𝕋) (Y : Zonotope (Vec 𝕋 k)) (bl bu : Vector 𝕋 Y.h) : -- --- CONCL ---
+    SetBasedNet.aux_Stale q
       (SetBasedNet.step_rescale o cx Gx s C d Y bl bu).2.2.2.1 := by -- --- PROOF ---
   unfold SetBasedNet.step_rescale
   exact SetBasedNet.aux_staleProj _ _
@@ -895,12 +853,12 @@ private theorem SetBasedNet.aux_digits (m : ℕ) (t : List ℕ) (ht : ∀ a ∈ 
 private theorem SetBasedNet.aux_refine (o : SetBasedNet.VerifyOptions 𝕋)
     {enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k)} {f : Vec ℝ n → Vec ℝ k}
     (hE : SetBasedNet.EnclosesSharing enclose f) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K)
-    (members : List (Fin P)) {p : Fin P} (hp : p ∈ members) {z : Vec ℝ n}
+    (members : List (Fin P)) {q : ℕ} {p : Fin P} (hp : p ∈ members) {z : Vec ℝ n}
     (hrow : ∀ r, ∑ j, toReal (A p r j) * f z j - toReal (b p r) ≤
       toReal o.margin) : -- --- CONCL ---
-    ∀ fuel it cx Gx s C d (Y : Zonotope (Vec 𝕋 k)) (β γ : ℕ → ℝ),
-      SetBasedNet.aux_Covers z cx Gx s β → SetBasedNet.aux_Valid n C d β →
-      SetBasedNet.aux_Stale n C → n ≤ Y.h → (∀ g, |γ g| ≤ 1) → (∀ g < n, γ g = β g) →
+    ∀ fuel it cx (Gx : Vector (Vector 𝕋 n) q) s C d (Y : Zonotope (Vec 𝕋 k)) (β γ : ℕ → ℝ),
+      SetBasedNet.aux_Covers z cx Gx s β → SetBasedNet.aux_Valid q C d β →
+      SetBasedNet.aux_Stale q C → q ≤ Y.h → (∀ g, |γ g| ≤ 1) → (∀ g < q, γ g = β g) →
       Y.ContainsAt (fun g => γ g.1) (f z) →
       (SetBasedNet.step_refine o enclose A b members fuel it cx Gx s C d Y).2.2.2 = false ∧
         ∃ β', SetBasedNet.aux_Covers z (SetBasedNet.step_refine o enclose A b members fuel it cx Gx
@@ -922,7 +880,7 @@ private theorem SetBasedNet.aux_refine (o : SetBasedNet.VerifyOptions 𝕋)
     -- the factor box of the child holds its output weights
     obtain ⟨bl, bu, hbd, hbb⟩ := SetBasedNet.aux_bounds o A b Y C d members hp hγ hY hrow hV.1
       (SetBasedNet.aux_validRows hV hγ hnY hγβ)
-    simp only [hbd, SetBasedNet.aux_nearest, Bool.false_eq_true, if_false]
+    simp only [hbd]
     -- the pass keeps `z`
     obtain ⟨β', hcov', hV'⟩ := SetBasedNet.aux_rescale o hcov hV hS hnY hγβ hbb
     have hS' := SetBasedNet.aux_rescaleStale o cx Gx s C d Y bl bu
@@ -933,14 +891,14 @@ private theorem SetBasedNet.aux_refine (o : SetBasedNet.VerifyOptions 𝕋)
     split_ifs with hc
     · exact ⟨rfl, β', hcov'⟩
     -- the rescaled set holds `z` at `β'`, so the next output holds `f z`
-    have hX : Zonotope.ContainsAt (⟨n, fun j => cx'.get j, fun g j => (Gx'.get g).get j,
+    have hX : Zonotope.ContainsAt (⟨q, fun j => cx'.get j, fun g j => (Gx'.get g).get j,
         ⟨-(fun j => s'.get j), fun j => s'.get j⟩⟩ : Zonotope (Vec 𝕋 n)) (fun j => β' j.1) z := by
       refine ⟨fun j => hcov'.1 j, fun i => z i - (toReal (cx'.get i) +
-        ∑ g : Fin n, toReal ((Gx'.get g).get i) * β' g), fun i => ?_, fun i => by ring⟩
+        ∑ g : Fin q, toReal ((Gx'.get g).get i) * β' g), fun i => ?_, fun i => by ring⟩
       have := abs_le.mp (hcov'.2 i)
       show toReal (-(s'.get i)) ≤ z i - (toReal (cx'.get i) +
-          ∑ g : Fin n, toReal ((Gx'.get g).get i) * β' g) ∧ z i - (toReal (cx'.get i) +
-          ∑ g : Fin n, toReal ((Gx'.get g).get i) * β' g) ≤ toReal (s'.get i)
+          ∑ g : Fin q, toReal ((Gx'.get g).get i) * β' g) ∧ z i - (toReal (cx'.get i) +
+          ∑ g : Fin q, toReal ((Gx'.get g).get i) * β' g) ≤ toReal (s'.get i)
       rw [toReal_neg']
       exact ⟨by linarith, by linarith⟩
     obtain ⟨hh, β'', hβ'', hagree, hY'⟩ := hE _ β' z hcov'.1 hX
@@ -948,27 +906,27 @@ private theorem SetBasedNet.aux_refine (o : SetBasedNet.VerifyOptions 𝕋)
     exact ih (it + 1) cx' Gx' s' C'' d'' _ β' β'' hcov' hV' hS' hh hβ'' hagree hY'
 
 /-- The box of the refined input set, its error radii added, holds `z`. -/
-private theorem SetBasedNet.aux_radius {z : Vec ℝ n} {cx : Vector 𝕋 n}
-    {G : Vector (Vector 𝕋 n) n} {s : Vector 𝕋 n} {β : ℕ → ℝ}
+private theorem SetBasedNet.aux_radius {q : ℕ} {z : Vec ℝ n} {cx : Vector 𝕋 n}
+    {G : Vector (Vector 𝕋 n) q} {s : Vector 𝕋 n} {β : ℕ → ℝ}
     (hcov : SetBasedNet.aux_Covers z cx G s β) (j : Fin n) : -- --- CONCL ---
-    toReal (subDown (cx.get j) (addUp (sumUp fun g : Fin n => absolute ((G.get g).get j))
+    toReal (subDown (cx.get j) (addUp (sumUp fun g : Fin q => absolute ((G.get g).get j))
         (s.get j))) ≤ z j ∧
-      z j ≤ toReal (addUp (cx.get j) (addUp (sumUp fun g : Fin n => absolute ((G.get g).get j))
+      z j ≤ toReal (addUp (cx.get j) (addUp (sumUp fun g : Fin q => absolute ((G.get g).get j))
         (s.get j))) := by -- --- PROOF ---
   have hz := abs_le.mp (hcov.2 j)
   -- the generators at weights in `[-1, 1]` are at most their absolute values
-  have hG : |∑ g : Fin n, toReal ((G.get g).get j) * β g| ≤
-      toReal (sumUp fun g : Fin n => absolute ((G.get g).get j)) := by
+  have hG : |∑ g : Fin q, toReal ((G.get g).get j) * β g| ≤
+      toReal (sumUp fun g : Fin q => absolute ((G.get g).get j)) := by
     refine (Finset.abs_sum_le_sum_abs _ _).trans (le_trans ?_ (sum_le_sumUp _))
     refine Finset.sum_le_sum fun g _ => ?_
     rw [abs_mul, toReal_absolute]
     exact mul_le_of_le_one_right (abs_nonneg _) (hcov.1 g)
   have hGa := abs_le.mp hG
-  have h1 := add_le_addUp (sumUp fun g : Fin n => absolute ((G.get g).get j)) (s.get j)
+  have h1 := add_le_addUp (sumUp fun g : Fin q => absolute ((G.get g).get j)) (s.get j)
   have h2 := subDown_le_sub (cx.get j)
-    (addUp (sumUp fun g : Fin n => absolute ((G.get g).get j)) (s.get j))
+    (addUp (sumUp fun g : Fin q => absolute ((G.get g).get j)) (s.get j))
   have h3 := add_le_addUp (cx.get j)
-    (addUp (sumUp fun g : Fin n => absolute ((G.get g).get j)) (s.get j))
+    (addUp (sumUp fun g : Fin q => absolute ((G.get g).get j)) (s.get j))
   constructor <;> linarith
 
 
@@ -977,27 +935,31 @@ private theorem SetBasedNet.aux_radius {z : Vec ℝ n} {cx : Vector 𝕋 n}
 theorem SetBasedNet.verify_children_cover (o : SetBasedNet.VerifyOptions 𝕋)
     {enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k)} {f : Vec ℝ n → Vec ℝ k}
     (hE : SetBasedNet.EnclosesSharing enclose f) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K)
-    (x r : Vector 𝕋 n) (c : ℕ) (Y : Zonotope (Vec 𝕋 k)) (excl : List Bool) {z : Vec ℝ n}
+    (gens : List (Fin n)) (x r : Vector 𝕋 n) (c : ℕ) (Y : Zonotope (Vec 𝕋 k)) (excl : List Bool)
+    {z : Vec ℝ n}
     {β γ : ℕ → ℝ} (hβ : ∀ g, |β g| ≤ 1)
-    (hz : ∀ j : Fin n, z j = toReal (x.get j) + toReal (r.get j) * β j) (hnY : n ≤ Y.h)
-    (hγ : ∀ g, |γ g| ≤ 1) (hγβ : ∀ g < n, γ g = β g) (hY : Y.ContainsAt (fun g => γ g.1) (f z))
+    (hz : (Zonotope.ofRadii gens x r).ContainsAt (fun g => β g.1) z) (hnY : gens.length ≤ Y.h)
+    (hγ : ∀ g, |γ g| ≤ 1) (hγβ : ∀ g < gens.length, γ g = β g)
+    (hY : Y.ContainsAt (fun g => γ g.1) (f z))
     {p : Fin P} (hp : excl.getD p.val true = false)
     (hbad : ∀ i, ∑ j, toReal (A p i j) * f z j - toReal (b p i) ≤
       toReal o.margin) : -- --- CONCL ---
-    ∃ xc rc, some (xc, rc, c) ∈ SetBasedNet.step_children o enclose A b x r c Y excl ∧
+    ∃ xc rc, some (xc, rc, c) ∈ SetBasedNet.step_children o enclose A b gens x r c Y excl ∧
       ∀ j, |z j - toReal (xc.get j)| ≤ toReal (rc.get j) := by -- --- PROOF ---
   classical
   unfold SetBasedNet.step_children
-  simp only [SetBasedNet.aux_nearest, Bool.false_eq_true, if_false]
+  dsimp only
   -- the split factors, the cuts and the open polytopes
   have htop : ∀ g ∈ (if (decide (1 < o.pieces) && decide (0 < o.dims)) = true then
-      SetBasedNet.step_top o Y x r else []), 1 < o.pieces := fun g hg => by
+      SetBasedNet.step_top o Y (Vector.ofFn fun g : Fin gens.length => x.get (gens.get g))
+        (Vector.ofFn fun g => r.get (gens.get g)) else []), 1 < o.pieces := fun g hg => by
     split_ifs at hg with hs
     · simp only [Bool.and_eq_true, decide_eq_true_eq] at hs
       exact hs.1
     · simp at hg
   generalize (if (decide (1 < o.pieces) && decide (0 < o.dims)) = true then
-      SetBasedNet.step_top o Y x r else []) = top at htop ⊢
+      SetBasedNet.step_top o Y (Vector.ofFn fun g : Fin gens.length => x.get (gens.get g))
+        (Vector.ofFn fun g => r.get (gens.get g)) else []) = top at htop ⊢
   have hcl : (List.map (fun i => addUp (neg one) (mulUp (SetBasedNet.step_nat (i + 1))
       (divUp (SetBasedNet.step_nat 2) (SetBasedNet.step_nat o.pieces)))) (List.range (o.pieces - 1))
       : List 𝕋).length = o.pieces - 1 := by simp
@@ -1009,9 +971,9 @@ theorem SetBasedNet.verify_children_cover (o : SetBasedNet.VerifyOptions 𝕋)
   generalize List.filter (fun p : Fin P => !excl.getD p.val true) (List.finRange P) = members
     at hpm ⊢
   -- each split factor in the first piece whose upper cut is above it
-  have hex : ∀ g : Fin n, ∃ i, i = o.pieces - 1 ∨ β g ≤ toReal (cuts.getD i zero) :=
+  have hex : ∀ g : Fin gens.length, ∃ i, i = o.pieces - 1 ∨ β g ≤ toReal (cuts.getD i zero) :=
     fun _ => ⟨o.pieces - 1, Or.inl rfl⟩
-  let choose : Fin n → ℕ := fun g => Nat.find (hex g)
+  let choose : Fin gens.length → ℕ := fun g => Nat.find (hex g)
   have hle : ∀ g, choose g ≤ o.pieces - 1 := fun g => Nat.find_min' _ (Or.inl rfl)
   have hup : ∀ g ∈ top, choose g + 1 ≠ cuts.length + 1 →
       β g ≤ toReal (cuts.getD (choose g) zero) := fun g _ hne => by
@@ -1035,41 +997,45 @@ theorem SetBasedNet.verify_children_cover (o : SetBasedNet.VerifyOptions 𝕋)
   rcases hP : SetBasedNet.step_pieceRows Y.h cuts top
     (SetBasedNet.step_digits o.pieces top.length h) with ⟨C, d⟩
   rw [hP] at hval
-  have hS0 : SetBasedNet.aux_Stale n C := by
+  have hS0 : SetBasedNet.aux_Stale gens.length C := by
     have := SetBasedNet.aux_piecesStale Y.h hnY cuts top
       (SetBasedNet.step_digits o.pieces top.length h)
     rwa [hP] at this
   -- the refinement keeps `z`
-  set Gx0 : Vector (Vector 𝕋 n) n :=
-    Vector.ofFn fun g => Vector.ofFn fun j => if g = j then r.get g else zero with hGx0
-  have hcov0 : SetBasedNet.aux_Covers z x Gx0 (Vector.ofFn fun _ => zero) β := by
+  set Gx0 : Vector (Vector 𝕋 n) (Zonotope.ofRadii gens x r).h :=
+    Vector.ofFn fun g => Vector.ofFn ((Zonotope.ofRadii gens x r).G g) with hGx0
+  have hcov0 : SetBasedNet.aux_Covers z x Gx0
+      (Vector.ofFn (Zonotope.ofRadii gens x r).I_error.sup) β := by
+    obtain ⟨-, e, he, hze⟩ := hz
     refine ⟨hβ, fun j => ?_⟩
-    simp only [hGx0, SetBasedNet.aux_get_ofFn, toReal_zero]
-    rw [hz j]
-    have : ∑ g : Fin n, toReal (if g = j then r.get g else zero) * β g =
-        toReal (r.get j) * β j := by
-      rw [Finset.sum_eq_single j (fun g _ hg => by rw [if_neg hg, toReal_zero, zero_mul])
-        (fun h => absurd (Finset.mem_univ j) h), if_pos rfl]
-    rw [this]
-    simp
+    simp only [hGx0, SetBasedNet.aux_get_ofFn]
+    rw [hze j, abs_le]
+    -- the error box is symmetric
+    have h1 : -toReal ((Zonotope.ofRadii gens x r).I_error.sup j) ≤ e j := by
+      rw [← toReal_neg]
+      exact (he j).1
+    have h2 : e j ≤ toReal ((Zonotope.ofRadii gens x r).I_error.sup j) := (he j).2
+    have h3 : (Zonotope.ofRadii gens x r).c j = x.get j := rfl
+    rw [h3]
+    constructor <;> linarith
   obtain ⟨hemp, β', hcov⟩ := SetBasedNet.aux_refine o hE A b members hpm hbad o.refineIter 1 x _ _
     C d Y β γ hcov0 hval hS0 hnY hγ hγβ hY
   rcases hR : SetBasedNet.step_refine o enclose A b members o.refineIter 1 x Gx0
-    (Vector.ofFn fun _ => zero) C d Y with ⟨cx, G, s, empty⟩
+    (Vector.ofFn (Zonotope.ofRadii gens x r).I_error.sup) C d Y with ⟨cx, G, s, empty⟩
   rw [hR] at hemp hcov
   simp only at hemp
   subst hemp
   have hrad := SetBasedNet.aux_radius hcov
   -- its box holds `z`
   let rad : Vector 𝕋 n :=
-    Vector.ofFn fun j => addUp (sumUp fun g : Fin n => absolute ((G.get g).get j)) (s.get j)
+    Vector.ofFn fun j => addUp (sumUp fun g => absolute ((G.get g).get j)) (s.get j)
   let L : Vector 𝕋 n := Vector.ofFn fun j => subDown (cx.get j) (rad.get j)
   let U : Vector 𝕋 n := Vector.ofFn fun j => addUp (cx.get j) (rad.get j)
-  have hb := SetBasedNet.aux_box L U
+  have hb := SetBasedNet.centerBox_holds L U
   have hLU : ∀ j, toReal (L.get j) ≤ z j ∧ z j ≤ toReal (U.get j) := fun j => by
     simp only [L, U, rad, SetBasedNet.aux_get_ofFn]
     exact hrad j
-  refine ⟨(SetBasedNet.step_box L U).1, (SetBasedNet.step_box L U).2,
+  refine ⟨(SetBasedNet.centerBox L U).1, (SetBasedNet.centerBox L U).2,
     List.mem_map.mpr ⟨h, List.mem_range.mpr hh, ?_⟩, fun j => ?_⟩
   · simp only [hP, hR]
     rw [if_neg]

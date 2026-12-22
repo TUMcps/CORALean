@@ -1,6 +1,7 @@
 module
 
 public import CORALean.NN.Operations.VerifyFloat
+public import CORALean.NN.Theorems.SetBasedNetCheckPointsConfirmed
 public import CORALean.Global.Float.FoldlDotUp
 
 @[expose] public section
@@ -17,7 +18,8 @@ left with every step rounded up. Nothing is said of the real network: `Φ` is th
 caller passes. Its `VERIFIED` is `SetBasedNet.verify_verified`'s.
 
 ## Inputs
-* `enclose` – the network's output zonotope of an input zonotope
+* `E` – the network's output zonotopes and the input generators
+* `bounding` – the bounding of the check
 * `Φ` – the network's function
 * `round32` – rounding to binary32
 * `lo` – lower ends of the boxes, one per case
@@ -59,45 +61,6 @@ private def SetBasedNet.aux_Conf (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : �
     (∀ i, toReal (round32 (l i)) ≤ toReal (f.1 i) ∧ toReal (f.1 i) ≤ toReal (round32 (u i))) ∧
     ∃ p, pc p = c ∧ ∀ r, ∑ j, toReal (A p r j) * toReal (f.2 j) ≤ toReal (b p r)
 
-/-- An entry of a vector built entry by entry. -/
-private theorem SetBasedNet.aux_get_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (j : Fin m) :
-    (Vector.ofFn f).get j = f j := by
-  rw [Vector.get]
-  simp
-
-/-- The confirm check of one point certifies what it returns. -/
-private theorem SetBasedNet.aux_confirm (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
-    (lo hi : List (Vec 𝕋 n)) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
-    (x : Vector 𝕋 n) (f : Vec 𝕋 n × Vec 𝕋 k)
-    (h : SetBasedNet.step_confirm Φ round32 lo hi A b pc x = some f) : -- --- CONCL ---
-    SetBasedNet.aux_Conf Φ round32 lo hi A b pc f := by -- --- PROOF ---
-  simp only [SetBasedNet.step_confirm] at h
-  split_ifs at h with hits
-  cases h
-  obtain ⟨⟨⟨l, u⟩, c⟩, hmem, hc⟩ := List.any_eq_true.1 hits
-  simp only [Bool.and_eq_true, List.all_eq_true, List.any_eq_true, beq_iff_eq,
-    List.mem_finRange, true_and] at hc
-  obtain ⟨hbox, p, hp, hrows⟩ := hc
-  refine ⟨?_, l, u, c, hmem, fun i => ?_, p, hp, fun r => ?_⟩
-  · funext j
-    exact SetBasedNet.aux_get_ofFn _ j
-  · obtain ⟨h1, h2⟩ := hbox i trivial
-    exact ⟨toReal_le_of_le h1, toReal_le_of_le h2⟩
-  · refine le_trans ?_ (toReal_le_of_le (hrows r trivial))
-    refine le_of_eq_of_le ?_ (sum_mul_le_foldl_addUp_mulUp _ _)
-    simp only [SetBasedNet.aux_get_ofFn]
-
-
-/-- A check of candidates certifies what it returns. -/
-private theorem SetBasedNet.aux_check (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
-    (lo hi : List (Vec 𝕋 n)) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
-    (m : ℕ) (pts : List (Vector 𝕋 n × ℕ)) (f : Vec 𝕋 n × Vec 𝕋 k)
-    (h : SetBasedNet.step_check Φ round32 lo hi A b pc m pts = some f) : -- --- CONCL ---
-    SetBasedNet.aux_Conf Φ round32 lo hi A b pc f := by -- --- PROOF ---
-  simp only [SetBasedNet.step_check] at h
-  obtain ⟨⟨x, _⟩, -, hx⟩ := List.exists_of_findSome?_eq_some h
-  exact SetBasedNet.aux_confirm Φ round32 lo hi A b pc x f hx
-
 /-- A run reports only confirmed points. -/
 private def SetBasedNet.aux_Good (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
     (lo hi : List (Vec 𝕋 n)) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
@@ -105,12 +68,13 @@ private def SetBasedNet.aux_Good (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : �
   ∀ f, run.falsified = some f → SetBasedNet.aux_Conf Φ round32 lo hi A b pc f
 
 /-- A batch reports only confirmed points. -/
-private theorem SetBasedNet.aux_batch (enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k))
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+private theorem SetBasedNet.aux_batch (E : SetBasedNet.Enclosures 𝕋 n k)
+    (bounding : SetBasedNet.Bounding 𝕋 n) (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
+    (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋)
     (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ)) (f : Vec 𝕋 n × Vec 𝕋 k)
-    (h : (SetBasedNet.step_batch enclose Φ round32 lo hi A b pc o batch).1 =
+    (h : (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o batch).1 =
       some f) : -- --- CONCL ---
     SetBasedNet.aux_Conf Φ round32 lo hi A b pc f := by -- --- PROOF ---
   -- a point comes from the check of the open sets' candidates or of the point children
@@ -124,18 +88,19 @@ private theorem SetBasedNet.aux_batch (enclose : Zonotope (Vec 𝕋 n) → Zonot
         rename_i heq
         split at heq
         · cases heq
-        · exact SetBasedNet.aux_check Φ round32 lo hi A b pc _ _ _ heq
+        · exact SetBasedNet.checkPoints_confirmed Φ round32 lo hi A b pc _ _ _ heq
       | cases h
 
 /-- The branch and bound keeps a run reporting only confirmed points. -/
-private theorem SetBasedNet.aux_branch (enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k))
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+private theorem SetBasedNet.aux_branch (E : SetBasedNet.Enclosures 𝕋 n k)
+    (bounding : SetBasedNet.Bounding 𝕋 n) (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
+    (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋) (fuel : ℕ) : -- --- CONCL ---
     ∀ (Q : List (Vector 𝕋 n × Vector 𝕋 n × ℕ)) (run : SetBasedNet.VerifyRun 𝕋 n k),
       SetBasedNet.aux_Good Φ round32 lo hi A b pc run →
       SetBasedNet.aux_Good Φ round32 lo hi A b pc
-        (SetBasedNet.step_branch enclose Φ round32 lo hi A b pc o run fuel
+        (SetBasedNet.step_branch E bounding Φ round32 lo hi A b pc o run fuel
           Q) := by -- --- PROOF ---
   induction fuel with
   | zero =>
@@ -154,18 +119,19 @@ private theorem SetBasedNet.aux_branch (enclose : Zonotope (Vec 𝕋 n) → Zono
       · rename_i f' hf'
         intro f hf
         cases hf
-        exact SetBasedNet.aux_batch enclose Φ round32 lo hi A b pc o _ _ hf'
+        exact SetBasedNet.aux_batch E bounding Φ round32 lo hi A b pc o _ _ hf'
       · exact ih _ _ hrun
       · exact List.cons_ne_nil q Q
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-theorem SetBasedNet.verify_falsified (enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k))
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+theorem SetBasedNet.verify_falsified (E : SetBasedNet.Enclosures 𝕋 n k)
+    (bounding : SetBasedNet.Bounding 𝕋 n) (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
+    (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋) : -- --- CONCL ---
-    ∀ xy ∈ (SetBasedNet.verify enclose Φ round32 lo hi A b pc o).falsified,
+    ∀ xy ∈ (SetBasedNet.verify E bounding Φ round32 lo hi A b pc o).falsified,
       xy.2 = Φ xy.1 ∧ ∃ l u c, ((l, u), c) ∈ (lo.zip hi).zipIdx ∧
         (∀ i, toReal (round32 (l i)) ≤ toReal (xy.1 i) ∧
           toReal (xy.1 i) ≤ toReal (round32 (u i))) ∧
@@ -173,9 +139,9 @@ theorem SetBasedNet.verify_falsified (enclose : Zonotope (Vec 𝕋 n) → Zonoto
           ∀ r, ∑ j, toReal (A p r j) * toReal (xy.2 j) ≤ toReal (b p r) := by -- --- PROOF ---
   -- every run of the branch and bound and of the attack reports only confirmed points
   suffices hG : SetBasedNet.aux_Good Φ round32 lo hi A b pc
-      (SetBasedNet.verify enclose Φ round32 lo hi A b pc o) from fun xy hxy => hG xy hxy
-  have hb := SetBasedNet.aux_branch enclose Φ round32 lo hi A b pc o
-  have hc := SetBasedNet.aux_check Φ round32 lo hi A b pc
+      (SetBasedNet.verify E bounding Φ round32 lo hi A b pc o) from fun xy hxy => hG xy hxy
+  have hb := SetBasedNet.aux_branch E bounding Φ round32 lo hi A b pc o
+  have hc := SetBasedNet.checkPoints_confirmed Φ round32 lo hi A b pc
   have hE : ∀ run : SetBasedNet.VerifyRun 𝕋 n k, run.falsified = none →
       SetBasedNet.aux_Good Φ round32 lo hi A b pc run := by
     intro run hr f hf
