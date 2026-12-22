@@ -15,6 +15,7 @@ public import CORALean.ContSet.Interval.Float.Operations.BoundNegProj
 public import CORALean.ContSet.Interval.Float.Operations.BoundProj
 public import CORALean.ContSet.Interval.Float.Operations.CenterMat
 public import CORALean.ContSet.Interval.Float.Operations.ContractHalfspace
+public import CORALean.ContSet.Interval.Float.Operations.ContractHalfspaceRowSum
 public import CORALean.ContSet.Interval.Float.Operations.MatMul
 public import CORALean.ContSet.Interval.Float.Operations.MatPlus
 public import CORALean.ContSet.Interval.Float.Operations.MatPow

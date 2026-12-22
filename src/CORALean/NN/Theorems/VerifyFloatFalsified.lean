@@ -72,9 +72,9 @@ private theorem SetBasedNet.aux_batch (E : SetBasedNet.Enclosures 𝕋 n k)
     (bounding : SetBasedNet.Bounding 𝕋 n) (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
     (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
-    (o : SetBasedNet.VerifyOptions 𝕋)
+    (o : SetBasedNet.VerifyOptions 𝕋) (it : ℕ)
     (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ)) (f : Vec 𝕋 n × Vec 𝕋 k)
-    (h : (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o batch).1 =
+    (h : (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o it batch).1 =
       some f) : -- --- CONCL ---
     SetBasedNet.aux_Conf Φ round32 lo hi A b pc f := by -- --- PROOF ---
   -- a point comes from the check of the open sets' candidates or of the point children
@@ -119,7 +119,7 @@ private theorem SetBasedNet.aux_branch (E : SetBasedNet.Enclosures 𝕋 n k)
       · rename_i f' hf'
         intro f hf
         cases hf
-        exact SetBasedNet.aux_batch E bounding Φ round32 lo hi A b pc o _ _ hf'
+        exact SetBasedNet.aux_batch E bounding Φ round32 lo hi A b pc o _ _ _ hf'
       · exact ih _ _ hrun
       · exact List.cons_ne_nil q Q
 

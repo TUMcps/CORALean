@@ -1,7 +1,7 @@
 module
 
 public import CORALean.NN.Definitions.CrownBab
-public import CORALean.NN.Operations.CrownNetNodeBound
+public import CORALean.NN.Operations.CrownNetGuidedBound
 public import CORALean.NN.Operations.CrownNetRootNode
 public import CORALean.Global.StepOf
 
@@ -14,7 +14,8 @@ CORA.cpp's `priv_crown_bab`: the property's rows over one box, `A y > b` in some
 the sides of some ReLU neurons; its bound is CROWN's with a multiplier per split, the best over the
 steps of an ascent (`CrownNet.nodeBound`). A node is verified when some row's bound exceeds the
 margin; else the neuron of the largest loss of its upper line is split, and the bound of a parent
-holds on its children. The open nodes are a stack of batches, the last batch's children first.
+holds on its children. The open nodes are a stack of batches, the last batch's children first. The
+slopes and multipliers are the steps' or a guide's (`CrownNet.guidedBound`).
 
 ## Inputs
 * `F` – the recorded chain, its activations ReLUs
@@ -24,6 +25,8 @@ holds on its children. The open nodes are a stack of batches, the last batch's c
 * `r` – the box's radius
 * `o` – the options
 * `check` – the check of candidate counterexamples
+* `guide` – where the slopes and multipliers come from, `none` for the steps
+* `next` – the neurons split next, `none` for the score's
 
 ## Output
 * the verdict, with what CORA.cpp counts
@@ -31,7 +34,7 @@ holds on its children. The open nodes are a stack of batches, the last batch's c
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -86,6 +89,14 @@ def CrownNet.step_choose (F : CrownNet 𝕋 n k) (N : CrownBab.Node 𝕋 n K) : 
     | none => none
   { N with next := pick.map fun c => (c.1, c.2.1) }
 
+/-- The node number `m` with the neuron to split next, by the score or as `next` says. -/
+@[step_of CrownNet.crownBab]
+def CrownNet.step_next (F : CrownNet 𝕋 n k) (next : Option CrownBab.Branching) (m : ℕ)
+    (N : CrownBab.Node 𝕋 n K) : CrownBab.Node 𝕋 n K :=
+  match next with
+  | none => F.step_choose N
+  | some f => { N with next := f m }
+
 /-- The child of a node on the side `s` of its neuron, at the best slopes and multipliers. -/
 @[step_of CrownNet.crownBab]
 def CrownBab.Node.step_child (s : SignType) (N : CrownBab.Node 𝕋 n K) : CrownBab.Node 𝕋 n K :=
@@ -96,7 +107,8 @@ def CrownBab.Node.step_child (s : SignType) (N : CrownBab.Node 𝕋 n K) : Crown
 /-- The search over the stack of batches of open nodes, with what it counts so far. -/
 @[step_of CrownNet.crownBab]
 def CrownNet.step_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b : Vec 𝕋 K) (x r : Vec 𝕋 n)
-    (o : CrownBab.Options 𝕋) (check : List (Vector 𝕋 n) → Option C) :
+    (o : CrownBab.Options 𝕋) (check : List (Vector 𝕋 n) → Option C)
+    (guide : Option (CrownBab.Guide 𝕋)) (next : Option CrownBab.Branching) :
     ℕ → List (List (CrownBab.Node 𝕋 n K)) → ℕ → ℕ → Option 𝕋 →
       CrownBab.Verdict C × ℕ × ℕ × Option 𝕋
   | _, [], nodes, closed, margin => (.verified, nodes, closed, margin)
@@ -108,13 +120,15 @@ def CrownNet.step_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b : Vec �
     let stack := if keep = 0 then stack else top.take keep :: stack
     if parents.any (·.next.isNone) then (.unknown, nodes, closed, margin) else
     -- 2. their children, bounded; a parent's bounds hold on them
-    let children := (F.nodeBound A b x r o o.steps
+    let children := (F.guidedBound A b x r o o.steps guide (nodes + 1)
         (parents.map (·.step_child 1) ++ parents.map (·.step_child (-1)))).map fun N =>
       { N with best := Vector.ofFn fun i => maximum (N.rows.get i).best (N.best.get i) }
-    let opens := (children.filter fun N => !N.closed o.margin).map F.step_choose
+    let opens := (children.zipIdx.filter fun N => !N.1.closed o.margin).map fun (N, j) =>
+      F.step_next next (nodes + 1 + j) N
     let nodes := nodes + children.length
     let closed := closed + (children.length - opens.length)
-    if opens.isEmpty then F.step_search A b x r o check fuel stack nodes closed margin else
+    if opens.isEmpty then
+      F.step_search A b x r o check guide next fuel stack nodes closed margin else
     -- 3. the corners of the weakest open nodes
     let sorted := opens.mergeSort fun M N => le M.step_low N.step_low
     let margin := sorted.head?.map (·.step_low)
@@ -125,16 +139,18 @@ def CrownNet.step_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b : Vec �
       -- 4. the open nodes on the stack
       if o.frontier < ((opens :: stack).map List.length).sum then
         (.unknown, nodes, closed, margin) else
-      F.step_search A b x r o check fuel (opens :: stack) nodes closed margin
+      F.step_search A b x r o check guide next fuel (opens :: stack) nodes closed margin
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def CrownNet.crownBab (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b : Vec 𝕋 K) (x r : Vec 𝕋 n)
-    (o : CrownBab.Options 𝕋) (check : List (Vector 𝕋 n) → Option C) : CrownBab.Result 𝕋 C K :=
+    (o : CrownBab.Options 𝕋) (check : List (Vector 𝕋 n) → Option C)
+    (guide : Option (CrownBab.Guide 𝕋) := none) (next : Option CrownBab.Branching := none) :
+    CrownBab.Result 𝕋 C K :=
   -- 1. the root: no split, CROWN's slopes, no multipliers
   let start : CrownBab.Node 𝕋 n K := F.rootNode x
-  let roots := (F.nodeBound A b x r o o.rootSteps [start]).map CrownBab.Node.own
+  let roots := (F.guidedBound A b x r o o.rootSteps guide 0 [start]).map CrownBab.Node.own
   let best := ((roots.head?).getD start).best
   -- 2. a row's bound that decides, or a corner that is a counterexample
   if roots.all (·.closed o.margin) then ⟨.verified, best, 0, 0, none⟩ else
@@ -142,8 +158,8 @@ def CrownNet.crownBab (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b : Vec 𝕋 K
   | some c => ⟨.falsified c, best, 0, 0, none⟩
   | none =>
     -- 3. the search below the root
-    let (verdict, nodes, verified, openMargin) := F.step_search A b x r o check o.batches
-      [roots.map F.step_choose] 0 0 none
+    let (verdict, nodes, verified, openMargin) := F.step_search A b x r o check guide next o.batches
+      [roots.map (F.step_next next 0)] 0 0 none
     ⟨verdict, best, nodes, verified, openMargin⟩
 
 end CORALean.Float

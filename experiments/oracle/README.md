@@ -318,7 +318,7 @@ Tuning CORA has no argument for is a required field: `k`, `p` (Newton steps, tri
 | `enclose` | `M`, `cZ2` | `ContSet.enclose` |
 | `intersectStrip` | `C`, `phi`, `y`, `Lambda` | `ConZonotope.intersectStrip` |
 | `dualBound` | `C` (`p x q`), `d`, `w` (`q`), `lambda` (`p`); no `cZ` | `ConZonotope.dualBound` (`ConZonotope.dualBound_le`; CORA.cpp's dual certificate, `priv_dual_lower`): `h`, a lower bound of `w' beta` over `beta` in `[-1, 1]^q` with `C beta <= d`. In order: `mu = max(lambda, 0)`, then `s_j = w_j + sum_i mu_i C_ij` (the sum nested to the right, rounded up, and again rounded down). The bound at `mu` is `-(sum_j max(abs(s_up_j), abs(s_down_j))) - sum_i mu_i d_i` (sums up, the difference down), and the answer the larger of that and `-(sum_j abs(w_j))`. At `nearest` both roundings agree. The rows of a split and of the ReLU faces are rows of this kind (`ConZonotope.phaseRow_holds`) |
-| `fourierMotzkinBounds` | `C` (`p x q`), `d`, and `B` (a box `{"inf","sup"}`, one pass) or `k` (passes from the unit box); no `cZ` | `ConZonotope.fourierMotzkinBounds`, `.fourierMotzkinIter` (new, Koller et al. ICLR 2026, Prop. 3); `I`, the bounds of `C x <= d` in `B`. The first step of `approximateBoundsWithGPU`; the box `c + G beta` of the factor bounds is `conZonotope.intervalTight` |
+| `fourierMotzkinBounds` | `C` (`p x q`), `d`, and `B` (a box `{"inf","sup"}`, one pass) or `k` (passes from the unit box); no `cZ` | `ConZonotope.fourierMotzkinBounds`, `.fourierMotzkinIter` (new, Koller et al. ICLR 2026, Prop. 3), or with `order` `"cora"` (default `"coralean"`) the same passes with `Interval.contractHalfspaceRowSum`; `I`, the bounds of `C x <= d` in `B`. The first step of `approximateBoundsWithGPU`; the box `c + G beta` of the factor bounds is `conZonotope.intervalTight` |
 | `isBounded`, `isequal`, `representsa` (`emptySet`) | `cZ2`, `tol` | constant `true`; `ConZonotope.isequal`, `.representsa_emptySet`; `value` |
 | `isIntersecting` | `cZ2`, `tol` | `ConZonotope.isDisjointLP`; `disjoint` |
 | `lift`, `project` | `N`, `dims` | `ConZonotope.reindex`, `.project` |
@@ -1766,10 +1766,10 @@ guaranteed dtype `lower` (at most the cost of every feasible point), `x` (a feas
 | `polytope.programs` | `P` (`n`, `A`, `b`, `Ae`, `be`: rows as lists), `directions` | per direction the `upper` and `lower` support (`status`, `value`, `x`), `isEmpty`, `isBounded` (`null` in 1D), `boxBounds`, `chebyshev` (`priv_linear_programs.cpp`). Guaranteed dtypes: a support is `upper` (at least the largest value) and `lower` (at most the least), `boxBounds` the same per coordinate, `isEmpty` `true` by Farkas or `false` by a point, `isBounded` `true` where every coordinate has both bounds, `chebyshev` `null`; `null` where unproved |
 | `polytope.hullPrograms` | `points`, `queries` | `inHull` per query, the `extreme` indices |
 | `conZonotope.factorPrograms` | `Z` (`n`, `m`, `c`, `G`, `A`, `b`), `directions` | `isEmpty`, `factorRanges`, per direction `range` and `support` (`priv_linear_programs.cpp` of ConZonotope; fixtures 11540-11541) |
-| `conZonotope.cut` | `Z` (as `factorPrograms`), `P` (`A`, `b`, `Ae`, `be`) | `C`, `d`: the rows of the polytope on the factors (`ConZonotope::cut`; fixtures 11560-11561) |
-| `sparseMatrix.ops` | `rows`, `cols`, `i`, `j`, `v`, `x`, `u` | `matrix`, `dense`, `transpose`, `matvec`, `matvecDown`, and for a square matrix `augmented` and `quadBoundUp` (`SparseMatrix`; fixtures 11550-11552) |
+| `conZonotope.cut` | `Z` (as `factorPrograms`), `P` (`A`, `b`, `Ae`, `be`) | `C`, `d`: the rows of the polytope on the factors (`ConZonotope::cut`; fixtures 11560-11561); a factor in the unit box whose point lies in `P` meets `C ξ ≤ d` (`Float.cutFloat_outer`: `d` carries the rounding of `C`, zero at `nearest`) |
+| `sparseMatrix.ops` | `rows`, `cols`, `i`, `j`, `v`, `x`, `u` | `matrix`, `dense`, `transpose`, `matvec`, `matvecDown`, and for a square matrix `augmented` and `quadBoundUp` (`SparseMatrix`; fixtures 11550-11552). Proved in `SparseMatrixFloat.lean`: stored entries are the coordinate sums rounded up and exact without repeats (`sparseMatrixFloat_entry`), the products bound the stored matrix's from above, `dense`, `transpose` and `augmented` are exact, `xᵀ M x ≤ quadBoundUp · ‖x‖²` |
 | `polytope.boxPrograms` | `P`, `lb`, `ub`, `costs` | `empty`, per cost `ranges` and `maxima`, `bounds`, `chebyshev` (`Polytope::linear_programs`). Guaranteed dtypes: `ranges` and `bounds` outer bounds, a maximum an upper bound `value` and a feasible point `x`, `empty` as `isEmpty`, `chebyshev` `null`; `null` where unproved |
-| `polytope.compactRows` | `P`, `f` (`normalizeOffsets`, `normalizeRows`, `equalityToInequality`, `compactZeros`, `compactToEquality`), `tol` | the rows `A`, `b` (and `Ae`, `be` but for `equalityToInequality`), for `compactZeros` `empty` (`priv_compact.cpp`, `HalfspaceCompact.lean`; fixtures 11702-11705) |
+| `polytope.compactRows` | `P`, `f` (`normalizeOffsets`, `normalizeRows`, `equalityToInequality`, `compactZeros`, `compactToEquality`), `tol` | the rows `A`, `b` (and `Ae`, `be` but for `equalityToInequality`), for `compactZeros` `empty` (`priv_compact.cpp`, `HalfspaceCompact.lean`; fixtures 11702-11705, 13000-13002). `equalityToInequality` and `compactToEquality` (exactly opposite rows only) keep the set (`…_exact`), `compactZeros` keeps every point and answers `empty` only for a row that is exactly zero (`…_outer`); the two normalizations round and have no theorem |
 
 ## `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`
 
@@ -1797,10 +1797,30 @@ per ReLU layer) and `approx_error_order` (`"sensitivity*length"`, default `"leng
 choices bit for bit with the `input_split_heuristic` `"zono-norm-gradient"` for limited inputs; not
 with the `alpha_method` `"zonotope"`. The theorems hold at any choice (12468, 12469, 12472-12476, 12486, 12487).
 
+Convolutions, batch normalizations and average poolings are matrices: a chain of them is served as dense
+layers. CORA.cpp's run on the native layer is this one bit for bit if the transposed map also sums its products in the
+order of the outputs (channel, row, column), as the dense matrix does.
+
+The VNN-COMP presets' order of Fourier-Motzkin: `fourier_motzkin_order` `"cora"` (default `"coralean"`), a row's
+sum less its term (`Interval.contractHalfspaceRowSum`), CORA.cpp's bit for bit (13200-13203,
+`conZonotope.fourierMotzkinBounds` with `order`; 13204, 13208).
+
+The presets' splits, `exact_backprop`, any heuristic or look-ahead: `split_choices`, per batch of the branch
+and bound and per open set (their positions among the open sets) a list of splits, an input factor
+`[g]` (its column in the output set) or a neuron `[l, i]` (neuron `i` before ReLU `l`, both from 0, in two pieces
+at zero, `num_splits` 2). Without it the splits are the `input_split_heuristic`'s with the slopes held. The
+order of the list is the order of the pieces, the last split fastest: CORA.cpp's neurons, then its input
+factors. A neuron split is not remembered in the children (CORA.cpp remembers one at a point center).
+A set without a list is not split. The theorems hold at any list (13204-13211).
+
+CORA's ReLU rows (`num_relu_constraints`, `relu_constraints_all`): a run that refines with them needs
+`relu_row_choices`, per batch and open set the neurons `[l, i]` with the rows `ReLU(x) >= 0` and
+`ReLU(x) >= x` (`relu_constraint_faces` `"cora"`), in any order (`ReluLayer.reluRows`; 13206, 13207, 13210, 13211).
+
 ## `neuralNetwork.verifyCrownBab`
 
-CORA.cpp's verify at `refinement_method` `"crown-bab"` without steps in float32 (`crown_bab_search`,
-`affine_bab_search`) or CROWN's windows: `Float.SetBasedNet.verifyCrownBab` on a chain and a property as
+CORA.cpp's verify at `refinement_method` `"crown-bab"` without CROWN's windows:
+`Float.SetBasedNet.verifyCrownBab` on a chain and a property as
 `verifyZonotack`'s. The options have CORA.cpp's names (`crown_bab_steps`, `crown_bab_root_steps`,
 `crown_bab_alpha_step`, `crown_bab_beta_step`, `crown_bab_batch`, `crown_bab_witnesses`,
 `relu_bab_init_gens`, `relu_bab_crown_rounds` (0 or 1), `relu_bab_crown_iterations`, `relu_bab_crown_step`,
@@ -1816,6 +1836,22 @@ With `affine_bab` polytopes of one row (`K` 1) are first searched on the affine 
 `affine_bab_batch`, `frontier_bytes`, and its constants `affine_target` (`verified_margin` plus
 1e-4), `machine_eps`, `empty_side` and `tiny`. The reply adds `affine_verified` and `affine_nodes`
 (12477-12485).
+
+CORA.cpp's steps in float32 (`crown_bab_search`, `affine_bab_search`) only choose the slopes and multipliers at
+which one pass in float64 bounds a node. `guides` hands these numbers in, a list of objects with a
+`case`, a `polytope` and `nodes`; the bounds are computed here, and `unsat` holds at any numbers:
+
+* without `polytope` the root of all open rows (more than one open polytope), one node;
+* with it the search of that polytope: node 0 the root, node `m + 1` the `m`-th child bounded. A node is
+  a list of an object per row, `alpha` (the slopes, clamped to `[0, 1]`) and `beta` (the multipliers, clamped
+  to `[0, inf)`), each a list per ReLU layer of a column per neuron (a column of no rows: CROWN's);
+* with `affine` true the search on the affine forms: node `m` the `m`-th bounded, an object of `evaluated`
+  (whether float32 closed it and it is bounded here; else it stays open), `p` and `q`, columns per split;
+* `next` on a search (`crown_bab_fsb`): node by node as `nodes`, the neuron `[l, i]` that an open node splits next,
+  `[]` for none left (closed nodes: anything).
+
+Fixtures 13212-13214 at nearest are CORA.cpp's runs, 13215 splits neurons in an arbitrary order; 13216-13219
+are the same at a sound dtype.
 
 ## `neuralNetwork.verifyPgd`
 
@@ -1899,7 +1935,7 @@ it (`t`, `timeStep`, `constant`, `M`, `S`, `K`, the arrays) or `raised`. It hold
 `dx`). Given
 `uniform` (a time step or `null`): the trajectory of `uniform_time_step`. Given `parts`: `concat`
 of `T` and the parts. Given `points`: `fromPoints`, the states of `from_points`. An operation that
-raises answers `{raised}`. `nearest` only (fixtures 11708-11709).
+raises answers `{raised}`. `nearest` only (fixtures 11708-11709). `fromPoints` moves entries only (`trajectoryFromPointsFloat_exact`); an accepted constructor keeps the arrays and time points given, which are nonnegative and nondecreasing (`trajectoryMakeFloat_sound`).
 
 ## Self-test
 

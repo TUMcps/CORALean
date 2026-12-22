@@ -34,6 +34,7 @@ slots, the slopes, the multipliers and the splits play no part.
 * `b` – offsets of the rows
 * `pc` – the case of each polytope
 * `o` – the options
+* `guides` – where the numbers and the neurons split next come from
 * `c` – a case
 * `l` – its box's lower end
 * `u` – its box's upper end
@@ -53,7 +54,7 @@ slots, the slopes, the multipliers and the splits play no part.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -94,10 +95,11 @@ private theorem CrownBab.aux_all {α C : Type} (f : α → CrownBab.Verdict C ×
 /-- A polytope that the rows' roots exclude has a row above the margin; the others stay. -/
 private theorem CrownNet.aux_roots {n k : ℕ} (F : CrownNet 𝕋 n k) (A : Fin P → Mat 𝕋 K k)
     (b : Fin P → Vec 𝕋 K) (o : CrownBab.Options 𝕋) (x₀ r : Vec 𝕋 n) (opens : List (Fin P))
-    {x : Vec ℝ n} {y : Vec ℝ k} (hx : ∀ j, |x j - toReal (x₀ j)| ≤ toReal (r j))
+    (guide : Option (CrownBab.Guide 𝕋)) {x : Vec ℝ n} {y : Vec ℝ k}
+    (hx : ∀ j, |x j - toReal (x₀ j)| ≤ toReal (r j))
     (h : F.Traces x y) {p : Fin P} (hp : p ∈ opens) : -- --- CONCL ---
     (∃ i, toReal o.margin < ∑ j, toReal (A p i j) * y j - toReal (b p i)) ∨
-      p ∈ F.step_roots A b o x₀ r opens := by -- --- PROOF ---
+      p ∈ F.step_roots A b o x₀ r opens guide := by -- --- PROOF ---
   by_contra hcon
   rw [not_or] at hcon
   obtain ⟨hrow, hnot⟩ := hcon
@@ -110,8 +112,9 @@ private theorem CrownNet.aux_roots {n k : ℕ} (F : CrownNet 𝕋 n k) (A : Fin 
   -- a row of the polytope above the margin at a node of the root: its bound holds
   obtain ⟨j, -, hj⟩ := List.any_eq_true.mp hany
   rw [Bool.and_eq_true, decide_eq_true_eq] at hj
-  have key := F.nodeBound_holds (fun j : Fin rows.length => A rows[j].1 rows[j].2)
-    (fun j => b rows[j].1 rows[j].2) x₀ r o hx h o.rootSteps [F.rootNode x₀]
+  have key := F.guidedBound_holds (fun j : Fin rows.length => A rows[j].1 rows[j].2)
+    (fun j => b rows[j].1 rows[j].2) x₀ r o hx h o.rootSteps guide 0
+      [F.rootNode x₀]
   change List.Forall₂ _ _ nodes at key
   obtain ⟨M, _, ⟨⟨hs, -⟩, hb⟩, hnil, hcons⟩ := List.forall₂_cons_left_iff.mp key
   rw [hcons, List.forall₂_nil_left_iff.mp hnil, List.mem_singleton] at hN
@@ -126,13 +129,14 @@ it is left for the search of the recorded chain, which traces the real network. 
 private theorem CrownBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (slots : List (GraphSlots 𝕋))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
-    (o : CrownBab.VerifyOptions 𝕋) {x r : Vector 𝕋 n} {c : ℕ} {z : Vec ℝ n}
+    (o : CrownBab.VerifyOptions 𝕋) (guides : CrownBab.Guides 𝕋)
+    {x r : Vector 𝕋 n} {c : ℕ} {z : Vec ℝ n}
     (hz : ∀ j, |z j - toReal (x.get j)| ≤ toReal (r.get j)) {p : Fin P}
     (hpc : pc p = c) : -- --- CONCL ---
     (∃ i, toReal o.margin <
       ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j - toReal (b p i)) ∨
-    (p ∈ (CrownBab.step_root n L gens slots A b pc o x r c).2.2 ∧
-      (CrownBab.step_root n L gens slots A b pc o x r c).1.Traces z
+    (p ∈ (CrownBab.step_root n L gens slots A b pc o guides x r c).2.2 ∧
+      (CrownBab.step_root n L gens slots A b pc o guides x r c).1.Traces z
         (ReluLayer.chainReal n L z)) := by -- --- PROOF ---
   unfold CrownBab.step_root
   extract_lets x₀ r₀ Z F₀ F lower excluded best opens
@@ -156,14 +160,16 @@ private theorem CrownBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : 
   refine Or.inr ⟨?_, hF⟩
   dsimp only
   split_ifs
-  · exact (F.aux_roots A b o.toOptions x₀ r₀ opens hz hF hopen).resolve_left hrow
+  · exact (F.aux_roots A b o.toOptions x₀ r₀ opens (guides.roots c) hz hF hopen).resolve_left hrow
   · exact hopen
 
 /-- Where the search of a polytope ends verified, a row is above the margin. -/
 private theorem CrownNet.aux_polytope {n k : ℕ} {C : Type} (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k)
     (b : Vec 𝕋 K) (x₀ r : Vec 𝕋 n) (o : CrownBab.VerifyOptions 𝕋)
-    (check : List (Vector 𝕋 n) → Option C)
-    (hv : (F.step_polytope A b x₀ r o check).1 = .verified) {x : Vec ℝ n} {y : Vec ℝ k}
+    (check : List (Vector 𝕋 n) → Option C) (guide : Option (CrownBab.Guide 𝕋))
+    (affine : Option (AffineGuide 𝕋)) (next : Option CrownBab.Branching)
+    (hv : (F.step_polytope A b x₀ r o check guide affine next).1 = .verified)
+    {x : Vec ℝ n} {y : Vec ℝ k}
     (hx : ∀ j, |x j - toReal (x₀ j)| ≤ toReal (r j)) (h : F.Traces x y) : -- --- CONCL ---
     ∃ i, toReal o.margin < ∑ j, toReal (A i j) * y j - toReal (b i) := by -- --- PROOF ---
   unfold CrownNet.step_polytope at hv
@@ -175,9 +181,9 @@ private theorem CrownNet.aux_polytope {n k : ℕ} {C : Type} (F : CrownNet 𝕋 
     subst ht
     split at hdone
     · rename_i i _ _
-      exact ⟨i, F.affineBab_verified _ (A i) (b i) x₀ r o.margin _ (by rw [hdone]) hx h⟩
+      exact ⟨i, F.affineBab_verified _ (A i) (b i) x₀ r o.margin _ affine (by rw [hdone]) hx h⟩
     · simp at hdone
-  · exact F.crownBab_verified A b x₀ r o.toOptions check hv hx h
+  · exact F.crownBab_verified A b x₀ r o.toOptions check guide next hv hx h
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
@@ -185,8 +191,8 @@ private theorem CrownNet.aux_polytope {n k : ℕ} {C : Type} (F : CrownNet 𝕋 
 theorem SetBasedNet.verifyCrownBab_verified (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
-    (o : CrownBab.VerifyOptions 𝕋)
-    (hv : (SetBasedNet.verifyCrownBab n L gens Φ round32 lo hi A b pc o).1 = .verified)
+    (o : CrownBab.VerifyOptions 𝕋) (guides : CrownBab.Guides 𝕋)
+    (hv : (SetBasedNet.verifyCrownBab n L gens Φ round32 lo hi A b pc o guides).1 = .verified)
     {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}
     (hz : ∀ j, toReal (l j) ≤ z j ∧ z j ≤ toReal (u j)) {p : Fin P}
     (hpc : pc p = c) : -- --- CONCL ---
@@ -207,9 +213,9 @@ theorem SetBasedNet.verifyCrownBab_verified (n : ℕ) (L : List (ReluLayer 𝕋)
     rw [abs_le]
     constructor <;> linarith [(hz j).1, (hz j).2]
   -- the root excludes the polytope, or its search is verified
-  rcases CrownBab.aux_root n L gens slots A b pc o hx hpc with h | ⟨hp, ht⟩
+  rcases CrownBab.aux_root n L gens slots A b pc o guides hx hpc with h | ⟨hp, ht⟩
   · exact h
-  · exact CrownNet.aux_polytope _ (A p) (b p) _ _ o _
+  · exact CrownNet.aux_polytope _ (A p) (b p) _ _ o _ _ _ _
       (CrownBab.aux_all _ _ hbox p hp) hx ht
 
 end CORALean.Float

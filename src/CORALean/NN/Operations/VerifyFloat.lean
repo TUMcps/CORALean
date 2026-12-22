@@ -9,9 +9,9 @@ public import CORALean.NN.Operations.SetBasedNetCheckPoints
 public import CORALean.NN.Operations.SetBasedNetExcluded
 public import CORALean.NN.Definitions.SetBasedNetBounding
 public import CORALean.NN.Operations.SetBasedNetRowLowerBounds
-public import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinIter
+public import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinPasses
+public import CORALean.NN.Operations.VerifyOptionsCut
 public import CORALean.ContSet.Zonotope.Float.Operations.Materialise
-public import CORALean.Global.Float.Sqrt
 public import CORALean.Global.StepOf
 
 @[expose] public section
@@ -21,15 +21,16 @@ public import CORALean.Global.StepOf
 
 [1, Alg. 1] as CORA.cpp's `ConZonotopeBounding` and `verify.cpp` run it at the bounding
 `"conzonotope"`, operation by operation: a queue of boxes in batches, per set the check (8) on
-the network's zonotope, the vertices (9) confirmed through `Φ` at binary32 points, the best input
-factors cut into pieces, each refined by [1, Prop. 2] with [1, Prop. 3]; the attack `"zonotack"`
-around the loop. `VERIFIED` is sound at every sound dtype (`SetBasedNet.verify_verified`): the
-bound (8) is rounded down, `enclose`'s error box read, centers, radii and rescaling rounded
-outward; at every dtype the rows keep the input factors and a point child stays queued. At
+the network's zonotope, the vertices (9) confirmed through `Φ` at binary32 points, the splits of `E`
+cut into pieces, each refined by [1, Prop. 2] with [1, Prop. 3] in either order of its sums; the
+attack `"zonotack"` around the loop. `VERIFIED` is sound at every sound dtype and any splits
+(`SetBasedNet.verify_verified`): (8) is rounded down, `enclose`'s error box read, centers, radii and
+rescaling rounded outward; the rows keep the input factors, a point child stays queued. At
 round-to-nearest the rounding terms are zero and the run is CORA.cpp's, bit for bit.
 
 ## Inputs
-* `E` – the network's output zonotopes and the input generators, in the check and for open sets
+* `E` – the network's output zonotopes and the input generators, in the check and for open sets,
+  with the rows on an open set's factors and its splits
 * `bounding` – the lower bounds and the excluded polytopes of a batch (CORA.cpp's bounding method)
 * `Φ` – the network's function
 * `round32` – rounding to binary32
@@ -52,7 +53,7 @@ round-to-nearest the rounding terms are zero and the run is CORA.cpp's, bit for 
 
 -- Authors:       Claude Opus 5.5
 -- Written:       03-December-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -66,12 +67,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n k P K : ℕ}
 
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
-
-/-- The natural number `m` as a float, by `m` exact additions of one. -/
-@[step_of SetBasedNet.verify]
-def SetBasedNet.step_nat : ℕ → 𝕋
-  | 0 => zero
-  | m + 1 => addUp (SetBasedNet.step_nat m) one
 
 /-- `-1`, `0` or `1`: the sign of `a`, `0` at zero. -/
 @[step_of SetBasedNet.verify]
@@ -99,42 +94,14 @@ def SetBasedNet.step_vertices (A : Fin P → Mat 𝕋 K k) (X : Zonotope (Vec �
       (Vector.ofFn fun j => addUp (X.c j)
         (sumUp fun g : Fin X.h => mulUp (s.get g) (X.G g j)), c)
 
-/-- The held F-radius gradient of the input generators of `Y` (`exact_backprop` false): the
-squared length of generator `g` over `r_g ‖G_y‖_F`, zero where `r_g` is zero. -/
+/-- The rows of the pieces `t` of the splits, of `m` pieces each: per split its lower row
+`-a β ≤ -cut` and its upper row `a β ≤ cut`, zero where the piece is the first or the last. -/
 @[step_of SetBasedNet.verify]
-def SetBasedNet.step_gradient (o : SetBasedNet.VerifyOptions 𝕋) (Y : Zonotope (Vec 𝕋 k))
-    (r : Vector 𝕋 n) : Vector 𝕋 n :=
-  let rows : Vector 𝕋 Y.h := Vector.ofFn fun g => sumUp fun j => mulUp (Y.G g j) (Y.G g j)
-  let frad := sqrtUp 64 (addUp (sumUp fun g => rows.get g) o.smoothing)
-  Vector.ofFn fun g =>
-    if SetBasedNet.step_eq (r.get g) zero then zero else
-      if h : g.val < Y.h then divUp (rows.get ⟨g.val, h⟩) (mulUp (r.get g) frad) else zero
-
-/-- The input factors split, best first: the first `min dims n` by the input radius
-`((x + r) - (x - r)) / 2` or by `(|∇| + offset) r`, ties in index order. -/
-@[step_of SetBasedNet.verify]
-def SetBasedNet.step_top (o : SetBasedNet.VerifyOptions 𝕋) (Y : Zonotope (Vec 𝕋 k))
-    (x r : Vector 𝕋 n) : List (Fin n) :=
-  let grad := SetBasedNet.step_gradient o Y r
-  let score : Vector 𝕋 n := Vector.ofFn fun j =>
-    if o.gradient then mulUp (addUp (absolute (grad.get j)) o.offset) (r.get j)
-    else half (subUp (addUp (x.get j) (r.get j)) (subUp (x.get j) (r.get j)))
-  ((List.finRange n).mergeSort fun i j => le (score.get j) (score.get i)).take (min o.dims n)
-
-/-- The rows and offsets of combination `t` of the pieces of the factors `top` (`q` columns):
-per split its lower row `-e_g ≤ -cut` and its upper row `e_g ≤ cut`, zero where the piece is the
-first or the last. -/
-@[step_of SetBasedNet.verify]
-def SetBasedNet.step_pieceRows (q : ℕ) (cuts : List 𝕋) (top : List (Fin n)) (t : List ℕ) :
-    Array (Array 𝕋) × Array 𝕋 :=
-  let rows := (top.zip t).flatMap fun (g, i) =>
-    let hot : Array 𝕋 := Array.ofFn fun c : Fin q => if c.val = g.val then one else zero
-    let lower : Array 𝕋 × 𝕋 :=
-      if i = 0 then (Array.replicate q zero, zero) else (hot.map neg, neg (cuts.getD (i - 1) zero))
-    let upper : Array 𝕋 × 𝕋 :=
-      if i + 1 = cuts.length + 1 then (Array.replicate q zero, zero) else (hot, cuts.getD i zero)
-    [lower, upper]
-  (rows.map (·.1) |>.toArray, rows.map (·.2) |>.toArray)
+def SetBasedNet.step_pieceRows (m : ℕ) (splits : List (SetBasedNet.Split 𝕋)) (t : List ℕ) :
+    List (Array 𝕋 × 𝕋) :=
+  (splits.zip t).flatMap fun (S, i) =>
+    [if i = 0 then (#[], zero) else (S.row.map neg, neg (S.cuts.getD (i - 1) zero)),
+      if i + 1 = m then (#[], zero) else (S.row, S.cuts.getD i zero)]
 
 /-- Combination `h` of `s` splits into `m` pieces each, the last split fastest. -/
 @[step_of SetBasedNet.verify]
@@ -165,7 +132,7 @@ def SetBasedNet.step_polyBox (o : SetBasedNet.VerifyOptions 𝕋) (A : Fin P →
     (b : Fin P → Vec 𝕋 K) (Y : Zonotope (Vec 𝕋 k)) (C : Array (Array 𝕋)) (d : Array 𝕋)
     (p : Fin P) : Option (Vector 𝕋 Y.h × Vector 𝕋 Y.h) :=
   let MO := SetBasedNet.step_polyRows o A b Y C d p
-  let I := ConZonotope.fourierMotzkinIter MO.1 MO.2 o.passes
+  let I := ConZonotope.fourierMotzkinPasses o.cut MO.1 MO.2 o.passes
   let J : Vector 𝕋 Y.h × Vector 𝕋 Y.h := (Vector.ofFn I.inf, Vector.ofFn I.sup)
   if (List.finRange Y.h).any fun g => ltStrict (J.2.get g) (J.1.get g) then none else some J
 
@@ -204,7 +171,7 @@ def SetBasedNet.step_rescale (o : SetBasedNet.VerifyOptions 𝕋) (cx : Vector �
   -- the rows to the new box over all factors, `d - C β_c`, `C Diag(β_r)`, and their rounding
   let d' : Array 𝕋 := (C.zip d).map fun (row, e) =>
     let off := subUp e (sumDown fun g : Fin Y.h => mulDown (row.getD g.val zero) (ix bc g.val))
-    addUp off (sumUp fun g : Fin q =>
+    addUp off (sumUp fun g : Fin Y.h =>
       subUp (mulUp (row.getD g.val zero) (ix br g.val))
         (mulDown (row.getD g.val zero) (ix br g.val)))
   let C' : Array (Array 𝕋) := C.map fun row => row.mapIdx fun g v => mulUp v (ix br g)
@@ -242,30 +209,25 @@ def SetBasedNet.step_refine (o : SetBasedNet.VerifyOptions 𝕋) (enclose : Zono
         (enclose X).materialise
 
 /-- The children of an open set `(x, r)` of case `c`: every combination of the pieces of its
-best input factors, refined, as boxes `(center, radius, case)`; `none` for an empty child. -/
+splits, with its rows `rows`, refined, as boxes `(center, radius, case)`; `none` for an empty
+child. -/
 @[step_of SetBasedNet.verify]
 def SetBasedNet.step_children (o : SetBasedNet.VerifyOptions 𝕋) (enclose : Zonotope (Vec 𝕋 n) →
     Zonotope (Vec 𝕋 k)) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K)
-    (gens : List (Fin n)) (x r : Vector 𝕋 n) (c : ℕ) (Y : Zonotope (Vec 𝕋 k)) (excl : List Bool) :
+    (gens : List (Fin n)) (splits : List (SetBasedNet.Split 𝕋)) (rows : List (Array 𝕋 × 𝕋))
+    (x r : Vector 𝕋 n) (c : ℕ) (Y : Zonotope (Vec 𝕋 k)) (excl : List Bool) :
     List (Option (Vector 𝕋 n × Vector 𝕋 n × ℕ)) :=
-  -- the factors split and the cuts `-1 + i (2 / pieces)` of `[-1, 1]`
-  let split := 1 < o.pieces && 0 < o.dims
-  let top := if split then SetBasedNet.step_top o Y
-    (Vector.ofFn fun g : Fin gens.length => x.get (gens.get g))
-    (Vector.ofFn fun g => r.get (gens.get g)) else []
-  let cuts : List 𝕋 := (List.range (o.pieces - 1)).map fun i =>
-    addUp (neg one) (mulUp (SetBasedNet.step_nat (i + 1))
-      (divUp (SetBasedNet.step_nat 2) (SetBasedNet.step_nat o.pieces)))
+  let m := max 1 o.pieces
   let members := (List.finRange P).filter fun p => !excl.getD p.val true
   -- the input set: its generators, and the radii without one
   let X := Zonotope.ofRadii gens x r
   let Gx : Vector (Vector 𝕋 n) X.h := Vector.ofFn fun g => Vector.ofFn (X.G g)
   -- every combination of the pieces, refined, then its box
-  (List.range (o.pieces ^ top.length)).map fun h =>
-    let t := SetBasedNet.step_digits o.pieces top.length h
-    let (C, d) := SetBasedNet.step_pieceRows Y.h cuts top t
+  (List.range (m ^ splits.length)).map fun h =>
+    let Cd := SetBasedNet.step_pieceRows m splits
+      (SetBasedNet.step_digits m splits.length h) ++ rows
     let (cx, G, s, empty) := SetBasedNet.step_refine o enclose A b members o.refineIter 1 x Gx
-      (Vector.ofFn X.I_error.sup) C d Y
+      (Vector.ofFn X.I_error.sup) (Cd.map (·.1)).toArray (Cd.map (·.2)).toArray Y
     -- the box of the refined set, its error radii added
     let rad : Vector 𝕋 n := Vector.ofFn fun j =>
       addUp (sumUp fun g => absolute ((G.get g).get j)) (s.get j)
@@ -276,7 +238,7 @@ def SetBasedNet.step_children (o : SetBasedNet.VerifyOptions 𝕋) (enclose : Zo
       some (xc, rc, c)
 
 
-/-- One batch of [1, Alg. 1]: the check (l. 6-8), the falsification (l. 10-13), the split and
+/-- Batch `it` of [1, Alg. 1]: the check (l. 6-8), the falsification (l. 10-13), the split and
 the refinement (l. 15-17); the confirmed point, or the children, with the batch's sets and lower
 bounds and its counts (verified by the check, empty, point children, refined). -/
 @[step_of SetBasedNet.verify]
@@ -284,7 +246,7 @@ def SetBasedNet.step_batch (E : SetBasedNet.Enclosures 𝕋 n k)
     (bounding : SetBasedNet.Bounding 𝕋 n) (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
     (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
-    (o : SetBasedNet.VerifyOptions 𝕋) (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ)) :
+    (o : SetBasedNet.VerifyOptions 𝕋) (it : ℕ) (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ)) :
     Option (Vec 𝕋 n × Vec 𝕋 k) × List (Vector 𝕋 n × Vector 𝕋 n × ℕ) ×
       List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋) × ℕ × ℕ × ℕ × ℕ :=
   let check := SetBasedNet.checkPoints Φ round32 lo hi A b pc o.maxCandidates
@@ -306,8 +268,10 @@ def SetBasedNet.step_batch (E : SetBasedNet.Enclosures 𝕋 n k)
   | some f => (some f, [], trace, batch.length - opened.length, 0, 0, 0)
   | none =>
     -- 15-16. the children of the open sets, refined
-    let kids := opened.flatMap fun (x, r, c, Y, e) =>
-      SetBasedNet.step_children o (E.openEnclose x) A b (E.openGens x r) x r c Y e
+    let kids := opened.zipIdx.flatMap fun ((x, r, c, Y, e), j) =>
+      let gens := E.openGens x r
+      SetBasedNet.step_children o (E.openEnclose x) A b gens (E.splits it j gens x r Y)
+        (E.openRows it j x (Zonotope.ofRadii gens x r)) x r c Y e
     let live := kids.filterMap id
     let points := live.filter fun (_, r, _) => r.toList.all fun v => SetBasedNet.step_eq v zero
     match (if points.isEmpty then none else check (points.map fun (x, _, c) => (x, c))) with
@@ -337,7 +301,7 @@ def SetBasedNet.step_branch (E : SetBasedNet.Enclosures 𝕋 n k)
     let batch := idx.filterMap (Q[·]?)
     let keep := (List.range Q.length).filter (· ∉ idx) |>.filterMap (Q[·]?)
     let (found, kids, trace, ver, empt, pts, refd) :=
-      SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o batch
+      SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o run.iterations batch
     let run' := { run with
       batches := run.batches ++ [trace], iterations := run.iterations + 1,
       boxes := run.boxes + batch.length, checkVerified := run.checkVerified + ver,

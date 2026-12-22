@@ -88,6 +88,7 @@ public import CORALean.NN.Operations.UnsafeInputConstraints
 public import CORALean.NN.Operations.Verify
 public import CORALean.NN.Operations.VerifyFloat
 public import CORALean.NN.Operations.VerifyHeuristicFloat
+public import CORALean.NN.Operations.VerifyOptionsCut
 public import CORALean.NN.Operations.VerifyPgdFloat
 public import CORALean.NN.Operations.IntervalChainToChain
 public import CORALean.NN.Operations.IntervalChainBackpropAtFloat
@@ -124,6 +125,7 @@ public import CORALean.NN.Operations.CrownNetAlphaSlopes
 public import CORALean.NN.Operations.CrownNetCrownBab
 public import CORALean.NN.Operations.CrownNetEnclose
 public import CORALean.NN.Operations.CrownNetNodeBound
+public import CORALean.NN.Operations.CrownNetGuidedBound
 public import CORALean.NN.Operations.CrownNetRootNode
 public import CORALean.NN.Operations.CrownNetStartSlopes
 public import CORALean.NN.Operations.CrownNetSweep
@@ -134,7 +136,9 @@ public import CORALean.NN.Operations.GraphSlotsPick
 public import CORALean.NN.Operations.ReluLayerEncloseLayer
 public import CORALean.NN.Operations.ReluLayerEnclosures
 public import CORALean.NN.Operations.ReluLayerInputGenerators
+public import CORALean.NN.Operations.ReluLayerListedSplits
 public import CORALean.NN.Operations.ReluLayerRecord
+public import CORALean.NN.Operations.ReluLayerReluRows
 public import CORALean.NN.Operations.ReluLayerSlopeGradient
 public import CORALean.NN.Operations.ReluLayerSlotWeights
 public import CORALean.NN.Operations.SetBasedNetAdamSlopes
@@ -143,6 +147,7 @@ public import CORALean.NN.Operations.SetBasedNetCheckPoints
 public import CORALean.NN.Operations.SetBasedNetCrownBounding
 public import CORALean.NN.Operations.SetBasedNetExcluded
 public import CORALean.NN.Operations.SetBasedNetRowLowerBounds
+public import CORALean.NN.Operations.SetBasedNetScoreSplits
 public import CORALean.NN.Operations.SetBasedNetZonotopeBounding
 public import CORALean.NN.Operations.VerifyCrownBab
 public import CORALean.NN.Operations.ZonotopeOfRadii

@@ -1,9 +1,7 @@
 module
 
 public import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinBounds
-public import CORALean.ContSet.Interval.Float.Theorems.ContractHalfspaceOuter
-public import CORALean.ContSet.Interval.Float.Theorems.IntersectionExact
-public import CORALean.ContSet.Interval.Float.Theorems.Basic
+public import CORALean.ContSet.ConZonotope.Float.Theorems.FourierMotzkinPassOuter
 
 @[expose] public section
 
@@ -54,22 +52,10 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {p q : ℕ}
 
 theorem ConZonotope.fourierMotzkinBounds_outer (C : Mat 𝕋 p q) (d : Vec 𝕋 p)
     (B : Interval (Vec 𝕋 q)) {x : Vec ℝ q} (hx : x ∈ B.toSet)
-    (hC : ∀ i, ∑ j, toReal (C i j) * x j ≤ toReal (d i)) : -- --- CONCL ---
-    x ∈ (ConZonotope.fourierMotzkinBounds C d B).toSet := by -- --- PROOF ---
-  -- the fold keeps `x` in the running box, each row's contraction containing it
-  have key : ∀ (l : List (Fin p)) (J : Interval (Vec 𝕋 q)), x ∈ J.toSet →
-      x ∈ (l.foldl (fun J i =>
-        (J.intersection (B.contractHalfspace (C i) (d i))).materialise) J).toSet := by
-    intro l
-    induction l with
-    | nil => exact fun J hJ => hJ
-    | cons i l ih =>
-      intro J hJ
-      refine ih _ ?_
-      beta_reduce
-      rw [Interval.materialise_eq, Interval.intersection_exact]
-      exact ⟨hJ, Interval.contractHalfspace_outer B (C i) (d i) hx (hC i)⟩
-  exact key _ B.materialise (by rw [Interval.materialise_eq]; exact hx)
+    (hC : ∀ i, ∑ j, toReal (C i j) * x j ≤ toReal (d i)) :
+    x ∈ (ConZonotope.fourierMotzkinBounds C d B).toSet :=
+  ConZonotope.fourierMotzkinPass_outer
+    (fun B a b _ hx => Interval.contractHalfspace_outer B a b hx) _ C d B hx hC
 
 end CORALean.Float
 

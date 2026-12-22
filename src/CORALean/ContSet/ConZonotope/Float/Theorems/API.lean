@@ -9,6 +9,7 @@ public import CORALean.ContSet.ConZonotope.Float.Theorems.CompactExact
 public import CORALean.ContSet.ConZonotope.Float.Theorems.ConIntersectOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.IntersectHPolytopeOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.ToSetEqNominal
+public import CORALean.ContSet.ConZonotope.Float.Theorems.CutFloatOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.ContainsPointSound
 public import CORALean.ContSet.ConZonotope.Float.Theorems.ConvexHullSubsetLinComb
 public import CORALean.ContSet.ConZonotope.Float.Theorems.CubMapOuter
@@ -17,6 +18,8 @@ public import CORALean.ContSet.ConZonotope.Float.Theorems.AbsorbRoundingOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.EmptyExact
 public import CORALean.ContSet.ConZonotope.Float.Theorems.FourierMotzkinBoundsOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.FourierMotzkinIterOuter
+public import CORALean.ContSet.ConZonotope.Float.Theorems.FourierMotzkinPassOuter
+public import CORALean.ContSet.ConZonotope.Float.Theorems.FourierMotzkinPassesOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.IntersectStripOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.AnchorSlabOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.IntersectionOuter

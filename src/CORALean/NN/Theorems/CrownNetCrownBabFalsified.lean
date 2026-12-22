@@ -15,6 +15,8 @@ public import CORALean.NN.Operations.CrownNetCrownBab
 * `r` – the box's radius
 * `o` – the options
 * `check` – the check of candidate counterexamples
+* `guide` – where the slopes and multipliers come from
+* `next` – the neurons split next
 * `f` – what the search reports
 
 ## Hypotheses
@@ -26,7 +28,7 @@ public import CORALean.NN.Operations.CrownNetCrownBab
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -41,9 +43,11 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n k K : ℕ} {C : Type}
 
 /-- The search below the root reports only what the check returned. -/
 private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b : Vec 𝕋 K)
-    (x r : Vec 𝕋 n) (o : CrownBab.Options 𝕋) (check : List (Vector 𝕋 n) → Option C) {f : C}
+    (x r : Vec 𝕋 n) (o : CrownBab.Options 𝕋) (check : List (Vector 𝕋 n) → Option C)
+    (guide : Option (CrownBab.Guide 𝕋)) (next : Option CrownBab.Branching) {f : C}
     (fuel : ℕ) (stack : List (List (CrownBab.Node 𝕋 n K))) (m c : ℕ) (margin : Option 𝕋)
-    (h : (F.step_search A b x r o check fuel stack m c margin).1 = .falsified f) : -- --- CONCL ---
+    (h : (F.step_search A b x r o check guide next fuel stack m c margin).1 =
+      .falsified f) : -- --- CONCL ---
     ∃ pts, check pts = some f := by -- --- PROOF ---
   induction fuel generalizing stack m c margin with
   | zero => cases stack <;> simp [CrownNet.step_search] at h
@@ -70,8 +74,9 @@ private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem CrownNet.crownBab_falsified (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b : Vec 𝕋 K)
-    (x r : Vec 𝕋 n) (o : CrownBab.Options 𝕋) (check : List (Vector 𝕋 n) → Option C) {f : C}
-    (h : (F.crownBab A b x r o check).verdict = .falsified f) : -- --- CONCL ---
+    (x r : Vec 𝕋 n) (o : CrownBab.Options 𝕋) (check : List (Vector 𝕋 n) → Option C)
+    (guide : Option (CrownBab.Guide 𝕋)) (next : Option CrownBab.Branching) {f : C}
+    (h : (F.crownBab A b x r o check guide next).verdict = .falsified f) : -- --- CONCL ---
     ∃ pts, check pts = some f := by -- --- PROOF ---
   unfold CrownNet.crownBab at h
   extract_lets start roots best at h
@@ -81,7 +86,7 @@ theorem CrownNet.crownBab_falsified (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
     · rename_i c hc
       simp only [CrownBab.Verdict.falsified.injEq] at h
       exact ⟨_, h ▸ hc⟩
-    · exact CrownNet.aux_search F A b x r o check _ _ _ _ _ h
+    · exact CrownNet.aux_search F A b x r o check guide next _ _ _ _ _ h
 
 end CORALean.Float
 

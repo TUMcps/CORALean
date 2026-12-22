@@ -12,6 +12,8 @@ public import CORALean.ContSet.ConZonotope.Float.Operations.AnchorSlab
 public import CORALean.ContSet.ConZonotope.Float.Operations.Intersection
 public import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinBounds
 public import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinIter
+public import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinPass
+public import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinPasses
 public import CORALean.ContSet.ConZonotope.Float.Operations.Split
 public import CORALean.ContSet.ConZonotope.Float.Operations.SplitWith
 public import CORALean.ContSet.ConZonotope.Float.Operations.Project

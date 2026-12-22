@@ -14,7 +14,7 @@ exist: the queue (`mini_batch_size`, `max_verif_iter`, `verify_dequeue_type`,
 the attack `zonotack`, `root_check_first`, `max_candidates`), the input splits (`num_splits`,
 `num_dimensions`, `input_split_heuristic`) and the refinement of [1, Prop. 2]
 (`refinement_max_iter`, `refinement_min_move`, `polytope_bound_approx_max_iter`,
-`verified_margin`, `project_stale_factors`), with CORA.cpp's two constants of the heuristic.
+`fourier_motzkin_order`, `verified_margin`, `project_stale_factors`), and two constants.
 
 ## References
 
@@ -25,7 +25,7 @@ the attack `zonotack`, `root_check_first`, `max_candidates`), the input splits (
 
 -- Authors:       Claude Opus 5.5
 -- Written:       03-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -66,6 +66,9 @@ structure SetBasedNet.VerifyOptions (𝕋 : Type) where
   minMove : 𝕋
   /-- `polytope_bound_approx_max_iter`, the passes of [1, Prop. 3]. -/
   passes : ℕ
+  /-- `fourier_motzkin_order` `"cora"`: a row's sum less its term; else `"coralean"`, the sum of the
+  other terms. -/
+  rowSum : Bool
   /-- `verified_margin`, what a row's lower bound must exceed. -/
   margin : 𝕋
   /-- `project_stale_factors`, read by `verifyCora` only: `verify` projects on every pass. -/

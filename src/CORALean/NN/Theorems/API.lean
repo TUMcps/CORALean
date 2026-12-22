@@ -130,6 +130,7 @@ public import CORALean.NN.Theorems.VerifyFloatChildrenCover
 public import CORALean.NN.Theorems.VerifyFloatVerified
 public import CORALean.NN.Theorems.VerifyFloatEncloseChainVerified
 public import CORALean.NN.Theorems.VerifyHeuristicFloatCandidate
+public import CORALean.NN.Theorems.VerifyOptionsCutKeepsHalfspace
 public import CORALean.NN.Theorems.VerifyPgdFloatFound
 public import CORALean.NN.Theorems.IntervalChainBackpropDegenerate
 public import CORALean.NN.Theorems.IntervalChainBackpropAtFloatOuter
@@ -154,6 +155,7 @@ public import CORALean.NN.Theorems.CrownNetCrownBabVerified
 public import CORALean.NN.Theorems.CrownNetEncloseContainsAt
 public import CORALean.NN.Theorems.CrownNetMeetsSplit
 public import CORALean.NN.Theorems.CrownNetNodeBoundHolds
+public import CORALean.NN.Theorems.CrownNetGuidedBoundHolds
 public import CORALean.NN.Theorems.CrownNetRootNodeMeets
 public import CORALean.NN.Theorems.CrownNetTightenTraces
 public import CORALean.NN.Theorems.EvaluateGraphContainsAt
@@ -170,6 +172,9 @@ public import CORALean.NN.Theorems.CrownNetWithNodeBackwardBoundLe
 public import CORALean.NN.Theorems.GraphSlotsErrorsContainsAt
 public import CORALean.NN.Theorems.ReluLayerEncloseLayerContainsAt
 public import CORALean.NN.Theorems.ReluLayerEnclosuresEncloses
+public import CORALean.NN.Theorems.EvaluateGraphLinearGenerators
+public import CORALean.NN.Theorems.ReluLayerEncloseLayerGenerators
+public import CORALean.NN.Theorems.ReluLayerReluRowsEncloseChain
 public import CORALean.NN.Theorems.ReluLayerRecordTraces
 public import CORALean.NN.Theorems.SetBasedNetCenterBoxHolds
 public import CORALean.NN.Theorems.SetBasedNetCheckPointsConfirmed

@@ -1,6 +1,7 @@
 module
 
 public import CORALean.NN.Operations.ReluLayerEncloseChain
+public import CORALean.NN.Operations.ReluLayerReluRows
 public import CORALean.NN.Definitions.SetBasedNetEnclosures
 
 @[expose] public section
@@ -9,7 +10,8 @@ public import CORALean.NN.Definitions.SetBasedNetEnclosures
 # The enclosures of a ReLU chain in a run
 
 `ReluLayer.encloseChain` with a generator for some input dimensions and some neurons' errors, in the
-check and, by the box, for open sets. Any choice encloses (`ReluLayer.enclosures_encloses`).
+check and, by the box, for open sets, whose factors get the ReLU rows of some neurons. Any choice
+encloses (`ReluLayer.enclosures_encloses`).
 
 ## Inputs
 * `n` – the inputs
@@ -18,6 +20,8 @@ check and, by the box, for open sets. Any choice encloses (`ReluLayer.enclosures
 * `slots` – the neurons whose errors get a generator there, one entry per ReLU layer
 * `openGens` – the input dimensions with a generator in an open box
 * `openSlots` – the neurons there, from the box's center
+* `openNeurons` – the neurons with ReLU rows there, from the batch, the position and the box
+* `splits` – the splits of an open box
 
 ## Output
 * the enclosures of the chain
@@ -25,7 +29,7 @@ check and, by the box, for open sets. Any choice encloses (`ReluLayer.enclosures
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -40,12 +44,16 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 def ReluLayer.enclosures (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (slots : List (GraphSlots 𝕋)) (openGens : Vector 𝕋 n → Vector 𝕋 n → List (Fin n))
-    (openSlots : Vector 𝕋 n → List (GraphSlots 𝕋)) :
+    (openSlots : Vector 𝕋 n → List (GraphSlots 𝕋))
+    (openNeurons : ℕ → ℕ → Vector 𝕋 n → Zonotope (Vec 𝕋 n) → List (ℕ × ℕ))
+    (splits : SetBasedNet.SplitChoice 𝕋 n (ReluLayer.outDim n L)) :
     SetBasedNet.Enclosures 𝕋 n (ReluLayer.outDim n L) where
   gens := gens
   enclose := ReluLayer.encloseChain n L slots []
   openGens := openGens
   openEnclose := fun x => ReluLayer.encloseChain n L (openSlots x) []
+  openRows := fun i j x Z => ReluLayer.reluRows n L (openSlots x) (openNeurons i j x Z) Z
+  splits := splits
 
 end CORALean.Float
 

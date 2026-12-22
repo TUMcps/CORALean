@@ -24,7 +24,7 @@ set is on the host: `G` has `n` rows of `h` factors.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -56,6 +56,20 @@ def step_dotFloat (a : Array 𝕋) (G : Array (Array 𝕋)) (j : Nat) : 𝕋 :=
     addUp (mulUp (a.getD l zero) ((G.getD l #[]).getD j zero)) acc) zero
 
 
+/-- The same dot product with every product and sum rounded down. -/
+@[step_of cutFloat]
+def step_dotDownFloat (a : Array 𝕋) (G : Array (Array 𝕋)) (j : Nat) : 𝕋 :=
+  (List.range a.size).reverse.foldl (fun acc l =>
+    addDown (mulDown (a.getD l zero) ((G.getD l #[]).getD j zero)) acc) zero
+
+/-- The bound on the rounding of the row's `C` against factors in `[-1, 1]`: the sum of the gaps
+between the two roundings of each entry. -/
+@[step_of cutFloat]
+def step_slackFloat (a : Array 𝕋) (G : Array (Array 𝕋)) (h : Nat) : 𝕋 :=
+  (List.range h).foldl (fun s j =>
+    addUp s (addUp (step_dotFloat a G j) (neg (step_dotDownFloat a G j)))) zero
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 end CutFloat
@@ -67,11 +81,12 @@ def cutFloat (c : Array 𝕋) (G : Array (Array 𝕋)) (h : Nat) (A : Array (Arr
     (Ae : Array (Array 𝕋)) (be : Array 𝕋) : Array (Array 𝕋) × Array 𝕋 :=
   -- 1. the constraints as rows
   let (a, r) := step_rowsFloat A b Ae be
-  -- 2. each row onto the factors: C = aᵀG, d = r - aᵀc widened by the two zero errors
+  -- 2. each row onto the factors: C = aᵀG, d = r - aᵀc (rounded up) widened by the rounding of C
   let colC := c.map fun x => #[x]
   ((a.map fun row => (List.range h).toArray.map (step_dotFloat row G)),
     (List.range r.size).toArray.map fun i =>
-      addUp (addUp (addUp (r.getD i zero) (neg (step_dotFloat (a.getD i #[]) colC 0))) zero) zero)
+      addUp (addUp (addUp (r.getD i zero) (neg (step_dotDownFloat (a.getD i #[]) colC 0)))
+        (step_slackFloat (a.getD i #[]) G h)) zero)
 
 end CORALean.Float
 

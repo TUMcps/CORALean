@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Definitions.CrownBabGuide
 public import CORALean.NN.Operations.CrownNetAffineForms
 public import CORALean.Global.Float.Sqrt
 
@@ -12,7 +13,8 @@ CORA.cpp's `priv_affine_bab`: a node fixes the first crossing neurons of one ord
 the row's own coefficient of a split neuron's factor is replaced by the neuron's form, the side and
 the neuron's bound on it get multipliers, and the least value of the Lagrangian on the factors' box
 bounds the row. The order and the multipliers are free: they decide how tight the bound is, not
-whether it holds.
+whether it holds. So the multipliers are those of Polyak's steps, or a guide's: CORA.cpp's
+`affine_bab_search` takes the steps in float32 and evaluates the nodes that these close once more.
 
 ## Inputs
 * `F` – the chain at its bounds
@@ -23,6 +25,7 @@ whether it holds.
 * `r` – its radius
 * `margin` – a node is closed when its bound exceeds it
 * `o` – the options of the search
+* `guide` – where the multipliers come from, `none` for the steps
 
 ## Output
 * whether the row exceeds the margin on the whole box, and the number of nodes bounded
@@ -30,7 +33,7 @@ whether it holds.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -198,11 +201,36 @@ def CrownNet.step_node {N : ℕ} (o : AffineOptions 𝕋) (d : Vector (Bracket �
   let (value, S) := CrownNet.step_ascent o d c₀ rows o.polyak S none
   (empty || ltStrict margin value, S)
 
+/-- A node at the guide's numbers: whether it is evaluated and its bound there, or at no
+multipliers, is above the margin, or a side of it is empty. -/
+@[step_of CrownNet.affineBab]
+def CrownNet.step_guided {N : ℕ} (o : AffineOptions 𝕋) (d : Vector (Bracket 𝕋) N) (c₀ : Bracket 𝕋)
+    (margin : 𝕋) (g : Bool × Array (𝕋 × 𝕋)) (S : Array (AffineSide 𝕋 N)) :
+    Bool × Array (AffineSide 𝕋 N) :=
+  let at' (p : ℕ → 𝕋 × 𝕋) : Array (AffineSide 𝕋 N) := S.mapIdx fun j s =>
+    { s with p := maximum (p j).1 zero, q := maximum (p j).2 zero }
+  let T := at' fun j => g.2.getD j (zero, zero)
+  if g.1 then
+    ((CrownNet.step_node { o with polyak := 0 } d c₀ margin T).1 ||
+      (CrownNet.step_node { o with polyak := 0 } d c₀ margin (at' fun _ => (zero, zero))).1, T)
+  else (false, T)
+
+/-- A batch of nodes, the first of them number `first`, by the steps or at the guide's numbers. -/
+@[step_of CrownNet.affineBab]
+def CrownNet.step_bounded {N : ℕ} (o : AffineOptions 𝕋) (d : Vector (Bracket 𝕋) N) (c₀ : Bracket 𝕋)
+    (margin : 𝕋) (guide : Option (AffineGuide 𝕋)) (first : ℕ)
+    (batch : List (Array (AffineSide 𝕋 N))) : List (Bool × Array (AffineSide 𝕋 N)) :=
+  match guide with
+  | none => batch.map (CrownNet.step_node o d c₀ margin)
+  | some g => batch.zipIdx.map fun (S, j) =>
+    CrownNet.step_guided o d c₀ margin (g (first + j)) S
+
 /-- The search over the stack of parts of open nodes, each of one depth; `held` counts the open
 nodes, `nodes` those bounded. `true`: every node is above the margin. -/
 @[step_of CrownNet.affineBab]
 def CrownNet.step_affineSearch {N : ℕ} (o : AffineOptions 𝕋) (d : Vector (Bracket 𝕋) N)
-    (c₀ : Bracket 𝕋) (margin : 𝕋) (splits : Array (AffineSplit 𝕋 N)) :
+    (c₀ : Bracket 𝕋) (margin : 𝕋) (splits : Array (AffineSplit 𝕋 N))
+    (guide : Option (AffineGuide 𝕋)) :
     ℕ → List (List (Array (AffineSide 𝕋 N))) → ℕ → ℕ → Bool × ℕ
   | _, [], _, nodes => (true, nodes)
   | 0, _ :: _, _, nodes => (false, nodes)
@@ -211,11 +239,13 @@ def CrownNet.step_affineSearch {N : ℕ} (o : AffineOptions 𝕋) (d : Vector (B
     let keep := part.length - max 1 o.batch
     let batch := part.drop keep
     let stack := if keep = 0 then stack else part.take keep :: stack
-    let nodes := nodes + batch.length
     -- 2. its open nodes
-    let opens := ((batch.map (CrownNet.step_node o d c₀ margin)).filter (!·.1)).map (·.2)
+    let bounded := CrownNet.step_bounded o d c₀ margin guide nodes batch
+    let nodes := nodes + batch.length
+    let opens := (bounded.filter (!·.1)).map (·.2)
     let held := held - batch.length
-    if opens.isEmpty then CrownNet.step_affineSearch o d c₀ margin splits fuel stack held nodes else
+    if opens.isEmpty then
+      CrownNet.step_affineSearch o d c₀ margin splits guide fuel stack held nodes else
     -- 3. their children: the next neuron of the order inactive, and active
     let held := held + 2 * opens.length
     let depth := (opens.headD #[]).size
@@ -224,14 +254,15 @@ def CrownNet.step_affineSearch {N : ℕ} (o : AffineOptions 𝕋) (d : Vector (B
     let child (off : Bool) (S : Array (AffineSide 𝕋 N)) := match splits[S.size]? with
       | some s => S.push ⟨s, off, zero, zero⟩
       | none => S
-    CrownNet.step_affineSearch o d c₀ margin splits fuel
+    CrownNet.step_affineSearch o d c₀ margin splits guide fuel
       ((opens.map (child true) ++ opens.map (child false)) :: stack) held nodes
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def CrownNet.affineBab (F : CrownNet 𝕋 n k) (α : List (Array 𝕋)) (Λ : Vec 𝕋 k) (b : 𝕋)
-    (x r : Vec 𝕋 n) (margin : 𝕋) (o : AffineOptions 𝕋) : Bool × ℕ :=
+    (x r : Vec 𝕋 n) (margin : 𝕋) (o : AffineOptions 𝕋)
+    (guide : Option (AffineGuide 𝕋) := none) : Bool × ℕ :=
   -- 1. the forms of the neurons and of the row, and the row's bound on the whole box
   let ⟨_, neurons, row⟩ := F.affineForms α x r Λ
   let c₀ := row.center - Bracket.point b
@@ -248,7 +279,8 @@ def CrownNet.affineBab (F : CrownNet 𝕋 n k) (α : List (Array 𝕋)) (Λ : Ve
   -- 3. the root's two children, and the search
   match splits with
   | [] => (false, 0)
-  | s :: _ => CrownNet.step_affineSearch o row.coef c₀ margin splits.toArray o.batches
+  | s :: _ => CrownNet.step_affineSearch o row.coef c₀ margin splits.toArray guide
+      o.batches
       [[#[⟨s, true, zero, zero⟩], #[⟨s, false, zero, zero⟩]]] 2 0
 
 end CORALean.Float

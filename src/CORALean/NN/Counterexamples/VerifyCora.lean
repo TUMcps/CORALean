@@ -494,7 +494,7 @@ private def aux_opts : SetBasedNet.VerifyOptions (Dyadic 2) :=
   { batch := 1, maxIter := 2, halfHalf := false, append := true, zonotack := true,
     attackFirst := false, rootCheckFirst := false, maxCandidates := 1, pieces := 2, dims := 1,
     gradient := false, refineIter := 1, minMove := zero, passes := 1, margin := zero,
-    project := false, smoothing := zero, offset := zero }
+    project := false, smoothing := zero, offset := zero, rowSum := false }
 
 -- the strict test adds `2⁻⁶⁴`, sixty-four halvings deep, which `rfl` evaluates
 set_option maxRecDepth 4096 in

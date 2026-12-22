@@ -23,6 +23,8 @@ weights read exactly) lies in a polytope of that case, up to the margin:
 * `slots` – the neurons whose errors get a generator there
 * `openGens` – the input dimensions with a generator in an open box
 * `openSlots` – the neurons there
+* `openNeurons` – the neurons with ReLU rows there
+* `splits` – the splits of an open box
 * `Φ` – the network over floats, for the candidates
 * `round32` – the rounding to binary32
 * `lo` – the lower ends of the boxes, one per case
@@ -76,10 +78,13 @@ theorem SetBasedNet.verify_crownBounding_verified (n : ℕ) (L : List (ReluLayer
     (gens : List (Fin n)) (slots : List (GraphSlots 𝕋))
     (openGens : Vector 𝕋 n → Vector 𝕋 n → List (Fin n))
     (openSlots : Vector 𝕋 n → List (GraphSlots 𝕋))
+    (openNeurons : ℕ → ℕ → Vector 𝕋 n → Zonotope (Vec 𝕋 n) → List (ℕ × ℕ))
+    (splits : SetBasedNet.SplitChoice 𝕋 n (ReluLayer.outDim n L))
     (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋) (s : SetBasedNet.SlopeOptions 𝕋)
-    (hv : (SetBasedNet.verify (ReluLayer.enclosures n L gens slots openGens openSlots)
+    (hv : (SetBasedNet.verify
+      (ReluLayer.enclosures n L gens slots openGens openSlots openNeurons splits)
       (SetBasedNet.crownBounding n L gens slots A b pc o.margin s) Φ round32 lo hi A b pc
       o).verified = true)
     {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}
@@ -87,7 +92,8 @@ theorem SetBasedNet.verify_crownBounding_verified (n : ℕ) (L : List (ReluLayer
     (hpc : pc p = c) :
     ∃ i, toReal o.margin <
       ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j - toReal (b p i) :=
-  SetBasedNet.verify_verified (ReluLayer.enclosures_encloses n L gens slots openGens openSlots)
+  SetBasedNet.verify_verified (ReluLayer.enclosures_encloses n L gens slots openGens
+      openSlots openNeurons splits)
     (SetBasedNet.crownBounding_keepsReached n L gens slots A b pc o.margin s) Φ round32 lo hi hv
     hl hu hz hpc
 
