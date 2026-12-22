@@ -1,6 +1,8 @@
 module
 
 public import CORALean.NN.Definitions.Chain
+public import CORALean.NN.Definitions.FactorNeuron
+public import CORALean.NN.Definitions.FrozenNet
 public import CORALean.NN.Definitions.IntervalChain
 public import CORALean.NN.Definitions.IsInMergeBucket
 public import CORALean.NN.Definitions.MinSuffExplanation
@@ -12,6 +14,8 @@ public import CORALean.NN.Definitions.Reduction
 public import CORALean.NN.Definitions.RefinableLayer
 public import CORALean.NN.Definitions.RefinableNetwork
 public import CORALean.NN.Definitions.RefinableNetworkImage
+public import CORALean.NN.Definitions.ReluBab
+public import CORALean.NN.Definitions.ReluBabOptions
 public import CORALean.NN.Definitions.Sandwich
 public import CORALean.NN.Definitions.Schedule
 public import CORALean.NN.Definitions.SmoothNetwork
@@ -33,6 +37,8 @@ public import CORALean.NN.Definitions.CrownBabGuide
 public import CORALean.NN.Definitions.SetBasedLoss
 public import CORALean.NN.Definitions.IntervalChainFloat
 public import CORALean.NN.Definitions.ReluLayerFloat
+public import CORALean.NN.Definitions.ReluLayerHoldsSide
+public import CORALean.NN.Definitions.ReluGraph
 public import CORALean.NN.Definitions.IntervalChainFloatEncloses
 public import CORALean.NN.Definitions.HeldChain
 public import CORALean.NN.Definitions.HeldChainFloat

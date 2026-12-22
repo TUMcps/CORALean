@@ -76,9 +76,12 @@ its bench reaches it, whether or not the axiom itself is true. Twelve questions:
    `SetBasedNet.crownBounding`, which `SetBasedNet.verify_encloseChain_verified` and
    `SetBasedNet.verify_crownBounding_verified` are about; for `computeHeuristic`,
    `SetBasedNet.computeHeuristic_candidate` has no hypothesis. The theorems must exist and avoid
-   both axioms. An op that runs `SetBasedNet.verifyCrownBab` needs the gate alone:
-   `SetBasedNet.verifyCrownBab_verified` is about every option. The positive control:
-   `verifyZonotackOp`, `verifyCrownBabOp` and `verifyHeuristicOp` must be among the ops found.
+   both axioms. An op that runs `SetBasedNet.verifyCrownBab` or `SetBasedNet.verifyReluBab` needs
+   the gate alone: `SetBasedNet.verifyCrownBab_verified` and `SetBasedNet.verifyReluBab_verified`
+   are about every option. The ops read a network with skip
+   connections as a list of layers, so the `..._graph_verified` theorems must exist too. The
+   positive control:
+   `verifyZonotackOp`, `verifyCrownBabOp`, `verifyReluBabOp` and `verifyHeuristicOp` must be among the ops found.
 
 12. Does every oracle handler that runs a Krylov reach rest on a proof? A handler that reaches
    `LinearSys.reachKrylovFloat` (CORA's steps on supplied exponentials, no theorem) must reach
@@ -410,12 +413,19 @@ run_cmd do
     `CORALean.Float.SetBasedNet.crownBounding]
   let babDef : Name := `CORALean.Float.SetBasedNet.verifyCrownBab
   let babThm : Name := `CORALean.Float.SetBasedNet.verifyCrownBab_verified
+  let reluDef : Name := `CORALean.Float.SetBasedNet.verifyReluBab
+  let reluThm : Name := `CORALean.Float.SetBasedNet.verifyReluBab_verified
+  -- the same on graphs, whose layers `ReluGraph.layers` lists
+  let graphThms : List Name := [`CORALean.Float.SetBasedNet.verify_encloseChain_graph_verified,
+    `CORALean.Float.SetBasedNet.verify_crownBounding_graph_verified,
+    `CORALean.Float.SetBasedNet.verifyCrownBab_graph_verified,
+    `CORALean.Float.SetBasedNet.verifyReluBab_graph_verified]
   let heurDef : Name := `CORALean.Float.SetBasedNet.computeHeuristic
   let heurThm : Name := `CORALean.Float.SetBasedNet.computeHeuristic_candidate
   for t in [unguarded, verifyGate, verifyDef, chain, verifyThm, crownThm, babDef,
-      babThm, heurDef, heurThm] ++ boundings do
+      babThm, reluDef, reluThm, heurDef, heurThm] ++ boundings ++ graphThms do
     unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
-  for t in [verifyThm, crownThm, babThm, heurThm] do
+  for t in [verifyThm, crownThm, babThm, reluThm, heurThm] ++ graphThms do
     if env.contains t then
       let axs ← collectAxioms t
       if axs.contains unsoundAxiom || axs.contains flintAxiom then
@@ -426,8 +436,9 @@ run_cmd do
     let used := usedConstants ci
     let runsVerify := used.contains verifyDef
     let runsBab := used.contains babDef
+    let runsRelu := used.contains reluDef
     let runsHeur := used.contains heurDef
-    unless runsVerify || runsBab || runsHeur do continue
+    unless runsVerify || runsBab || runsRelu || runsHeur do continue
     found := found.push n
     let cl := closureOf env n
     if cl.contains unguarded then logInfo m!"ok      {n} runs the verification and keeps to `nearest`"
@@ -436,10 +447,11 @@ run_cmd do
       logError m!"{n} runs `SetBasedNet.verify` at a guaranteed dtype without \
         `step_requireProvedVerify` on `ReluLayer.enclosures` and the boundings `{verifyThm}` \
         and `{crownThm}` are about"
-    else if runsBab && !cl.contains verifyGate then
-      logError m!"{n} runs `{babDef}` at a guaranteed dtype without `step_requireProvedVerify`"
-    else logInfo m!"ok      {n} serves every dtype: {if runsBab then [babThm] else if runsVerify then [verifyThm, crownThm] else [heurThm]}"
+    else if (runsBab || runsRelu) && !cl.contains verifyGate then
+      logError m!"{n} runs `{if runsBab then babDef else reluDef}` at a guaranteed dtype without `step_requireProvedVerify`"
+    else logInfo m!"ok      {n} serves every dtype: {if runsBab then [babThm] else if runsRelu then [reluThm] else if runsVerify then [verifyThm, crownThm] else [heurThm]}"
   for n in [`CORALean.Oracle.verifyZonotackOp, `CORALean.Oracle.verifyCrownBabOp,
+      `CORALean.Oracle.verifyReluBabOp,
       `CORALean.Oracle.verifyHeuristicOp] do
     unless found.contains n do
       logError m!"{n} is not among the ops found — the check sees nothing: update \

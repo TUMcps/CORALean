@@ -3,7 +3,7 @@ module
 public import CORALean.NN.Definitions.AffineBab
 public import CORALean.NN.Operations.Basic
 public import CORALean.NN.Definitions.CrownNetFloat
-public import CORALean.NN.Layers.Operations.CrownReluLines
+public import CORALean.NN.Layers.Operations.ClampUnit
 public import CORALean.Global.StepOf
 
 @[expose] public section
@@ -28,7 +28,7 @@ factors of the input box and of the crossing neurons, by backward passes.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -47,8 +47,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n k : ℕ}
 asked for in `[0, 1]`, the chord's where there is none or it is negative, with the offset of the
 line above. -/
 @[step_of CrownNet.affineForms]
-def CrownNet.step_line (a : Option 𝕋) (l u : 𝕋) : 𝕋 × Option 𝕋 :=
-  if le zero l then (one, none) else if le u zero then (zero, none) else
+def CrownNet.step_line (p : Bool) (a : Option 𝕋) (l u : 𝕋) : 𝕋 × Option 𝕋 :=
+  if p || le zero l then (one, none) else if le u zero then (zero, none) else
     let chord := divDown u (subUp u l)
     let s := clampUnit (match a with
       | some a => if ltStrict a zero then chord else a
@@ -67,9 +67,9 @@ def AffineRow.step_linear {n m : ℕ} (W : Mat 𝕋 m n) (b : Vec 𝕋 m) (ρ : 
 
 /-- A row on the outputs of ReLUs as one on their inputs. -/
 @[step_of CrownNet.affineForms]
-def AffineRow.step_act {n : ℕ} (a : Array 𝕋) (l u : Vec 𝕋 n) (ρ : AffineRow 𝕋 n) :
-    AffineRow 𝕋 n :=
-  let lines := Vector.ofFn fun i : Fin n => CrownNet.step_line a[i.val]? (l i) (u i)
+def AffineRow.step_act {n : ℕ} (p : Fin n → Bool) (a : Array 𝕋) (l u : Vec 𝕋 n)
+    (ρ : AffineRow 𝕋 n) : AffineRow 𝕋 n :=
+  let lines := Vector.ofFn fun i : Fin n => CrownNet.step_line (p i) a[i.val]? (l i) (u i)
   { row := Vector.ofFn fun i => ρ.row.get i * Bracket.point (lines.get i).1
     const := ρ.const + Bracket.sum fun i =>
       (ρ.row.get i).negPart * Bracket.point ((lines.get i).2.getD zero)
@@ -96,8 +96,8 @@ def CrownNet.step_count : {n k : ℕ} → CrownNet 𝕋 n k → ℕ
   | _, _, .nil => 0
   | _, _, .linear _ _ rest => rest.step_count
   | _, _, .split _ rest => rest.step_count
-  | n, _, .act l u _ _ _ _ rest =>
-    (List.finRange n).countP (fun i => !le zero (l i) && !le (u i) zero) + rest.step_count
+  | n, _, .act p l u _ _ _ _ rest =>
+    (List.finRange n).countP (fun i => !p i && !le zero (l i) && !le (u i) zero) + rest.step_count
 
 /-- The crossing neurons with the forms of their inputs, layer by layer, and the form of the row `Λ`
 on the outputs; `back` closes a row on the chain's inputs. -/
@@ -108,14 +108,14 @@ def CrownNet.step_forms {N : ℕ} : {n k : ℕ} → CrownNet 𝕋 n k → List (
     ([], back ⟨Vector.ofFn fun i => Bracket.point (Λ i), Bracket.point zero, []⟩)
   | _, _, .linear W b rest, α, back, Λ => rest.step_forms α (fun ρ => back (ρ.step_linear W b)) Λ
   | _, _, .split _ rest, α, back, Λ => rest.step_forms α back Λ
-  | n, _, .act l u _ _ _ _ rest, α, back, Λ =>
+  | n, _, .act p l u _ _ _ _ rest, α, back, Λ =>
     let a := α.headD #[]
     let here := (List.finRange n).filterMap fun i =>
-      let line := CrownNet.step_line a[i.val]? (l i) (u i)
+      let line := CrownNet.step_line (p i) a[i.val]? (l i) (u i)
       line.2.map fun o => (⟨back ⟨Vector.ofFn fun j =>
         Bracket.point (if j = i then one else zero), Bracket.point zero, []⟩,
         l i, u i, line.1, half o⟩ : AffineNeuron 𝕋 N)
-    let (after, out) := rest.step_forms α.tail (fun ρ => back (ρ.step_act a l u)) Λ
+    let (after, out) := rest.step_forms α.tail (fun ρ => back (ρ.step_act p a l u)) Λ
     (here ++ after, out)
 
 

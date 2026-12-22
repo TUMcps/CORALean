@@ -4,6 +4,7 @@ public import CORALean.NN.Operations.CrownNetWithNode
 public import CORALean.NN.Definitions.CrownNetTraces
 public import CORALean.NN.Definitions.CrownNetMeets
 public import CORALean.NN.Theorems.CrownNetBackwardBoundLeFloat
+public import CORALean.NN.Layers.Definitions.ReluUnless
 public import CORALean.NN.Layers.Theorems.CrownReluLinesHold
 
 @[expose] public section
@@ -38,7 +39,7 @@ applies: weak duality over the node's inputs. Slopes and multipliers may come fr
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -59,6 +60,17 @@ private theorem CrownNet.aux_get_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (
   rw [Vector.get]
   simp
 
+/-- The lines of a neuron hold on its box, carried on or not. -/
+private theorem CrownNet.aux_lines (p : Bool) (alpha : Option 𝕋) (l u : 𝕋) {t : ℝ}
+    (hl : toReal l ≤ t) (hu : t ≤ toReal u) : -- --- CONCL ---
+    toReal (crownNeuronLines p alpha l u).1 * t + toReal (crownNeuronLines p alpha l u).2.1
+        ≤ Real.reluUnless p t ∧
+      Real.reluUnless p t ≤ toReal (crownNeuronLines p alpha l u).2.2.1 * t
+        + toReal (crownNeuronLines p alpha l u).2.2.2 := by -- --- PROOF ---
+  cases p
+  · simpa [crownNeuronLines, Real.reluUnless] using crownReluLines_holds alpha l u hl hu
+  · simp [crownNeuronLines, Real.reluUnless, toReal_one, toReal_zero]
+
 /-- The exact counterpart of a traced chain at a node that holds the input. -/
 private theorem CrownNet.aux_images {n k : ℕ} (F : CrownNet 𝕋 n k) (σ : List (Array SignType))
     (α β : List (Array 𝕋)) {x : Vec ℝ n} {y : Vec ℝ k} (h : F.Traces x y)
@@ -70,7 +82,7 @@ private theorem CrownNet.aux_images {n k : ℕ} (F : CrownNet 𝕋 n k) (σ : Li
     obtain ⟨R, hR, hv, he⟩ := ih σ α β h hσ
     exact ⟨_, .linear hR, hv, he⟩
   | split m rest ih => exact ih σ α β h hσ
-  | act l u sl bl su bu rest ih =>
+  | act p l u sl bl su bu rest ih =>
     obtain ⟨R, hR, hv, he⟩ := ih σ.tail α.tail β.tail h.2 hσ.2
     -- the bounds cut at zero hold the split neurons' inputs
     let lo : Vec 𝕋 _ := fun i => if (σ.headD #[]).getD i.val 0 = -1 then
@@ -93,12 +105,12 @@ private theorem CrownNet.aux_images {n k : ℕ} (F : CrownNet 𝕋 n k) (σ : Li
         · simp only [up, if_neg hs]
           exact h2
     -- the chain with the ReLU at its lines, which hold on the cut bounds
-    let ln := fun i => crownReluLines (α.headD #[])[i.val]? (lo i) (up i)
-    have hact : ∃ R', (CrownNet.act lo up (fun i => (ln i).1) (fun i => (ln i).2.1)
+    let ln := fun i => crownNeuronLines (p i) (α.headD #[])[i.val]? (lo i) (up i)
+    have hact : ∃ R', (CrownNet.act p lo up (fun i => (ln i).1) (fun i => (ln i).2.1)
           (fun i => (ln i).2.2.1) (fun i => (ln i).2.2.2)
           (rest.withNode σ.tail α.tail β.tail)).Images R' ∧ R'.Holds x ∧ R'.eval x = y :=
-      ⟨_, .act Real.relu hR, ⟨hbox, fun i _ hl hu =>
-        crownReluLines_holds _ _ _ hl hu, hv⟩, he⟩
+      ⟨_, .act (fun i => Real.reluUnless (p i)) hR, ⟨hbox, fun i _ hl hu =>
+        CrownNet.aux_lines _ _ _ _ hl hu, hv⟩, he⟩
     unfold CrownNet.withNode
     simp only [CrownNet.aux_get_ofFn]
     split_ifs

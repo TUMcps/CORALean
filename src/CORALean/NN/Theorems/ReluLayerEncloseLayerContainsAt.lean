@@ -2,8 +2,8 @@ module
 
 public import CORALean.NN.Operations.ReluLayerEncloseLayer
 public import CORALean.NN.Theorems.EvaluateGraphContainsAt
-public import CORALean.NN.Layers.Theorems.ReluRelaxationEncloses
-public import CORALean.NN.Layers.Definitions.Relu
+public import CORALean.NN.Layers.Theorems.ReluRelaxationUnlessEncloses
+public import CORALean.NN.Layers.Definitions.ReluUnless
 public import CORALean.ContSet.Zonotope.Float.Theorems.Basic
 
 @[expose] public section
@@ -12,8 +12,8 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.Basic
 # The enclosure of a layer keeps its input's factors, at any slopes
 
 The layer is a one-layer graph network whose exact image is `W x + b`, then `relu` where the layer
-has one: `reluRelaxation_encloses` holds at any slope, `GraphNet.evaluateGraph_containsAt` carries
-the weights through it.
+has one: `reluRelaxationUnless_encloses` holds at any slope, `GraphNet.evaluateGraph_containsAt`
+carries the weights through it.
 
 ## Inputs
 * `L` – the layer
@@ -33,7 +33,7 @@ the weights through it.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -56,19 +56,19 @@ theorem ReluLayer.encloseLayer_containsAt (L : ReluLayer 𝕋) (s : GraphSlots �
     X.h ≤ (L.encloseLayer s α X).h ∧
       ∃ β' : ℕ → ℝ, (∀ j, |β' j| ≤ 1) ∧ (∀ j < X.h, β' j = β j) ∧
         (L.encloseLayer s α X).ContainsAt (fun j => β' j.1)
-          (if L.relu then fun i => Real.relu (v i) else v) := by -- --- PROOF ---
+          (if L.relu then fun i => Real.reluUnless (L.pass i) (v i) else v) := by -- --- PROOF ---
   intro v
   rw [ReluLayer.encloseLayer, Zonotope.materialise_eq]
   -- the exact activation the float one encloses
   obtain ⟨a, ha, hav⟩ : ∃ a : Real.GraphAct L.m, (ReluLayer.step_graphLayer L s α).act.Images a ∧
-      a.apply v = if L.relu then fun i => Real.relu (v i) else v := by
+      a.apply v = if L.relu then fun i => Real.reluUnless (L.pass i) (v i) else v := by
     cases hr : L.relu
     · refine ⟨.identity, ?_, rfl⟩
       simp only [ReluLayer.step_graphLayer, hr, Bool.false_eq_true, if_false]
       exact .identity
-    · refine ⟨.elementwise Real.relu, ?_, rfl⟩
+    · refine ⟨.elementwise fun i => Real.reluUnless (L.pass i), ?_, rfl⟩
       simp only [ReluLayer.step_graphLayer, hr, if_true]
-      exact .elementwise s fun _ => reluRelaxation_encloses _
+      exact .elementwise (s.carry L.pass) fun _ => reluRelaxationUnless_encloses _ _
   have hR : (GraphNet.layer (ReluLayer.step_graphLayer L s α) .done).Images
       (.layer ((ReluLayer.step_graphLayer L s α).toReal a) .done) := .layer ha .done
   obtain ⟨hh, β', hβ', hag, hmem⟩ := GraphNet.evaluateGraph_containsAt hR X hβ hz

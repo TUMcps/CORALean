@@ -15,6 +15,7 @@ where there are slots for all.
 * `n` – the neurons
 * `s` – the slots
 * `ρ` – the errors' radii
+* `own` – the neurons to pick from
 
 ## Output
 * the neurons, a generator each in this order
@@ -22,7 +23,7 @@ where there are slots for all.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -37,19 +38,21 @@ variable {𝕋 : Type} [FloatOps 𝕋]
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-def GraphSlots.pick {n : ℕ} (s : GraphSlots 𝕋) (ρ : Vec 𝕋 n) : List (Fin n) :=
+def GraphSlots.pick {n : ℕ} (s : GraphSlots 𝕋) (ρ : Vec 𝕋 n)
+    (own : List (Fin n) := List.finRange n) : List (Fin n) :=
   match s with
-  | .all => List.finRange n
-  | .largest count weight => first count fun i =>
+  | .all => own
+  | .largest count weight => first own count fun i =>
       match weight[i.val]? with
       | some w => mulUp (ρ i) w
       | none => ρ i
-  | .nonzero => first ((List.finRange n).countP fun i => ltStrict zero (ρ i)) ρ
+  | .nonzero => first own (own.countP fun i => ltStrict zero (ρ i)) ρ
+  | .leaving pass s => s.pick ρ (own.filter fun i => !pass.getD i.val false)
 where
-  /-- The first `count` neurons by decreasing score; all in order where there are no more. -/
-  first (count : ℕ) (score : Fin n → 𝕋) : List (Fin n) :=
-    if n ≤ count then List.finRange n else
-      ((List.finRange n).mergeSort fun i j => le (score j) (score i)).take count
+  /-- The first `count` of the neurons by decreasing score; all in order where there are no more. -/
+  first (own : List (Fin n)) (count : ℕ) (score : Fin n → 𝕋) : List (Fin n) :=
+    if own.length ≤ count then own else
+      (own.mergeSort fun i j => le (score j) (score i)).take count
 
 end CORALean.Float
 

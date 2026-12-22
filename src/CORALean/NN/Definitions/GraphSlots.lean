@@ -14,7 +14,7 @@ branch and bound of ReLU splits); the other errors go into the error box, CORA's
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -33,6 +33,8 @@ inductive GraphSlots (𝕋 : Type) where
   | largest (count : ℕ) (weight : Array 𝕋)
   /-- The neurons whose error is not zero, the largest first. -/
   | nonzero
+  /-- Those of `slots` among the neurons that `pass` does not carry on. -/
+  | leaving (pass : Array Bool) (slots : GraphSlots 𝕋)
 
 end CORALean.Float
 

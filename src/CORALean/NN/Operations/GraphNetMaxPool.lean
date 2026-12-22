@@ -22,9 +22,9 @@ operands of each pair (a window of a pooling layer, folded pairwise).
 * the network of the two layers
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -39,7 +39,7 @@ variable {m n : ℕ}
 
 noncomputable def GraphNet.maxPool (D B : Mat ℝ m n) : GraphNet [n] m :=
   -- 1. relu(D x), from the input
-  .layer ⟨⟨0, Nat.succ_pos _⟩, D, fun _ => 0, [], .elementwise relu⟩
+  .layer ⟨⟨0, Nat.succ_pos _⟩, D, fun _ => 0, [], .elementwise fun _ => relu⟩
     -- 2. that output, plus B x from the input
     (.layer ⟨⟨0, Nat.succ_pos _⟩, (1 : Mat ℝ m m), fun _ => 0, [⟨⟨1, Nat.lt_succ_self _⟩, B⟩],
       .identity⟩ .done)

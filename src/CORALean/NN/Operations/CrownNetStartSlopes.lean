@@ -21,7 +21,7 @@ given slope.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -40,7 +40,7 @@ def CrownNet.startSlopes {n k : ℕ} (F : CrownNet 𝕋 n k) : List (Array 𝕋)
   match F with
   | .nil => []
   | .linear _ _ rest => rest.startSlopes
-  | .act l u _ _ _ _ rest =>
+  | .act _ l u _ _ _ _ rest =>
     (Array.ofFn fun i => if ltStrict (neg (l i)) (u i) then one else zero) :: rest.startSlopes
   | .split _ rest => rest.startSlopes
 

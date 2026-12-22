@@ -1799,7 +1799,8 @@ with the `alpha_method` `"zonotope"`. The theorems hold at any choice (12468, 12
 
 Convolutions, batch normalizations and average poolings are matrices: a chain of them is served as dense
 layers. CORA.cpp's run on the native layer is this one bit for bit if the transposed map also sums its products in the
-order of the outputs (channel, row, column), as the dense matrix does.
+order of the outputs (channel, row, column), as the dense matrix does. A max pooling is a graph of ReLU and identity
+layers, `b + relu(a - b)` over the pairs of a window (13325, 13331).
 
 The VNN-COMP presets' order of Fourier-Motzkin: `fourier_motzkin_order` `"cora"` (default `"coralean"`), a row's
 sum less its term (`Interval.contractHalfspaceRowSum`), CORA.cpp's bit for bit (13200-13203,
@@ -1810,8 +1811,22 @@ and bound and per open set (their positions among the open sets) a list of split
 `[g]` (its column in the output set) or a neuron `[l, i]` (neuron `i` before ReLU `l`, both from 0, in two pieces
 at zero, `num_splits` 2). Without it the splits are the `input_split_heuristic`'s with the slopes held. The
 order of the list is the order of the pieces, the last split fastest: CORA.cpp's neurons, then its input
-factors. A neuron split is not remembered in the children (CORA.cpp remembers one at a point center).
-A set without a list is not split. The theorems hold at any list (13204-13211).
+factors. A set without a list is not split. The theorems hold at any list (13204-13211).
+
+Remembered splits: with `remember_point_splits_only` the children remember the side of zero of a split neuron:
+`true` of one whose input has no error (CORA.cpp's name), `false` of each; without it none. Later passes hold
+the neuron on its side (`ReluLayer.hold`): at least zero, the ReLU's line is `x`, without error or error slot;
+at most zero, it is `0`. The split's rows are raised by the input's error `e`: `G b <= (0 - c) + e` and
+`-G b <= c + e`. The theorems hold at any choice (13312-13315 at nearest, 13316-13319 at a sound dtype).
+
+Skip connections: a layer may name the earlier output it reads (`source`, `-1` the input, `j` layer `j`) and
+`residuals`, a list of a `source` and a map `R` (the identity without one), as `neuralNetwork.evaluateGraph`.
+The run is on the list of layers `ReluGraph.layers`, which carries on the outputs still read, and neurons are
+numbered as in the request. `unsat` is a statement on the acyclic network with additions
+(`verify_encloseChain_graph_verified`, `verify_crownBounding_graph_verified`, and for `verifyCrownBab`
+`verifyCrownBab_graph_verified`, for `verifyReluBab` `verifyReluBab_graph_verified`). The order of operations is CORA.cpp's, but for one thing: the bias is added
+before the residuals at points too, as CORA.cpp's zonotopes do, `((W x + b) + R1 x1) + R2 x2`
+(13300-13305 at nearest, 13306-13311 at a sound dtype).
 
 CORA's ReLU rows (`num_relu_constraints`, `relu_constraints_all`): a run that refines with them needs
 `relu_row_choices`, per batch and open set the neurons `[l, i]` with the rows `ReLU(x) >= 0` and
@@ -1819,7 +1834,7 @@ CORA's ReLU rows (`num_relu_constraints`, `relu_constraints_all`): a run that re
 
 ## `neuralNetwork.verifyCrownBab`
 
-CORA.cpp's verify at `refinement_method` `"crown-bab"` without CROWN's windows:
+CORA.cpp's verify at `refinement_method` `"crown-bab"`:
 `Float.SetBasedNet.verifyCrownBab` on a chain and a property as
 `verifyZonotack`'s. The options have CORA.cpp's names (`crown_bab_steps`, `crown_bab_root_steps`,
 `crown_bab_alpha_step`, `crown_bab_beta_step`, `crown_bab_batch`, `crown_bab_witnesses`,
@@ -1830,6 +1845,11 @@ with `x`, `y`), `open_polytopes`, `nodes`, `verified_nodes` and, if there was a 
 (CORA.cpp's `crown_bab_*` statistics). At round-to-nearest the run is CORA.cpp's, bit for bit; the
 closing attack is not part of it. At a guaranteed dtype `unsat` is
 `SetBasedNet.verifyCrownBab_verified` (12459-12461 at nearest, 12462-12467 at sound dtypes).
+
+CROWN's windows (`relu_bab_crown_windows`, read and without effect): on a chain of convolutions CORA.cpp bounds
+a neuron on its receptive field alone. The entries left out are exact zeros, so the bounds are those of the
+whole pass, which this run takes, bit for bit if the windows' transposed map also sums its products in the order of
+the outputs (channel, row, column; 13324, 13330).
 
 With `affine_bab` polytopes of one row (`K` 1) are first searched on the affine forms, CORA.cpp's
 `affine_bab_steps` 0: `affine_bab_slopes` (`"crown"` or `"chord"`), `affine_bab_polyak`,
@@ -1852,6 +1872,34 @@ which one pass in float64 bounds a node. `guides` hands these numbers in, a list
 
 Fixtures 13212-13214 at nearest are CORA.cpp's runs, 13215 splits neurons in an arbitrary order; 13216-13219
 are the same at a sound dtype.
+
+## `neuralNetwork.verifyReluBab`
+
+CORA.cpp's verify at `refinement_method` `"relu-bab"`, the preset relusplitter:
+`Float.SetBasedNet.verifyReluBab` on a chain or a graph and a property as `verifyZonotack`'s. The options have
+CORA.cpp's names (`relu_bab_init_gens`, `relu_bab_crown_rounds` (0 or 1), `relu_bab_crown_iterations`,
+`relu_bab_crown_step`, `relu_bab_crown_windows` (without effect), `relu_bab_faces`, `backward_bound`,
+`verified_margin`); `beta1_pow`, `beta2_pow`, `adam_floor` as there. Reply: `status` (`unsat` or `unknown`),
+`open_polytopes`, `nodes` and `verified_nodes` (with the searches' roots, which CORA.cpp's statistics leave
+out), and `bounds`, the best row's bound of every node: a node before its children, the child at most
+zero first.
+
+The steps on the multipliers and the order of the splits only choose where the bound is taken. `guides` hands
+them in, a list of an object per search:
+
+* `case` and `polytope`;
+* `order`, the crossing neurons `[l, i]` in the order of the splits, and `slopes`, the slope of each one's chord
+  (a column; CORA.cpp's `sigma`);
+* `nodes`, an object per node bounded: `path`, a side per split (`true`: at least zero), and `rows`, per row of
+  the polytope a column of three multipliers per neuron of the node, split or with faces: CORA.cpp's `nu` over
+  the norm in float64, the neuron's three blocks one after the other.
+
+A node that `guides` leaves out stays open. At round-to-nearest the bounds are CORA.cpp's `priv_dual_certificate`'s,
+bit for bit; at a guaranteed dtype `unsat` is `SetBasedNet.verifyReluBab_verified` (on a graph
+`..._graph_verified`), at any order, slopes and multipliers. The points that CORA.cpp checks on the way
+(`relu_bab_witnesses`), Farkas' certificate (`relu_bab_farkas_steps`) and the root's slope steps
+(`relu_bab_alpha_iterations`) are not part of it; the preset leaves the last two at 0 (13320-13323 at
+nearest, 13326-13329 at a sound dtype).
 
 ## `neuralNetwork.verifyPgd`
 

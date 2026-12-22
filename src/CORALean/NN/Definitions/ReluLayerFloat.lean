@@ -8,12 +8,14 @@ public import CORALean.Global.Float.FloatOps
 # A layer of a ReLU network, with float weights
 CORA.cpp's layer `{W, b, activation}`: the weights `W` (`m` rows, `c` columns), the bias `b`, and
 whether a ReLU follows (`relu`) or nothing (`identity`). A list of them, each reading the outputs of
-the one before, is the network the oracle's bound and gradient passes read.
+the one before, is the network the oracle's bound and gradient passes read. A network with skip
+connections is such a list too: a layer carries an earlier output on by rows of the identity, and
+its ReLU leaves these as they are (`pass`, see `ReluGraph.layers`).
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -38,6 +40,8 @@ structure ReluLayer where
   b : Vec 𝕋 m
   /-- Whether a ReLU follows. -/
   relu : Bool
+  /-- The outputs that the ReLU leaves as they are: values carried on for a later layer. -/
+  pass : Fin m → Bool := fun _ => false
 
 end CORALean.Float
 

@@ -27,7 +27,7 @@ branching: no bound rests on it.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -52,16 +52,17 @@ def CrownNet.step_back {n k : ℕ} : CrownNet 𝕋 n k → Vec 𝕋 k →
     -- the row through `Wᵀ`; the point through `W x + b`
     (Vector.ofFn fun j => dotUp (fun i => ν.get i) fun i => W i j,
       fun x => next (Vector.ofFn fun i => addUp (dotUp (fun j => x.get j) (W i)) (b i)))
-  | .act l u sl bl su bu rest, Λ =>
+  | .act p l u sl bl su bu rest, Λ =>
     let (ν, next) := rest.step_back Λ
     let pos (i : Fin _) : 𝕋 := maximum (ν.get i) zero
     let neg' (i : Fin _) : 𝕋 := minimum (ν.get i) zero
     -- the row through its lines; the point through the lines the row reads
     (Vector.ofFn fun i => addUp (mulUp (pos i) (sl i)) (mulUp (neg' i) (su i)),
       fun x => (Array.ofFn fun i =>
-          if ltStrict zero (u i) && ltStrict (l i) zero then mulUp (x.get i) (pos i) else zero,
+          if !p i && ltStrict zero (u i) && ltStrict (l i) zero then mulUp (x.get i) (pos i)
+            else zero,
           x.toArray, Array.ofFn fun i => mulUp (neg (neg' i)) (bu i)) ::
-        next (Vector.ofFn fun i =>
+        next (Vector.ofFn fun i => if p i then x.get i else
           if ltStrict zero (ν.get i) then addUp (mulUp (x.get i) (sl i)) (bl i) else
             if ltStrict (ν.get i) zero then addUp (mulUp (x.get i) (su i)) (bu i) else zero))
   | .split m rest, Λ =>

@@ -28,7 +28,7 @@ lower bounds, and nothing more.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -45,7 +45,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n P : ℕ}
 
 def SetBasedNet.zonotopeBounding (K : ℕ) (margin : 𝕋) (pc : Fin P → ℕ) :
     SetBasedNet.Bounding 𝕋 n :=
-  fun sets => sets.map fun (_, _, c, lower) =>
+  fun sets => sets.map fun (_, _, c, lower, _) =>
     (lower, SetBasedNet.excluded K margin pc lower c)
 
 end CORALean.Float

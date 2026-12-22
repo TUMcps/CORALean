@@ -67,9 +67,10 @@ def CrownNet.step_crossing {n k : ℕ} : CrownNet 𝕋 n k → ℕ → List (ℕ
   | .nil, _ => []
   | .linear _ _ rest, j => rest.step_crossing j
   | .split _ rest, j => rest.step_crossing j
-  | .act l u _ _ _ _ rest, j =>
-    ((List.finRange _).filterMap fun i => if ltStrict (l i) zero && ltStrict zero (u i) then
-      some (j, i.val, minimum (neg (l i)) (u i)) else none) ++ rest.step_crossing (j + 1)
+  | .act p l u _ _ _ _ rest, j =>
+    ((List.finRange _).filterMap fun i =>
+      if !p i && ltStrict (l i) zero && ltStrict zero (u i) then
+        some (j, i.val, minimum (neg (l i)) (u i)) else none) ++ rest.step_crossing (j + 1)
 
 /-- The node with the neuron to split next: of those not split the first with the largest loss of
 its upper line in the best row, or, where none is above zero, the widest. -/

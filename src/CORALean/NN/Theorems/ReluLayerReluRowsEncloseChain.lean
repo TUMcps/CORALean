@@ -1,7 +1,9 @@
 module
 
 public import CORALean.NN.Definitions.SetBasedNetEnclosesSharingRows
+public import CORALean.NN.Definitions.ReluLayerHoldsSide
 public import CORALean.NN.Operations.ReluLayerReluRows
+public import CORALean.NN.Operations.ReluLayerSideRow
 public import CORALean.NN.Operations.ReluLayerEncloseChain
 public import CORALean.NN.Operations.ReluLayerChainReal
 public import CORALean.NN.Theorems.ReluLayerEncloseLayerContainsAt
@@ -10,18 +12,20 @@ public import CORALean.NN.Theorems.ReluLayerEncloseLayerGenerators
 @[expose] public section
 
 /-!
-# The ReLU rows hold at the weights of a chain's enclosure
+# The rows of a chain's neurons hold at the weights of its enclosure
 
 An input of the set `X` at weights `β` has its output in `ReluLayer.encloseChain` at weights that
 extend `β` and meet every row of `ReluLayer.reluRows`, constraints of [1, Prop. 2]: layer by layer,
 the sets before and after a ReLU hold the neurons' values at the same weights, and a ReLU's output
-is at least zero and at least its input.
+is at least zero and at least its input. An input on the sides `τ` of neurons meets the rows
+`ReluLayer.sideRow` of these as well.
 
 ## Inputs
 * `n` – the inputs
 * `L` – the layers
 * `s` – the neurons whose errors get a generator
 * `neurons` – the neurons with rows
+* `τ` – sides of neurons
 
 ## Hypotheses
 * none
@@ -124,6 +128,35 @@ private theorem ReluLayer.aux_neuronRows {m : ℕ} (V Y : Zonotope (Vec 𝕋 m))
         (sumUp fun g => subUp (addUp (neg (Y.G g i)) (w g)) (addDown (neg (Y.G g i)) (w g)))
     linarith
 
+/-- The row of a side of a neuron holds where the set before its ReLU holds its value. -/
+private theorem ReluLayer.aux_sideRow {m : ℕ} (V : Zonotope (Vec 𝕋 m)) (i : Fin m) (s : Bool)
+    {β : ℕ → ℝ} {v : Vec ℝ m} (hV : V.ContainsAt (fun j => β j.1) v)
+    (h : if s then 0 ≤ v i else v i ≤ 0) : -- --- CONCL ---
+    SetBasedNet.RowsHoldAt [if s then (Array.ofFn fun g => neg (V.G g i),
+        addUp (V.c i) (V.I_error.sup i))
+      else (Array.ofFn fun g => V.G g i, subUp (subUp zero (V.c i)) (V.I_error.inf i))] V.h
+      β := by -- --- PROOF ---
+  obtain ⟨-, e, he, hv⟩ := hV
+  have hvi := hv i
+  have hs : e i ≤ toReal (V.I_error.sup i) := (he i).2
+  have hi : toReal (V.I_error.inf i) ≤ e i := (he i).1
+  intro R hR
+  rw [List.mem_singleton] at hR
+  subst hR
+  cases s
+  · -- at most zero: `G β = v - c - e`
+    simp only [Bool.false_eq_true, if_false] at h ⊢
+    rw [ReluLayer.aux_sumOfFn]
+    have h1 := sub_le_subUp (zero : 𝕋) (V.c i)
+    have h2 := sub_le_subUp (subUp zero (V.c i)) (V.I_error.inf i)
+    rw [toReal_zero] at h1
+    linarith
+  · -- at least zero
+    simp only [if_true] at h ⊢
+    rw [ReluLayer.aux_sumOfFn]
+    simp only [toReal_neg, neg_mul, Finset.sum_neg_distrib]
+    linarith [add_le_addUp (V.c i) (V.I_error.sup i)]
+
 /-- Rows of at most `m` columns hold at more factors whose weights extend the first `m`. -/
 private theorem ReluLayer.aux_extend {rows : List (Array 𝕋 × 𝕋)} {m m' : ℕ} {β β' : ℕ → ℝ}
     (h : SetBasedNet.RowsHoldAt rows m β) (hs : ∀ R ∈ rows, R.1.size ≤ m) (hm : m ≤ m')
@@ -139,12 +172,12 @@ private theorem ReluLayer.aux_extend {rows : List (Array 𝕋 × 𝕋)} {m m' : 
       toReal_zero, zero_mul]
 
 /-- A cast of the output's dimension keeps the enclosure and its rows. -/
-private theorem ReluLayer.aux_castRows {n d d' : ℕ}
+private theorem ReluLayer.aux_castRows {n d d' : ℕ} {D : Vec ℝ n → Prop}
     {E : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 d)} {f : Vec ℝ n → Vec ℝ d}
     {rows : Zonotope (Vec 𝕋 n) → List (Array 𝕋 × 𝕋)}
-    (hE : SetBasedNet.EnclosesSharingRows E rows f) (e : d = d')
+    (hE : SetBasedNet.EnclosesSharingRows D E rows f) (e : d = d')
     (h₁ : Zonotope (Vec 𝕋 d) = Zonotope (Vec 𝕋 d')) (h₂ : Vec ℝ d = Vec ℝ d') : -- --- CONCL ---
-    SetBasedNet.EnclosesSharingRows (fun Z => cast h₁ (E Z)) rows
+    SetBasedNet.EnclosesSharingRows D (fun Z => cast h₁ (E Z)) rows
       (fun x => cast h₂ (f x)) := by -- --- PROOF ---
   subst e
   exact hE
@@ -153,13 +186,23 @@ private theorem ReluLayer.aux_castRows {n d d' : ℕ}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem ReluLayer.reluRows_encloseChain (n : ℕ) (L : List (ReluLayer 𝕋))
-    (s : List (GraphSlots 𝕋)) (neurons : List (ℕ × ℕ)) : -- --- CONCL ---
-    SetBasedNet.EnclosesSharingRows (ReluLayer.encloseChain n L s [])
-      (ReluLayer.reluRows n L s neurons) (ReluLayer.chainReal n L) := by -- --- PROOF ---
-  induction L generalizing n s neurons with
+    (s : List (GraphSlots 𝕋)) (neurons : List (ℕ × ℕ))
+    (τ : List SetBasedNet.Side) : -- --- CONCL ---
+    SetBasedNet.EnclosesSharingRows (fun z => ∀ a ∈ τ, ReluLayer.HoldsSide n L a z)
+      (ReluLayer.encloseChain n L s [])
+      (fun Z => ReluLayer.reluRows n L s neurons Z ++ τ.map (ReluLayer.sideRow n L s Z))
+      (ReluLayer.chainReal n L) := by -- --- PROOF ---
+  -- a zero row holds
+  have hzero : ∀ N (β : ℕ → ℝ), ∑ g ∈ Finset.range N, toReal ((#[] : Array 𝕋).getD g zero) * β g ≤
+      toReal (zero : 𝕋) := fun N β => by simp [toReal_zero]
+  induction L generalizing n s neurons τ with
   | nil =>
-    intro X β z hβ hz
-    exact ⟨le_rfl, β, hβ, fun _ _ => rfl, hz, fun R hR => by simp [ReluLayer.reluRows] at hR⟩
+    intro X β z hβ hz _
+    refine ⟨le_rfl, β, hβ, fun _ _ => rfl, hz, fun R hR => ?_⟩
+    simp only [ReluLayer.reluRows, List.nil_append, List.mem_map] at hR
+    obtain ⟨a, -, rfl⟩ := hR
+    rw [ReluLayer.sideRow]
+    exact hzero _ _
   | cons L rest ih =>
     by_cases h : L.c = n
     · -- the layer, then the rest from its outputs on
@@ -172,22 +215,93 @@ theorem ReluLayer.reluRows_encloseChain (n : ℕ) (L : List (ReluLayer 𝕋))
         simp
       have e₂ : ReluLayer.chainReal L.c (L :: rest) = fun x =>
           cast (by rw [ReluLayer.outDim, if_pos rfl]) (ReluLayer.chainReal L.m rest
-            (if L.relu then fun i => Real.relu (∑ j, toReal (L.W i j) * x j + toReal (L.b i))
+            (if L.relu then fun i =>
+              Real.reluUnless (L.pass i) (∑ j, toReal (L.W i j) * x j + toReal (L.b i))
               else fun i => ∑ j, toReal (L.W i j) * x j + toReal (L.b i))) := by
         funext x
         rw [ReluLayer.chainReal, dif_pos rfl]
       rw [e₁, e₂]
       refine ReluLayer.aux_castRows ?_ (by rw [ReluLayer.outDim, if_pos rfl]) _ _
       -- the weights after the layer, then after the rest
-      intro X β z hβ hz
+      intro X β z hβ hz hD
+      -- the sides at the layer's own neurons, and those of the layers after it
+      have hside : ∀ a ∈ τ, _ := fun a ha => by
+        have := hD a ha
+        rw [ReluLayer.HoldsSide, dif_pos rfl] at this
+        exact this
+      -- those of the layers after it hold at the layer's output
+      have hrest : ∀ a ∈ (if L.relu then τ.filterMap fun a => if a.1 = 0 then none else
+            some (a.1 - 1, a.2) else τ), ReluLayer.HoldsSide L.m rest a (if L.relu then fun i =>
+              Real.reluUnless (L.pass i) (∑ j, toReal (L.W i j) * z j + toReal (L.b i))
+            else fun i => ∑ j, toReal (L.W i j) * z j + toReal (L.b i)) := fun a ha => by
+        split_ifs at ha hside ⊢ with hr
+        · obtain ⟨b, hb, hs⟩ := List.mem_filterMap.mp ha
+          simp only [Option.ite_none_left_eq_some, Option.some.injEq] at hs
+          obtain ⟨hl, rfl⟩ := hs
+          have := hside b hb
+          rwa [if_neg hl] at this
+        · exact hside a ha
       obtain ⟨hh, β₁, hβ₁, hag, hmem⟩ := L.encloseLayer_containsAt (s.headD .all) #[] X hβ hz
-      obtain ⟨hh', β', hβ', hag', hmem', hrow⟩ := ih L.m (if L.relu then s.tail else s)
+      have hnext := ih L.m (if L.relu then s.tail else s)
         (if L.relu then neurons.filterMap fun (l, i) => if l = 0 then none else some (l - 1, i)
-          else neurons) _ β₁ _ hβ₁ hmem
+          else neurons)
+        (if L.relu then τ.filterMap fun a => if a.1 = 0 then none else some (a.1 - 1, a.2) else τ)
+        _ β₁ _ hβ₁ hmem hrest
+      obtain ⟨hh', β', hβ', hag', hmem', hrow⟩ := hnext
       refine ⟨hh.trans hh', β', hβ', fun j hj => by rw [hag' j (lt_of_lt_of_le hj hh), hag j hj],
         hmem', ?_⟩
+      -- the set before the ReLU holds its inputs at the same weights
+      obtain ⟨-, β₂, -, hag₂, hpre⟩ :=
+        ({ L with relu := false } : ReluLayer 𝕋).encloseLayer_containsAt .all #[] X hβ hz
+      have hg := ({ L with relu := false } : ReluLayer 𝕋).encloseLayer_linear_h .all #[] X rfl
+      have hpre' : (({ L with relu := false } : ReluLayer 𝕋).encloseLayer .all #[]
+          X).ContainsAt (fun j => β₁ j.1)
+          fun i => ∑ j, toReal (L.W i j) * z j + toReal (L.b i) := by
+        have : (fun j : Fin (({ L with relu := false } : ReluLayer 𝕋).encloseLayer .all #[]
+            X).h => β₁ j.1) = fun j => β₂ j.1 := by
+          funext j
+          have hj : j.1 < X.h := hg ▸ j.2
+          rw [hag j.1 hj, hag₂ j.1 hj]
+        rw [this]
+        simpa using hpre
       -- a row of the list
       intro R hR
+      rcases List.mem_append.mp hR with hR | hR
+      swap
+      · -- the row of a side
+        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hR
+        rw [ReluLayer.sideRow, dif_pos rfl]
+        dsimp only
+        have ha' := hside a ha
+        cases hr : L.relu
+        · simp only [hr, Bool.false_and, Bool.false_eq_true, if_false] at hrow ⊢
+          exact hrow _ (List.mem_append_right _ (List.mem_map_of_mem ha))
+        simp only [hr, if_true, Bool.true_and, decide_eq_true_eq] at hrow ha' ⊢
+        by_cases hl : a.1 = 0
+        · -- the layer's own neuron, if it is there and not carried on
+          rw [if_pos hl] at ha' ⊢
+          by_cases hi : a.2.1 < L.m
+          swap
+          · rw [dif_neg hi]
+            exact hzero _ _
+          rw [dif_pos hi]
+          by_cases hpass : L.pass ⟨a.2.1, hi⟩ = true
+          · rw [if_pos hpass]
+            exact hzero _ _
+          · -- its row at the weights of the layer's input, then of the chain
+            rw [if_neg hpass]
+            have hhold := ReluLayer.aux_sideRow _ ⟨a.2.1, hi⟩ a.2.2 hpre'
+              (ha' hi (by simpa using hpass))
+            simp only [hr, if_true] at hh' hag'
+            refine ReluLayer.aux_extend hhold (fun R hR => ?_) ((hg.le.trans hh).trans hh')
+              (fun j hj => hag' j (lt_of_lt_of_le hj (hg.le.trans hh))) _
+              (List.mem_singleton_self _)
+            rw [List.mem_singleton] at hR
+            subst hR
+            split_ifs <;> simp
+        · rw [if_neg hl]
+          exact hrow _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, List.mem_filterMap.mpr
+            ⟨a, ha, by rw [if_neg hl]⟩, rfl⟩))
       rw [ReluLayer.reluRows] at hR
       by_cases hem : neurons.isEmpty = true
       · simp [hem] at hR
@@ -196,35 +310,24 @@ theorem ReluLayer.reluRows_encloseChain (n : ℕ) (L : List (ReluLayer 𝕋))
       cases hr : L.relu
       · -- a linear layer adds no rows
         simp only [hr, Bool.false_eq_true, if_false] at hR hrow
-        exact hrow R hR
+        exact hrow R (List.mem_append_left _ hR)
       simp only [hr, if_true] at hR hrow hmem
       rcases List.mem_append.mp hR with hR | hR
-      · -- a row of this layer: the set before the ReLU holds its inputs at the same weights
+      · -- a row of this layer
         obtain ⟨⟨l, i⟩, -, hR⟩ := List.mem_flatMap.mp hR
         dsimp only at hR
-        split_ifs at hR with hi
-        · obtain ⟨-, β₂, -, hag₂, hpre⟩ :=
-            ({ L with relu := false } : ReluLayer 𝕋).encloseLayer_containsAt .all #[] X hβ hz
-          have hg := ({ L with relu := false } : ReluLayer 𝕋).encloseLayer_linear_h .all #[] X rfl
-          have hpre' : (({ L with relu := false } : ReluLayer 𝕋).encloseLayer .all #[]
-              X).ContainsAt (fun j => β₁ j.1)
-              fun i => ∑ j, toReal (L.W i j) * z j + toReal (L.b i) := by
-            have : (fun j : Fin (({ L with relu := false } : ReluLayer 𝕋).encloseLayer .all #[]
-                X).h => β₁ j.1) = fun j => β₂ j.1 := by
-              funext j
-              have hj : j.1 < X.h := hg ▸ j.2
-              rw [hag j.1 hj, hag₂ j.1 hj]
-            rw [this]
-            simpa using hpre
-          -- both rows of the neuron, at the weights of the whole chain
+        split_ifs at hR with hi hpass
+        · simp at hR
+        · -- both rows of the neuron, at the weights of the whole chain
           have hhold := ReluLayer.aux_neuronRows _ _ ⟨i, hi.2⟩ hβ₁ (hg.le.trans hh) hpre' hmem
-            (le_max_right _ _) (le_max_left _ _)
+            (by simp [Real.reluUnless, hpass, Real.relu])
+            (by simp [Real.reluUnless, hpass, Real.relu])
           simp only [hr, if_true] at hh' hmem' hag' ⊢
           refine ReluLayer.aux_extend hhold (fun R hR => ?_) hh' hag' R hR
           simp only [ReluLayer.step_neuronRows, List.mem_cons, List.not_mem_nil, or_false] at hR
           rcases hR with rfl | rfl <;> simp
         · simp at hR
-      · exact hrow R hR
+      · exact hrow R (List.mem_append_left _ hR)
     · -- a layer that does not fit ends the chain
       have e₁ : ReluLayer.encloseChain n (L :: rest) s [] =
           fun Z => cast (by rw [ReluLayer.outDim, if_neg h]) Z := by
@@ -235,11 +338,15 @@ theorem ReluLayer.reluRows_encloseChain (n : ℕ) (L : List (ReluLayer 𝕋))
         funext x
         rw [ReluLayer.chainReal, dif_neg h]
       rw [e₁, e₂]
-      refine ReluLayer.aux_castRows (fun X β z hβ hz => ⟨le_rfl, β, hβ, fun _ _ => rfl, hz, ?_⟩)
+      refine ReluLayer.aux_castRows (fun X β z hβ hz _ => ⟨le_rfl, β, hβ, fun _ _ => rfl, hz, ?_⟩)
         (by rw [ReluLayer.outDim, if_neg h]) _ _
       intro R hR
-      rw [ReluLayer.reluRows] at hR
-      simp [h] at hR
+      rcases List.mem_append.mp hR with hR | hR
+      · rw [ReluLayer.reluRows] at hR
+        simp [h] at hR
+      · obtain ⟨a, -, rfl⟩ := List.mem_map.mp hR
+        rw [ReluLayer.sideRow, dif_neg h]
+        exact hzero _ _
 
 end CORALean.Float
 

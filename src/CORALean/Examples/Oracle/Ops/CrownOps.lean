@@ -21,9 +21,9 @@ every ReLU's input lies in its box on the input box; at nearest it is CORA.cpp's
 * the lower bound of each row, `lower`
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -63,8 +63,8 @@ private def aux_build (dops : DtypeOps 𝕋) :
       -- CROWN's lines of each neuron
       let L : Fin n → 𝕋 × 𝕋 × 𝕋 × 𝕋 := fun i => crownReluLines (alpha i) (l i) (u i)
       let ⟨k, tail⟩ ← aux_build dops n rest
-      pure ⟨k, .act l u (fun i => (L i).1) (fun i => (L i).2.1) (fun i => (L i).2.2.1)
-        (fun i => (L i).2.2.2) tail⟩
+      pure ⟨k, .act (fun _ => false) l u (fun i => (L i).1) (fun i => (L i).2.1)
+        (fun i => (L i).2.2.1) (fun i => (L i).2.2.2) tail⟩
     | k => throw s!"backwardBound: a layer's `kind` must be linear or relu, not `{k}`"
 
 

@@ -22,7 +22,7 @@ public import CORALean.NN.Definitions.CrownNetMeets
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -44,7 +44,7 @@ private theorem CrownNet.aux_root {n k : ℕ} (F : CrownNet 𝕋 n k) (x : Vec �
   | nil => trivial
   | linear W b rest ih => exact ih _
   | split m rest ih => exact ih _
-  | act l u sl bl su bu rest ih =>
+  | act p l u sl bl su bu rest ih =>
     refine ⟨fun i => ?_, ih _⟩
     simp only [CrownNet.startSlopes, List.map_cons, List.headD_cons]
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_map]

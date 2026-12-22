@@ -81,7 +81,7 @@ def SetBasedNet.step_top (o : SetBasedNet.VerifyOptions 𝕋) (Y : Zonotope (Vec
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def SetBasedNet.scoreSplits (o : SetBasedNet.VerifyOptions 𝕋) : SetBasedNet.SplitChoice 𝕋 n k :=
-  fun _ _ gens x r Y =>
+  fun _ _ gens x r _ Y =>
   if !(1 < o.pieces && 0 < o.dims) then [] else
   -- 1. the cuts `-1 + i (2 / pieces)` of `[-1, 1]`
   let cuts : List 𝕋 := (List.range (o.pieces - 1)).map fun i =>
@@ -90,7 +90,7 @@ def SetBasedNet.scoreSplits (o : SetBasedNet.VerifyOptions 𝕋) : SetBasedNet.S
   -- 2. the best factors, a unit row each
   let top := SetBasedNet.step_top o Y (Vector.ofFn fun g : Fin gens.length => x.get (gens.get g))
     (Vector.ofFn fun g => r.get (gens.get g))
-  top.map fun g => ⟨Array.ofFn fun c : Fin Y.h => if c.val = g.val then one else zero, cuts⟩
+  top.map fun g => .form (Array.ofFn fun c : Fin Y.h => if c.val = g.val then one else zero) cuts
 
 end CORALean.Float
 

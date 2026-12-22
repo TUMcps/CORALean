@@ -30,7 +30,7 @@ slopes are sound.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -50,11 +50,11 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 def ReluLayer.step_entry (M : Array (Array 𝕋)) (i j : ℕ) : 𝕋 := (M.getD i #[]).getD j zero
 
 /-- Per layer its weights as rows, its inputs and, where a ReLU follows, the set before it: center,
-generators, bounds and the slopes. -/
+generators, bounds, the slopes and the neurons carried on. -/
 @[step_of ReluLayer.slopeGradient]
 def ReluLayer.step_forward (n : ℕ) (L : List (ReluLayer 𝕋)) (α : List (Array 𝕋))
     (Z : Zonotope (Vec 𝕋 n)) : List (Array (Array 𝕋) × ℕ ×
-      Option (Array 𝕋 × Array (Array 𝕋) × Array 𝕋 × Array 𝕋 × Array 𝕋)) :=
+      Option (Array 𝕋 × Array (Array 𝕋) × Array 𝕋 × Array 𝕋 × Array 𝕋 × Array Bool)) :=
   match L with
   | [] => []
   | L :: rest =>
@@ -65,7 +65,7 @@ def ReluLayer.step_forward (n : ℕ) (L : List (ReluLayer 𝕋)) (α : List (Arr
         let Y := ({ L with relu := false } : ReluLayer 𝕋).encloseLayer .all #[] X
         let I := Y.interval
         (W, L.c, some (Array.ofFn Y.c, Array.ofFn fun g => Array.ofFn (Y.G g), Array.ofFn I.inf,
-            Array.ofFn I.sup, α.headD #[])) ::
+            Array.ofFn I.sup, α.headD #[], Array.ofFn L.pass)) ::
           ReluLayer.step_forward L.m rest α.tail (L.encloseLayer .all (α.headD #[]) X)
       else (W, L.c, none) :: ReluLayer.step_forward L.m rest α (L.encloseLayer .all #[] X)
     else []
@@ -73,19 +73,23 @@ def ReluLayer.step_forward (n : ℕ) (L : List (ReluLayer 𝕋)) (α : List (Arr
 /-- The derivatives back through a ReLU layer's lines: in the center and the generators before it,
 from those after it, whose last generators are the lines' errors; and the slopes' gradient. -/
 @[step_of ReluLayer.slopeGradient]
-def ReluLayer.step_reverse (c : Array 𝕋) (G : Array (Array 𝕋)) (l u a gc : Array 𝕋)
-    (gG : Array (Array 𝕋)) : Array 𝕋 × Array (Array 𝕋) × Array 𝕋 :=
+def ReluLayer.step_reverse (c : Array 𝕋) (G : Array (Array 𝕋)) (l u a : Array 𝕋) (pass : Array Bool)
+    (gc : Array 𝕋) (gG : Array (Array 𝕋)) : Array 𝕋 × Array (Array 𝕋) × Array 𝕋 :=
   let at' (v : Array 𝕋) (i : ℕ) : 𝕋 := v.getD i zero
   -- 1. where the neuron crosses zero, its slope, and whether `-a l` is the larger end
-  let cross (i : ℕ) : Bool := ltStrict zero (at' u i) && ltStrict (at' l i) zero
+  let carried (i : ℕ) : Bool := pass.getD i false
+  let cross (i : ℕ) : Bool := !carried i && ltStrict zero (at' u i) && ltStrict (at' l i) zero
   let slope (i : ℕ) : 𝕋 :=
-    if cross i then at' a i else if ltStrict (at' l i) zero then zero else one
+    if cross i then at' a i else if !carried i && ltStrict (at' l i) zero then zero else one
   let left (i : ℕ) : Bool :=
     le (subUp (at' u i) (mulUp (at' a i) (at' u i))) (neg (mulUp (at' a i) (at' l i)))
   -- 2. the derivatives in the slope and in the error `h / 2`
   let gm := Array.ofFn fun i : Fin c.size => addUp (mulUp (at' gc i) c[i])
     (sumUp fun g : Fin G.size => mulUp (ReluLayer.step_entry gG g i) (ReluLayer.step_entry G g i))
-  let reach (i : ℕ) : 𝕋 := ReluLayer.step_entry gG (G.size + i) i
+  -- the errors' generators are the layer's own neurons', in order
+  let place := (Array.range c.size).map fun i => ((List.range i).countP fun j => !carried j)
+  let reach (i : ℕ) : 𝕋 :=
+    if carried i then zero else ReluLayer.step_entry gG (G.size + place.getD i 0) i
   -- 3. the slopes' gradient: through the center and the generators, and through `h`
   let ga := Array.ofFn fun i : Fin c.size => if cross i then
     addUp (at' gm i) (half (mulUp (addUp (at' gc i) (reach i))
@@ -112,8 +116,8 @@ def ReluLayer.slopeGradient (n : ℕ) (L : List (ReluLayer 𝕋)) (α : List (Ar
   ((ReluLayer.step_forward n L α Z).foldr (fun (W, m, line) (gc, gG, grads) =>
     let (gc, gG, grads) := match line with
       | none => (gc, gG, grads)
-      | some (c, G, l, u, a) =>
-        let (gc, gG, g) := ReluLayer.step_reverse c G l u a gc gG
+      | some (c, G, l, u, a, pass) =>
+        let (gc, gG, g) := ReluLayer.step_reverse c G l u a pass gc gG
         (gc, gG, g :: grads)
     let back := fun (g : Array 𝕋) => Array.ofFn fun j : Fin m =>
       sumUp fun i : Fin W.size => mulUp (g.getD i zero) (ReluLayer.step_entry W i j)

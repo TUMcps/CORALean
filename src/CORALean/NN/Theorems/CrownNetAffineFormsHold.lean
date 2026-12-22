@@ -34,7 +34,7 @@ row on the outputs by their forms, and it holds each neuron's error: `relu z = s
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -56,18 +56,24 @@ private theorem CrownNet.aux_get_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (
   simp
 
 /-- A neuron's exact error in units of its half offset: `relu z = s z + h + h ε`. -/
-private noncomputable def CrownNet.aux_error (s o : 𝕋) (z : ℝ) : ℝ :=
-  (Real.relu z - toReal s * z) / (toReal o / 2) - 1
+private noncomputable def CrownNet.aux_error (p : Bool) (s o : 𝕋) (z : ℝ) : ℝ :=
+  (Real.reluUnless p z - toReal s * z) / (toReal o / 2) - 1
 
 /-- On its bounds a ReLU is its line where it has no offset; else the offset is above zero and the
 error lies in `[-1, 1]`. -/
-private theorem CrownNet.aux_line (a : Option 𝕋) (l u : 𝕋) {z : ℝ} (hl : toReal l ≤ z)
+private theorem CrownNet.aux_line (p : Bool) (a : Option 𝕋) (l u : 𝕋) {z : ℝ} (hl : toReal l ≤ z)
     (hu : z ≤ toReal u) : -- --- CONCL ---
-    ((CrownNet.step_line a l u).2 = none → Real.relu z = toReal (CrownNet.step_line a l u).1 * z) ∧
-    ∀ o, (CrownNet.step_line a l u).2 = some o →
+    ((CrownNet.step_line p a l u).2 = none →
+      Real.reluUnless p z = toReal (CrownNet.step_line p a l u).1 * z) ∧
+    ∀ o, (CrownNet.step_line p a l u).2 = some o →
       0 < toReal o ∧
-        |CrownNet.aux_error (CrownNet.step_line a l u).1 o z| ≤ 1 := by -- --- PROOF ---
+        |CrownNet.aux_error p (CrownNet.step_line p a l u).1 o z| ≤ 1 := by -- --- PROOF ---
   unfold CrownNet.step_line
+  -- a neuron carried on is the line of slope one
+  rcases p with _ | _
+  swap
+  · simp [Real.reluUnless, toReal_one]
+  simp only [CrownNet.aux_error, Real.reluUnless, Bool.false_or, Bool.false_eq_true, if_false]
   by_cases h1 : le zero l = true
   · have h0 := toReal_le_of_le h1
     rw [toReal_zero] at h0
@@ -83,7 +89,7 @@ private theorem CrownNet.aux_line (a : Option 𝕋) (l u : 𝕋) {z : ℝ} (hl :
       some (if ltStrict zero (maximum (neg (mulDown s l)) (subUp u (mulDown s u))) then
         maximum (neg (mulDown s l)) (subUp u (mulDown s u)) else
         addUp (absolute (maximum (neg (mulDown s l)) (subUp u (mulDown s u)))) one) = some o →
-      0 < toReal o ∧ |CrownNet.aux_error s o z| ≤ 1 from
+      0 < toReal o ∧ |(Real.relu z - toReal s * z) / (toReal o / 2) - 1| ≤ 1 from
     H _ (clampUnit_nonneg _) (clampUnit_le_one _) ho
   clear ho
   intro s hs0 hs1 ho
@@ -115,7 +121,7 @@ private theorem CrownNet.aux_line (a : Option 𝕋) (l u : 𝕋) {z : ℝ} (hl :
     · rw [max_eq_right hz]
       constructor <;> nlinarith [hmo.1]
   have hp : 0 < toReal o / 2 := by linarith [hmo.2]
-  rw [CrownNet.aux_error, abs_le]
+  rw [abs_le]
   constructor
   · linarith [div_nonneg h0.1 hp.le]
   · rw [sub_le_iff_le_add, div_le_iff₀ hp]
@@ -128,11 +134,11 @@ private noncomputable def CrownNet.aux_errors : {n k : ℕ} → CrownNet 𝕋 n 
   | _, _, .linear W b rest, α, x =>
     rest.aux_errors α fun i => ∑ j, toReal (W i j) * x j + toReal (b i)
   | _, _, .split _ rest, α, x => rest.aux_errors α x
-  | n, _, .act l u _ _ _ _ rest, α, x =>
+  | n, _, .act p l u _ _ _ _ rest, α, x =>
     ((List.finRange n).filterMap fun i =>
-      let line := CrownNet.step_line (α.headD #[])[i.val]? (l i) (u i)
-      line.2.map fun o => CrownNet.aux_error line.1 o (x i)) ++
-      rest.aux_errors α.tail fun i => Real.relu (x i)
+      let line := CrownNet.step_line (p i) (α.headD #[])[i.val]? (l i) (u i)
+      line.2.map fun o => CrownNet.aux_error (p i) line.1 o (x i)) ++
+      rest.aux_errors α.tail fun i => Real.reluUnless (p i) (x i)
 
 /-- The neurons' part of a row: at coefficients `t` in their brackets and errors `ε`, the sum of
 `|t| h + t h ε`. -/
@@ -175,20 +181,21 @@ private theorem CrownNet.aux_linear {n m : ℕ} (W : Mat 𝕋 m n) (b : Vec 𝕋
     ring
 
 /-- A row passed back through ReLUs keeps its value, with the errors of the crossing ones. -/
-private theorem CrownNet.aux_act {n : ℕ} (a : Array 𝕋) (l u : Vec 𝕋 n) {ρ : AffineRow 𝕋 n}
-    {z : Vec ℝ n} (hz : ∀ i, toReal (l i) ≤ z i ∧ z i ≤ toReal (u i)) {es : List ℝ} {v : ℝ}
-    (h : CrownNet.aux_RowHolds ρ (fun i => Real.relu (z i)) es v) : -- --- CONCL ---
-    CrownNet.aux_RowHolds (ρ.step_act a l u) z (((List.finRange n).filterMap fun i =>
-      let line := CrownNet.step_line a[i.val]? (l i) (u i)
-      line.2.map fun o => CrownNet.aux_error line.1 o (z i)) ++ es) v := by -- --- PROOF ---
+private theorem CrownNet.aux_act {n : ℕ} (p : Fin n → Bool) (a : Array 𝕋) (l u : Vec 𝕋 n)
+    {ρ : AffineRow 𝕋 n} {z : Vec ℝ n} (hz : ∀ i, toReal (l i) ≤ z i ∧ z i ≤ toReal (u i))
+    {es : List ℝ} {v : ℝ}
+    (h : CrownNet.aux_RowHolds ρ (fun i => Real.reluUnless (p i) (z i)) es v) : -- --- CONCL ---
+    CrownNet.aux_RowHolds (ρ.step_act p a l u) z (((List.finRange n).filterMap fun i =>
+      let line := CrownNet.step_line (p i) a[i.val]? (l i) (u i)
+      line.2.map fun o => CrownNet.aux_error (p i) line.1 o (z i)) ++ es) v := by -- --- PROOF ---
   obtain ⟨μ, c, w, hμ, hc, hw, rfl⟩ := h
-  let line (i : Fin n) := CrownNet.step_line a[i.val]? (l i) (u i)
+  let line (i : Fin n) := CrownNet.step_line (p i) a[i.val]? (l i) (u i)
   -- a neuron's part: none where it has no offset
   let t (i : Fin n) : ℝ := (line i).2.elim 0 fun o =>
-    |μ i| * toReal (half o) + μ i * toReal (half o) * CrownNet.aux_error (line i).1 o (z i)
+    |μ i| * toReal (half o) + μ i * toReal (half o) * CrownNet.aux_error (p i) (line i).1 o (z i)
   have hpart : ∀ L : List (Fin n), CrownNet.aux_Errs
       (L.filterMap fun i => (line i).2.map fun o => (ρ.row.get i, half o))
-      (L.filterMap fun i => (line i).2.map fun o => CrownNet.aux_error (line i).1 o (z i))
+      (L.filterMap fun i => (line i).2.map fun o => CrownNet.aux_error (p i) (line i).1 o (z i))
       (L.map t).sum := by
     intro L
     induction L with
@@ -198,7 +205,7 @@ private theorem CrownNet.aux_act {n : ℕ} (a : Array 𝕋) (l u : Vec 𝕋 n) {
       cases ho : (line i).2 with
       | none => simpa [ho, t] using ih
       | some o =>
-        have hpos := ((CrownNet.aux_line a[i.val]? (l i) (u i) (hz i).1 (hz i).2).2 o ho).1
+        have hpos := ((CrownNet.aux_line (p i) a[i.val]? (l i) (u i) (hz i).1 (hz i).2).2 o ho).1
         simp only [List.filterMap_cons, ho, Option.map_some, t, Option.elim_some]
         exact .cons (hμ i) (by rw [toReal_half]; linarith) ih
   -- the row's slopes, its constant, and its neurons' parts
@@ -212,10 +219,10 @@ private theorem CrownNet.aux_act {n : ℕ} (a : Array 𝕋) (l u : Vec 𝕋 n) {
   · simp only [AffineRow.step_act, CrownNet.aux_get_ofFn]
     exact (hpart _).append hw
   · -- the ReLU is its line and the error, neuron by neuron
-    have key : ∀ i, μ i * Real.relu (z i) = μ i * toReal (line i).1 * z i +
+    have key : ∀ i, μ i * Real.reluUnless (p i) (z i) = μ i * toReal (line i).1 * z i +
         min (μ i) 0 * toReal ((line i).2.getD zero) + t i := by
       intro i
-      obtain ⟨h1, h2⟩ := CrownNet.aux_line a[i.val]? (l i) (u i) (hz i).1 (hz i).2
+      obtain ⟨h1, h2⟩ := CrownNet.aux_line (p i) a[i.val]? (l i) (u i) (hz i).1 (hz i).2
       cases ho : (line i).2 with
       | none =>
         simp only [t, ho, Option.elim_none, Option.getD_none, toReal_zero, h1 ho, line]
@@ -223,8 +230,8 @@ private theorem CrownNet.aux_act {n : ℕ} (a : Array 𝕋) (l u : Vec 𝕋 n) {
       | some o =>
         -- across zero, by the definition of the error
         have hpos : toReal o ≠ 0 := (h2 o ho).1.ne'
-        have hr : Real.relu (z i) = toReal (line i).1 * z i + toReal o / 2 +
-            toReal o / 2 * CrownNet.aux_error (line i).1 o (z i) := by
+        have hr : Real.reluUnless (p i) (z i) = toReal (line i).1 * z i + toReal o / 2 +
+            toReal o / 2 * CrownNet.aux_error (p i) (line i).1 o (z i) := by
           rw [CrownNet.aux_error]
           field_simp
           ring
@@ -316,7 +323,7 @@ private theorem CrownNet.aux_length {n k : ℕ} (F : CrownNet 𝕋 n k) (α : Li
   | nil => rfl
   | linear W b rest ih => exact ih α _
   | split m rest ih => exact ih α _
-  | @act n k l u sl bl su bu rest ih =>
+  | @act n k p l u sl bl su bu rest ih =>
     rw [CrownNet.aux_errors, CrownNet.step_count, List.length_append, ih]
     congr 1
     induction List.finRange n with
@@ -324,6 +331,7 @@ private theorem CrownNet.aux_length {n k : ℕ} (F : CrownNet 𝕋 n k) (α : Li
     | cons i L ih' =>
       rw [List.countP_cons, ← ih', List.filterMap_cons]
       unfold CrownNet.step_line
+      cases hp : p i <;> simp only [Bool.true_or, Bool.false_or, if_true] <;> try simp
       by_cases h1 : le zero (l i) = true
       · simp [h1]
       · by_cases h2 : le (u i) zero = true <;> simp [h1, h2]
@@ -353,17 +361,18 @@ private theorem CrownNet.aux_forms {N n k : ℕ} (F : CrownNet 𝕋 n k) (α : L
   | linear W b rest ih =>
     exact ih α _ Λ h fun ρ es v hp hρ => hback _ es v hp (CrownNet.aux_linear W b hρ)
   | split m rest ih => exact ih α back Λ h hback
-  | @act n k l u sl bl su bu rest ih =>
+  | @act n k p l u sl bl su bu rest ih =>
     obtain ⟨hout, hrest⟩ := ih α.tail _ Λ h.2 fun ρ es v hp hρ => hback _ _ v
-      ((List.prefix_append_right_inj _).mpr hp) (CrownNet.aux_act (α.headD #[]) l u h.1 hρ)
+      ((List.prefix_append_right_inj _).mpr hp) (CrownNet.aux_act p (α.headD #[]) l u h.1 hρ)
     refine ⟨hout, List.rel_append ?_ hrest⟩
     -- a crossing neuron of this layer: its input is a unit row
     induction List.finRange n with
     | nil => exact .nil
     | cons i L ih' =>
-      obtain ⟨-, h2⟩ := CrownNet.aux_line (α.headD #[])[i.val]? (l i) (u i) (h.1 i).1 (h.1 i).2
+      obtain ⟨-, h2⟩ := CrownNet.aux_line (p i) (α.headD #[])[i.val]? (l i) (u i) (h.1 i).1
+        (h.1 i).2
       rw [List.filterMap_cons, List.filterMap_cons]
-      cases ho : (CrownNet.step_line (α.headD #[])[i.val]? (l i) (u i)).2 with
+      cases ho : (CrownNet.step_line (p i) (α.headD #[])[i.val]? (l i) (u i)).2 with
       | none =>
         simp only [ho, Option.map_none]
         exact ih'
@@ -380,8 +389,14 @@ private theorem CrownNet.aux_forms {N n k : ℕ} (F : CrownNet 𝕋 n k) (α : L
           · exact ⟨toReal_zero.le, toReal_zero.ge⟩
         · simp [toReal_zero]
         · rw [toReal_half]; linarith [(h2 o ho).1]
-        · have hpos : toReal o ≠ 0 := (h2 o ho).1.ne'
-          rw [CrownNet.aux_error, toReal_half]
+        · -- a crossing neuron is not carried on
+          have hp : p i = false := by
+            cases h : p i
+            · rfl
+            · simp [CrownNet.step_line, h] at ho
+          have hpos : toReal o ≠ 0 := (h2 o ho).1.ne'
+          rw [CrownNet.aux_error, toReal_half, hp, Real.reluUnless,
+            if_neg Bool.false_ne_true]
           field_simp
           ring
 
@@ -393,12 +408,12 @@ private theorem CrownNet.aux_errorsLe {n k : ℕ} (F : CrownNet 𝕋 n k) (α : 
   | nil => intro ε hε; simp [CrownNet.aux_errors] at hε
   | linear W b rest ih => exact ih α h
   | split m rest ih => exact ih α h
-  | act l u sl bl su bu rest ih =>
+  | act p l u sl bl su bu rest ih =>
     intro ε hε
     rcases List.mem_append.mp hε with hε | hε
     · obtain ⟨i, -, hi⟩ := List.mem_filterMap.mp hε
       obtain ⟨o, ho, rfl⟩ := Option.map_eq_some_iff.mp hi
-      exact ((CrownNet.aux_line _ (l i) (u i) (h.1 i).1 (h.1 i).2).2 o ho).2
+      exact ((CrownNet.aux_line _ _ (l i) (u i) (h.1 i).1 (h.1 i).2).2 o ho).2
     · exact ih α.tail h.2 ε hε
 
 /-- A point within `r` of `c` is `c + r s` for an `s` in `[-1, 1]`. -/

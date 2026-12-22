@@ -15,10 +15,12 @@ invariant of the branch and bound is that every box in the queue is safe. A box 
 when its children are: an input of it with a bad output keeps its polytope open, since the lower
 bound (8) is at most the row at every output of the set (`rowLowerBounds_le`), so the check
 falsifies nothing it did not confirm and one child holds the input
-(`SetBasedNet.verify_children_cover`). The queue runs empty only when every box left it in a batch.
+(`SetBasedNet.verify_children_cover`), on the sides of split neurons that it remembers. The queue
+runs empty only when every box left it in a batch.
 
 ## Inputs
 * `E` – the network's output zonotopes and the input generators
+* `H` – which inputs are on a side of a neuron
 * `f` – the real network
 * `bounding` – the bounding of the check
 * `pc` – the case of each polytope
@@ -36,7 +38,8 @@ falsifies nothing it did not confirm and one child holds the input
 * `p` – a polytope of case `c`
 
 ## Hypotheses
-* `hE` – the zonotopes enclose `f`, sharing the input's weights
+* `hE` – the zonotopes enclose `f` on the sides they are given, sharing the input's weights, and
+  one side of a neuron holds at any input
 * `hB` – the bounding excludes no polytope that `f` reaches
 * `hv` – the run is `VERIFIED`
 * `hl` – `l` is case `c`'s lower end
@@ -53,9 +56,9 @@ falsifies nothing it did not confirm and one child holds the input
       Representations, 2026.](../../../../references/2026/koller-iclr-latent-space.md)
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -76,13 +79,14 @@ private theorem SetBasedNet.aux_get_ofFn {α : Type} {m : ℕ} (f : Fin m → α
   rw [Vector.get]
   simp
 
-/-- The safety of a box `(x, r)` of case `c`: every input in it has, for each polytope of case `c`,
-a row above the margin at its output. -/
-private def SetBasedNet.aux_Safe (f : Vec ℝ n → Vec ℝ k) (A : Fin P → Mat 𝕋 K k)
-    (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ) (margin : 𝕋) (B : Vector 𝕋 n × Vector 𝕋 n × ℕ) :
-    Prop :=
-  ∀ z : Vec ℝ n, (∀ j, |z j - toReal (B.1.get j)| ≤ toReal (B.2.1.get j)) → ∀ p, pc p = B.2.2 →
-    ∃ i, toReal margin < ∑ j, toReal (A p i j) * f z j - toReal (b p i)
+/-- The safety of a box `(x, r)` of case `c`: every input in it on its sides has, for each polytope
+of case `c`, a row above the margin at its output. -/
+private def SetBasedNet.aux_Safe (H : SetBasedNet.Side → Vec ℝ n → Prop) (f : Vec ℝ n → Vec ℝ k)
+    (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ) (margin : 𝕋)
+    (B : Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side) : Prop :=
+  ∀ z : Vec ℝ n, (∀ j, |z j - toReal (B.1.get j)| ≤ toReal (B.2.1.get j)) →
+    (∀ a ∈ B.2.2.2, H a z) → ∀ p, pc p = B.2.2.1 →
+      ∃ i, toReal margin < ∑ j, toReal (A p i j) * f z j - toReal (b p i)
 
 /-- An entry read as `false`, the default `true`, is in the list. -/
 private theorem SetBasedNet.aux_memFalse {l : List Bool} {i : ℕ}
@@ -97,10 +101,10 @@ private theorem SetBasedNet.aux_memFalse {l : List Bool} {i : ℕ}
     exact List.mem_of_getElem? hi
 
 /-- The boxes of a batch with the lower bounds computed from them are the batch mapped. -/
-private theorem SetBasedNet.aux_zipLower {α β γ δ ε : Type} (l : List (α × β × γ))
-    (F : α × β × γ → δ) (G : δ → ε) :
-    (l.zip ((l.map F).map G)).map (fun x => (x.1.1, x.1.2.1, x.1.2.2, x.2)) =
-      l.map fun B => (B.1, B.2.1, B.2.2, G (F B)) := by
+private theorem SetBasedNet.aux_zipLower {α β γ γ' δ ε : Type} (l : List (α × β × γ × γ'))
+    (F : α × β × γ × γ' → δ) (G : δ → ε) :
+    (l.zip ((l.map F).map G)).map (fun x => (x.1.1, x.1.2.1, x.1.2.2.1, x.2,
+      x.1.2.2.2)) = l.map fun B => (B.1, B.2.1, B.2.2.1, G (F B), B.2.2.2) := by
   induction l with
   | nil => rfl
   | cons a l ih => simp only [List.map_cons, List.zip_cons_cons, ih]
@@ -122,16 +126,16 @@ private theorem SetBasedNet.aux_zipMem {α γ δ : Type} {R : δ → γ → Prop
 
 /-- A batch whose run confirms nothing is safe when its children are. -/
 private theorem SetBasedNet.aux_batch {E : SetBasedNet.Enclosures 𝕋 n k}
-    {f : Vec ℝ n → Vec ℝ k} (hE : E.Encloses f)
+    {H : SetBasedNet.Side → Vec ℝ n → Prop} {f : Vec ℝ n → Vec ℝ k} (hE : E.Encloses H f)
     {bounding : SetBasedNet.Bounding 𝕋 n} {pc : Fin P → ℕ} {A : Fin P → Mat 𝕋 K k}
     {b : Fin P → Vec 𝕋 K} {o : SetBasedNet.VerifyOptions 𝕋}
-    (hB : bounding.KeepsReached f A b pc o.margin)
+    (hB : bounding.KeepsReached H f A b pc o.margin)
     (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
-    (it : ℕ) (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ))
+    (it : ℕ) (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side))
     (hfound : (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o it batch).1 = none)
     (hkids : ∀ B ∈ (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o it batch).2.1,
-      SetBasedNet.aux_Safe f A b pc o.margin B) : -- --- CONCL ---
-    ∀ B ∈ batch, SetBasedNet.aux_Safe f A b pc o.margin B := by -- --- PROOF ---
+      SetBasedNet.aux_Safe H f A b pc o.margin B) : -- --- CONCL ---
+    ∀ B ∈ batch, SetBasedNet.aux_Safe H f A b pc o.margin B := by -- --- PROOF ---
   obtain ⟨R, hR⟩ : ∃ R, R =
       SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o it batch :=
     ⟨_, rfl⟩
@@ -139,45 +143,62 @@ private theorem SetBasedNet.aux_batch {E : SetBasedNet.Enclosures 𝕋 n k}
   unfold SetBasedNet.step_batch at hR
   simp only at hR
   -- the zonotope's lower bounds hold on every box, so the bounding is sound on the batch
-  let F := fun B : Vector 𝕋 n × Vector 𝕋 n × ℕ =>
-    (E.enclose (Zonotope.ofRadii E.gens B.1 B.2.1)).materialise
-  have hall := hB (batch.map fun B => (B.1, B.2.1, B.2.2, SetBasedNet.rowLowerBounds A b (F B)))
-    fun S hS => by
+  let F := fun B : Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side =>
+    (E.enclose B.2.2.2 (Zonotope.ofRadii E.gens B.1 B.2.1)).materialise
+  have hall := hB (batch.map fun B => (B.1, B.2.1, B.2.2.1,
+    SetBasedNet.rowLowerBounds A b (F B), B.2.2.2)) fun S hS => by
       obtain ⟨B, -, rfl⟩ := List.mem_map.mp hS
-      intro z hz p i
+      intro z hz hσ p i
       obtain ⟨β, hβ, hX⟩ := Zonotope.containsAt_ofRadii E.gens B.1 B.2.1 hz
-      obtain ⟨-, γ, -, -, hY⟩ := hE.1 _ β z hβ hX
+      obtain ⟨-, γ, -, -, hY⟩ := hE.1 _ _ β z hβ hX hσ
       exact SetBasedNet.rowLowerBounds_le A b (F B) p i (γ := fun g => γ g.1)
         (by simp only [F]; rw [Zonotope.materialise_eq]; exact hY)
   rw [SetBasedNet.aux_zipLower] at hR
+  classical
   -- an input of a batch set with a bad output keeps its polytope open
-  intro B hB' z hz p hpc
+  intro B hB' z hz hσ p hpc
   by_contra hcon
   simp only [not_exists, not_lt] at hcon
   let gens := E.openGens B.1 B.2.1
   obtain ⟨β, hβ, hX⟩ := Zonotope.containsAt_ofRadii gens B.1 B.2.1 hz
   obtain ⟨⟨lower, e⟩, hmem, hkeep⟩ := SetBasedNet.aux_zipMem _ hall hB'
-  have hopen := hkeep z hz p hpc hcon
+  have hopen := hkeep z hz hσ p hpc hcon
   -- its position `j` among the open boxes
-  have hin := List.mem_map_of_mem (f := fun x : (Vector 𝕋 n × Vector 𝕋 n × ℕ) × Array 𝕋 ×
-      List Bool => (x.1.1, x.1.2.1, x.1.2.2, (E.openEnclose x.1.1 (Zonotope.ofRadii
+  have hin := List.mem_map_of_mem (f := fun x :
+      (Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side) × Array 𝕋 × List Bool =>
+        (x.1.1, x.1.2.1, x.1.2.2.1, x.1.2.2.2, (E.openEnclose x.1.1 x.1.2.2.2 (Zonotope.ofRadii
         (E.openGens x.1.1 x.1.2.1) x.1.1 x.1.2.1)).materialise, x.2.2))
     (List.mem_filter (p := fun x => x.2.2.any (!·)).mpr ⟨hmem, List.any_eq_true.mpr
       ⟨false, SetBasedNet.aux_memFalse hopen, rfl⟩⟩)
   obtain ⟨j, hj⟩ := List.getElem?_of_mem hin
-  obtain ⟨hh, γ, hγ, hγβ, hY, hrows⟩ := hE.2 it j B.1 _ β z hβ hX
-  have hY' : ((E.openEnclose B.1 (Zonotope.ofRadii gens B.1 B.2.1)).materialise).ContainsAt
-      (fun g => γ g.1) (f z) := by rw [Zonotope.materialise_eq]; exact hY
+  let X := Zonotope.ofRadii gens B.1 B.2.1
+  let Y := (E.openEnclose B.1 B.2.2.2 X).materialise
+  -- the sides of the split neurons that hold at it, whose rows then do
+  let splits := E.splits it j gens B.1 B.2.1 B.2.2.2 Y
+  let τ : List SetBasedNet.Side := (splits.flatMap fun
+    | .form _ _ => []
+    | .neuron l i => [(l, i, false), (l, i, true)]).filter fun a => H a z
+  obtain ⟨hh, γ, hγ, hγβ, hY, hrows⟩ := hE.2.2 it j B.1 B.2.2.2 τ _ β z hβ hX fun a ha =>
+    (List.mem_append.mp ha).elim (hσ a) fun ha => by simpa using (List.mem_filter.mp ha).2
+  have hY' : Y.ContainsAt (fun g => γ g.1) (f z) := by
+    simp only [Y]; rw [Zonotope.materialise_eq]; exact hY
+  have hrows' : SetBasedNet.RowsHoldAt (E.openRows it j B.1 B.2.2.2 X ++
+      τ.map (E.sideRow B.1 B.2.2.2 X)) Y.h γ := by
+    simp only [Y]; rw [Zonotope.materialise_eq]; exact hrows
   -- so a child holds it
-  have hE' : SetBasedNet.EnclosesSharing (E.openEnclose B.1) f := fun X β z hβ hz =>
-    let ⟨h₁, β', h₂, h₃, h₄, _⟩ := hE.2 it j B.1 X β z hβ hz
-    ⟨h₁, β', h₂, h₃, h₄⟩
-  obtain ⟨xc, rc, hchild, hcov⟩ := SetBasedNet.verify_children_cover o hE' A b gens
-    (E.splits it j gens B.1 B.2.1 (E.openEnclose B.1 (Zonotope.ofRadii gens B.1 B.2.1)).materialise)
-    (E.openRows it j B.1 (Zonotope.ofRadii gens B.1 B.2.1)) B.1 B.2.1 B.2.2
-    ((E.openEnclose B.1 (Zonotope.ofRadii gens B.1 B.2.1)).materialise) _ hβ hX
-    (by rw [Zonotope.materialise_eq]; exact hh) hγ hγβ hY'
-    (by rw [Zonotope.materialise_eq]; exact hrows) hopen hcon
+  have hE' : ∀ σ, SetBasedNet.EnclosesSharing (fun z => ∀ a ∈ σ, H a z) (E.openEnclose B.1 σ) f :=
+    fun σ X β z hβ hz hσ =>
+      let ⟨h₁, β', h₂, h₃, h₄, _⟩ := hE.2.2 it j B.1 σ [] X β z hβ hz (by simpa using hσ)
+      ⟨h₁, β', h₂, h₃, h₄⟩
+  obtain ⟨xc, rc, σ', hchild, hcov, hσ'⟩ := SetBasedNet.verify_children_cover o hE' A b gens
+    splits (E.openRows it j B.1 B.2.2.2 X) (E.sideRow B.1 B.2.2.2 X) B.1 B.2.1 B.2.2.1 B.2.2.2 Y _
+    hσ (fun l i => hE.2.1 l i z) hβ hX (by simp only [Y]; rw [Zonotope.materialise_eq]; exact hh) hγ
+    hγβ hY' (fun R hR => hrows' R (List.mem_append_left _ hR)) (fun l i hS s hs R hR => by
+      rw [List.mem_singleton] at hR
+      subst hR
+      refine hrows' _ (List.mem_append_right _ (List.mem_map_of_mem (List.mem_filter.mpr
+        ⟨List.mem_flatMap.mpr ⟨_, hS, ?_⟩, by simpa using hs⟩)))
+      cases s <;> simp) hopen hcon
   -- which the batch hands on, since it confirms nothing
   split at hR
   · rw [hR] at hfound
@@ -186,22 +207,22 @@ private theorem SetBasedNet.aux_batch {E : SetBasedNet.Enclosures 𝕋 n k}
   · rw [hR] at hfound
     exact absurd hfound (by simp)
   rw [hR] at hkids
-  obtain ⟨i, hi⟩ := hkids (xc, rc, B.2.2) (List.mem_filterMap.mpr ⟨some (xc, rc, B.2.2),
+  obtain ⟨i, hi⟩ := hkids (xc, rc, B.2.2.1, σ') (List.mem_filterMap.mpr ⟨some (xc, rc, B.2.2.1, σ'),
     List.mem_flatMap.mpr ⟨(_, j), List.mem_zipIdx_iff_getElem?.mpr hj, hchild⟩, rfl⟩)
-    z hcov p hpc
+    z hcov hσ' p hpc
   linarith [hcon i]
 
 /-- A `VERIFIED` branch and bound from a run not yet verified leaves its queue safe. -/
 private theorem SetBasedNet.aux_branch {E : SetBasedNet.Enclosures 𝕋 n k}
-    {f : Vec ℝ n → Vec ℝ k} (hE : E.Encloses f)
+    {H : SetBasedNet.Side → Vec ℝ n → Prop} {f : Vec ℝ n → Vec ℝ k} (hE : E.Encloses H f)
     {bounding : SetBasedNet.Bounding 𝕋 n} {pc : Fin P → ℕ} {A : Fin P → Mat 𝕋 K k}
     {b : Fin P → Vec 𝕋 K} {o : SetBasedNet.VerifyOptions 𝕋}
-    (hB : bounding.KeepsReached f A b pc o.margin)
+    (hB : bounding.KeepsReached H f A b pc o.margin)
     (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n)) : -- --- CONCL ---
     ∀ fuel (run : SetBasedNet.VerifyRun 𝕋 n k) Q, run.verified = false →
       (SetBasedNet.step_branch E bounding Φ round32 lo hi A b pc o run fuel
         Q).verified = true →
-        ∀ B ∈ Q, SetBasedNet.aux_Safe f A b pc o.margin B := by -- --- PROOF ---
+        ∀ B ∈ Q, SetBasedNet.aux_Safe H f A b pc o.margin B := by -- --- PROOF ---
   intro fuel
   induction fuel with
   | zero =>
@@ -229,11 +250,11 @@ private theorem SetBasedNet.aux_branch {E : SetBasedNet.Enclosures 𝕋 n k}
       rename_i hfound
       -- the queue after the batch is safe, so the kids, the kept boxes and the batch are
       have hsafe := ih _ _ (by exact hrun) hv
-      have hkids : ∀ B ∈ R.2.1, SetBasedNet.aux_Safe f A b pc o.margin B := fun B hB =>
+      have hkids : ∀ B ∈ R.2.1, SetBasedNet.aux_Safe H f A b pc o.margin B := fun B hB =>
         hsafe B (by split_ifs <;> exact List.mem_append.mpr (by simp only [hB, true_or, or_true]))
       have hkeep : ∀ B ∈ List.filterMap (fun x => Q[x]?)
           (List.filter (fun x => decide (x ∉ idx)) (List.range Q.length)),
-          SetBasedNet.aux_Safe f A b pc o.margin B := fun B hB =>
+          SetBasedNet.aux_Safe H f A b pc o.margin B := fun B hB =>
         hsafe B (by split_ifs <;> exact List.mem_append.mpr (by simp only [hB, true_or, or_true]))
       have hbatch := SetBasedNet.aux_batch hE hB Φ round32 lo hi _ _ (hR ▸ hfound)
         (hR ▸ hkids)
@@ -248,10 +269,10 @@ private theorem SetBasedNet.aux_branch {E : SetBasedNet.Enclosures 𝕋 n k}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SetBasedNet.verify_verified {E : SetBasedNet.Enclosures 𝕋 n k}
-    {f : Vec ℝ n → Vec ℝ k} (hE : E.Encloses f)
+    {H : SetBasedNet.Side → Vec ℝ n → Prop} {f : Vec ℝ n → Vec ℝ k} (hE : E.Encloses H f)
     {bounding : SetBasedNet.Bounding 𝕋 n} {pc : Fin P → ℕ} {A : Fin P → Mat 𝕋 K k}
     {b : Fin P → Vec 𝕋 K} {o : SetBasedNet.VerifyOptions 𝕋}
-    (hB : bounding.KeepsReached f A b pc o.margin)
+    (hB : bounding.KeepsReached H f A b pc o.margin)
     (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
     (hv : (SetBasedNet.verify E bounding Φ round32 lo hi A b pc o).verified = true) {c : ℕ}
     {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}
@@ -264,15 +285,15 @@ theorem SetBasedNet.verify_verified {E : SetBasedNet.Enclosures 𝕋 n k}
   have hbr : ∀ fuel (run : SetBasedNet.VerifyRun 𝕋 n k), run.verified = false →
       (SetBasedNet.step_branch E bounding Φ round32 lo hi A b pc o
         { run with iterations := 0, queuePeak := roots.length } fuel roots).verified = true →
-      ∀ B ∈ roots, SetBasedNet.aux_Safe f A b pc o.margin B :=
+      ∀ B ∈ roots, SetBasedNet.aux_Safe H f A b pc o.margin B :=
     fun fuel run hr h => SetBasedNet.aux_branch hE hB Φ round32 lo hi fuel
       { run with iterations := 0, queuePeak := roots.length } roots hr h
-  have hsafe : ∀ B ∈ roots, SetBasedNet.aux_Safe f A b pc o.margin B := by
+  have hsafe : ∀ B ∈ roots, SetBasedNet.aux_Safe H f A b pc o.margin B := by
     dsimp only at hv
     generalize hfirst : (if (o.attackFirst && o.rootCheckFirst) = true then _ else _) = first
       at hv
     -- the root check's batch, if it verified
-    have hF : first.verified = true → ∀ B ∈ roots, SetBasedNet.aux_Safe f A b pc o.margin B := by
+    have hF : first.verified = true → ∀ B ∈ roots, SetBasedNet.aux_Safe H f A b pc o.margin B := by
       intro h
       rw [← hfirst] at h
       split_ifs at h
@@ -298,7 +319,7 @@ theorem SetBasedNet.verify_verified {E : SetBasedNet.Enclosures 𝕋 n k}
     simp [List.getElem?_zip_eq_some, hl, hu]
   have hroot := hsafe _ (hroots ▸ List.mem_map_of_mem hmem)
   have hb := SetBasedNet.centerBox_holds (Vector.ofFn l) (Vector.ofFn u)
-  refine hroot z (fun j => ?_) p hpc
+  refine hroot z (fun j => ?_) (by simp) p hpc
   have := hb j
   simp only [SetBasedNet.aux_get_ofFn] at this
   rw [abs_le]
