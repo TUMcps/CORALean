@@ -214,6 +214,12 @@ theorem Location.guardCrossingsFloat_outer
     · -- a bare hyperplane: the state is on it
       rename_i nv γ hhp
       have hγ := HPolytope.dotProduct_of_hyperplane _ hg (nv, γ) hhp
+      -- the set of the state is kept
+      have hmem := List.mem_filter.mpr ⟨hzall, hkeep nv γ hγ _ hz⟩
+      split
+      · rename_i hnil
+        rw [hnil] at hmem
+        simp at hmem
       split
       · -- pinned: the set at the start is that of the step before
         rename_i P lo hi' hP
@@ -228,7 +234,7 @@ theorem Location.guardCrossingsFloat_outer
         obtain ⟨h1, h2⟩ := hpin nv γ hγ j₀ _ _ wr hstart (List.getElem?_eq_getElem hj₀lt) hj₀ hall
           _ hP
         exact ⟨⟨P, List.mem_singleton_self _, h1⟩, h2⟩
-      · exact ⟨⟨_, List.mem_filter.mpr ⟨hzall, hkeep nv γ hγ _ hz⟩, hz⟩, hlo, hhi⟩
+      · exact ⟨⟨_, hmem, hz⟩, hlo, hhi⟩
   -- the jump of the crossing
   unfold Location.step_crossingJump at hfo
   rw [hsel, List.getElem?_eq_getElem hglt, hge] at hfo
