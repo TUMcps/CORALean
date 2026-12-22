@@ -1,6 +1,7 @@
 module
 
 public import CORALean.HybridDynamics.Theorems.CalcBasisBoxOrthogonal
+public import CORALean.HybridDynamics.Theorems.CalcBasisPcaFloatMemberMem
 public import CORALean.HybridDynamics.Theorems.FlowOuter
 public import CORALean.HybridDynamics.Theorems.FlowOuterInputSolution
 public import CORALean.HybridDynamics.Theorems.FlowOuterSplit

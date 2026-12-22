@@ -19,7 +19,7 @@ Along the line `s ↦ (x + s dx, u + s du)`, at a point where the tree is smooth
 (`DynExpr.IsRegularAt`), the tree's real value has the derivative `∑_v ∂_v e · δ_v`, where `∂_v e`
 is the value of the symbolic derivative `DynExpr.diff n v e` and `δ = (dx, du)` the direction, the
 inputs after the states. By induction on the tree: the sum, product, quotient and chain rules of
-Mathlib against the rules of `diff`, its zero and one shortcuts changing no value, and the stored
+Mathlib against the rules of `diff`, its rewrites changing no value, and the stored
 coefficients exact by the hypothesis. So `diff` is the partial derivative by each variable, and the
 gradient applied to the direction is the derivative along every line.
 
@@ -40,7 +40,7 @@ gradient applied to the direction is the derivative along every line.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -61,16 +61,28 @@ private theorem aux_eval_add (x : Vec ℝ n) (u : Vec ℝ m) (a b : DynExpr 𝕋
   unfold step_add
   split <;> simp [DynExpr.eval]
 
+/-- `step_neg` is the negation. -/
+private theorem aux_eval_neg (x : Vec ℝ n) (u : Vec ℝ m) (a : DynExpr 𝕋) :
+    (step_neg a).eval x u = -a.eval x u := by
+  unfold step_neg
+  split <;> simp [DynExpr.eval]
+
 /-- `step_sub` is the difference. -/
 private theorem aux_eval_sub (x : Vec ℝ n) (u : Vec ℝ m) (a b : DynExpr 𝕋) :
     (step_sub a b).eval x u = a.eval x u - b.eval x u := by
   unfold step_sub
-  split <;> simp [DynExpr.eval, sub_eq_add_neg]
+  split <;> simp [DynExpr.eval, aux_eval_neg, sub_eq_add_neg]
 
 /-- `step_mul` is the product. -/
 private theorem aux_eval_mul (x : Vec ℝ n) (u : Vec ℝ m) (a b : DynExpr 𝕋) :
     (step_mul a b).eval x u = a.eval x u * b.eval x u := by
   unfold step_mul
+  split <;> simp [DynExpr.eval]
+
+/-- `step_div` is the quotient. -/
+private theorem aux_eval_div (x : Vec ℝ n) (u : Vec ℝ m) (a b : DynExpr 𝕋) :
+    (step_div a b).eval x u = a.eval x u / b.eval x u := by
+  unfold step_div
   split <;> simp [DynExpr.eval]
 
 /-- A power is the integer power of its base. -/
@@ -80,6 +92,18 @@ private theorem aux_eval_pow (x : Vec ℝ n) (u : Vec ℝ m) (a : DynExpr 𝕋) 
   split
   · conv_rhs => rw [← Int.toNat_of_nonneg ‹0 ≤ k›, zpow_natCast]
   · conv_rhs => rw [show k = -((-k).toNat : ℤ) by omega, zpow_neg, zpow_natCast]
+
+/-- `step_pow` is the integer power. -/
+private theorem aux_eval_stepPow (x : Vec ℝ n) (u : Vec ℝ m) (a : DynExpr 𝕋)
+    (k : ℤ) : -- --- CONCL ---
+    (step_pow a k).eval x u = a.eval x u ^ k := by -- --- PROOF ---
+  -- the two shortcuts, then the power node
+  unfold step_pow
+  split
+  · subst k; simp [DynExpr.eval]
+  split
+  · subst k; simp
+  · exact aux_eval_pow x u a k
 
 /-- The derivative of the variable `k` paired with the direction picks the direction's `k`. -/
 private theorem aux_sum_single (δ : Fin (n + m) → ℝ) (k : Fin (n + m)) : -- --- CONCL ---
@@ -141,15 +165,16 @@ theorem DynExpr.hasDerivAt_eval_line {e : DynExpr 𝕋} {x dx : Vec ℝ n} {u du
   -- 3. the chain rule through neg, sin, cos and exp
   | neg a iha =>
     refine (iha he).neg.congr_deriv ?_
-    simp [DynExpr.diff, DynExpr.eval, Finset.sum_neg_distrib]
+    simp [DynExpr.diff, aux_eval_neg, Finset.sum_neg_distrib]
   | sin a iha =>
     refine (iha he).sin.congr_deriv ?_
     simp only [DynExpr.diff, aux_eval_mul, DynExpr.eval, Finset.mul_sum]
     exact Finset.sum_congr rfl fun _ _ => by ring
   | cos a iha =>
     refine (iha he).cos.congr_deriv ?_
-    simp only [DynExpr.diff, aux_eval_mul, DynExpr.eval, Finset.mul_sum]
-    exact Finset.sum_congr rfl fun _ _ => by ring
+    simp only [DynExpr.diff, aux_eval_neg, aux_eval_mul, DynExpr.eval, Finset.mul_sum,
+      neg_mul, Finset.sum_neg_distrib]
+    exact neg_inj.mpr (Finset.sum_congr rfl fun _ _ => by ring)
   | exp a iha =>
     refine (iha he).exp.congr_deriv ?_
     simp only [DynExpr.diff, aux_eval_mul, DynExpr.eval, Finset.mul_sum]
@@ -157,21 +182,23 @@ theorem DynExpr.hasDerivAt_eval_line {e : DynExpr 𝕋} {x dx : Vec ℝ n} {u du
   -- 4. the inverse tangent, and the partial functions within their domains
   | atan a iha =>
     refine (iha he).arctan.congr_deriv ?_
-    simp only [DynExpr.diff, DynExpr.eval, Finset.mul_sum]
+    simp only [DynExpr.diff, aux_eval_div, DynExpr.eval, Finset.mul_sum]
     exact Finset.sum_congr rfl fun _ _ => by simp; ring
   | div a b iha ihb =>
     refine ((iha he.1).div (ihb he.2.1) he.2.2).congr_deriv ?_
-    simp only [DynExpr.diff, DynExpr.eval, aux_eval_sub, aux_eval_mul, div_eq_mul_inv,
-      Finset.mul_sum, Finset.sum_mul, ← Finset.sum_sub_distrib]
-    exact Finset.sum_congr rfl fun _ _ => by simp; ring
+    have hb := he.2.2
+    simp only [DynExpr.diff, aux_eval_div, aux_eval_sub, aux_eval_mul, DynExpr.eval,
+      div_eq_mul_inv, Finset.mul_sum, Finset.sum_mul, ← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun _ _ => ?_
+    field_simp
   -- the root, the logarithm and the tangent
   | sqrt a iha =>
     refine ((iha he.1).sqrt he.2.1.ne').congr_deriv ?_
-    simp only [DynExpr.diff, DynExpr.eval, he.2.2, div_eq_mul_inv, Finset.sum_mul]
+    simp only [DynExpr.diff, aux_eval_div, DynExpr.eval, he.2.2, div_eq_mul_inv, Finset.sum_mul]
     exact Finset.sum_congr rfl fun _ _ => by ring
   | log a iha =>
     refine ((iha he.1).log he.2.ne').congr_deriv ?_
-    simp only [DynExpr.diff, DynExpr.eval, div_eq_mul_inv, Finset.sum_mul]
+    simp only [DynExpr.diff, aux_eval_div, div_eq_mul_inv, Finset.sum_mul]
     exact Finset.sum_congr rfl fun _ _ => by ring
   | tan a iha =>
     refine ((Real.hasDerivAt_tan he.2).comp t (iha he.1)).congr_deriv ?_
@@ -187,6 +214,9 @@ theorem DynExpr.hasDerivAt_eval_line {e : DynExpr 𝕋} {x dx : Vec ℝ n} {u du
     refine ((hasDerivAt_zpow k _ hk.symm).comp t (iha ha)).congr_deriv ?_
     by_cases h0 : k = 0
     · subst h0; simp [DynExpr.diff, DynExpr.eval]
+    by_cases h1 : k = 1
+    · subst h1; simp [DynExpr.diff]
+    -- any other exponent: the coefficient reads back as `k`
     · have hcoef : toReal (if 0 ≤ k then nsmulUp k.toNat (FloatOps.one : 𝕋)
           else FloatOps.neg (nsmulUp (-k).toNat FloatOps.one)) = k := by
         split
@@ -195,7 +225,8 @@ theorem DynExpr.hasDerivAt_eval_line {e : DynExpr 𝕋} {x dx : Vec ℝ n} {u du
         · rw [toReal_neg, show (-k).toNat = k.natAbs by omega, hc, ← Int.cast_natCast,
             ← Int.cast_neg]
           exact congrArg _ (by omega)
-      simp only [DynExpr.diff, if_neg h0, aux_eval_mul, aux_eval_pow, Finset.mul_sum]
+      simp only [DynExpr.diff, if_neg h0, if_neg h1, aux_eval_mul, aux_eval_stepPow,
+        Finset.mul_sum]
       refine Finset.sum_congr rfl fun _ _ => ?_
       simp only [DynExpr.eval, hcoef]
       ring

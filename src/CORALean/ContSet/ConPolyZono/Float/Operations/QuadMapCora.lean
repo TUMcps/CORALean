@@ -12,9 +12,9 @@ CORA's `@conPolyZono/quadMap` as CORA.cpp computes it: the polynomial part throu
 `PolyZonotope.quadMapCora` (the products of the columns of `[c G]`, the zonotope maps of the
 independent part, CORA's constructor in the column order `order`, the constant into the center),
 the constraints kept on the same factors. The factors are those of the set: the constructor and
-the folding of the constants keep every factor (`quadMapCora_p`). The float `ConPolyZono.quadMap`
-(`quadMap_outer`) is the sound definition; this one follows CORA.cpp's order so that the two agree
-bit for bit at round-to-nearest, and no theorem about its set is stated.
+the folding of the constants keep every factor (`quadMapCora_p`), so the result encloses the
+quadratic image (`quadMapCora_outer`). It follows CORA.cpp's order, where `ConPolyZono.quadMap` has
+its own.
 
 ## Inputs
 * `Q` – quadratic form per output coordinate

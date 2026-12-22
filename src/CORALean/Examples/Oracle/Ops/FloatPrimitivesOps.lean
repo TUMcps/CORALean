@@ -94,14 +94,31 @@ private def aux_call (dops : DtypeOps 𝕋) (e : Json) : Except String Json := d
   let sc := aux_sc dops e
   let nat := natField e
   let ivPair := fun (I : Interval 𝕋) => aux_showList dops [I.inf, I.sup]
-  let pair := fun (a b : 𝕋) => aux_showList dops [a, b]
+  let box1 := fun (I : Interval (Vec 𝕋 1)) => aux_showList dops [I.inf 0, I.sup 0]
+  let iv := fun (name : String) => do
+    let (a, b) ← aux_iv dops e name
+    pure (⟨fun _ => a, fun _ => b⟩ : Interval (Vec 𝕋 1))
   match ← strField e "f" with
   -- the scalars of the series
   | "factorial" => pure (aux_show dops (MatExp.factorialDown (← nat "k")))
-  | "power" => pure (aux_show dops (MatExp.powUp (← nat "k") (← sc "a")))
-  | "taylorCoeff" => pure (ivPair (MatExp.taylorCoeffBounds (← sc "r") (← nat "k")))
-  | "remainderBound" => pure (aux_show dops (MatExp.expRemainderBound (← sc "nrm") (← nat "eta")))
-  | "corrCoeffLowTight" => pure (aux_show dops (MatExp.corrCoeffLowTight (← nat "i")))
+  | "power" => do
+    let a ← sc "a"
+    unless le zero a do throw "floatPrimitives: `power` bounds `a ^ k` for `a ≥ 0` only"
+    pure (aux_show dops (MatExp.powUp (← nat "k") a))
+  | "taylorCoeff" => do
+    let r ← sc "r"
+    unless le zero r do throw "floatPrimitives: `taylorCoeff` holds for `r ≥ 0` only"
+    pure (ivPair (MatExp.taylorCoeffBounds r (← nat "k")))
+  | "remainderBound" => do
+    let nrm ← sc "nrm"
+    let eta ← nat "eta"
+    unless le zero nrm && decide (ToRat.toRat nrm * 2 ≤ (eta : ℚ) + 2) do
+      throw "floatPrimitives: `remainderBound` holds for `0 ≤ nrm` and `nrm / (eta + 2) ≤ 1/2` only"
+    pure (aux_show dops (MatExp.expRemainderBound nrm eta))
+  | "corrCoeffLowTight" => do
+    let i ← nat "i"
+    unless 2 ≤ i do throw "floatPrimitives: `corrCoeffLowTight` bounds the coefficient for `i ≥ 2`"
+    pure (aux_show dops (MatExp.corrCoeffLowTight i))
   | "halved" => pure (aux_show dops (half^[← nat "s"] (← sc "a")))
   -- the matrices
   | "normUpperBound" =>
@@ -132,33 +149,16 @@ private def aux_call (dops : DtypeOps 𝕋) (e : Json) : Except String Json := d
   | "sum" =>
     let v ← aux_list dops e "x"
     pure (aux_show dops (sumUp fun i : Fin v.size => v.getD i.val zero))
-  -- the intervals of scalars: the bounds of the box operations of `Interval`
-  | "plus" =>
-    let (a, b) ← aux_iv dops e "a"
-    let (c, d) ← aux_iv dops e "b"
-    pure (pair (addDown a c) (addUp b d))
+  -- the intervals of scalars: the box operations of `Interval` in one dimension
+  | "plus" => pure (box1 (Interval.plus (← iv "a") (← iv "b")))
   -- the difference and the negation
-  | "minus" =>
-    let (a, b) ← aux_iv dops e "a"
-    let (c, d) ← aux_iv dops e "b"
-    pure (pair (subDown a d) (subUp b c))
-  | "uminus" =>
-    let (a, b) ← aux_iv dops e "a"
-    pure (pair (neg b) (neg a))
+  | "minus" => pure (box1 (Interval.minus (← iv "a") (← iv "b")))
+  | "uminus" => pure (box1 (Interval.uminus (← iv "a")))
   -- the intersection and the product
-  | "meet" =>
-    let (a, b) ← aux_iv dops e "a"
-    let (c, d) ← aux_iv dops e "b"
-    pure (pair (maximum a c) (minimum b d))
-  | "times" =>
-    let (a, b) ← aux_iv dops e "a"
-    let (c, d) ← aux_iv dops e "b"
-    pure (pair (Interval.mulLo a b c d) (Interval.mulHi a b c d))
+  | "meet" => pure (box1 (Interval.intersection (← iv "a") (← iv "b")))
+  | "times" => pure (box1 (Interval.times (← iv "a") (← iv "b")))
   -- the square, by the integer power
-  | "square" =>
-    let (a, b) ← aux_iv dops e "a"
-    let I := Interval.power (n := 1) ⟨fun _ => a, fun _ => b⟩ 2
-    pure (pair (I.inf 0) (I.sup 0))
+  | "square" => pure (box1 (Interval.power (← iv "a") 2))
   -- anything else
   | f => throw s!"floatPrimitives: no primitive `{f}`"
 

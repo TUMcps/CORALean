@@ -369,7 +369,9 @@ run_cmd do
   let solver : Name := `CORALean.linprogFloat
   let refuse : Name := `CORALean.Oracle.DtypeOps.requireNearestSolver
   let certify : Name := `CORALean.LinProg.certify
-  for t in [solver, refuse, certify, `CORALean.LinProg.certify_sound] do
+  let exact : Name := `CORALean.LinProg.certifyExact
+  for t in [solver, refuse, certify, `CORALean.LinProg.certify_sound, exact,
+      `CORALean.LinProg.certifyExact_sound] do
     unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
   let mut found : Array Name := #[]
   for (n, _) in env.constants.map₁.toList do
@@ -378,13 +380,13 @@ run_cmd do
     let cl := closureWithPrivate env n
     if cl.contains solver then
       found := found.push n
-      let (r, c) := (cl.contains refuse, cl.contains certify)
+      let (r, c) := (cl.contains refuse, cl.contains certify || cl.contains exact)
       if r && c then logInfo m!"ok      {n} runs the solver behind both gates (a dispatcher)"
       else if r then logInfo m!"ok      {n} runs the solver and keeps to `nearest`"
       else if c then
-        logInfo m!"ok      {n} runs the solver and checks its answers by `LinProg.certify`"
+        logInfo m!"ok      {n} runs the solver and checks its answers by `LinProg.certify(Exact)`"
       else logError m!"{n} runs `linprogFloat` (untrusted) and neither calls \
-        `DtypeOps.requireNearestSolver` nor checks the answers by `LinProg.certify`"
+        `DtypeOps.requireNearestSolver` nor checks the answers by `LinProg.certify(Exact)`"
   if found.isEmpty then
     logError m!"no oracle handler runs `linprogFloat` — the check sees nothing, or the ops were \
       removed: update scripts/check-axioms.lean"

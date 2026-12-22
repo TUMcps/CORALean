@@ -352,7 +352,7 @@ carries no identifiers):
 | `polyZonotope`, `zonotope`, `interval` | | `ConPolyZono.polyZonotope` (the constraints dropped), `.zonotope` (both blocks, nothing halved), `.interval`; `P`, `Z`, `I` |
 | `origin`, `empty` | `n` | `ConPolyZono.origin`, `.empty` (the row `0 = 1`) |
 | `ofZonotope`, `ofPolyZonotope`, `ofConZonotope` | `Z`; `P`; `cZ` | `Zonotope.conPolyZono` (identity exponents), `PolyZonotope.conPolyZono` (no rows), `ConZonotope.conPolyZono` (the rows `A xi = b`, inequalities held to their enclosure) |
-| `quadMap` | `Q` (an array of `n x n` matrices, at least one) | `ConPolyZono.quadMapCora`, CORA.cpp's `quad_map`: `PolyZonotope.quadMapCora` of the polynomial part (as `polyZonotope.quadMap`), the rows kept on the same factors, the zero generators dropped (a merged column that sums to zero too, as CORA.cpp's constructor); `cPZ`. `nearest` only: no theorem about the set is stated (`ConPolyZono.quadMap` is the sound one) |
+| `quadMap` | `Q` (an array of `n x n` matrices, at least one) | `ConPolyZono.quadMapCora`, CORA.cpp's `quad_map`: `PolyZonotope.quadMapCora` of the polynomial part (as `polyZonotope.quadMap`), the rows kept on the same factors, the zero generators dropped (a merged column that sums to zero too, as CORA.cpp's constructor); `cPZ`. Every dtype (`ConPolyZono.quadMapCora_outer`, `dropZeroGens_outer`) |
 | `rescale` | `D` (`{"inf","sup"}`, one interval per identifier, in the order of `id`; may be left out without rows) | `ConPolyZono.rescaleCora`, CORA.cpp's `rescale` after its contraction: the domain `D` is the contractor's (`priv_contract_poly`), which the caller sends. Every factor still in the set whose interval is not `[-1, 1]` becomes `cen + rad alpha` (`getSubset`, `cen = (hi + lo) 0.5`, `rad = (hi - lo) 0.5`), then `compact`, factor after factor; `cPZ` with `id`, the identifiers of the factors kept. Without rows the set as it is. `nearest` only: the result holds the set only when `D` holds every factor value the rows allow |
 
 `zonoBundle.` (`Ops/ZonoBundleOps.lean`; result `zB`):
@@ -367,6 +367,7 @@ carries no identifiers):
 | `interval` | | `ZonoBundle.intervalAll`; `I` |
 | `isBounded`, `isequal`, `representsa` (`emptySet`) | `zB2`, `tol` | constant `true`; `ZonoBundle.isequal`, `.representsa_emptySet`; `value` |
 | `isIntersecting` | `zB2`, `tol` | `IsDisjoint` (`isDisjointZonoBundleZonoBundle`); `disjoint` |
+| `isIntersectingExact` | `zB2`, `tol` | `ZonoBundle.disjointExact` of the intersection (`disjointExact_intersection`): the program of a common point, `x - G_i b_i - e_i = c_i` per member, proved empty by the exact certificate check; `disjoint`, `true` only with that proof |
 | `lift`, `project` | `N`, `dims` | `ZonoBundle.reindex`, `.project` |
 | `mtimes`, `quadMap` | `M`, `Q` | `ZonoBundle.mtimes`, `.quadMap` |
 | `encloseCora` | `zB2` (as many members as `zB`) | `ZonoBundle.encloseCora` (`encloseCora_outer`): member `i` is `Zonotope.linComb` of member `i` of each, CORA's `enclose` |
@@ -1663,7 +1664,10 @@ The rounded scalars and boxes of the float layer, one call at a time, for CORA.c
 `taylorCoeff` (`r`, `k`, `taylorCoeffBounds`, `[lo, hi]`), `remainderBound` (`nrm`, `eta`, `expRemainderBound`),
 `corrCoeffLowTight` (`i`), `halved` (`a`, `s`: `half^[s] a`), `normUpperBound`, `smul`, `intervalMatMul` and `matMul`
 (`n` by `n` matrices, row-major), `absolute`, `maximum`, `minimum`, `half`, `sum` (`sumUp`), `maximumOver`, and
-`plus`, `minus`, `uminus`, `meet`, `times`, `square` on intervals `[lo, hi]`.
+`plus`, `minus`, `uminus`, `meet`, `times`, `square` on intervals `[lo, hi]` (the box operations of
+`Interval` in one dimension).
+A call outside its bound theorem's hypothesis is refused: `power` needs `a >= 0`, `taylorCoeff`
+`r >= 0`, `remainderBound` `0 <= nrm` with `nrm / (eta + 2) <= 1/2`, `corrCoeffLowTight` `i >= 2`.
 Where CORA.cpp deliberately differs and the test stays off: `i = 0` of `corrCoeffLow` (`i - 1` is `-1`, not
 `0`), a `0 * Inf` corner (CORA.cpp's dense and interval products take it as 0, CORALean's `mulLo` has NaN),
 `half` of a subnormal result (NaN in CORALean, the subnormal in CORA.cpp's `halved`), and the signed zero

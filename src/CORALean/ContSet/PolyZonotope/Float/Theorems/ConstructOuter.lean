@@ -1,8 +1,7 @@
 module
 
-public import CORALean.ContSet.PolyZonotope.Float.Operations.Construct
-public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensOuter
-public import CORALean.ContSet.PolyZonotope.Float.Theorems.PickOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.ConstructFiber
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemToSetIffFiber
 
 @[expose] public section
 
@@ -25,7 +24,7 @@ order.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       13-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -39,9 +38,11 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem PolyZonotope.construct_outer (pZ : PolyZonotope (Vec 𝕋 n))
-    (order : ℕ → Array (Array ℕ) → Array ℕ) : pZ.toSet ⊆ (pZ.construct order).toSet :=
-  subset_trans (PolyZonotope.pick_outer _ _ _)
-    (subset_trans (PolyZonotope.compactGens_outer _) (PolyZonotope.pick_outer _ _ _))
+    (order : ℕ → Array (Array ℕ) → Array ℕ) : pZ.toSet ⊆ (pZ.construct order).toSet := by
+  intro x hx
+  obtain ⟨a, ha, hxa⟩ := (PolyZonotope.mem_toSet_iff_fiber pZ x).mp hx
+  exact (PolyZonotope.mem_toSet_iff_fiber _ x).mpr
+    ⟨_, fun _ => ha _, PolyZonotope.construct_fiber pZ order ha hxa⟩
 
 end CORALean.Float
 
