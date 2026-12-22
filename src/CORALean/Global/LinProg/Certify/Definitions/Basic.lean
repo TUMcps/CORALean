@@ -26,6 +26,19 @@ open CORALean.Float FloatOps SoundFloatArithmetic
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 
+-- ======================================  `affineValue`  ======================================= --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- `dᵀ(c + Gx)`, a row of `G` per entry of `c`, the entries read as reals, a missing one `zero`. -/
+noncomputable def affineValue (lp : LinProg 𝕋) (G : Array (Array 𝕋)) (c d : Array 𝕋)
+    (x : Fin lp.n → ℝ) : ℝ :=
+  ∑ i : Fin c.size, toReal (d.getD i zero) *
+    (toReal (c.getD i zero) + ∑ j : Fin lp.n, toReal ((G.getD i #[]).getD j zero) * x j)
+
+
 -- =========================================  `costOf`  ========================================= --
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026

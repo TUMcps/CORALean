@@ -99,6 +99,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceAndAbsorbByOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceByOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceByOuterRefines
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceBySubsetAddBox
+public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceCombastelCoraOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceCombastelOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceGirardOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceMatOuter

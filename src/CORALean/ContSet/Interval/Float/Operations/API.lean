@@ -20,6 +20,7 @@ public import CORALean.ContSet.Interval.Float.Operations.MatPlus
 public import CORALean.ContSet.Interval.Float.Operations.MatPow
 public import CORALean.ContSet.Interval.Float.Operations.DescProd
 public import CORALean.ContSet.Interval.Float.Operations.MinkDiff
+public import CORALean.ContSet.Interval.Float.Operations.MinkDiffSupport
 public import CORALean.ContSet.Interval.Float.Operations.MtimesIntervalMat
 public import CORALean.ContSet.Interval.Float.Operations.MulHi
 public import CORALean.ContSet.Interval.Float.Operations.MulLo

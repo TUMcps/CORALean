@@ -16,6 +16,8 @@ public import CORALean.NN.Layers.Theorems.AvgPoolEncloses
 public import CORALean.NN.Layers.Theorems.BatchNormEncloses
 public import CORALean.NN.Layers.Theorems.CoeffListCoord
 public import CORALean.NN.Layers.Theorems.ConvEncloses
+public import CORALean.NN.Layers.Theorems.Conv2dEncloses
+public import CORALean.NN.Layers.Theorems.Conv2dEnclosesConvTranspose
 public import CORALean.NN.Layers.Theorems.ConvTransposeEncloses
 public import CORALean.NN.Layers.Theorems.ElementwiseAffineEncloses
 public import CORALean.NN.Layers.Theorems.EvalPolyDownLe

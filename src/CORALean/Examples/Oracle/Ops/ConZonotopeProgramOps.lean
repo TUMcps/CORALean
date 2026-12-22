@@ -1,3 +1,6 @@
+import CORALean.Global.LinProg.Certify.Operations.Certify
+import CORALean.Global.LinProg.Certify.Operations.CertifyAffine
+import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
 import CORALean.Global.LinProg.FactorPrograms
 import CORALean.ContSet.ConZonotope.Float.Operations.CutFloat
 import CORALean.Examples.Oracle.Ops.WireScalars
@@ -5,11 +8,12 @@ import CORALean.Examples.Oracle.Ops.WireScalars
 /-!
 # `conZonotope.factorPrograms`: CORA.cpp's linear programs of a constrained zonotope
 
-`priv_linear_programs.cpp` of `ConZonotope` on the factor polytope in the unit box
-(`Global/LinProg/FactorPrograms.lean`), at `nearest` only. The set is `Z = {"n", "m", "c", "G",
-"A", "b"}` (`G` the `n` rows of `m` generators, `A` the constraint rows on the factors), the
-request has `directions`. The reply is `isEmpty`, `factorRanges` (`lower`, `upper`), and per
-direction the `range` and the `support` (`value`, `point`), `null` if no factors exist.
+`priv_linear_programs.cpp` of `ConZonotope` on the factor polytope in the unit box, at `nearest`
+only. `Z = {"n", "m", "c", "G", "A", "b"}` has `n` rows of `m` generators and the constraint rows
+on the factors, the request `directions`. The reply is `isEmpty`, `factorRanges` (`lower`,
+`upper`), and per direction the `range` and the `support` (`value`, `point`), `null` if no factors
+exist. With `certify` true the answers are checked (`certify_sound`, `certifyAffine_sound`), `null`
+where unproved, the support a `value` above `dᵀ(c + G x)` and exactly feasible factors `x`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -56,15 +60,66 @@ private def aux_option {α : Type} (f : α → Json) : Option α → Json
   | some a => f a
 
 
+/-- CORA.cpp's factor program: `A x = b` with the factors between `-1` and `1`, no cost. -/
+private def aux_factorProgram (Z : HostConZonotope 𝕋) : LinProg 𝕋 :=
+  { LinProg.ofHalfspaces { n := Z.m, A := #[], b := #[], Ae := Z.A, be := Z.b } #[] #[] with
+    lb := Array.replicate Z.m (neg one), ub := Array.replicate Z.m one }
+
+/-- A certificate that claims nothing. -/
+private def aux_noClaim : LinProgCertificate 𝕋 := ⟨none, none, none, false⟩
+
+/-- The checked range and support of `dᵀ(c + G x)`: the range from the programs of `d` and `-d`,
+the support from that of `-d` alone, `null` for factors proved not to exist. -/
+private def aux_directionCertified (dops : DtypeOps 𝕋) (Z : HostConZonotope 𝕋) (d : Array 𝕋) :
+    Except String Json := do
+  let lp := aux_factorProgram Z
+  -- the lower end of `d` and, negated, of `-d`
+  let both ← lp.certifyAffine Z.G Z.c [d, d.map neg]
+  let low := (both.getD 0 (#[], aux_noClaim)).2
+  let high := (both.getD 1 (#[], aux_noClaim)).2
+  let range := if low.empty then Json.null else
+    Json.arr #[showCertified dops low.lower, showCertified dops (high.lower.map neg)]
+  -- the maximum is the negated minimum of `-d`, at the factors that hold exactly
+  let best := ((← lp.certifyAffine Z.G Z.c [d.map neg]).getD 0 (#[], aux_noClaim)).2
+  let support := if best.empty then Json.null else Json.mkObj
+    [("value", showCertified dops (best.lower.map neg)),
+     ("x", aux_option (showFloatScalars dops) best.point)]
+  pure (Json.mkObj [("range", range), ("support", support)])
+
+/-- `conZonotope.factorPrograms` checked: emptiness, the factor ranges and the directions. -/
+private def aux_programsCertified (dops : DtypeOps 𝕋) (Z : HostConZonotope 𝕋)
+    (directions : Array (Array 𝕋)) : Resp := do
+  if Z.m = 0 then throw "factorPrograms: checked, the set needs a factor"
+  let lp := aux_factorProgram Z
+  -- emptiness from the program of the cost zero: proved, refuted by a point, or neither
+  let zeroQ ← lp.certify [Array.replicate Z.m zero]
+  let isEmpty := if zeroQ.any (·.2.empty) then Json.bool true
+    else if zeroQ.any (·.2.point.isSome) then Json.bool false else Json.null
+  -- the box of the factors from the unit costs `e_j`, `-e_j`
+  let units := (List.range Z.m).flatMap fun j =>
+    let e := (Array.replicate Z.m zero).set! j one
+    [e, (Array.replicate Z.m zero).set! j (neg one)]
+  let qs ← lp.certify units
+  let side (k : ℕ) := (qs.getD k (#[], aux_noClaim)).2.lower
+  let box := Json.mkObj
+    [("lower", Json.arr ((List.range Z.m).map fun j =>
+       showCertified dops (side (2 * j))).toArray),
+     ("upper", Json.arr ((List.range Z.m).map fun j =>
+       showCertified dops ((side (2 * j + 1)).map neg)).toArray)]
+  let per ← directions.mapM (aux_directionCertified dops Z)
+  pure [("isEmpty", isEmpty), ("directions", Json.arr per), ("factorRanges", box)]
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `conZonotope.factorPrograms`. -/
 def handleConZonotopePrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "factorPrograms" req ["Z", "directions"]
+  checkFields "factorPrograms" req ["Z", "directions", "certify"]
   dops.requireNearestSolver "factorPrograms"
   let Z ← aux_zonotope dops req
   -- per direction the range of dᵀ(c + G x) and its support
   let directions ← readFloatRows dops req "directions" Z.n
+  if ← certifyField req then return ← aux_programsCertified dops Z directions
   let per ← directions.mapM fun d => do
     let r ← factorRangeFloat Z d
     let s ← factorSupportFloat Z d
@@ -100,6 +155,7 @@ def handleConZonotopeCut (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 def conZonotopeProgramOpNames : List String := ["factorPrograms", "cut"]
 
 /-- `op` of `conZonotope.`, run; `none` for a name this file does not serve. -/
+@[noinline, nospecialize]
 def handleConZonotopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "factorPrograms" => some (handleConZonotopePrograms dops req)

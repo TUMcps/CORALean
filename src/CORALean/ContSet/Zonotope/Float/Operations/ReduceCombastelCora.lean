@@ -10,13 +10,13 @@ public import CORALean.Global.StepOf
 # `Zonotope.reduceCombastelCora`
 
 CORA.cpp's `Zonotope::reduce_combastel` in its order, so that a run at the round-to-nearest scalar
-is CORA.cpp's bit for bit on its lean backend. The zero generators are dropped first; with at most
+is CORA.cpp's bit for bit on its lean backend; the box is rounded up, which encloses at every
+scalar (`reduceCombastelCora_outer`). The zero generators are dropped first; with at most
 `o n` left the zonotope is returned as it is. Otherwise the `k = count - (o - 1) n` shortest
 generators by the 2-norm (`sqrtUp p` of the sum of squares from the last term, the smallest first,
 a tie to the first) become the box, its radius in each coordinate their absolute values summed in
 that order from the last; the others stay in their order, then the box, one axis generator per
-coordinate. `Zonotope.reduceCombastel` is the sound form: it ranks by the squared length, keeps
-the zero generators and rounds the box up.
+coordinate. `Zonotope.reduceCombastel` ranks by the squared length and keeps the zero generators.
 
 ## Inputs
 * `p` – the precision of the square root
@@ -27,9 +27,9 @@ the zero generators and rounds the box up.
 * zonotope keeping the longest generators and boxing the rest
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -62,10 +62,11 @@ def Zonotope.step_shortestCora (p : ℕ) (Z : Zonotope (Vec 𝕋 n)) (js : List 
   let metric : Vector 𝕋 Z.h := Vector.ofFn (Z.step_lengthCora p)       -- ‖g‖₂ per generator
   ((js.mergeSort fun a b => le metric[a] metric[b]).take k)
 
-/-- The radius of the box of the generators `js` in each coordinate, summed from the last. -/
+/-- The radius of the box of the generators `js` in each coordinate, summed from the last and
+rounded up. -/
 @[step_of Zonotope.reduceCombastelCora]
 def Zonotope.step_boxCora (Z : Zonotope (Vec 𝕋 n)) (js : List (Fin Z.h)) : Vec 𝕋 n :=
-  fun i => sumDown fun l : Fin js.length => absolute (Z.G js[l] i)
+  fun i => sumUp fun l : Fin js.length => absolute (Z.G js[l] i)
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
