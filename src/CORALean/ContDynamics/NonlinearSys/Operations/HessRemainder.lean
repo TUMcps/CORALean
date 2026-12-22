@@ -1,9 +1,10 @@
 module
 
 public import CORALean.ContDynamics.NonlinearSys.Definitions.FloatHessModel
-public import CORALean.ContSet.Interval.Float.Operations.MatPlus
-public import CORALean.ContSet.Interval.Float.Operations.MtimesIntervalMat
 public import CORALean.ContSet.Interval.Float.Operations.Basic
+public import CORALean.ContSet.Interval.Float.Operations.MatPlus
+public import CORALean.ContSet.Interval.Float.Operations.Materialise
+public import CORALean.ContSet.Interval.Float.Operations.MtimesIntervalMat
 public import CORALean.Global.Float.BilinUp
 
 @[expose] public section
@@ -34,7 +35,7 @@ deviation from `z✱` where that one is first.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       02-October-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      19-October-2026 (Tobias Ladner)
 
 
@@ -54,6 +55,7 @@ the Hessian box taken over `X × U`. -/
 def NonlinearSys.FloatHessModel.hessRemainder (fm : NonlinearSys.FloatHessModel 𝕋 n m)
     (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) (xs : Vec 𝕋 n) (us : Vec 𝕋 m) (X : Interval (Vec 𝕋 n))
     (U : Interval (Vec 𝕋 m)) : Interval (Vec 𝕋 n) :=
+  let X := X.materialise; let U := U.materialise                    -- the boxes, stored
   let Jx := fm.jacX (Interval.point xs) (Interval.point us)          -- [∂f/∂x (z✱)]
   let Ju := fm.jacU (Interval.point xs) (Interval.point us)          -- [∂f/∂u (z✱)]
   let ΔJx := Interval.matPlus Jx (Interval.point (-A))  -- [∂f/∂x (z✱)] - A
@@ -61,11 +63,11 @@ def NonlinearSys.FloatHessModel.hessRemainder (fm : NonlinearSys.FloatHessModel 
   let IHx := Interval.plus X (Interval.point (-xs))   -- IHx = X - x✱
   let IHu := Interval.plus U (Interval.point (-us))   -- IHu = U - u✱
   let dz : Vec 𝕋 (n + m) := Fin.append IHx.normMag IHu.normMag       -- dz = [dx; du]
-  let H := fm.hess X U                                              -- H = hessian(totalInt)
+  let H := (Vector.ofFn (fm.hess X U)).get                          -- H = hessian(totalInt), stored
   let Habs := fun i j k => maximum (absolute ((H i).inf j k)) (absolute ((H i).sup j k))
   let l : Vec 𝕋 n := fun i => half (bilinUp dz (Habs i) dz)          -- 0.5 * dz' * H_ * dz
-  Interval.plus (Interval.plus (Interval.mtimesIntervalMat ΔJx IHx)
-    (Interval.mtimesIntervalMat ΔJu IHu)) ⟨-l, l⟩
+  (Interval.plus (Interval.plus (Interval.mtimesIntervalMat ΔJx IHx)
+    (Interval.mtimesIntervalMat ΔJu IHu)) ⟨-l, l⟩).materialise
 
 end CORALean
 

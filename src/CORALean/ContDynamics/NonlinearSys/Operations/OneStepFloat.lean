@@ -1,10 +1,11 @@
 module
 
+public import CORALean.ContDynamics.LinearSys.Operations.CanonicalFloat
 public import CORALean.ContDynamics.LinearSys.Operations.OneStepClosedFormFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachFloatInput
 public import CORALean.ContDynamics.NonlinearSys.Definitions.LinearStep
 public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_HPolytope
-public import CORALean.ContDynamics.LinearSys.Operations.CanonicalFloat
+public import CORALean.ContSet.Zonotope.Float.Operations.Materialise
 
 @[expose] public section
 
@@ -40,7 +41,7 @@ step count. `V` is the caller's: `oneStepFloat_outer` asks that `f(x, u) - A(x -
 
 -- Authors:       Claude Opus 5.5
 -- Written:       02-October-2026
--- Last update:   11-November-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -63,18 +64,19 @@ def NonlinearSys.oneStepFloat (A : Mat 𝕋 n n) (xs : Vec 𝕋 n) (V R : Zonoto
     Option (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n)) := do
   let pt := fun v => (⟨0, v, fun j => j.elim0, ⟨fun _ => zero, fun _ => zero⟩⟩ : Zonotope (Vec 𝕋 n))
   let lin : LinearSys 𝕋 n := LinearSys.canonicalFloat A  -- δ̇ = A δ + ũ, ũ ∈ V
+  let V := V.materialise                                            -- the input, stored
   match step with
   | .reachFloatInput => do
     let S ← lin.reachFloatInput                                     -- one step from R - x✱
       ⟨R ⊞ pt (-xs), V, 0, ToRat.toRat options.Δt⟩ options
     let Δτ ← S.1.head?                                              -- R(τ_k) - x✱
     let Δ₁ ← S.2[1]?                                                -- R(t_{k+1}) - x✱
-    pure (Δτ ⊞ pt xs, Δ₁ ⊞ pt xs)                                   -- Rti + p.x, Rtp + p.x
+    pure ((Δτ ⊞ pt xs).materialise, (Δ₁ ⊞ pt xs).materialise)       -- Rti + p.x, Rtp + p.x
   | .closedForm =>
     if ltStrict zero options.Δt then do
       let S ← lin.oneStepClosedFormFloat (R ⊞ pt (-xs)) (Recenter.recenter V) V.c  -- one step from
         options.Δt (max 2 options.η)                                -- R - x✱, V = V.c ⊕ (V - V.c)
-      pure (S.Rti ⊞ pt xs, S.Rtp ⊞ pt xs)                           -- Rti + p.x, Rtp + p.x
+      pure ((S.Rti ⊞ pt xs).materialise, (S.Rtp ⊞ pt xs).materialise)  -- Rti + p.x, Rtp + p.x
     else none
 
 end CORALean

@@ -30,6 +30,7 @@ each factor lies in the interval its operation was given.
 
 ## Hypotheses
 * `h` – model encloses system
+* `hD` – the model holds on the boxes
 * `hxs` – state point in box
 * `hus` – input point in box
 
@@ -39,7 +40,7 @@ each factor lies in the interval its operation was given.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       01-October-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -98,13 +99,14 @@ certifies the linearization at `A`, `B` over `X × U`. -/
 theorem NonlinearSys.FloatModel.Encloses.slopeRemainder_abstractionError
     {fm : NonlinearSys.FloatModel 𝕋 n m} {sys : NonlinearSys n m} (h : fm.Encloses sys)
     (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) {xs : Vec 𝕋 n} {us : Vec 𝕋 m} {X : Interval (Vec 𝕋 n)}
-    {U : Interval (Vec 𝕋 m)} (hxs : toRealVec xs ∈ X.toSet)
+    {U : Interval (Vec 𝕋 m)} (hD : fm.dom X U = true)
+    (hxs : toRealVec xs ∈ X.toSet)
     (hus : toRealVec us ∈ U.toSet) :
     IsAbstractionError (S := ℐ𝒱[𝕋]) sys.f (Scalar.toRealMat A)
       (Scalar.toRealMat B) (toRealVec xs) (toRealVec us) X.toSet U.toSet
       (fm.slopeRemainder A B xs us X U) where
   encloses x hx u hu := by
-    obtain ⟨Jx, hJx, Ju, hJu, hslope⟩ := h.slope_mem X U x hx _ hxs u hu _ hus
+    obtain ⟨Jx, hJx, Ju, hJu, hslope⟩ := h.slope_mem X U hD x hx _ hxs u hu _ hus
     -- the remainder, rewritten through the slope
     have hrem : sys.f x u - (sys.f (toRealVec xs) (toRealVec us)
         + Scalar.toRealMat A *ᵥ (x - toRealVec xs) + Scalar.toRealMat B *ᵥ (u - toRealVec us))

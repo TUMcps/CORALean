@@ -88,8 +88,9 @@ A `proved` row that is not `float` is the **float backlog** (`needs_float` in
 JSON, the counts table's "of which conditional") when a float-layer theorem it links takes, as a
 hypothesis, that a model the caller supplies `Encloses` the system (`fm.Encloses sys`, for a
 `FloatModel`, `FloatHessModel`, ...). The theorem is then proved, but its guarantee is only as good as
-that model, and Lean proves the hypothesis only for the models built by hand in `Examples/`; the
-oracle serves such ops at `nearest` alone. A conditional row stays `float` in the table and the
+that model. Lean proves the hypothesis for the models built by hand in `Examples/` and for the oracle's
+model of a dynamics tree (`dynModelFloat_encloses`, every `nonlinearSys` tree, on the boxes its domain
+check accepts); the oracle serves the other such ops at `nearest` alone. A conditional row stays `float` in the table and the
 states above, and is drawn apart from the unconditional ones. `scripts/check-references.py`
 (`is_conditional`) derives it from the theorem's signature; nothing is listed by hand.
 

@@ -26,6 +26,7 @@ enclosure `f(z✱)`, and `u - u✱` is in the recentered `U`.
 
 ## Hypotheses
 * `h` – model encloses system
+* `hDs` – the model holds at the expansion point
 * `hu` – `u` is in `U`
 
 ## Conclusion
@@ -34,7 +35,7 @@ enclosure `f(z✱)`, and `u - u✱` is in the recentered `U`.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       12-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -52,7 +53,9 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m : ℕ}
 /-- `f(x✱, u✱) + B (u - u✱)` is in `f(z✱) ⊕ B(U - u✱)`. -/
 theorem NonlinearSys.FloatModel.Encloses.base_mem {fm : NonlinearSys.FloatModel 𝕋 n m}
     {sys : NonlinearSys n m} (h : fm.Encloses sys) (B : Mat 𝕋 n m) (xs : Vec 𝕋 n)
-    {U : Zonotope (Vec 𝕋 m)} {u : Vec ℝ m} (hu : u ∈ U.toSet) : -- --- CONCL ---
+    {U : Zonotope (Vec 𝕋 m)}
+    (hDs : fm.dom (Interval.point xs) (Interval.point U.c) = true) {u : Vec ℝ m}
+    (hu : u ∈ U.toSet) : -- --- CONCL ---
     sys.f (toRealVec xs) (toRealVec U.c) + Scalar.toRealMat B *ᵥ (u - toRealVec U.c) ∈
       ((fm.f (Interval.point xs) (Interval.point U.c)).zonotope ⊞
         Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B
@@ -60,7 +63,8 @@ theorem NonlinearSys.FloatModel.Encloses.base_mem {fm : NonlinearSys.FloatModel 
   -- the base point is the field at the expansion point; the input part is the recentered `U`
   have hf₀ : sys.f (toRealVec xs) (toRealVec U.c) ∈
       (fm.f (Interval.point xs) (Interval.point U.c)).toSet :=
-    h.f_mem _ _ _ (Interval.mem_point (α := Vec 𝕋 n) xs) _ (Interval.mem_point (α := Vec 𝕋 m) U.c)
+    h.f_mem _ _ hDs _ (Interval.mem_point (α := Vec 𝕋 n) xs) _
+      (Interval.mem_point (α := Vec 𝕋 m) U.c)
   have hBu : Scalar.toRealMat B *ᵥ (u - toRealVec U.c) ∈ toSet
     (Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B
       (Recenter.recenter U)) :=

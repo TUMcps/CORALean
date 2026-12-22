@@ -7,10 +7,11 @@ public import CORALean.ContDynamics.LinearSys.Operations.PolyPointFloat
 public import CORALean.ContDynamics.LinearSys.Operations.PolyWindowFloat
 public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachPolyAdaptiveLoop
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrPolyAdaptiveFloat
-public import CORALean.ContDynamics.NonlinearSys.Operations.PrecompStatErrorAdaptiveFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
 public import CORALean.ContDynamics.NonlinearSys.Operations.HessRemainder
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinPointFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinearizeFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.PrecompStatErrorAdaptiveFloat
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
 public import CORALean.ContSet.PolyZonotope.Float.Operations.CartProd
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Materialise
@@ -50,7 +51,7 @@ time-interval set includes the static error, and the step is none unless `option
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       11-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -86,6 +87,7 @@ def NonlinearSys.FloatHessModel.step_abstrErrLoopPolyAdaptive
       let Rdiff := W.2
       let Rmax := ((Rdelta.zonotopeEven.materialise ⊞ Rdiff.zonotopeEven.materialise) ⊞
         pt xs).materialise                                          -- Rdelta+zonotope(Rdiff), abs.
+      if fm.domHull Rmax.interval xs U = false then none else       -- a box left the domain
       let VerrorDyn := fm.abstrErrPolyAdaptiveFloat A B xs Rmax Zdelta Rdiff U redFactor p
       let trueError := (VerrorDyn ⊞ Vsz).interval.normMag           -- abs(c) + sum(abs(G))
       let perfIndCurr := maximumOver fun i =>                       -- max(trueError./

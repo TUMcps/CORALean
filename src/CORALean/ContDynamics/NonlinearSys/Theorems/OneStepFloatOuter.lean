@@ -43,7 +43,7 @@ the input set left to the caller.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       02-October-2026
--- Last update:   11-November-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -143,6 +143,7 @@ theorem NonlinearSys.oneStepFloat_outer {sys : NonlinearSys n m} {A : Mat 𝕋 n
   intro Rτ Rt (hstep : NonlinearSys.oneStepFloat A xs V R options step = some (Rτ, Rt))
   -- every `←` of the step succeeded: name what each returned
   unfold NonlinearSys.oneStepFloat at hstep
+  simp only [Zonotope.materialise_eq] at hstep
   cases step with
   | reachFloatInput =>
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at hstep

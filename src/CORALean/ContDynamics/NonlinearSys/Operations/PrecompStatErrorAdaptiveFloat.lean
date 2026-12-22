@@ -34,7 +34,7 @@ reduce(Rdelta,'adaptive'), U), H), 'adaptive')`, kept as a polynomial zonotope o
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       11-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -58,7 +58,7 @@ def NonlinearSys.FloatHessModel.precompStatErrorAdaptiveFloat
   let rf := sqrtUp p redFactor                                      -- sqrt(options.redFactor)
   let Rred := Rdelta.reduceAdaptive rf p                            -- reduce(Rdelta,'adaptive')
   let Rdz := (Rdelta.zonotopeEven.materialise).reduceAdaptive rf p  -- reduce(zonotope(Rdelta),..)
-  let Hp := fm.hessCenterTable xs U.c                               -- H at p, evaluated once
+  let Hp := (fm.hessCenterTable xs U.c).get                         -- H at p, evaluated once
   let Q : Fin n → Mat 𝕋 (n + m) (n + m) := fun i a b => half (Hp i a b)
   let Z := Rred.cartProd (Recenter.recenter U).ofIndep              -- cartProd(Rred,U)
   let errorSecOrdStat := (PolyZonotope.quadMap Q Z).materialise     -- 0.5*quadMap(Z,H)

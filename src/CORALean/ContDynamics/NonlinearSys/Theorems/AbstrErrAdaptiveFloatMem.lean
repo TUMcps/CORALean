@@ -1,7 +1,9 @@
 module
 
-public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrAdaptiveFloat
 public import CORALean.ContDynamics.NonlinearSys.Definitions.FloatHessModel
+public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrAdaptiveFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
+public import CORALean.ContDynamics.NonlinearSys.Theorems.HessCenterTableEq
 public import CORALean.ContDynamics.NonlinearSys.Theorems.HessRemainderMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.HessShiftRemainderMem
 public import CORALean.ContSet.Conversion.Float.Theorems.IntervalZonotopeContains
@@ -44,6 +46,7 @@ boxes are shifted by `-H✱`. The reductions only enlarge.
 
 ## Hypotheses
 * `h` – model encloses system
+* `hD` – the model holds on the boxes joined with the expansion point
 * `hx` – state in `Rmax`
 * `hu` – input in `U`
 
@@ -53,7 +56,7 @@ boxes are shifted by `-H✱`. The reductions only enlarge.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       10-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -101,7 +104,8 @@ theorem NonlinearSys.FloatHessModel.Encloses.abstrErrAdaptiveFloat_mem
     {fm : NonlinearSys.FloatHessModel 𝕋 n m} {sys : NonlinearSys n m} (h : fm.Encloses sys)
     (κ : ℕ) (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) (xs : Vec 𝕋 n) (Rmax : Zonotope (Vec 𝕋 n))
     (U : Zonotope (Vec 𝕋 m)) (redFactor : 𝕋) (p : ℕ) {x : Vec ℝ n} {u : Vec ℝ m}
-    (hx : x ∈ Rmax.toSet) (hu : u ∈ U.toSet) : -- --- CONCL ---
+    (hD : fm.domHull Rmax.interval xs U = true) (hx : x ∈ Rmax.toSet)
+    (hu : u ∈ U.toSet) : -- --- CONCL ---
     sys.f x u - (sys.f (toRealVec xs) (toRealVec U.c) + Scalar.toRealMat A *ᵥ (x - toRealVec xs)
       + Scalar.toRealMat B *ᵥ (u - toRealVec U.c)) ∈
       (fm.abstrErrAdaptiveFloat κ A B xs Rmax U redFactor p).toSet := by -- --- PROOF ---
@@ -109,9 +113,11 @@ theorem NonlinearSys.FloatHessModel.Encloses.abstrErrAdaptiveFloat_mem
   set U' := step_hullPoint U.interval U.c
   have hxX : x ∈ X.toSet := (aux_aea_mem_hull _ xs).1 (Zonotope.interval_contains Rmax hx)
   have huU : u ∈ U'.toSet := (aux_aea_mem_hull _ U.c).1 (Zonotope.interval_contains U hu)
-  -- the expansion about `(x✱, u✱)` over the joined boxes
-  obtain ⟨Jx, hJx, Ju, hJu, H, hH, htay⟩ := h.taylor_mem X U' xs U.c (aux_aea_mem_hull _ xs).2
-    (aux_aea_mem_hull _ U.c).2 x hxX u huU
+  -- the expansion about `(x✱, u✱)` over the joined boxes, on which the model holds
+  obtain ⟨hDs, hD'⟩ := (Bool.and_eq_true _ _).mp hD
+  change fm.dom X U' = true at hD'
+  obtain ⟨Jx, hJx, Ju, hJu, H, hH, htay⟩ := h.taylor_mem X U' xs U.c hD' hDs
+    (aux_aea_mem_hull _ xs).2 (aux_aea_mem_hull _ U.c).2 x hxX u huU
   set dz := Fin.append (x - toRealVec xs) (u - toRealVec U.c)
   have hrem : ∀ H' : Fin n → Mat ℝ (n + m) (n + m),
       sys.f x u - (sys.f (toRealVec xs) (toRealVec U.c)
@@ -130,6 +136,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.abstrErrAdaptiveFloat_mem
     ring
   -- the two tensor orders
   unfold NonlinearSys.FloatHessModel.abstrErrAdaptiveFloat
+  simp only [NonlinearSys.FloatHessModel.hessCenterTable_eq]
   split_ifs with hκ
   · -- tensor order 3: the quadratic map at `H✱`, and the shifted model's remainder
     set Hp := fun i => (fm.hess (Interval.point xs) (Interval.point U.c) i).centerMat
@@ -172,7 +179,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.abstrErrAdaptiveFloat_mem
         + (Ju - Scalar.toRealMat B) *ᵥ (u - toRealVec U.c))
         + (fun i => dz ⬝ᵥ ((H i - Scalar.toRealMat (Hp i)) *ᵥ dz) / 2) ∈
         (((fm.step_hessShift Hp).hessRemainder A B xs U.c X U').zonotope).toSet := by
-      have h3 := h.hessShiftRemainder_mem Hp A B xs U.c (aux_aea_mem_hull _ xs).2
+      have h3 := h.hessShiftRemainder_mem Hp A B xs U.c hD' hDs (aux_aea_mem_hull _ xs).2
         (aux_aea_mem_hull _ U.c).2 hxX huU
       rw [hrem fun i => Scalar.toRealMat (Hp i), add_sub_cancel_left] at h3
       exact h3

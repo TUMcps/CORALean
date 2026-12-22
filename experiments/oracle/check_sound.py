@@ -107,6 +107,10 @@ arithmetic -- never floats:
   (`check_nn_taylm`).
 * `nonlinearSys.linReachPoly`: constant-input runs of the system, by RK4 in 60 digits from points of
   `R`, lie in the hulls of the response (`check_pz_lin_reach`).
+* `nonlinearSys.linReach`, `linReachAdaptivePass`, `linReachAdaptive`, `reach`, `reachAdaptive`: the
+  same runs from the start set's center and corners, step by step, lie in the hull of every
+  `timeInterval` and of `timePoint` (`check_nonlinear_runs`); the tree at a run's points also takes a
+  division, `tan`, `atan`, `log` and `sqrt`, whose domain the oracle checks.
 * `ellipsoid.supportFunc`: `value - d'q >= 0` and `(value - d'q)^2 >= d'Qd`, exactly (an input
   without an error box); `ellipsoid.minkDiff`: the shape kept and `q - p` in the reply's center plus
   its box; `ellipsoid.dim`, `conZonotope.dim`: the dimension of the input; `ellipsoid.isnan`: false
@@ -2059,7 +2063,95 @@ def eval_field(node, x, u):
         return a[0].sqrt()
     if o == "log":
         return a[0].ln()
+    if o == "tan":
+        return decimal_trig(a[0], True) / decimal_trig(a[0], False)
+    if o == "atan":
+        return decimal_atan(a[0])
     raise ValueError(f"no reference evaluation of `{o}`")
+
+
+def decimal_atan(x: Decimal) -> Decimal:
+    """atan of x, 60 digits: the argument halved to below 1/8, then the Taylor series."""
+    k = 0
+    while abs(x) > Decimal(1) / 8:
+        x = x / (1 + (1 + x * x).sqrt())
+        k += 1
+    t, s, i = x, x, 1
+    while abs(t) > Decimal(10) ** -60:
+        t = -t * x * x
+        i += 2
+        s += t / i
+    return s * 2 ** k
+
+
+def check_nonlinear_runs(req, resp, fails):
+    """The float reach ops of a zonotope start set: constant-input runs of the system from its
+    center and corners, by RK4 in 60 digits at 16 steps per window, lie in the hull of each
+    `timeInterval` at every step of its window and in that of `timePoint` at the end (a necessary
+    condition: the sets are outer approximations of the reach set)."""
+    import itertools
+    rid, op = req.get("id"), req["op"]
+    n, m = req["n"], req["m"]
+    # the windows and their sets, the start set and the end set
+    if op.endswith("reachAdaptive"):
+        steps_dt = [dec(parse_scalar(s)) for s in resp["steps"]]
+        start, windows = req["R0"], resp.get("timeInterval", [None] * len(steps_dt))
+    elif op.endswith(".reach"):
+        windows, start = resp["timeInterval"], req["X0"]
+        steps_dt = [dec(parse_scalar(req["timeStep"]))] * len(windows)
+    else:
+        windows, start = [resp["timeInterval"]], req["R"]
+        steps_dt = [dec(parse_scalar((resp if op.endswith("linReachAdaptive") else req)["timeStep"]))]
+
+    def hull(Z):
+        c = parse_vec(Z["c"])
+        _, h, G = parse_mat(Z["G"])
+        E = Z.get("E")
+        lo, hi = (parse_vec(E["inf"]), parse_vec(E["sup"])) if E else ([F(0)] * n, [F(0)] * n)
+        r = [sum(abs(G[i][j]) for j in range(h)) for i in range(n)]
+        return ([dec(c[i] - r[i] + lo[i]) for i in range(n)],
+                [dec(c[i] + r[i] + hi[i]) for i in range(n)])
+
+    def corners(Z, d, most):
+        c = parse_vec(Z["c"])
+        _, h, G = parse_mat(Z["G"])
+        k = min(h, most)
+        return [[dec(c[i] + sum(G[i][j] * (s[j] if j < k else s[j % k]) for j in range(h)))
+                 for i in range(d)]
+                for s in [(F(0),) * k] + list(itertools.product([F(-1), F(1)], repeat=k))]
+
+    hulls = [None if W is None else hull(W) for W in windows]
+    end = hull(resp["timePoint"]) if "timePoint" in resp else None
+    inputs = corners(req["U"], m, 2) if m > 0 and "U" in req else [[Decimal(0)] * m]
+    slack = Decimal(10) ** -9
+
+    def inside(y, H, what):
+        for i in range(n):
+            if y[i] < H[0][i] - slack or y[i] > H[1][i] + slack:
+                fails.append(f"id {rid}: {op}: a run leaves {what} in coordinate {i}: "
+                             f"{float(y[i])} not in [{float(H[0][i])}, {float(H[1][i])}]")
+                return False
+        return True
+
+    for x0 in corners(start, n, 3):
+        for u in inputs:
+            x = list(x0)
+            f = lambda y: [eval_field(t, y, u) for t in req["f"]]
+            for w, dt in enumerate(steps_dt):
+                hh = dt / 16
+                for k in range(17):
+                    if hulls[w] is not None and not inside(x, hulls[w], f"window {w}"):
+                        return
+                    if k == 16:
+                        break
+                    # one Runge-Kutta step
+                    k1 = f(x)
+                    k2 = f([x[i] + hh / 2 * k1[i] for i in range(n)])
+                    k3 = f([x[i] + hh / 2 * k2[i] for i in range(n)])
+                    k4 = f([x[i] + hh * k3[i] for i in range(n)])
+                    x = [x[i] + hh / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) for i in range(n)]
+            if end is not None and not inside(x, end, "the end set"):
+                return
 
 
 def check_pz_lin_reach(req, resp, fails):
@@ -2999,6 +3091,10 @@ def main() -> int:
                 check_nn_taylm(req, resp, fails)
             elif op.startswith("taylm."):
                 check_taylm_op(op, req, resp, fails)
+            elif op in ("nonlinearSys.linReach", "nonlinearSys.linReachAdaptivePass",
+                        "nonlinearSys.linReachAdaptive", "nonlinearSys.reach",
+                        "nonlinearSys.reachAdaptive"):
+                check_nonlinear_runs(req, resp, fails)
             elif op == "nonlinearSys.linReachPoly":
                 check_pz_lin_reach(req, resp, fails)
             elif op == "linearSys.reachKrylovSound":

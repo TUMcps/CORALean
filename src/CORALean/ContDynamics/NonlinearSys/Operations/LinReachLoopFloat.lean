@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContDynamics.LinearSys.Operations.CanonicalFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
 public import CORALean.ContDynamics.NonlinearSys.Operations.HessRemainder
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinPointFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinearizeFloat
@@ -41,7 +42,7 @@ or `fuel` runs out. As in the adaptive pass, the Hessian is read over `Rmax` joi
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       12-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -74,6 +75,7 @@ def NonlinearSys.FloatHessModel.step_abstrErrLoopLin (fm : NonlinearSys.FloatHes
     | none => none
     | some (Rmax, _) =>
       let Ω := Rmax.interval                                        -- interval(Rmax) + p.x
+      if fm.domHull Ω xs U = false then none else                   -- a box left the domain
       let X : Interval (Vec 𝕋 n) :=                                 -- Ω, holding p.x too
         ⟨fun i => minimum (Ω.inf i) (xs i), fun i => maximum (Ω.sup i) (xs i)⟩
       let Ub := U.interval                                          -- interval(params.U)

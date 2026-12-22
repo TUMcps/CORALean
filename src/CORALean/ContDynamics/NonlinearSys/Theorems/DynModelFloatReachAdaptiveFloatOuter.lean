@@ -9,11 +9,11 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.ReachAdaptiveFloatOute
 # The oracle's `reachAdaptiveFloat` on dynamics trees encloses the real runs
 
 What `nonlinearSys.reachAdaptive` evaluates, with no hypothesis left on the model:
-`reachAdaptiveFloat` on the model the oracle
-builds from the request's trees (`dynModelFloat`), for trees of the proved fragment
-(`DynExpr.IsSmooth`): every run over the covered time is, in each step's window, in that step's
-set, for the system whose field is the trees' real value.
-`dynModelFloat_encloses` discharges the `Encloses` hypothesis of `reachAdaptiveFloat_outer`.
+`reachAdaptiveFloat` on the model the oracle builds from the request's trees (`dynModelFloat`), for
+every tree, `tan` and quotients of states included, since a box off their domain is refused: every
+run over the covered time is, in each step's window, in that step's set, for the system whose field
+is the trees' real value. `dynModelFloat_encloses` discharges the `Encloses` hypothesis of
+`reachAdaptiveFloat_outer`.
 
 ## Inputs
 * `p` – the tuning of the elementary functions
@@ -23,7 +23,6 @@ set, for the system whose field is the trees' real value.
 * `o` – the options of the adaptive run
 
 ## Hypotheses
-* `hf` – every tree lies in the fragment
 * `hsys` – the system's field is the trees' value
 
 ## Conclusion
@@ -48,7 +47,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem NonlinearSys.dynModelFloat_reachAdaptiveFloat_outer {p : ℕ} {f : Fin n → DynExpr 𝕋}
-    (hf : ∀ i, (f i).IsSmooth n m) {sys : NonlinearSys n m}
+    {sys : NonlinearSys n m}
     (hsys : ∀ x u, sys.f x u = fun i => (f i).eval x u)
     {U : Zonotope (Vec 𝕋 m)}
     {o : NonlinearSys.LinReachAdaptiveOptions 𝕋} :
@@ -63,7 +62,7 @@ theorem NonlinearSys.dynModelFloat_reachAdaptiveFloat_outer {p : ℕ} {f : Fin n
           ∀ (j : ℕ) (hj : j < ss.length), ∀ t ∈ Set.Icc
             ((((s :: ss)[j]'(Nat.lt_succ_of_lt hj)).t - s.t : ℚ) : ℝ) ((ss[j].t - s.t : ℚ) : ℝ),
             x t ∈ ss[j].Rτ.toSet :=
-  (NonlinearSys.dynModelFloat_encloses hf hsys).reachAdaptiveFloat_outer
+  (NonlinearSys.dynModelFloat_encloses hsys).reachAdaptiveFloat_outer
 
 end CORALean
 

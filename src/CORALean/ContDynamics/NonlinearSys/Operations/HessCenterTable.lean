@@ -10,7 +10,7 @@ public import CORALean.ContSet.Interval.Float.Operations.CenterMat
 
 `H` at the linearization point `p`: the center of each box of the model's Hessian over the point
 intervals `(x✱, u✱)`. The model's function evaluates its derivative trees at every call, so the
-centers are tabulated once and the returned function reads the table.
+result is stored data, not a function: a function would be evaluated anew for every entry read.
 
 ## Inputs
 * `fm` – float Hessian model
@@ -23,7 +23,7 @@ centers are tabulated once and the returned function reads the table.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       11-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -38,13 +38,10 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m : ℕ}
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- `H(i)` at `(xs, us)`: entry `(a, b)` of component `i`, read from a table evaluated once. -/
+/-- `H(i)` at `(xs, us)`: the stored centers, one matrix per component. -/
 def NonlinearSys.FloatHessModel.hessCenterTable (fm : NonlinearSys.FloatHessModel 𝕋 n m)
-    (xs : Vec 𝕋 n) (us : Vec 𝕋 m) : Fin n → Mat 𝕋 (n + m) (n + m) :=
-  let T : Array (Array (Array 𝕋)) := Array.ofFn fun i : Fin n =>
-    Array.ofFn fun a : Fin (n + m) => Array.ofFn fun b : Fin (n + m) =>
-      ((fm.hess (Interval.point xs) (Interval.point us) i).centerMat a b)
-  fun i a b => ((T.getD i.val #[]).getD a.val #[]).getD b.val zero
+    (xs : Vec 𝕋 n) (us : Vec 𝕋 m) : Vector (Mat 𝕋 (n + m) (n + m)) n :=
+  Vector.ofFn fun i => (fm.hess (Interval.point xs) (Interval.point us) i).centerMat
 
 end CORALean
 

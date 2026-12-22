@@ -26,7 +26,7 @@ for some `Hᵢ` in the Hessian box. Taylor's theorem gives it for a `C²` field 
 
 -- Authors:       Claude Opus 5.5
 -- Written:       02-October-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -47,12 +47,13 @@ structure NonlinearSys.FloatHessModel (𝕋 : Type) (n m : ℕ) extends Nonlinea
     where
   hess : Interval (Vec 𝕋 n) → Interval (Vec 𝕋 m) → Fin n → Interval (Mat 𝕋 (n + m) (n + m))
 
-/-- `fm` encloses `sys` as a `FloatModel` does, and over every box its Jacobian at
-a point and its Hessian box expand `f` to second order about that point. -/
+/-- `fm` encloses `sys` as a `FloatModel` does, and where `fm.dom` accepts a box and the point box
+of one of its points, the Jacobian there and the Hessian box expand `f` about that point. -/
 structure NonlinearSys.FloatHessModel.Encloses (fm : NonlinearSys.FloatHessModel 𝕋 n m)
     (sys : NonlinearSys n m) : Prop extends NonlinearSys.FloatModel.Encloses fm.toFloatModel sys
     where
   taylor_mem (X : Interval (Vec 𝕋 n)) (U : Interval (Vec 𝕋 m)) (xs : Vec 𝕋 n) (us : Vec 𝕋 m) :
+    fm.dom X U = true → fm.dom (Interval.point xs) (Interval.point us) = true →
     toRealVec xs ∈ X.toSet → toRealVec us ∈ U.toSet →
     ∀ x ∈ X.toSet, ∀ u ∈ U.toSet,
       ∃ Jx ∈ (fm.jacX (Interval.point xs) (Interval.point us)).toSet,

@@ -42,7 +42,7 @@ public import CORALean.ContDynamics.NonlinearSys.Definitions.IsLinReachInnerCert
 public import CORALean.ContDynamics.NonlinearSys.Definitions.HasTrackedStaticError
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExpr
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprEval
-public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprIsSmooth
+public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprIsRegularAt
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprIsInDomain
 
 /-!

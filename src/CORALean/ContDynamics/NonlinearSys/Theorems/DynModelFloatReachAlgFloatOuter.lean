@@ -9,10 +9,9 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.ReachAlgFloatOuter
 # The oracle's `reachAlgFloat` on dynamics trees encloses the real runs
 
 What `nonlinearSys.reach` evaluates, with no hypothesis left on the model: `reachAlgFloat` on the
-model the oracle
-builds from the request's trees (`dynModelFloat`), for trees of the proved fragment
-(`DynExpr.IsSmooth`): every run over the horizon is, in each window, in that window's set, for the
-system whose field is the trees' real value.
+model the oracle builds from the request's trees (`dynModelFloat`), for every tree, `tan` and
+quotients of states included, since a box off their domain is refused: every run over the horizon
+is, in each window, in that window's set, for the system whose field is the trees' real value.
 `dynModelFloat_encloses` discharges the `Encloses` hypothesis of `reachAlgFloat_outer`.
 
 ## Inputs
@@ -25,7 +24,6 @@ system whose field is the trees' real value.
 * `step` – the linear step used
 
 ## Hypotheses
-* `hf` – every tree lies in the fragment
 * `hsys` – the system's field is the trees' value
 
 ## Conclusion
@@ -50,7 +48,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem NonlinearSys.dynModelFloat_reachAlgFloat_outer {p : ℕ} {f : Fin n → DynExpr 𝕋}
-    (hf : ∀ i, (f i).IsSmooth n m) {sys : NonlinearSys n m}
+    {sys : NonlinearSys n m}
     (hsys : ∀ x u, sys.f x u = fun i => (f i).eval x u)
     {alg : NonlinearSys.LinReachAlg}
     {params : Reach.InputParams (Zonotope (Vec 𝕋 n)) (Zonotope (Vec 𝕋 m)) ℚ}
@@ -64,7 +62,7 @@ theorem NonlinearSys.dynModelFloat_reachAlgFloat_outer {p : ℕ} {f : Fin n → 
             params.U.toSet x u y →
           ∀ (k : ℕ) (hk : k < Rs.length), ∀ t ∈ Set.Icc ((k : ℝ) * toReal options.Δt)
             (((k : ℝ) + 1) * toReal options.Δt), x t ∈ Rs[k].toSet :=
-  (NonlinearSys.dynModelFloat_encloses hf hsys).reachAlgFloat_outer
+  (NonlinearSys.dynModelFloat_encloses hsys).reachAlgFloat_outer
 
 end CORALean
 

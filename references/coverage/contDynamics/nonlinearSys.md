@@ -59,11 +59,40 @@ misses the window's start once `VerrorDyn` does not hold the origin (tensor orde
 is CORA's fixed-point argument; it holds for a field Lipschitz in the state, and
 [`NonlinearSys.IsTrajectory.mem_of_fixedPoint`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/IsTrajectoryMemOfFixedPoint.lean)
 proves it for a closed `Rmax`. [`Encloses.mem_of_fixedPoint`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/FloatModelEnclosesMemOfFixedPoint.lean)
-supplies the Lipschitz bound from `Encloses` (the slope matrices on the box of `Rmax` joined with `x✱`,
-widened by `1`). The error loops of `linReachLoopFloat`, `linReachAdaptivePassFloat` and
+supplies the Lipschitz bound from `Encloses` (`lipschitz_near`, a little beyond the box of `Rmax` joined
+with `x✱`). The error loops of `linReachLoopFloat`, `linReachAdaptivePassFloat` and
 `linReachPolyAdaptivePassFloat` use it, so the adaptive theorems hold under `Encloses` alone (and
 `HasTrackedPassStaticError` at `'poly-adaptive'`); for polynomial zonotopes the set is the compact
 `x✱ + Rdelta + Rdiff` inside the zonotope `Rmax`.
+
+**Dynamics with partial functions — the model's domain.** A division by a state, `tan`, `log`, `sqrt` or a
+negative power has no enclosure on a box that leaves its domain, so a
+[`FloatModel`](../../../src/CORALean/ContDynamics/NonlinearSys/Definitions/FloatModel.lean) carries the test `dom` of the
+boxes it holds on, and `Encloses` speaks of those boxes only. Every float reach algorithm asks it of the
+boxes its guarantee reads and fails otherwise
+([`domHull`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/DomHull.lean) at each linearization,
+[`regionFloat`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/RegionFloat.lean) on its two regions). The
+theorems keep their statements. For a model of total functions `dom` is `true`.
+
+**Dynamics with partial functions — trees.** For the oracle's model of a dynamics tree
+([`dynModelFloat`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/DynModelFloat.lean)), `dom` is
+[`DynExpr.isRegularCheck`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/DynExprIsRegularCheck.lean) of the
+field and of its first and second derivative trees, sound by
+[`isRegularCheck_sound`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprIsRegularCheckSound.lean). So
+[`dynModelFloat_encloses`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynModelFloatEncloses.lean) has no
+hypothesis on the trees, and the step and reach theorems hold for every tree, `'lin'`, `'poly'` and
+`'lin-adaptive'`, such as
+[`dynModelFloat_reachAlgFloat_outer`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynModelFloatReachAlgFloatOuter.lean),
+[`dynModelFloat_reachLoopFloat_outer`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynModelFloatReachLoopFloatOuter.lean)
+and [`dynModelFloat_reachAdaptiveFloat_outer`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynModelFloatReachAdaptiveFloatOuter.lean).
+
+**Dynamics with partial functions — why the run stays.** That a run does not leave the domain is proved, not
+assumed. In a checked region the field is bounded on the region alone and the run cannot cross its margin within the step.
+In an error loop the fixed point needs the field Lipschitz on a neighborhood of `Rmax`: the smooth points of
+a tree are open
+([`IsRegularAt.contDiffAt`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprIsRegularAtContDiffAt.lean)),
+so a compact box of them has one. The theorems speak of every solution on the horizon, as before. That one
+exists they do not say.
 
 **`linReach_adaptive` and `reach_adaptive` at `'poly-adaptive'` — float layer.** [`NonlinearSys.FloatHessModel.reachPolyAdaptiveFloat`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/ReachPolyAdaptiveFloat.lean),
 [`NonlinearSys.FloatHessModel.linReachPolyAdaptiveFloat`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/LinReachPolyAdaptiveFloat.lean) and

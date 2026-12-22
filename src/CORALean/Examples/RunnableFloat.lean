@@ -69,6 +69,7 @@ import CORALean.HybridDynamics.Operations.CheckFlowFloat
 import CORALean.HybridDynamics.Operations.GuardIntersectZonoGirardFloat
 import CORALean.HybridDynamics.Operations.GuardIntersectHyperplaneMapFloat
 import CORALean.HybridDynamics.Operations.TimeIntervalSplitFloat
+import CORALean.ContDynamics.NonlinearSys.Theorems.FloatModelEnclosesOfForall
 import CORALean.ContDynamics.NonlinearSys.Theorems.ReachFloatOuter
 import CORALean.ContDynamics.NonlinearSys.Theorems.ReachAlgFloatOuter
 import CORALean.ContDynamics.NonlinearSys.Theorems.AdaptRunFloatOuter
@@ -954,7 +955,7 @@ theorem vdp_one_sub_sq_mem {a b : D} {y : ℝ} (h1 : toReal a ≤ y)
 theorem vdpModel_encloses : -- --- CONCL ---
     vdpModel.Encloses
     ⟨fun x u => ![x 1, (1 - x 0 * x 0) * x 1 - x 0 + u 0], 2, fun x _ => x⟩ := by -- --- PROOF ---
-  refine ⟨fun X U x hx u hu => ?_, fun X U x hx x' hx' u hu u' hu' => ?_⟩
+  refine .of_forall (fun X U x hx u hu => ?_) fun X U x hx x' hx' u hu u' hu' => ?_
   -- the field: `x₂`, then `(1 - x₁²) x₂ - x₁ + u` in three interval steps
   · have hx0 : toReal (X.inf 0) ≤ (x 0 : ℝ) ∧ (x 0 : ℝ) ≤ toReal (X.sup 0) := hx 0
     have hx1 : toReal (X.inf 1) ≤ (x 1 : ℝ) ∧ (x 1 : ℝ) ≤ toReal (X.sup 1) := hx 1
@@ -1117,7 +1118,7 @@ and the Hessian with `x₂` at the state and `x₁` at the expansion point. -/
 theorem vdpHessModel_encloses : vdpHessModel.Encloses
     ⟨fun x u => ![x 1, (1 - x 0 * x 0) * x 1 - x 0 + u 0], 2, fun x _ => x⟩ where
   toEncloses := vdpModel_encloses
-  taylor_mem X U xs us hxs _ x hx u _ := by
+  taylor_mem X U xs us _ _ hxs _ x hx u _ := by
     have hp : toRealVec xs ∈ (Interval.point xs).toSet := Interval.mem_point (α := Vec D 2) xs
     have hx0 : toReal (X.inf 0) ≤ (toRealVec xs 0 : ℝ) ∧ toRealVec xs 0 ≤ toReal (X.sup 0) := hxs 0
     have hx1 : toReal (X.inf 1) ≤ (x 1 : ℝ) ∧ (x 1 : ℝ) ≤ toReal (X.sup 1) := hx 1

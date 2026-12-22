@@ -1,29 +1,31 @@
 module
 
+public import Batteries.Data.Vector.Lemmas
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrPolyFloat
+public import CORALean.ContDynamics.NonlinearSys.Theorems.HessCenterTableEq
+public import CORALean.ContSet.Conversion.Float.Operations.ConPolyZono_to_PolyZonotope
+public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
+public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
+public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
+public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_PolyZonotope
+public import CORALean.ContSet.Conversion.Float.Theorems.Basic
+public import CORALean.ContSet.Conversion.Float.Theorems.ConPolyZonoPolyZonotopeContains
+public import CORALean.ContSet.Conversion.Float.Theorems.IntervalZonotopeContains
+public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeContains
+public import CORALean.ContSet.Conversion.Float.Theorems.ZonotopeIntervalContains
+public import CORALean.ContSet.Conversion.Float.Theorems.ZonotopePolyZonotopeContains
+public import CORALean.ContSet.Conversion.Real.Operations.Interval_to_Zonotope
+public import CORALean.ContSet.Conversion.Real.Operations.PolyZonotope_to_Zonotope
+public import CORALean.ContSet.Conversion.Real.Operations.Zonotope_to_Interval
+public import CORALean.ContSet.Conversion.Real.Theorems.IntervalZonotopeContains
+public import CORALean.ContSet.Conversion.Real.Theorems.PolyZonotopeZonotopeContains
+public import CORALean.ContSet.Conversion.Real.Theorems.ZonotopeIntervalContains
 public import CORALean.ContSet.Interval.Float.Instances
 public import CORALean.ContSet.Interval.Float.Theorems.MatPlusOuter
 public import CORALean.ContSet.Interval.Float.Theorems.MemPoint
 public import CORALean.ContSet.Interval.Float.Theorems.MtimesIntervalMatOuter
 public import CORALean.ContSet.Interval.Float.Theorems.PlusOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapOuter
-public import CORALean.ContSet.Conversion.Float.Operations.ConPolyZono_to_PolyZonotope
-public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
-public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
-public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
-public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_PolyZonotope
-public import CORALean.ContSet.Conversion.Real.Operations.Interval_to_Zonotope
-public import CORALean.ContSet.Conversion.Real.Operations.PolyZonotope_to_Zonotope
-public import CORALean.ContSet.Conversion.Real.Operations.Zonotope_to_Interval
-public import CORALean.ContSet.Conversion.Float.Theorems.ConPolyZonoPolyZonotopeContains
-public import CORALean.ContSet.Conversion.Float.Theorems.Basic
-public import CORALean.ContSet.Conversion.Float.Theorems.IntervalZonotopeContains
-public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeContains
-public import CORALean.ContSet.Conversion.Float.Theorems.ZonotopeIntervalContains
-public import CORALean.ContSet.Conversion.Float.Theorems.ZonotopePolyZonotopeContains
-public import CORALean.ContSet.Conversion.Real.Theorems.IntervalZonotopeContains
-public import CORALean.ContSet.Conversion.Real.Theorems.PolyZonotopeZonotopeContains
-public import CORALean.ContSet.Conversion.Real.Theorems.ZonotopeIntervalContains
 
 @[expose] public section
 
@@ -54,6 +56,8 @@ each of the other four is bounded by `abs_bilin_le_bilinUp`.
 
 ## Hypotheses
 * `h` – model encloses system
+* `hD` – the model holds on the boxes
+* `hDs` – the model holds at the expansion point
 * `hxs` – state point in box
 * `hus` – input point in box
 * `hx` – state in box
@@ -67,7 +71,7 @@ each of the other four is bounded by `abs_bilin_le_bilinUp`.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       02-October-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -165,14 +169,17 @@ split at `x` and any `u ∈ U` lies in `abstrErrPolyFloat`. -/
 theorem NonlinearSys.FloatHessModel.Encloses.abstrErrPolyFloat_outer
     {fm : NonlinearSys.FloatHessModel 𝕋 n m} {sys : NonlinearSys n m} (h : fm.Encloses sys)
     (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) {xs : Vec 𝕋 n} {us : Vec 𝕋 m} {X : Interval (Vec 𝕋 n)}
-    {U : Interval (Vec 𝕋 m)} {Rdelta Rdiff : Zonotope (Vec 𝕋 n)} (hxs : toRealVec xs ∈ X.toSet)
+    {U : Interval (Vec 𝕋 m)} {Rdelta Rdiff : Zonotope (Vec 𝕋 n)} (hD : fm.dom X U = true)
+    (hDs : fm.dom (Interval.point xs) (Interval.point us) = true) (hxs : toRealVec xs ∈ X.toSet)
     (hus : toRealVec us ∈ U.toSet) {x₀ x : Vec ℝ n} {u : Vec ℝ m} (hx : x ∈ X.toSet)
     (hu : u ∈ U.toSet) (hx₀ : x₀ - toRealVec xs ∈ Rdelta.toSet)
     (hδ : x - x₀ ∈ Rdiff.toSet) : -- --- CONCL ---
     sys.f x u - (sys.f (toRealVec xs) (toRealVec us)
         + Scalar.toRealMat A *ᵥ (x - toRealVec xs) + Scalar.toRealMat B *ᵥ (u - toRealVec us))
       ∈ (fm.abstrErrPolyFloat A B xs us X U Rdelta Rdiff).toSet := by -- --- PROOF ---
-  obtain ⟨Jx, hJx, Ju, hJu, H, hH, htay⟩ := h.taylor_mem X U xs us hxs hus x hx u hu
+  unfold NonlinearSys.FloatHessModel.abstrErrPolyFloat
+  simp only [NonlinearSys.FloatHessModel.hessCenterTable_eq, Vector.get_ofFn]
+  obtain ⟨Jx, hJx, Ju, hJu, H, hH, htay⟩ := h.taylor_mem X U xs us hD hDs hxs hus x hx u hu
   set Hs := fun i => (fm.hess (Interval.point xs) (Interval.point us) i).centerMat with hHs
   set Q : Fin n → Mat 𝕋 n n := fun i j k => half (Hs i (Fin.castAdd m j) (Fin.castAdd m k))
   set dz := Fin.append (x - toRealVec xs) (u - toRealVec us)

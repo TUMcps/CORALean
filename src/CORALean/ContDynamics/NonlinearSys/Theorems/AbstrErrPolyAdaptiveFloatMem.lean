@@ -1,13 +1,14 @@
 module
 
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrPolyAdaptiveFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
 public import CORALean.ContDynamics.NonlinearSys.Theorems.HessCenterTableEq
 public import CORALean.ContDynamics.NonlinearSys.Theorems.HessShiftRemainderMem
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeEvenContains
-public import CORALean.ContSet.PolyZonotope.Float.Theorems.PlusFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.FiberMaterialise
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemFiberOfIndep
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.OfIndepOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.PlusFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapMixedOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.CartProdExact
@@ -45,6 +46,7 @@ enlarge.
 
 ## Hypotheses
 * `h` – model encloses system
+* `hD` – the model holds on the boxes joined with the expansion point
 * `hx` – state in `Rmax`
 * `hxd` – the state less `x✱` is `a + d`
 * `ha` – the start part with the input is in `Zdelta`
@@ -57,7 +59,7 @@ enlarge.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       11-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -103,6 +105,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.abstrErrPolyAdaptiveFloat_mem
     (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) (xs : Vec 𝕋 n) (Rmax : Zonotope (Vec 𝕋 n))
     (Zdelta : Zonotope (Vec 𝕋 (n + m))) (Rdiff : PolyZonotope (Vec 𝕋 n))
     (U : Zonotope (Vec 𝕋 m)) (redFactor : 𝕋) (p : ℕ) {x a d : Vec ℝ n} {u : Vec ℝ m}
+    (hD : fm.domHull Rmax.interval xs U = true)
     (hx : x ∈ Rmax.toSet) (hxd : x - toRealVec xs = a + d)
     (ha : Fin.append a (u - toRealVec U.c) ∈ Zdelta.toSet) (hd : d ∈ Rdiff.toSet)
     (hu : u ∈ U.toSet) : -- --- CONCL ---
@@ -125,7 +128,8 @@ theorem NonlinearSys.FloatHessModel.Encloses.abstrErrPolyAdaptiveFloat_mem
   have husU := (aux_apa_mem_hull U.interval U.c).2
   have hxX := (aux_apa_mem_hull Rmax.interval xs).1 (Zonotope.interval_contains Rmax hx)
   have huU := (aux_apa_mem_hull U.interval U.c).1 (Zonotope.interval_contains U hu)
-  have hrest := h.hessShiftRemainder_mem Hc A B xs U.c hxsX husU hxX huU
+  obtain ⟨hDs, hD'⟩ := (Bool.and_eq_true _ _).mp hD
+  have hrest := h.hessShiftRemainder_mem Hc A B xs U.c hD' hDs hxsX husU hxX huU
   -- the quadratic part at `z + (d, 0)` splits into the three products
   set μ := u - toRealVec U.c with hμ
   set a' : Vec ℝ (n + m) := Fin.append a μ with ha'

@@ -1,15 +1,16 @@
 module
 
+public import CORALean.ContDynamics.LinearSys.Operations.CanonicalFloat
 public import CORALean.ContDynamics.LinearSys.Operations.PostDeltaFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachOrderFloat
 public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachAlg
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrPolyFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
 public import CORALean.ContDynamics.NonlinearSys.Operations.HessRemainder
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinPointFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinearizeFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.OneStepFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.RegionFloat
-public import CORALean.ContDynamics.LinearSys.Operations.CanonicalFloat
 public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
@@ -50,7 +51,7 @@ holds, so CORA's `while perfIndCurr > 1` loop is a single pass that cannot fail 
 
 -- Authors:       Claude Opus 5.5
 -- Written:       02-October-2026
--- Last update:   11-November-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -77,6 +78,7 @@ def NonlinearSys.FloatHessModel.linReachFloat (fm : NonlinearSys.FloatHessModel 
   let Ω ← fm.regionFloat Δt R.interval Ub                           -- where the step stays
   let xs := (fm.linPointFloat Δt R U).1                             -- 3. x✱
   let us := U.c                                                     -- u✱
+  guard (fm.domHull Ω xs U)                                         -- both boxes in the domain
   let X : Interval (Vec 𝕋 n) :=                                     -- Ω, holding x✱ too
     ⟨fun i => minimum (Ω.inf i) (xs i), fun i => maximum (Ω.sup i) (xs i)⟩
   let U' : Interval (Vec 𝕋 m) :=                                    -- U's box, holding u✱

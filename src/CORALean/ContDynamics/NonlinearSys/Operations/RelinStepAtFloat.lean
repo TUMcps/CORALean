@@ -1,12 +1,13 @@
 module
 
+public import CORALean.ContDynamics.LinearSys.Operations.CanonicalFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachFloatInput
+public import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinInputFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinearizeFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.RegionFloat
 public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_HPolytope
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
-public import CORALean.ContDynamics.LinearSys.Operations.CanonicalFloat
 public import CORALean.ContSet.Conversion.Real.Operations.Zonotope_to_Interval
 
 @[expose] public section
@@ -41,7 +42,7 @@ is checked, so one pass suffices.
 
 -- Authors:       Claude Sonnet 5.5, Claude Opus 5.5
 -- Written:       01-October-2026
--- Last update:   14-October-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -66,6 +67,7 @@ def NonlinearSys.FloatModel.relinStepAtFloat (fm : NonlinearSys.FloatModel 𝕋 
   let Ub := U.interval                                              -- U's box
   let Ω ← fm.regionFloat Δt R.interval Ub                           -- where the step stays
   let us := U.c                                                     -- u✱
+  guard (fm.domHull Ω xs U)                                         -- both boxes in the domain
   let X : Interval (Vec 𝕋 n) :=                                     -- Ω, holding x✱ too
     ⟨fun i => minimum (Ω.inf i) (xs i), fun i => maximum (Ω.sup i) (xs i)⟩
   let U' : Interval (Vec 𝕋 m) :=                                    -- U's box, holding u✱

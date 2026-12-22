@@ -42,7 +42,7 @@ second-order products carrying a difference `d` of `Zdiff` (`quadMapMixed(Zdelta
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       11-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -72,7 +72,7 @@ def NonlinearSys.FloatHessModel.abstrErrPolyAdaptiveFloat (fm : NonlinearSys.Flo
   let rf := sqrtUp p redFactor                                      -- sqrt(options.redFactor)
   let Rred_diff := (Rdiff.zonotopeEven.materialise).reduceAdaptive rf p  -- reduce(zonotope(Rdiff))
   let Zdiff : Zonotope (Vec 𝕋 (n + m)) := Rred_diff.cartProd (Recenter.recenter U)  -- Z_diff
-  let Hp := fm.hessCenterTable xs us                                -- H at p, evaluated once
+  let Hp := (fm.hessCenterTable xs us).get                          -- H at p, evaluated once
   let Q : Fin n → Mat 𝕋 (n + m) (n + m) := fun i a b => half (Hp i a b)  -- 0.5*H
   let Pδ := Zdelta.ofIndep                                          -- Zdelta
   let Pd := Zdiff.ofIndep                                           -- Z_diff

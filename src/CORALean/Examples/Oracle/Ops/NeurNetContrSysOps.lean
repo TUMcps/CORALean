@@ -88,7 +88,6 @@ def handleNeurNetContrSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   -- the plant's tree on the augmented system
   let fs ← (← arrField req "f").mapM (parseDynExpr dops n (m + e))
   if h : fs.size = n then
-    if fs.any dynHasTan then throw "tan: not served by the closed-loop op"
     let f : Fin (n + m) → DynExpr 𝕋 := fun i =>
       if hi : i.val < n then aux_closedLoop n m (fs[i.val]'(h ▸ hi)) else .zero
     let fm := dynModel (← natField req "p") (n + m) e f
@@ -117,9 +116,10 @@ def handleNeurNetContrSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     for i in List.range H do
       let jt := NeurNetContrSys.joint (aux_network dops req n m)
       match fm.reachClosedLoopFloat jt U options N enlarge fuel step X0 (i + 1) with
-      | none => throw s!"period {i + 1}: the network or a step failed"
+      | none => throw s!"period {i + 1}: the network or a step failed, or a box of the run \
+          left the domain of the dynamics"
       | some R =>
-        if !noNaN (𝕋 := 𝕋) R then throw tanPoisonMsg
+        if !noNaN (𝕋 := 𝕋) R then throw nanMsg
         sets := sets.push (printZonotope dops.showExact R)
     pure [("timePoint", Json.arr sets)]
   else throw s!"`f` has {fs.size} components, expected n = {n}"

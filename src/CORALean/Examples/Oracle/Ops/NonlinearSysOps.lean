@@ -29,23 +29,21 @@ import CORALean.ContSet.Interval.Float.Operations.Log
 import CORALean.Global.Float.NoNaN
 import CORALean.Specification.Instances
 import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
-import CORALean.ContDynamics.NonlinearSys.Operations.DynExprIsSmoothCheck
+import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
 
 /-!
 # The nonlinear-system ops: CORA's `linReach` on a dynamics tree
 
 The dynamics are a tree of the request (`DynExpr`); `NonlinearSys.dynModelFloat` evaluates it
 over boxes and differentiates it symbolically, giving the `FloatHessModel` the float reach
-definitions take. Its `Encloses`, their hypothesis, is proved for trees of the fragment
-`DynExpr.IsSmooth` (`dynModelFloat_encloses`): `linReach`, `linReachPoly`, `reach`, `reachAdaptive`,
-`linReachAdaptive` and `linReachAdaptivePass` serve a guaranteed dtype for such trees, which
-`requireProvedDynModel` decides (`isSmooth_of_isSmoothCheck`); the rest serve `nearest` only. An
-operand outside a function's domain is evaluated by CORALean's definition, not refused. The ops
-are in `experiments/oracle/README.md`; `tan` is served where its enclosure is bounded.
+definitions take. Its `Encloses`, their hypothesis, is proved for every tree
+(`dynModelFloat_encloses`), on the boxes its own check accepts (`DynExpr.isRegularCheck`): the
+algorithms refuse a box that leaves the domain of an operation. The ops with a
+`dynModelFloat_…_outer` theorem serve every dtype, the check included at `nearest`; the rest serve
+`nearest` only. The ops are in `experiments/oracle/README.md`.
 
 ## Inputs
 * `dops` – dtype operations
-* `op` – the op's name, for messages
 * `req` – request
 
 ## Output
@@ -107,13 +105,6 @@ private partial def aux_parse (dops : DtypeOps 𝕋) (n m : Nat) (j : Json) :
     | "tan", [a] => pure (.tan a)
     | _, _ => throw s!"unknown operation `{op}` or wrong number of arguments"
 
-/-- Whether the tree has a `tan` node. -/
-private def aux_hasTan : DynExpr 𝕋 → Bool
-  | .tan _ => true
-  | .add a b | .sub a b | .mul a b | .div a b => aux_hasTan a || aux_hasTan b
-  | .neg a | .sin a | .cos a | .exp a | .sqrt a | .log a | .atan a | .pow a _ => aux_hasTan a
-  | _ => false
-
 /-- `a` as an exact fraction. -/
 private def aux_ratOf : ExactScalar → ℚ
   | .dy ⟨m, e⟩ => if e ≥ 0 then (m * 2 ^ e.toNat : ℤ) else (m : ℚ) / (2 ^ (-e).toNat : ℕ)
@@ -127,19 +118,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- The gate of an op on `dynModelFloat`: a guaranteed dtype only for trees the fragment check
-accepts; `check-axioms.lean` accepts it in place of `requireUnguaranteed`. -/
-def requireProvedDynModel (dops : DtypeOps 𝕋) (op : String) (req : Json) :
-    Except String Unit := do
-  if dops.guaranteed then
-    let n ← natField req "n"
-    let m ← natField req "m"
-    let fs ← (← arrField req "f").mapM (aux_parse dops n m)
-    unless fs.all (·.isSmoothCheck n m) do
-      throw s!"{op}: at the guaranteed dtype `{dops.label}` only dynamics of the proved fragment \
-        are served (states, inputs, constants, +, -, *, neg, sin, cos, exp where the dtype has its \
-        own, integer powers k >= 0 with exact coefficients); use dtype `nearest`"
-
 /-- The model, the algorithm and the options shared by the two ops. -/
 private def aux_setup (dops : DtypeOps 𝕋) (req : Json) :
     Except String (Σ n m : Nat, NonlinearSys.FloatHessModel 𝕋 n m × NonlinearSys.LinReachAlg ×
@@ -150,9 +128,6 @@ private def aux_setup (dops : DtypeOps 𝕋) (req : Json) :
   let fs ← (← arrField req "f").mapM (aux_parse dops n m)
   if h : fs.size = n then
     let f : Fin n → DynExpr 𝕋 := fun i => fs[i.val]'(h ▸ i.isLt)
-    -- an unbounded `tan` is a NaN in the result, so the dtype must have one
-    if fs.any aux_hasTan && !ToRat.isNaN (FloatOps.divUp (FloatOps.zero : 𝕋) FloatOps.zero) then
-      throw "tan: this dtype has no NaN to mark an unbounded enclosure; use a float dtype"
     let alg ← match fieldOpt req "alg" with
       | none => pure NonlinearSys.LinReachAlg.lin
       | some j => match j.getStr?.toOption with
@@ -173,9 +148,18 @@ private def aux_linearStep (req : Json) : Except String NonlinearSys.LinearStep 
     | some "closedForm" => pure .closedForm
     | _ => throw "`linearStep` must be `reachFloatInput` or `closedForm`"
 
-/-- The error for a result holding a NaN: only `tan`'s poison can put one there. -/
-private def aux_tanMsg : String :=
-  "the enclosure of `tan` is unbounded on a box of the run (a pole may lie in it)"
+/-- The error for a result holding a NaN (an overflow). -/
+private def aux_nanMsg : String := "a float of the result is NaN (an overflow in the run)"
+
+/-- What a run from the box `Ω` that returned nothing answers: that the dynamics are not defined and
+smooth on the start set itself, or `msg` and that a box of the run may have left the domain. -/
+private def aux_failMsg {n m : Nat} (fm : NonlinearSys.FloatHessModel 𝕋 n m)
+    (Ω : Interval (Vec 𝕋 n)) (U : Zonotope (Vec 𝕋 m)) (msg : String) : String :=
+  if fm.toFloatModel.domHull Ω Ω.center U then
+    msg ++ ", or a box of the run left the domain of the dynamics"
+  else "the start set or the input set leaves the domain of the dynamics: a divisor, or the base \
+    of a negative power, may be 0, the argument of sqrt or log not positive, tan have a pole, or \
+    exp is not the dtype's own"
 
 /-- The input set, the origin of the input space when absent. -/
 private def aux_input (dops : DtypeOps 𝕋) (req : Json) (m : Nat) :
@@ -222,7 +206,6 @@ private def aux_loopFields : List String := ["errorBound", "enlarge", "fuel", "m
 /-- `nonlinearSys.linReach`: one step of `FloatHessModel.linReachFloat` from `R`, or at
 `errorBound: "loop"` of `linReachLoopFloat` from the last step's `abstrerr`. -/
 def handleNonlinearLinReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  requireProvedDynModel dops "nonlinearSys.linReach" req
   checkFields "linReach" req (["n", "m", "f", "p", "alg", "errorOrder", "R", "U", "timeStep",
     "taylorTerms", "zonotopeOrder", "linearStep", "abstrerr"] ++ aux_loopFields)
   let ⟨n, m, fm, alg, options⟩ ← aux_setup dops req
@@ -239,17 +222,19 @@ def handleNonlinearLinReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       -- one step with the loop, answering the error the next step starts from
       match fm.linReachLoopFloat (← aux_input dops req m) options enlarge fuel R err maxError
           (← aux_linearStep req) with
-      | none => throw "linReach: the error loop failed, or the step, or `maxError` was exceeded"
+      | none => throw (aux_failMsg fm R.interval (← aux_input dops req m)
+        "linReach: the error loop failed, or the step, or `maxError` was exceeded")
       | some (Rti, Rtp, abstrerr) =>
-        if !noNaN (𝕋 := 𝕋) (Rti, Rtp, abstrerr) then throw aux_tanMsg
+        if !noNaN (𝕋 := 𝕋) (Rti, Rtp, abstrerr) then throw aux_nanMsg
         else pure [("timeInterval", printZonotope dops.showExact Rti),
           ("timePoint", printZonotope dops.showExact Rtp),
           ("abstrerr", printVec dops.showExact abstrerr)]
   else
     match fm.linReachFloat alg (← aux_input dops req m) options R (← aux_linearStep req) with
-    | none => throw "linReach: the region check, the order search or the linear step failed"
+    | none => throw (aux_failMsg fm R.interval (← aux_input dops req m)
+        "linReach: the region check, the order search or the linear step failed")
     | some (Rti, Rtp) =>
-      if !noNaN (𝕋 := 𝕋) (Rti, Rtp) then throw aux_tanMsg
+      if !noNaN (𝕋 := 𝕋) (Rti, Rtp) then throw aux_nanMsg
       else pure [("timeInterval", printZonotope dops.showExact Rti),
         ("timePoint", printZonotope dops.showExact Rtp)]
 
@@ -257,7 +242,6 @@ def handleNonlinearLinReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 `R`, or at `reduce: true` the sets of `linReachPolyFloat`. The identifiers of the sets are
 CORA's, as the README of the oracle describes. -/
 def handleNonlinearLinReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  requireProvedDynModel dops "nonlinearSys.linReachPoly" req
   checkFields "linReachPoly" req ["n", "m", "f", "p", "R", "U", "timeStep", "taylorTerms",
     "zonotopeOrder", "abstrerr", "reduce", "enlarge", "fuel", "maxError"]
   let ⟨n, m, fm, _, options⟩ ← aux_setup dops req
@@ -273,7 +257,8 @@ def handleNonlinearLinReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let top := ids.foldl max 0 + 1
   let idsTi := (ids.push top) ++ ids.map (top + ·)
   match fm.linReachPolyFloat U options enlarge fuel R err maxError (hashedColumnOrder #[]) with
-  | none => throw "linReachPoly: the error loop or the step failed, or `maxError` was exceeded"
+  | none => throw (aux_failMsg fm R.zonotopeFold.interval U
+        "linReachPoly: the error loop or the step failed, or `maxError` was exceeded")
   | some (S, Ti, Tp) =>
     if reduce then
       pure [("timeInterval", printPolyZonotopeIds dops.showExact Ti.1.materialise
@@ -289,7 +274,6 @@ def handleNonlinearLinReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 /-- `nonlinearSys.reach`: `FloatHessModel.reachAlgFloat`, the windows of every step, or at
 `errorBound: "loop"` `reachLoopFloat`. -/
 def handleNonlinearReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  requireProvedDynModel dops "nonlinearSys.reach" req
   checkFields "reach" req (["n", "m", "f", "p", "alg", "errorOrder", "X0", "U", "tStart", "tFinal",
     "timeStep", "taylorTerms", "zonotopeOrder", "linearStep"] ++ aux_loopFields)
   let ⟨n, m, fm, alg, options⟩ ← aux_setup dops req
@@ -311,9 +295,10 @@ def handleNonlinearReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     else pure (fm.reachAlgFloat alg params options step)
   -- every window, unless a step failed
   match res with
-  | none => throw "reach: a step failed, or (tFinal - tStart)/timeStep is not a natural number"
+  | none => throw (aux_failMsg fm X0.interval params.U
+        "reach: a step failed, or (tFinal - tStart)/timeStep is not a natural number")
   | some Rs =>
-    if !noNaN (𝕋 := 𝕋) Rs then throw aux_tanMsg
+    if !noNaN (𝕋 := 𝕋) Rs then throw aux_nanMsg
     else pure [("timeInterval", Json.arr (Rs.toArray.map (printZonotope dops.showExact)))]
 
 /-- The `lin-adaptive` options: the request's, else CORA's (`postProcessing`, the literals of
@@ -372,7 +357,6 @@ private def aux_adaptiveModel (dops : DtypeOps 𝕋) (req : Json) :
   let m ← natField req "m"
   let fs ← (← arrField req "f").mapM (aux_parse dops n m)
   if h : fs.size = n then
-    if fs.any aux_hasTan then throw "tan: not served by the adaptive ops"
     pure ⟨n, m, NonlinearSys.dynModelFloat (← natField req "p") n m fun i => fs[i.val]'(h ▸ i.isLt)⟩
   else throw s!"`f` has {fs.size} components, expected n = {n}"
 
@@ -473,7 +457,6 @@ private def aux_printAdaptiveState (dops : DtypeOps 𝕋) {n : Nat}
 steps: the step sizes and tensor orders, the last time-point set, and every time-interval set when
 `sets` is true. -/
 def handleNonlinearReachAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  requireProvedDynModel dops "nonlinearSys.reachAdaptive" req
   checkFields "reachAdaptive" req (["n", "m", "f", "p", "R0", "U", "maxSteps", "sets"] ++
     aux_adaptiveFields)
   let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
@@ -486,7 +469,8 @@ def handleNonlinearReachAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := d
     | none => false
   match fm.reachAdaptiveFloat U o (← aux_natOr req "maxSteps" 1000000)
       (NonlinearSys.linReachAdaptiveInit o R0) with
-  | none => throw "reachAdaptive: a step's loop ran out of fuel"
+  | none => throw (aux_failMsg fm R0.interval U
+        "reachAdaptive: a step's loop ran out of fuel")
   | some ss =>
     let last := (ss.getLast?).getD (NonlinearSys.linReachAdaptiveInit o R0)
     pure ([("steps", Json.arr (ss.toArray.map fun s => Json.str (dops.showExact s.timeStep))),
@@ -499,7 +483,6 @@ def handleNonlinearReachAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := d
 /-- `nonlinearSys.linReachAdaptive`: one step `FloatHessModel.linReachAdaptiveFloat` from the
 state of the request, the state after it (sets unreduced). -/
 def handleNonlinearLinReachAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  requireProvedDynModel dops "nonlinearSys.linReachAdaptive" req
   checkFields "linReachAdaptive" req (["n", "m", "f", "p", "U", "R", "i", "t", "timeStep",
     "finitehorizon", "varphi", "errAdmHorizon", "errAdmDeltatopt", "tensorOrder", "orders",
     "minorder", "zeroWidthDim", "kappaDeltat", "kappaAbstrerr", "steps"] ++ aux_adaptiveFields)
@@ -507,13 +490,13 @@ def handleNonlinearLinReachAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp :
   let o ← aux_adaptiveOptions dops req
   let st ← aux_parseAdaptiveState dops o n req
   match fm.linReachAdaptiveFloat (← aux_input dops req m) o st with
-  | none => throw "linReachAdaptive: the step's loop ran out of fuel"
+  | none => throw (aux_failMsg fm st.R.interval (← aux_input dops req m)
+        "linReachAdaptive: the step's loop ran out of fuel")
   | some s => aux_printAdaptiveState dops s
 
 /-- `nonlinearSys.linReachAdaptivePass`: `FloatHessModel.linReachAdaptivePassFloat`, one pass at
 `timeStep` from `R` and `errorAdm`. -/
 def handleNonlinearLinReachAdaptivePass (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  requireProvedDynModel dops "nonlinearSys.linReachAdaptivePass" req
   checkFields "linReachAdaptivePass" req ["n", "m", "f", "p", "U", "R", "timeStep", "taylorTerms",
     "zonotopeOrder", "tensorOrder", "errorAdm", "redFactor", "enlarge", "fuel", "linearStep"]
   let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
@@ -525,7 +508,8 @@ def handleNonlinearLinReachAdaptivePass (dops : DtypeOps 𝕋) (req : Json) : Re
   -- one pass, and what the tuning reads of it
   match fm.linReachAdaptivePassFloat (← aux_natOr req "tensorOrder" 2) (← aux_input dops req m)
       opts o.enlarge o.redFactor o.prec o.fuel R e o.linearStep with
-  | none => throw "linReachAdaptivePass: the abstraction-error loop did not converge"
+  | none => throw (aux_failMsg fm R.interval (← aux_input dops req m)
+        "linReachAdaptivePass: the abstraction-error loop did not converge")
   | some P => pure [("timeInterval", printZonotope dops.showExact P.Rti),
       ("timePoint", printZonotope dops.showExact P.Rtp), ("A", printMat dops.showExact P.A),
       ("xs", printVec dops.showExact P.xs), ("Rmax", printZonotope dops.showExact P.Rmax),
@@ -612,7 +596,8 @@ def handleNonlinearLinReachPolyAdaptive (dops : DtypeOps 𝕋) (req : Json) : Re
   let o ← aux_polyOptions dops req
   let st ← aux_parsePolyState dops o n req
   match fm.linReachPolyAdaptiveFloat (← aux_input dops req m) o st with
-  | none => throw "linReachPolyAdaptive: the step's loop ran out of fuel"
+  | none => throw (aux_failMsg fm st.R.zonotopeEven.interval (← aux_input dops req m)
+        "linReachPolyAdaptive: the step's loop ran out of fuel")
   -- the state after the step, its sets unreduced
   | some s => pure [("i", Lean.toJson s.i), ("t", Json.str (← aux_showRat s.t)),
       ("timePoint", printPolyZonotope dops.showExact s.R),
@@ -646,7 +631,8 @@ def handleNonlinearReachPolyAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp 
     | none => false
   match fm.reachPolyAdaptiveFloat U o ratio (← aux_natOr req "maxSteps" 1000000)
       (NonlinearSys.linReachPolyAdaptiveInit o R0) with
-  | none => throw "reachPolyAdaptive: a step's loop ran out of fuel"
+  | none => throw (aux_failMsg fm R0.zonotopeEven.interval U
+        "reachPolyAdaptive: a step's loop ran out of fuel")
   | some ss =>
     let last := (ss.getLast?).getD (NonlinearSys.linReachPolyAdaptiveInit o R0)
     pure ([("steps", Json.arr (ss.toArray.map fun s => Json.str (dops.showExact s.timeStep))),
@@ -669,7 +655,8 @@ def handleNonlinearLinReachPolyAdaptivePass (dops : DtypeOps 𝕋) (req : Json) 
   let e ← parseVecFixed dops.readExact n (← field req "errorAdm")
   match fm.linReachPolyAdaptivePassFloat (← aux_input dops req m) opts o.enlarge o.redFactor
       o.prec o.fuel R e with
-  | none => throw "linReachPolyAdaptivePass: the abstraction-error loop did not converge"
+  | none => throw (aux_failMsg fm R.zonotopeEven.interval (← aux_input dops req m)
+        "linReachPolyAdaptivePass: the abstraction-error loop did not converge")
   | some P => pure [("timeInterval", printPolyZonotope dops.showExact P.Rti),
       ("timePoint", printPolyZonotope dops.showExact P.Rtp), ("A", printMat dops.showExact P.A),
       ("xs", printVec dops.showExact P.xs),
@@ -688,6 +675,9 @@ def handleNonlinearAbstrErrAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp :
   let xs ← parseVecFixed dops.readExact n (← field req "xs")
   let Rmax ← parseZonotopeFixed dops.readExact n (← field req "Rmax")
   let U ← aux_input dops req m
+  -- the check the passes make before they read the model on these boxes
+  unless fm.toFloatModel.domHull Rmax.interval xs U do
+    throw "abstrErrAdaptive: `Rmax`, `U` or `xs` leaves the domain of the dynamics"
   let AB := fm.toFloatModel.linearizeFloat xs U.c
   let V := fm.abstrErrAdaptiveFloat (← aux_natOr req "tensorOrder" 2) AB.1 AB.2 xs Rmax U
     o.redFactor o.prec
@@ -705,6 +695,8 @@ def handleNonlinearOrdersAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := 
   if h : r = n then
     let xs ← parseVecFixed dops.readExact n (← field req "xs")
     let U ← aux_input dops req m
+    unless fm.dom (Interval.point xs) (Interval.point U.c) do
+      throw "ordersAdaptive: `xs` or the center of `U` leaves the domain of the dynamics"
     let q := NonlinearSys.adaptiveOrdersFloat (h ▸ A) (← aux_boolsField req "zeroWidthDim" n)
       (← aux_boolsField req "Gzero" n) (fm.hess (Interval.point xs) (Interval.point U.c)) 100
     pure [("orders", Json.arr (Array.ofFn fun i : Fin n => match q i with
@@ -787,9 +779,6 @@ def dynModel (p n m : Nat) (f : Fin n → DynExpr 𝕋) : NonlinearSys.FloatHess
 def parseDynExpr (dops : DtypeOps 𝕋) (n m : Nat) (j : Json) : Except String (DynExpr 𝕋) :=
   aux_parse dops n m j
 
-/-- Whether the tree has a `tan` node. -/
-def dynHasTan (e : DynExpr 𝕋) : Bool := aux_hasTan e
-
 /-- A wire scalar as an exact fraction. -/
 def ratOfScalar (x : ExactScalar) : ℚ := aux_ratOf x
 
@@ -797,7 +786,7 @@ def ratOfScalar (x : ExactScalar) : ℚ := aux_ratOf x
 def parseLinearStep (req : Json) : Except String NonlinearSys.LinearStep := aux_linearStep req
 
 /-- The error for a result holding a NaN. -/
-def tanPoisonMsg : String := aux_tanMsg
+def nanMsg : String := aux_nanMsg
 
 /-- A scalar of the request, or the exact dyadic `m·2^e` when absent. -/
 def scalarOrDefault (dops : DtypeOps 𝕋) (req : Json) (name : String) (m e : Int) :

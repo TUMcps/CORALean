@@ -2,22 +2,26 @@ module
 
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprDiff
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprEval
-public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprIsSmooth
+public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprIsRegularAt
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.ArctanDeriv
 public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+public import Mathlib.Analysis.SpecialFunctions.Sqrt
+public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+public import Mathlib.Analysis.Calculus.Deriv.ZPow
 
 @[expose] public section
 
 /-!
 # The oracle's symbolic derivative is the derivative
 
-For a tree of the proved fragment (`DynExpr.IsSmooth`), along the line `s ↦ (x + s dx, u + s du)`
-the tree's real value has the derivative `∑_v ∂_v e · δ_v`, where `∂_v e` is the value of the
-symbolic derivative `DynExpr.diff n v e` and `δ = (dx, du)` the direction, the inputs after the
-states. By induction on the tree: the sum, product and chain rules of Mathlib against the rules of
-`diff`, its zero and one shortcuts changing no value, and the power's coefficient exact by the
-fragment. So `diff` is the partial derivative by each variable, and the gradient applied to the
-direction is the derivative along every line.
+Along the line `s ↦ (x + s dx, u + s du)`, at a point where the tree is smooth
+(`DynExpr.IsRegularAt`), the tree's real value has the derivative `∑_v ∂_v e · δ_v`, where `∂_v e`
+is the value of the symbolic derivative `DynExpr.diff n v e` and `δ = (dx, du)` the direction, the
+inputs after the states. By induction on the tree: the sum, product, quotient and chain rules of
+Mathlib against the rules of `diff`, its zero and one shortcuts changing no value, and the stored
+coefficients exact by the hypothesis. So `diff` is the partial derivative by each variable, and the
+gradient applied to the direction is the derivative along every line.
 
 ## Inputs
 * `e` – the tree
@@ -28,7 +32,7 @@ direction is the derivative along every line.
 * `t` – the point of the line the derivative is taken at
 
 ## Hypotheses
-* `he` – the tree lies in the fragment
+* `he` – the tree is smooth at the line's point at `t`
 
 ## Conclusion
 * the value along the line has the derivative the symbolic derivatives give
@@ -36,7 +40,7 @@ direction is the derivative along every line.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -69,6 +73,14 @@ private theorem aux_eval_mul (x : Vec ℝ n) (u : Vec ℝ m) (a b : DynExpr 𝕋
   unfold step_mul
   split <;> simp [DynExpr.eval]
 
+/-- A power is the integer power of its base. -/
+private theorem aux_eval_pow (x : Vec ℝ n) (u : Vec ℝ m) (a : DynExpr 𝕋) (k : ℤ) :
+    (a.pow k).eval x u = a.eval x u ^ k := by
+  simp only [DynExpr.eval]
+  split
+  · conv_rhs => rw [← Int.toNat_of_nonneg ‹0 ≤ k›, zpow_natCast]
+  · conv_rhs => rw [show k = -((-k).toNat : ℤ) by omega, zpow_neg, zpow_natCast]
+
 /-- The derivative of the variable `k` paired with the direction picks the direction's `k`. -/
 private theorem aux_sum_single (δ : Fin (n + m) → ℝ) (k : Fin (n + m)) : -- --- CONCL ---
     ∑ v : Fin (n + m), (if (k : ℕ) = v then (1 : ℝ) else 0) * δ v = δ k := by -- --- PROOF ---
@@ -81,8 +93,8 @@ private theorem aux_sum_single (δ : Fin (n + m) → ℝ) (k : Fin (n + m)) : --
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-theorem DynExpr.hasDerivAt_eval_line {e : DynExpr 𝕋} (he : e.IsSmooth n m) (x dx : Vec ℝ n)
-    (u du : Vec ℝ m) (t : ℝ) : -- --- CONCL ---
+theorem DynExpr.hasDerivAt_eval_line {e : DynExpr 𝕋} {x dx : Vec ℝ n} {u du : Vec ℝ m} {t : ℝ}
+    (he : e.IsRegularAt (x + t • dx) (u + t • du)) : -- --- CONCL ---
     HasDerivAt (fun s : ℝ => e.eval (x + s • dx) (u + s • du))
       (∑ v : Fin (n + m), (e.diff n v).eval (x + t • dx) (u + t • du) * Fin.append dx du v)
       t := by -- --- PROOF ---
@@ -139,25 +151,54 @@ theorem DynExpr.hasDerivAt_eval_line {e : DynExpr 𝕋} (he : e.IsSmooth n m) (x
     simp only [DynExpr.diff, aux_eval_mul, DynExpr.eval, Finset.mul_sum]
     exact Finset.sum_congr rfl fun _ _ => by ring
   | exp a iha =>
-    refine (iha he.2).exp.congr_deriv ?_
+    refine (iha he).exp.congr_deriv ?_
     simp only [DynExpr.diff, aux_eval_mul, DynExpr.eval, Finset.mul_sum]
     exact Finset.sum_congr rfl fun _ _ => by ring
-  -- 4. the power rule, its coefficient exact by the fragment
+  -- 4. the inverse tangent, and the partial functions within their domains
+  | atan a iha =>
+    refine (iha he).arctan.congr_deriv ?_
+    simp only [DynExpr.diff, DynExpr.eval, Finset.mul_sum]
+    exact Finset.sum_congr rfl fun _ _ => by simp; ring
+  | div a b iha ihb =>
+    refine ((iha he.1).div (ihb he.2.1) he.2.2).congr_deriv ?_
+    simp only [DynExpr.diff, DynExpr.eval, aux_eval_sub, aux_eval_mul, div_eq_mul_inv,
+      Finset.mul_sum, Finset.sum_mul, ← Finset.sum_sub_distrib]
+    exact Finset.sum_congr rfl fun _ _ => by simp; ring
+  -- the root, the logarithm and the tangent
+  | sqrt a iha =>
+    refine ((iha he.1).sqrt he.2.1.ne').congr_deriv ?_
+    simp only [DynExpr.diff, DynExpr.eval, he.2.2, div_eq_mul_inv, Finset.sum_mul]
+    exact Finset.sum_congr rfl fun _ _ => by ring
+  | log a iha =>
+    refine ((iha he.1).log he.2.ne').congr_deriv ?_
+    simp only [DynExpr.diff, DynExpr.eval, div_eq_mul_inv, Finset.sum_mul]
+    exact Finset.sum_congr rfl fun _ _ => by ring
+  | tan a iha =>
+    refine ((Real.hasDerivAt_tan he.2).comp t (iha he.1)).congr_deriv ?_
+    simp only [DynExpr.diff, aux_eval_mul, DynExpr.eval, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun _ _ => ?_
+    rw [one_div, ← Real.inv_one_add_tan_sq he.2]
+    simp
+    ring
+  -- 5. the power rule, its coefficient exact by the hypothesis
   | pow a k iha =>
-    obtain ⟨hk, hc, ha⟩ := he
-    have hf : (fun s : ℝ => (a.pow k).eval (x + s • dx) (u + s • du))
-        = fun s => a.eval (x + s • dx) (u + s • du) ^ k.toNat :=
-      funext fun s => by simp [DynExpr.eval, hk]
-    rw [hf]
-    refine ((iha ha).pow k.toNat).congr_deriv ?_
+    obtain ⟨ha, hk, hc⟩ := he
+    simp only [aux_eval_pow]
+    refine ((hasDerivAt_zpow k _ hk.symm).comp t (iha ha)).congr_deriv ?_
     by_cases h0 : k = 0
     · subst h0; simp [DynExpr.diff, DynExpr.eval]
-    · have hk1 : 0 ≤ k - 1 := by omega
-      have hN : (k - 1).toNat = k.toNat - 1 := by omega
-      simp only [DynExpr.diff, if_neg h0, if_pos hk, aux_eval_mul, DynExpr.eval, if_pos hk1, hN,
-        hc k.toNat le_rfl, Finset.mul_sum]
-      exact Finset.sum_congr rfl fun _ _ => by ring
-  | div _ _ | sqrt _ | log _ | tan _ | atan _ => exact he.elim
+    · have hcoef : toReal (if 0 ≤ k then nsmulUp k.toNat (FloatOps.one : 𝕋)
+          else FloatOps.neg (nsmulUp (-k).toNat FloatOps.one)) = k := by
+        split
+        · rw [show k.toNat = k.natAbs by omega, hc, ← Int.cast_natCast]
+          exact congrArg _ (by omega)
+        · rw [toReal_neg, show (-k).toNat = k.natAbs by omega, hc, ← Int.cast_natCast,
+            ← Int.cast_neg]
+          exact congrArg _ (by omega)
+      simp only [DynExpr.diff, if_neg h0, aux_eval_mul, aux_eval_pow, Finset.mul_sum]
+      refine Finset.sum_congr rfl fun _ _ => ?_
+      simp only [DynExpr.eval, hcoef]
+      ring
 
 end CORALean
 

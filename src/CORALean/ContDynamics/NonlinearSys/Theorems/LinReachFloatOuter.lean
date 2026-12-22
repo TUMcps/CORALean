@@ -57,7 +57,7 @@ the `'lin'` membership makes `x - x✱` a run of the linearized system with inpu
 
 -- Authors:       Claude Opus 5.5
 -- Written:       02-October-2026
--- Last update:   11-November-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -103,7 +103,8 @@ omit [ToRat 𝕋] in
 /-- `f(x, u) - A(x - x✱)` is in `f(z✱) ⊕ B(U - u✱) ⊕ L` once the remainder is in `L`. -/
 private theorem aux_linReach_input {fm : NonlinearSys.FloatModel 𝕋 n m} {sys : NonlinearSys n m}
     (h : fm.Encloses sys) (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) (xs : Vec 𝕋 n) {U : Zonotope (Vec 𝕋 m)}
-    {L : Zonotope (Vec 𝕋 n)} {x : Vec ℝ n} {u : Vec ℝ m} (hu : u ∈ U.toSet)
+    {L : Zonotope (Vec 𝕋 n)} {x : Vec ℝ n} {u : Vec ℝ m}
+    (hDs : fm.dom (Interval.point xs) (Interval.point U.c) = true) (hu : u ∈ U.toSet)
     (hL : sys.f x u - (sys.f (toRealVec xs) (toRealVec U.c) + Scalar.toRealMat A *ᵥ
       (x - toRealVec xs) + Scalar.toRealMat B *ᵥ (u - toRealVec U.c)) ∈ L.toSet)
     : -- --- CONCL ---
@@ -113,7 +114,8 @@ private theorem aux_linReach_input {fm : NonlinearSys.FloatModel 𝕋 n m} {sys 
           L).toSet := by -- --- PROOF ---
   set us := toRealVec U.c
   have hf₀ : sys.f (toRealVec xs) us ∈ (fm.f (Interval.point xs) (Interval.point U.c)).toSet :=
-    h.f_mem _ _ _ (Interval.mem_point (α := Vec 𝕋 n) xs) _ (Interval.mem_point (α := Vec 𝕋 m) U.c)
+    h.f_mem _ _ hDs _ (Interval.mem_point (α := Vec 𝕋 n) xs) _
+      (Interval.mem_point (α := Vec 𝕋 m) U.c)
   have hBu : Scalar.toRealMat B *ᵥ (u - us) ∈ toSet
     (Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B
       (Recenter.recenter U)) :=
@@ -147,7 +149,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachFloat_outer
   intro Rτ Rt (hstep : fm.linReachFloat alg U options R step = some (Rτ, Rt))
   unfold NonlinearSys.FloatHessModel.linReachFloat at hstep
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at hstep
-  obtain ⟨Ω, hΩ, hrest⟩ := hstep
+  obtain ⟨Ω, hΩ, _, hguard, hrest⟩ := hstep
   set Δt := options.Δt with hΔt_def
   set xs := (fm.linPointFloat Δt R U).1 with hxs_def
   set A := (fm.linearizeFloat xs U.c).1 with hA_def
@@ -156,6 +158,10 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachFloat_outer
     ⟨fun i => minimum (Ω.inf i) (xs i), fun i => maximum (Ω.sup i) (xs i)⟩ with hX_def
   set U' : Interval (Vec 𝕋 m) :=
     ⟨fun i => minimum (U.interval.inf i) (U.c i), fun i => maximum (U.interval.sup i) (U.c i)⟩
+  -- the model holds at the expansion point and over `X × U'`
+  have hguard' : fm.domHull Ω xs U = true := by simpa [guard] using hguard
+  obtain ⟨hDs, hD⟩ : fm.dom (Interval.point xs) (Interval.point U.c) = true ∧ fm.dom X U' = true :=
+    (Bool.and_eq_true _ _).mp hguard'
   have hUU' : U.toSet ⊆ U'.toSet :=
     fun v hv => (aux_linReach_mem_hull U.interval U.c).1 (Zonotope.interval_contains U hv)
   have hxsX := (aux_linReach_mem_hull Ω xs).2
@@ -173,8 +179,8 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachFloat_outer
         (((fm.f (Interval.point xs) (Interval.point U.c)).zonotope ⊞
           Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B (Recenter.recenter U)) ⊞
             (fm.hessRemainder A B xs U.c X U').zonotope).toSet := fun {x u} hx hu =>
-    aux_linReach_input h.toEncloses A B xs hu (Interval.zonotope_contains _
-      ((h.hessRemainder_abstractionError A B hxsX husU').encloses x hx u (hUU' hu)))
+    aux_linReach_input h.toEncloses A B xs hDs hu (Interval.zonotope_contains _
+      ((h.hessRemainder_abstractionError A B hD hDs hxsX husU').encloses x hx u (hUU' hu)))
   cases alg with
   | lin =>
     obtain ⟨hΔt, hout⟩ := NonlinearSys.oneStepFloat_outer _ _ hrest
@@ -208,8 +214,9 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachFloat_outer
       subset_rfl ht
     simp only [sub_sub_sub_cancel_right] at hδ
     -- the remainder at `x(t)`, inside `abstrErrPolyFloat`
-    exact aux_linReach_input h.toEncloses A B xs (traj.input t ht)
-      (h.abstrErrPolyFloat_outer A B hxsX husU' (hconf hΔt traj t ht) (hUU' (traj.input t ht))
+    exact aux_linReach_input h.toEncloses A B xs hDs (traj.input t ht)
+      (h.abstrErrPolyFloat_outer A B hD hDs hxsX husU' (hconf hΔt traj t ht)
+        (hUU' (traj.input t ht))
         (Reduce.reduce_outer Rdelta errorOrder hx₀) hδ)
 
 end CORALean

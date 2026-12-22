@@ -25,7 +25,7 @@ bound `M₀` over `X` alone; a guess that fails costs the run, never its soundne
 
 -- Authors:       Claude Opus 5.5
 -- Written:       01-October-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -54,7 +54,8 @@ def NonlinearSys.FloatModel.regionFloat (fm : NonlinearSys.FloatModel 𝕋 n m) 
     let F := fm.f Ω U
     (⟨fun i => addDown (X.inf i) (minimum zero (mulDown Δt (F.inf i))),
       fun i => addUp (X.sup i) (maximum zero (mulUp Δt (F.sup i)))⟩ : Interval (Vec 𝕋 n))
-  if ltStrict (mulUp M Δt) δ then some (picard (picard Ω)) else none  -- MΔt < δ, or fail
+  if fm.dom Ω U && fm.dom (picard Ω) U && ltStrict (mulUp M Δt) δ   -- both boxes in the domain
+  then some (picard (picard Ω)) else none                           -- MΔt < δ, or fail
 
 end CORALean
 

@@ -1,5 +1,6 @@
 module
 
+public import Batteries.Data.Vector.Lemmas
 public import CORALean.ContDynamics.NonlinearSys.Operations.HessCenterTable
 
 @[expose] public section
@@ -8,7 +9,7 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.HessCenterTable
 # The Hessian table holds the centers of the Hessian boxes
 
 `hessCenterTable` tabulates, once, the centers of the model's Hessian boxes at the point intervals
-`(x✱, u✱)`; the function it returns is the function of centers it tabulates.
+`(x✱, u✱)`; reading the table gives the function of centers it tabulates.
 
 ## Inputs
 * `fm` – float Hessian model
@@ -24,7 +25,7 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.HessCenterTable
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       11-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -41,10 +42,10 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n m : ℕ}
 
 theorem NonlinearSys.FloatHessModel.hessCenterTable_eq (fm : NonlinearSys.FloatHessModel 𝕋 n m)
     (xs : Vec 𝕋 n) (us : Vec 𝕋 m) : -- --- CONCL ---
-    fm.hessCenterTable xs us
+    (fm.hessCenterTable xs us).get
       = fun i =>
         (fm.hess (Interval.point xs) (Interval.point us) i).centerMat := by -- --- PROOF ---
-  funext i a b
+  funext i
   simp [NonlinearSys.FloatHessModel.hessCenterTable]
 
 end CORALean

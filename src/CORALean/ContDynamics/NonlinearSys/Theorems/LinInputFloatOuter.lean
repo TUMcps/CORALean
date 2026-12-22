@@ -31,6 +31,8 @@ its own summand.
 
 ## Hypotheses
 * `h` – model encloses system
+* `hD` – the model holds on the boxes
+* `hDs` – the model holds at the expansion point
 * `hxs` – expansion point in box
 * `hU` – input zonotope in box
 * `hus` – input center in box
@@ -43,7 +45,7 @@ its own summand.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       01-October-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -63,16 +65,18 @@ center, `f(x, u) - A(x - x✱)` lies in `linInputFloat`. -/
 theorem NonlinearSys.FloatModel.Encloses.linInputFloat_outer
     {fm : NonlinearSys.FloatModel 𝕋 n m} {sys : NonlinearSys n m} (h : fm.Encloses sys)
     (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) {xs : Vec 𝕋 n} {X : Interval (Vec 𝕋 n)}
-    {U : Zonotope (Vec 𝕋 m)} {U' : Interval (Vec 𝕋 m)} (hxs : toRealVec xs ∈ X.toSet)
+    {U : Zonotope (Vec 𝕋 m)} {U' : Interval (Vec 𝕋 m)} (hD : fm.dom X U' = true)
+    (hDs : fm.dom (Interval.point xs) (Interval.point U.c) = true) (hxs : toRealVec xs ∈ X.toSet)
     (hU : U.toSet ⊆ U'.toSet) (hus : toRealVec U.c ∈ U'.toSet)
     {x : Vec ℝ n} {u : Vec ℝ m} (hx : x ∈ X.toSet) (hu : u ∈ U.toSet) : -- --- CONCL ---
     sys.f x u - Scalar.toRealMat A *ᵥ (x - toRealVec xs)
       ∈ (fm.linInputFloat A B xs X U U').toSet := by -- --- PROOF ---
   set us := toRealVec U.c with hus_def
-  have hL := (h.slopeRemainder_abstractionError A B hxs hus).encloses x hx u (hU hu)
+  have hL := (h.slopeRemainder_abstractionError A B hD hxs hus).encloses x hx u (hU hu)
   -- `f(x✱, u✱)`, from the model at the point
   have hf₀ : sys.f (toRealVec xs) us ∈ (fm.f (Interval.point xs) (Interval.point U.c)).toSet :=
-    h.f_mem _ _ _ (Interval.mem_point (α := Vec 𝕋 n) xs) _ (Interval.mem_point (α := Vec 𝕋 m) U.c)
+    h.f_mem _ _ hDs _ (Interval.mem_point (α := Vec 𝕋 n) xs) _
+      (Interval.mem_point (α := Vec 𝕋 m) U.c)
   -- `B(u - u✱)`, `u - u✱` being in `U`'s recentered set
   have hBu : Scalar.toRealMat B *ᵥ (u - us) ∈ toSet
     (Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B

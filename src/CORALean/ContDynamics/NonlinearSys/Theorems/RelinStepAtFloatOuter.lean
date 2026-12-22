@@ -44,7 +44,7 @@ places `x`. No certificate and no confinement is asked of the caller.
 
 -- Authors:       Claude Sonnet 5.5, Claude Opus 5.5
 -- Written:       01-October-2026
--- Last update:   14-October-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -104,7 +104,7 @@ theorem NonlinearSys.FloatModel.Encloses.relinStepAtFloat_outer {fm : NonlinearS
   -- every `←` of the step succeeded: name what each returned
   unfold NonlinearSys.FloatModel.relinStepAtFloat at hstep
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at hstep
-  obtain ⟨Ω, hΩ, ⟨Rti, Rtp⟩, hS, Δτ, hτ, Δ₁, h₁, hpure⟩ := hstep
+  obtain ⟨Ω, hΩ, _, hguard, ⟨Rti, Rtp⟩, hS, Δτ, hτ, Δ₁, h₁, hpure⟩ := hstep
   simp only [pure, Option.some.injEq, Prod.mk.injEq] at hpure
   obtain ⟨rfl, rfl⟩ := hpure
   set Δt := options.Δt with hΔt_def
@@ -114,6 +114,10 @@ theorem NonlinearSys.FloatModel.Encloses.relinStepAtFloat_outer {fm : NonlinearS
     ⟨fun i => minimum (Ω.inf i) (xs i), fun i => maximum (Ω.sup i) (xs i)⟩ with hX_def
   set U' : Interval (Vec 𝕋 m) :=
     ⟨fun i => minimum (U.interval.inf i) (U.c i), fun i => maximum (U.interval.sup i) (U.c i)⟩
+  -- the model holds at the expansion point and over `X × U'`
+  have hguard' : fm.domHull Ω xs U = true := by simpa [guard] using hguard
+  obtain ⟨hDs, hD⟩ : fm.dom (Interval.point xs) (Interval.point U.c) = true ∧ fm.dom X U' = true :=
+    (Bool.and_eq_true _ _).mp hguard'
   obtain ⟨hΔt, -⟩ := LinearSys.reachFloatInput_invariant _ _ _ hS
   refine ⟨hΔt, fun {x u y} traj => ?_⟩
   -- the horizon `reachFloatInput` was given is the step
@@ -147,7 +151,7 @@ theorem NonlinearSys.FloatModel.Encloses.relinStepAtFloat_outer {fm : NonlinearS
         ⟨fun _ => zero, fun _ => zero⟩⟩ : Zonotope (Vec 𝕋 n)) (Set.add_mem_add traj.init hp)
       rwa [← sub_eq_add_neg] at this
     -- the input, through `B = I`, `c = 0`
-    · refine ⟨_, h.linInputFloat_outer A B (aux_mem_hull Ω xs).2 hUU'
+    · refine ⟨_, h.linInputFloat_outer A B hD hDs (aux_mem_hull Ω xs).2 hUU'
         (aux_mem_hull U.interval U.c).2 (hxX t ht) (traj.input t ht), ?_⟩
       exact congrFun (LinearSys.canonicalFloat_input A) _
   obtain ⟨N, -, hlen, hout⟩ := LinearSys.reachFloatInput_outer _ _ _ hS
