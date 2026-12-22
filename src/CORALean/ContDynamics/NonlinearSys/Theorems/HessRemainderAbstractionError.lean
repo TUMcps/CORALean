@@ -1,5 +1,6 @@
 module
 
+public import Batteries.Data.Vector.Lemmas
 public import CORALean.ContDynamics.NonlinearSys.Definitions.IsAbstractionError
 public import CORALean.ContDynamics.NonlinearSys.Operations.HessRemainder
 public import CORALean.ContSet.Interval.Float.Instances
@@ -33,6 +34,8 @@ entry of `|dz|` and of `|Hᵢ|` bounded by the larger end of its box.
 
 ## Hypotheses
 * `h` – model encloses system
+* `hD` – the model holds on the boxes
+* `hDs` – the model holds at the expansion point
 * `hxs` – state point in box
 * `hus` – input point in box
 
@@ -42,8 +45,8 @@ entry of `|dz|` and of `|Hᵢ|` bounded by the larger end of its box.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       02-October-2026
--- Last update:   ---
--- Reviewed:      19-October-2026 (Tobias Ladner)
+-- Last update:   21-December-2026
+-- Reviewed:      ---
 
 
 -- ----------------------------------------  BEGIN CODE  ---------------------------------------- --
@@ -133,13 +136,14 @@ private theorem aux_hessRem_half_mem {q : ℝ} {L : 𝕋} (hq : |q| ≤ toReal L
 theorem NonlinearSys.FloatHessModel.Encloses.hessRemainder_abstractionError
     {fm : NonlinearSys.FloatHessModel 𝕋 n m} {sys : NonlinearSys n m} (h : fm.Encloses sys)
     (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) {xs : Vec 𝕋 n} {us : Vec 𝕋 m} {X : Interval (Vec 𝕋 n)}
-    {U : Interval (Vec 𝕋 m)} (hxs : toRealVec xs ∈ X.toSet)
+    {U : Interval (Vec 𝕋 m)} (hD : fm.dom X U = true)
+    (hDs : fm.dom (Interval.point xs) (Interval.point us) = true) (hxs : toRealVec xs ∈ X.toSet)
     (hus : toRealVec us ∈ U.toSet) :
     IsAbstractionError (S := ℐ𝒱[𝕋]) sys.f (Scalar.toRealMat A)
       (Scalar.toRealMat B) (toRealVec xs) (toRealVec us) X.toSet U.toSet
       (fm.hessRemainder A B xs us X U) where
   encloses x hx u hu := by
-    obtain ⟨Jx, hJx, Ju, hJu, H, hH, htay⟩ := h.taylor_mem X U xs us hxs hus x hx u hu
+    obtain ⟨Jx, hJx, Ju, hJu, H, hH, htay⟩ := h.taylor_mem X U xs us hD hDs hxs hus x hx u hu
     set dz := Fin.append (x - toRealVec xs) (u - toRealVec us)
     -- the remainder, rewritten through the expansion
     have hrem : sys.f x u - (sys.f (toRealVec xs) (toRealVec us)
@@ -154,6 +158,8 @@ theorem NonlinearSys.FloatHessModel.Encloses.hessRemainder_abstractionError
       rw [Matrix.sub_mulVec, Matrix.sub_mulVec, hf]
       abel
     rw [hrem]
+    unfold NonlinearSys.FloatHessModel.hessRemainder
+    simp only [Interval.materialise_eq, Vector.get_ofFn]
     -- `|dz|` entrywise inside the bound it is boxed by
     have hdz := aux_hessRem_abs_append (aux_hessRem_abs_le (aux_hessRem_sub_mem xs hx))
       (aux_hessRem_abs_le (aux_hessRem_sub_mem us hu))

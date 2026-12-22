@@ -1,17 +1,19 @@
 module
 
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExpr
+public import CORALean.ContSet.Interval.Float.Operations.Atan
 public import CORALean.ContSet.Interval.Float.Operations.Basic
+public import CORALean.ContSet.Interval.Float.Operations.Cos
+public import CORALean.ContSet.Interval.Float.Operations.Log
+public import CORALean.ContSet.Interval.Float.Operations.Materialise
 public import CORALean.ContSet.Interval.Float.Operations.Point
-public import CORALean.ContSet.Interval.Float.Operations.Times
 public import CORALean.ContSet.Interval.Float.Operations.Power
 public import CORALean.ContSet.Interval.Float.Operations.Sin
-public import CORALean.ContSet.Interval.Float.Operations.Cos
 public import CORALean.ContSet.Interval.Float.Operations.Sqrt
-public import CORALean.ContSet.Interval.Float.Operations.Log
-public import CORALean.Global.Float.LogDownPos
 public import CORALean.ContSet.Interval.Float.Operations.Tan
-public import CORALean.ContSet.Interval.Float.Operations.Atan
+public import CORALean.ContSet.Interval.Float.Operations.Times
+public import CORALean.Global.Float.LogDownPos
+public import CORALean.Global.StepOf
 
 @[expose] public section
 
@@ -22,8 +24,8 @@ The interval natural extension of the tree over the boxes `X` of the states and 
 inputs: each node is the interval operation of its operands' ranges, the elementary functions
 tuned by `p`. A variable outside the boxes is `0`; a `tan` not certified bounded poisons its range
 with a NaN (`0 / 0`), which no interval operation absorbs; a negative power is the reciprocal of
-the positive one. On the fragment `DynExpr.IsSmooth` it holds the tree's value
-(`encloseFloat_mem`).
+the positive one. Within the tree's domain (`DynExpr.IsInDomain`) it holds the tree's value
+(`encloseFloat_mem_of_isInDomain`). `@[csimp]` swaps in `step_encloseFloatStored` for what runs.
 
 ## Inputs
 * `n` – the number of states
@@ -49,6 +51,49 @@ namespace CORALean
 open CORALean.Float
 
 variable {𝕋 : Type} [FloatOps 𝕋]
+
+
+-- ------------------------------------------  STEPS  ------------------------------------------- --
+
+/-- The same boxes with every node's box stored, what runs: an interval operation reads the ends of
+its operands several times, so unstored boxes cost exponentially in the depth of the tree. -/
+@[step_of DynExpr.encloseFloat]
+def DynExpr.step_encloseFloatStored {n m : Nat} (p : Nat) (X : Interval (Vec 𝕋 n))
+    (U : Interval (Vec 𝕋 m)) : DynExpr 𝕋 → Interval (Vec 𝕋 1)
+  | .zero => Interval.point fun _ => FloatOps.zero
+  | .one => Interval.point fun _ => FloatOps.one
+  | .const c => Interval.point fun _ => c
+  | .x i => if h : i < n then ⟨fun _ => X.inf ⟨i, h⟩, fun _ => X.sup ⟨i, h⟩⟩
+    else Interval.point fun _ => FloatOps.zero
+  | .u j => if h : j < m then ⟨fun _ => U.inf ⟨j, h⟩, fun _ => U.sup ⟨j, h⟩⟩
+    else Interval.point fun _ => FloatOps.zero
+  | .add a b => (Interval.plus (step_encloseFloatStored p X U a)
+      (step_encloseFloatStored p X U b)).materialise
+  | .sub a b => (Interval.minus (step_encloseFloatStored p X U a)
+      (step_encloseFloatStored p X U b)).materialise
+  | .mul a b => (Interval.times (step_encloseFloatStored p X U a)
+      (step_encloseFloatStored p X U b)).materialise
+  | .div a b => (Interval.rdivide (step_encloseFloatStored p X U a)
+      (step_encloseFloatStored p X U b)).materialise
+  | .neg a => (Interval.uminus (step_encloseFloatStored p X U a)).materialise
+  | .sin a => (Interval.sin p (step_encloseFloatStored p X U a)).materialise
+  | .cos a => (Interval.cos p (step_encloseFloatStored p X U a)).materialise
+  | .exp a => (Interval.exp p (step_encloseFloatStored p X U a)).materialise
+  | .sqrt a => (Interval.sqrt p (step_encloseFloatStored p X U a)).materialise
+  | .log a =>
+    let A := step_encloseFloatStored p X U a
+    (⟨fun i => logDownPos p p (A.inf i), fun i => logUp p p (A.sup i)⟩ :
+      Interval (Vec 𝕋 1)).materialise
+  | .atan a => (Interval.atan p p (step_encloseFloatStored p X U a)).materialise
+  | .tan a =>
+    let E := Interval.tan p (step_encloseFloatStored p X U a)
+    (⟨fun _ => (E.lo 0).getD (FloatOps.divUp FloatOps.zero FloatOps.zero),
+      fun _ => (E.hi 0).getD (FloatOps.divUp FloatOps.zero FloatOps.zero)⟩ :
+      Interval (Vec 𝕋 1)).materialise
+  | .pow a k =>
+    if 0 ≤ k then (Interval.power (step_encloseFloatStored p X U a) k.toNat).materialise
+    else (Interval.rdivide (Interval.point fun _ => FloatOps.one)
+      (Interval.power (step_encloseFloatStored p X U a) (-k).toNat).materialise).materialise
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --

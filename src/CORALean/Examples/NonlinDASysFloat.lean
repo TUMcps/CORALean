@@ -1,6 +1,7 @@
 import CORALean.Global.Float.Instances.Dyadic.Instances
 import CORALean.ContDynamics.NonlinDASys.Operations.ReachFloatChecked
 import CORALean.ContDynamics.NonlinDASys.Theorems.ReachFloatOuter
+import CORALean.ContDynamics.NonlinearSys.Theorems.FloatModelEnclosesOfForall
 import CORALean.ContDynamics.NonlinearSys.Theorems.ReachFloatOuter
 import CORALean.ContSet.Zonotope.Float.Instances
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
@@ -79,7 +80,7 @@ def model : NonlinearSys.FloatModel D 1 1 where
 theorem model_encloses : -- --- CONCL ---
     model.Encloses daeRed.toNonlinearSys := by -- --- PROOF ---
   -- the field's value, then the slopes
-  refine ⟨fun X U x hx u hu => ?_, fun X U x hx x' hx' u hu u' hu' => ?_⟩
+  refine .of_forall (fun X U x hx u hu => ?_) fun X U x hx x' hx' u hu u' hu' => ?_
   · have hx0 : toReal (X.inf 0) ≤ x 0 ∧ x 0 ≤ toReal (X.sup 0) := hx 0
     have hu0 : toReal (U.inf 0) ≤ u 0 ∧ u 0 ≤ toReal (U.sup 0) := hu 0
     have r1 := addDown_le_add (U.inf 0) (neg (half (X.sup 0)))

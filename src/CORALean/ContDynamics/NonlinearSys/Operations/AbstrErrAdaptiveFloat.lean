@@ -1,13 +1,14 @@
 module
 
+public import CORALean.ContDynamics.NonlinearSys.Operations.HessCenterTable
 public import CORALean.ContDynamics.NonlinearSys.Operations.HessRemainder
 public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
 public import CORALean.ContSet.Interval.Float.Operations.CenterMat
+public import CORALean.ContSet.Zonotope.Float.Instances
 public import CORALean.ContSet.Zonotope.Float.Operations.CartProd
 public import CORALean.ContSet.Zonotope.Float.Operations.QuadMapTriFiltered
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceAdaptive
-public import CORALean.ContSet.Zonotope.Float.Instances
 public import CORALean.Global.StepOf
 
 @[expose] public section
@@ -41,7 +42,7 @@ field. The sum is reduced by `reduce(…,'adaptive',10*redFactor)`.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       10-November-2026
--- Last update:   16-November-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -83,7 +84,7 @@ def NonlinearSys.FloatHessModel.abstrErrAdaptiveFloat (fm : NonlinearSys.FloatHe
     let pt : Zonotope (Vec 𝕋 n) := ⟨0, -xs, fun j => j.elim0, ⟨fun _ => zero, fun _ => zero⟩⟩
     let Rred := (Rmax ⊞ pt).reduceAdaptive (sqrtUp p redFactor) p   -- reduce(R,'adaptive',..)
     let Z := Rred.cartProd (Recenter.recenter U)                    -- Z = cartProd(Rred,U)
-    let Hp := fun i => (fm.hess (Interval.point xs) (Interval.point us) i).centerMat  -- H at p
+    let Hp := (fm.hessCenterTable xs us).get                        -- H at p, evaluated once
     let errorSec := Z.quadMapTriFiltered fun i a b => half (Hp i a b)      -- 0.5*quadMap(Z,H)
     let rest := (fm.step_hessShift Hp).hessRemainder A B xs us X U'      -- |H(X) - H| and A, B
     (errorSec ⊞ rest.zonotope).reduceAdaptive                       -- reduce(VerrorDyn,

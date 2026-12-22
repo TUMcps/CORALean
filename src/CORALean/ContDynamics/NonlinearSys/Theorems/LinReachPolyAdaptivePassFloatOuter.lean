@@ -60,7 +60,7 @@ start point (`HasTrackedStaticError`), and `polyPointFloat_outer` puts the run's
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       11-November-2026
--- Last update:   12-November-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -79,7 +79,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m : ℕ}
 -/
 private theorem aux_ppass_input {fm : NonlinearSys.FloatModel 𝕋 n m} {sys : NonlinearSys n m}
     (h : fm.Encloses sys) (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) (xs : Vec 𝕋 n) {U : Zonotope (Vec 𝕋 m)}
-    {L : Zonotope (Vec 𝕋 n)} {x : Vec ℝ n} {u : Vec ℝ m} {s : Vec ℝ n} (hu : u ∈ U.toSet)
+    {L : Zonotope (Vec 𝕋 n)} {x : Vec ℝ n} {u : Vec ℝ m} {s : Vec ℝ n}
+    (hDs : fm.dom (Interval.point xs) (Interval.point U.c) = true) (hu : u ∈ U.toSet)
     (hL : sys.f x u - (sys.f (toRealVec xs) (toRealVec U.c)
       + Scalar.toRealMat A *ᵥ (x - toRealVec xs) + Scalar.toRealMat B *ᵥ (u - toRealVec U.c)) - s
       ∈ L.toSet) : -- --- CONCL ---
@@ -90,7 +91,8 @@ private theorem aux_ppass_input {fm : NonlinearSys.FloatModel 𝕋 n m} {sys : N
   set us := toRealVec U.c
   -- the field at the linearization point and the input share
   have hf₀ : sys.f (toRealVec xs) us ∈ (fm.f (Interval.point xs) (Interval.point U.c)).toSet :=
-    h.f_mem _ _ _ (Interval.mem_point (α := Vec 𝕋 n) xs) _ (Interval.mem_point (α := Vec 𝕋 m) U.c)
+    h.f_mem _ _ hDs _ (Interval.mem_point (α := Vec 𝕋 n) xs) _
+      (Interval.mem_point (α := Vec 𝕋 m) U.c)
   have hBu : Scalar.toRealMat B *ᵥ (u - us) ∈
       toSet (Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B (Recenter.recenter U)) :=
     Mtimes.mtimes_outer (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B _
@@ -145,6 +147,9 @@ private theorem aux_ppass_loop {fm : NonlinearSys.FloatHessModel 𝕋 n m} {A : 
         (LinearSys.canonicalFloat A : LinearSys 𝕋 n).polyWindowFloat options.Δt
           options.η redFactor p (Vbase ⊞ (⟨-e', e'⟩ : Interval (Vec 𝕋 n)).zonotope) Rdelta
             = some (Wd, Rdiff) ∧
+        fm.domHull ((Rdelta.zonotopeEven.materialise ⊞ Rdiff.zonotopeEven.materialise) ⊞
+          (⟨0, xs, fun j => j.elim0, ⟨fun _ => zero, fun _ => zero⟩⟩ :
+            Zonotope (Vec 𝕋 n))).materialise.interval xs U = true ∧
         res.1 = fm.abstrErrPolyAdaptiveFloat A B xs ((Rdelta.zonotopeEven.materialise ⊞
           Rdiff.zonotopeEven.materialise) ⊞ (⟨0, xs, fun j => j.elim0,
             ⟨fun _ => zero, fun _ => zero⟩⟩ : Zonotope (Vec 𝕋 n))).materialise Zdelta Rdiff U
@@ -162,10 +167,10 @@ private theorem aux_ppass_loop {fm : NonlinearSys.FloatHessModel 𝕋 n m} {A : 
     unfold NonlinearSys.FloatHessModel.step_abstrErrLoopPolyAdaptive at hres
     simp only [Option.bind_eq_some_iff] at hres
     obtain ⟨W, hwin, hres⟩ := hres
-    split_ifs at hres with hconv hdiv
+    split_ifs at hres with hdom hconv hdiv
     · simp only [Option.some.injEq] at hres
       subst hres
-      exact ⟨e, W.1, W.2, hwin, rfl, hconv⟩
+      exact ⟨e, W.1, W.2, hwin, by simpa using hdom, rfl, hconv⟩
     · exact ih _ _ _ _ hres
 
 
@@ -210,7 +215,8 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
   set S := fm.precompStatErrorAdaptiveFloat xs U redFactor p Rdelta with hS
   refine ⟨hΔt, fun {x u y} traj => ?_⟩
   -- the loop's fixed point: the window at some `error_adm` whose box holds `VerrorDyn ⊕ Vstat`
-  obtain ⟨e', Wd, Rdiff, hwin, hV, hle⟩ := aux_ppass_loop _ _ _ _ E hE
+  obtain ⟨e', Wd, Rdiff, hwin, hD, hV, hle⟩ := aux_ppass_loop _ _ _ _ E hE
+  have hDs := ((Bool.and_eq_true _ _).mp hD).1
   set Vsz := S.1.zonotopeEven.materialise with hVsz
   set Verror := (⟨-e', e'⟩ : Interval (Vec 𝕋 n)).zonotope with hVerror
   set pt0 : Zonotope (Vec 𝕋 n) :=
@@ -253,7 +259,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
       rwa [show toRealVec xs + a + d = x by rw [add_assoc, ← hxd]; abel] at this
     have hμ : v - toRealVec U.c ∈ (Recenter.recenter U).toSet := Zonotope.sub_center_mem_recenter hv
     rw [hV]
-    exact h.abstrErrPolyAdaptiveFloat_mem A B xs Rmax S.2 Rdiff U redFactor p hx hxd
+    exact h.abstrErrPolyAdaptiveFloat_mem A B xs Rmax S.2 Rdiff U redFactor p hD hx hxd
       (fm.precompStatErrorAdaptiveFloat_mem_Zdelta xs U redFactor p Rdelta ha hμ) hd hv
   -- the static error at a start point and an input is in `Vstat`
   have hstat : ∀ {a : Vec ℝ n} {v : Vec ℝ m}, a ∈ Rdelta.toSet → v ∈ U.toSet →
@@ -274,7 +280,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
       (Set.add_mem_add hr (hstat ha hv))
     rw [sub_add_cancel] at hsum
     have hL := aux_ppass_box hle hsum
-    have hres := aux_ppass_input h.toEncloses A B xs (s := 0) hv (L := Verror)
+    have hres := aux_ppass_input h.toEncloses A B xs hDs (s := 0) hv (L := Verror)
       (by rw [sub_zero]; exact hL)
     rwa [sub_zero] at hres
   -- every run dominated by the loop's input stays in `x✱ + Rdelta + Rdiff`
@@ -327,11 +333,12 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
       rw [show (-e') i = neg (e' i) from rfl, toReal_neg]
       constructor <;> linarith
     exact ⟨_, Plus.plus_outer Vbase _ (Set.add_mem_add
-      (h.toEncloses.base_mem B xs (traj.input 0 ⟨le_rfl, hΔt.le⟩))
+      (h.toEncloses.base_mem B xs hDs (traj.input 0 ⟨le_rfl, hΔt.le⟩))
       (Interval.zonotope_contains _ h0))⟩
   -- the fixed point confines the run
-  have hconf := h.toEncloses.mem_of_fixedPoint (sys := sys) hΔt.le (K := K) Rmax
-    (Scalar.toRealMat A) xs hVb hVne hKc hKR hdom hlinK traj
+  have hconf := h.toEncloses.mem_of_fixedPoint (sys := sys) hΔt.le (K := K)
+    (Scalar.toRealMat A) hD hVb hVne hKc
+    (hKR.trans (Zonotope.interval_contains Rmax)) hdom hlinK traj
   have hw : ∀ t ∈ Set.Icc 0 (toReal options.Δt), sys.f (x t) (u t)
       - Scalar.toRealMat A *ᵥ (x t - toRealVec xs) ∈ (Vbase ⊞ Verror).toSet :=
     fun t ht => hlinK _ (hconf t ht) _ (traj.input t ht)
@@ -358,7 +365,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
   -- the field less its static error is in the pass's input
   have hfield : ∀ t ∈ Set.Icc 0 (toReal options.Δt), sys.f (x t) (u t)
       - Scalar.toRealMat A *ᵥ (x t - toRealVec xs) - statAt t ∈ (Vbase ⊞ E.1).toSet :=
-    fun t ht => aux_ppass_input h.toEncloses A B xs (traj.input t ht) (hrem_t t ht)
+    fun t ht => aux_ppass_input h.toEncloses A B xs hDs (traj.input t ht) (hrem_t t ht)
   -- the window
   have hwf : ∀ t ∈ Set.Icc 0 (toReal options.Δt), sys.f (x t) (u t)
       - Scalar.toRealMat A *ᵥ (x t - toRealVec xs) ∈ ((Vbase ⊞ E.1) ⊞ Vsz).toSet := by

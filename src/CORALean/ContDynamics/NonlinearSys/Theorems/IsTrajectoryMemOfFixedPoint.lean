@@ -30,6 +30,7 @@ over the window supplies the neighborhood `N` the Lipschitz bound needs.
 * `U` – input set
 * `A` – state matrix
 * `xs` – expansion point
+* `ρ` – radius of the neighborhood
 * `L` – Lipschitz constant
 * `x` – state signal
 * `u` – input signal
@@ -40,7 +41,8 @@ over the window supplies the neighborhood `N` the Lipschitz bound needs.
 * `hVb` – `V` bounded
 * `hVne` – `V` nonempty
 * `hKc` – `K` closed
-* `hKN` – unit balls around `K` lie in `N`
+* `hρ` – the radius is positive
+* `hKN` – the `ρ`-balls around `K` lie in `N`
 * `hL0` – `L` nonnegative
 * `hL` – the field is `L`-Lipschitz in the state on `N`
 * `hdom` – `K` holds every run of every system whose field less `A (x - x✱)` stays in `V`
@@ -53,7 +55,7 @@ over the window supplies the neighborhood `N` the Lipschitz bound needs.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       12-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -337,7 +339,8 @@ Lipschitz in the state on a neighborhood of the set. -/
 theorem NonlinearSys.IsTrajectory.mem_of_fixedPoint {sys : NonlinearSys n m} {Δt : ℝ}
     (hΔt : 0 ≤ Δt) {R V K N : Set (Vec ℝ n)} {U : Set (Vec ℝ m)} (A : Mat ℝ n n) (xs : Vec ℝ n)
     (hVb : Bornology.IsBounded V) (hVne : V.Nonempty) (hKc : IsClosed K)
-    (hKN : ∀ y ∈ K, Metric.ball y 1 ⊆ N) {L : ℝ} (hL0 : 0 ≤ L)
+    {ρ : ℝ} (hρ : 0 < ρ)
+    (hKN : ∀ y ∈ K, Metric.ball y ρ ⊆ N) {L : ℝ} (hL0 : 0 ≤ L)
     (hL : ∀ y ∈ N, ∀ y' ∈ N, ∀ v ∈ U, ‖sys.f y v - sys.f y' v‖ ≤ L * ‖y - y'‖)
     (hdom : ∀ (m' : ℕ) (sys' : NonlinearSys n m') (U' : Set (Vec ℝ m')) (x' : ℝ → Vec ℝ n)
         (u' : ℝ → Vec ℝ m') (y' : ℝ → Vec ℝ sys'.q),
@@ -348,7 +351,7 @@ theorem NonlinearSys.IsTrajectory.mem_of_fixedPoint {sys : NonlinearSys n m} {Δ
     {x : ℝ → Vec ℝ n} {u : ℝ → Vec ℝ m} {y : ℝ → Vec ℝ sys.q}
     (traj : sys.IsTrajectory (S := ExactSet) (Icc 0 Δt) R U x u y) : -- --- CONCL ---
     ∀ t ∈ Icc 0 Δt, x t ∈ K := by -- --- PROOF ---
-  have hKN' : K ⊆ N := fun y hy => hKN y hy (Metric.mem_ball_self one_pos)
+  have hKN' : K ⊆ N := fun y hy => hKN y hy (Metric.mem_ball_self hρ)
   set c := 2 * ‖A‖ + L with hc
   -- the constants of the estimate
   set Γ : ℝ := if c = 0 then Δt else (Real.exp (c * Δt) - 1) / c with hΓ
@@ -403,8 +406,7 @@ theorem NonlinearSys.IsTrajectory.mem_of_fixedPoint {sys : NonlinearSys n m} {Δ
       exact hx0
     · obtain ⟨hs0, ht0⟩ := ht0
       have hxt0K : x t0 ∈ K := hs0 t0 ⟨ht0.1, le_rfl⟩
-      obtain ⟨η, hη, hδ⟩ := Metric.continuousWithinAt_iff.mp (traj.cont t0 ⟨ht0.1, ht0.2.le⟩) 1
-        one_pos
+      obtain ⟨η, hη, hδ⟩ := Metric.continuousWithinAt_iff.mp (traj.cont t0 ⟨ht0.1, ht0.2.le⟩) ρ hρ
       -- a later time `t'` inside the continuity radius
       set t' := min (min y (t0 + η / 2)) Δt with ht'
       have ht'1 : t0 < t' := lt_min (lt_min hy (by linarith)) ht0.2

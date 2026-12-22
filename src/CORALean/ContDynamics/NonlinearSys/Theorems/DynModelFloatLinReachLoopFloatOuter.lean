@@ -8,12 +8,12 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachLoopFloatOuter
 /-!
 # The oracle's `linReachLoopFloat` on dynamics trees encloses the real runs
 
-What `nonlinearSys.linReach` (`errorBound: "loop"`) evaluates, with no hypothesis left on the
-model: `linReachLoopFloat` on the model the oracle
-builds from the request's trees (`dynModelFloat`), for trees of the proved fragment
-(`DynExpr.IsSmooth`): every run over the step is in the time-interval set, and at its end in the
-end set, for the system whose field is the trees' real value.
-`dynModelFloat_encloses` discharges the `Encloses` hypothesis of `linReachLoopFloat_outer`.
+What `nonlinearSys.linReach` (`errorBound: "loop"`) evaluates, with no hypothesis left on the model:
+`linReachLoopFloat` on the model the oracle builds from the request's trees (`dynModelFloat`), for
+every tree, `tan` and quotients of states included, since a box off their domain is refused: every
+run over the step is in the time-interval set, and at its end in the end set, for the system whose
+field is the trees' real value. `dynModelFloat_encloses` discharges the `Encloses` hypothesis of
+`linReachLoopFloat_outer`.
 
 ## Inputs
 * `p` – the tuning of the elementary functions
@@ -29,7 +29,6 @@ end set, for the system whose field is the trees' real value.
 * `step` – the linear step used
 
 ## Hypotheses
-* `hf` – every tree lies in the fragment
 * `hsys` – the system's field is the trees' value
 
 ## Conclusion
@@ -54,7 +53,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem NonlinearSys.dynModelFloat_linReachLoopFloat_outer {p : ℕ} {f : Fin n → DynExpr 𝕋}
-    (hf : ∀ i, (f i).IsSmooth n m) {sys : NonlinearSys n m}
+    {sys : NonlinearSys n m}
     (hsys : ∀ x u, sys.f x u = fun i => (f i).eval x u)
     {U : Zonotope (Vec 𝕋 m)} {options : LinearSys.ReachFloatOptions 𝕋} {enlarge : 𝕋} {fuel : ℕ}
     {R : Zonotope (Vec 𝕋 n)} {abstrerr : Vec 𝕋 n} {maxError : Option (Vec 𝕋 n)}
@@ -66,7 +65,7 @@ theorem NonlinearSys.dynModelFloat_linReachLoopFloat_outer {p : ℕ} {f : Fin n 
         sys.IsTrajectory (S := ExactSet) (Set.Icc 0 (toReal options.Δt)) R.toSet U.toSet x u y →
         (∀ t ∈ Set.Icc 0 (toReal options.Δt), x t ∈ Rτ.toSet) ∧
           x (toReal options.Δt) ∈ Rt.toSet :=
-  (NonlinearSys.dynModelFloat_encloses hf hsys).linReachLoopFloat_outer
+  (NonlinearSys.dynModelFloat_encloses hsys).linReachLoopFloat_outer
 
 end CORALean
 

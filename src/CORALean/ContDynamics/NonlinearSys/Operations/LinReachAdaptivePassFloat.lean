@@ -2,10 +2,11 @@ module
 
 public import CORALean.ContDynamics.LinearSys.Operations.CanonicalFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ErrorSolutionAdaptiveFloat
-public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachAdaptiveState
-public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachAdaptivePass
 public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachAdaptiveLoop
+public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachAdaptivePass
+public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachAdaptiveState
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrAdaptiveFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinPointFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinearizeFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.OneStepFloat
@@ -44,7 +45,7 @@ origin (tensor order 3). `errorSolution_adaptive` still gives `abstrerr`, read b
 
 -- Authors:       Claude Opus 5.5
 -- Written:       10-November-2026
--- Last update:   11-November-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -74,6 +75,7 @@ def NonlinearSys.FloatHessModel.step_abstrErrLoopAdaptive (fm : NonlinearSys.Flo
         step with
     | none => none
     | some (Rmax, _) =>
+      if fm.domHull Rmax.interval xs U = false then none else       -- a box left the domain
       let VerrorDyn := fm.abstrErrAdaptiveFloat κ A B xs Rmax U redFactor p  -- priv_abstr...
       let trueError := VerrorDyn.interval.normMag                       -- abs(c) + sum(abs(G))
       let perfIndCurr := maximumOver fun i =>                           -- max(trueError./

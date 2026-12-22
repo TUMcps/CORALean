@@ -1,5 +1,6 @@
 module
 
+public import Batteries.Data.Vector.Lemmas
 public import CORALean.ContDynamics.NonlinearSys.Definitions.FloatHessModel
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrAdaptiveFloat
 public import CORALean.ContSet.Conversion.Float.Theorems.IntervalZonotopeContains
@@ -51,7 +52,7 @@ bounded by the boxes' magnitudes, the Jacobian terms by interval products, and t
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       11-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -150,6 +151,8 @@ theorem NonlinearSys.FloatHessModel.hessRemainder_mem (fm : NonlinearSys.FloatHe
       (u - toRealVec us)) + (fun i => Fin.append (x - toRealVec xs) (u - toRealVec us) ⬝ᵥ
         (H i *ᵥ Fin.append (x - toRealVec xs) (u - toRealVec us)) / 2) ∈
       (fm.hessRemainder A B xs us X U).toSet := by -- --- PROOF ---
+  unfold NonlinearSys.FloatHessModel.hessRemainder
+  simp only [Interval.materialise_eq, Vector.get_ofFn]
   have hdz := aux_aea_abs_append (aux_aea_abs_le (aux_aea_sub_mem xs hx))
     (aux_aea_abs_le (aux_aea_sub_mem us hu))
   refine Interval.plus_outer _ _ (Set.add_mem_add (Interval.plus_outer _ _

@@ -45,7 +45,7 @@ pass's final linear step, and `oneStepFloat_outer` places the run in its window 
 
 -- Authors:       Claude Opus 5.5
 -- Written:       10-November-2026
--- Last update:   12-November-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -64,7 +64,8 @@ omit [ToRat 𝕋] in
 /-- `f(x, u) - A(x - x✱)` is in `f(z✱) ⊕ B(U - u✱) ⊕ L` once the remainder is in `L`. -/
 private theorem aux_pass_input {fm : NonlinearSys.FloatModel 𝕋 n m} {sys : NonlinearSys n m}
     (h : fm.Encloses sys) (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) (xs : Vec 𝕋 n) {U : Zonotope (Vec 𝕋 m)}
-    {L : Zonotope (Vec 𝕋 n)} {x : Vec ℝ n} {u : Vec ℝ m} (hu : u ∈ U.toSet)
+    {L : Zonotope (Vec 𝕋 n)} {x : Vec ℝ n} {u : Vec ℝ m}
+    (hDs : fm.dom (Interval.point xs) (Interval.point U.c) = true) (hu : u ∈ U.toSet)
     (hL : sys.f x u - (sys.f (toRealVec xs) (toRealVec U.c) + Scalar.toRealMat A *ᵥ
       (x - toRealVec xs) + Scalar.toRealMat B *ᵥ (u - toRealVec U.c)) ∈ L.toSet)
     : -- --- CONCL ---
@@ -74,7 +75,8 @@ private theorem aux_pass_input {fm : NonlinearSys.FloatModel 𝕋 n m} {sys : No
           L).toSet := by -- --- PROOF ---
   set us := toRealVec U.c
   have hf₀ : sys.f (toRealVec xs) us ∈ (fm.f (Interval.point xs) (Interval.point U.c)).toSet :=
-    h.f_mem _ _ _ (Interval.mem_point (α := Vec 𝕋 n) xs) _ (Interval.mem_point (α := Vec 𝕋 m) U.c)
+    h.f_mem _ _ hDs _ (Interval.mem_point (α := Vec 𝕋 n) xs) _
+      (Interval.mem_point (α := Vec 𝕋 m) U.c)
   have hBu : Scalar.toRealMat B *ᵥ (u - us) ∈ toSet
     (Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B
       (Recenter.recenter U)) :=
@@ -117,7 +119,7 @@ private theorem aux_pass_loop {fm : NonlinearSys.FloatHessModel 𝕋 n m} [ToRat
         fuel c perf e = some res →
       ∃ (e' : Vec 𝕋 n) (Rt : Zonotope (Vec 𝕋 n)), NonlinearSys.oneStepFloat A xs
           (Vbase ⊞ (⟨-e', e'⟩ : Interval (Vec 𝕋 n)).zonotope) R options step =
-            some (res.1, Rt) ∧
+            some (res.1, Rt) ∧ fm.domHull res.1.interval xs U = true ∧
         res.2.1 = fm.abstrErrAdaptiveFloat κ A B xs res.1 U redFactor p ∧
         ∀ i, le (res.2.1.interval.normMag i) (e' i) = true := by -- --- PROOF ---
   intro fuel
@@ -131,10 +133,10 @@ private theorem aux_pass_loop {fm : NonlinearSys.FloatHessModel 𝕋 n m} [ToRat
     split at hres
     · exact absurd hres (by simp)
     · rename_i Rmax Rt' hstep
-      split_ifs at hres with hconv hdiv
+      split_ifs at hres with hdom hconv hdiv
       · simp only [Option.some.injEq] at hres
         subst hres
-        exact ⟨e, Rt', hstep, rfl, hconv⟩
+        exact ⟨e, Rt', hstep, by simpa using hdom, rfl, hconv⟩
       · exact ih _ _ _ _ hres
 
 
@@ -166,18 +168,19 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachAdaptivePassFloat_outer
   set Vbase := (fm.f (Interval.point xs) (Interval.point U.c)).zonotope ⊞
     Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B (Recenter.recenter U)
   -- the loop's fixed point: `Rmax` at some `error_adm` whose box holds `VerrorDyn`
-  obtain ⟨e', Rt, hmax, hV, hle⟩ := aux_pass_loop _ _ _ _ E hE
+  obtain ⟨e', Rt, hmax, hD, hV, hle⟩ := aux_pass_loop _ _ _ _ E hE
+  have hDs := ((Bool.and_eq_true _ _).mp hD).1
   -- on `Rmax`, the field less `A (x - x✱)` is in the pass's final input, and in the loop's
   have hlin : ∀ {x : Vec ℝ n} {v : Vec ℝ m}, x ∈ E.1.toSet → v ∈ U.toSet →
       sys.f x v - Scalar.toRealMat A *ᵥ (x - toRealVec xs) ∈ (Vbase ⊞ E.2.1).toSet :=
-    fun hx hv => aux_pass_input h.toEncloses A B xs hv
-      (hV ▸ h.abstrErrAdaptiveFloat_mem κ A B xs E.1 U redFactor p hx hv)
+    fun hx hv => aux_pass_input h.toEncloses A B xs hDs hv
+      (hV ▸ h.abstrErrAdaptiveFloat_mem κ A B xs E.1 U redFactor p hD hx hv)
   have hlin' : ∀ x ∈ E.1.toSet, ∀ v ∈ U.toSet,
       sys.f x v - Scalar.toRealMat A *ᵥ (x - toRealVec xs) ∈
         (Vbase ⊞ (⟨-e', e'⟩ : Interval (Vec 𝕋 n)).zonotope).toSet := by
     intro x hx v hv
-    have hL := hV ▸ h.abstrErrAdaptiveFloat_mem κ A B xs E.1 U redFactor p hx hv
-    exact aux_pass_input h.toEncloses A B xs hv (aux_pass_box (hV ▸ hle) hL)
+    have hL := hV ▸ h.abstrErrAdaptiveFloat_mem κ A B xs E.1 U redFactor p hD hx hv
+    exact aux_pass_input h.toEncloses A B xs hDs hv (aux_pass_box (hV ▸ hle) hL)
   -- every run dominated by the loop's input stays in `Rmax`
   obtain ⟨hΔt, _⟩ := NonlinearSys.oneStepFloat_outer (sys := sys) _ _ hmax
   have hdom : ∀ (m' : ℕ) (sys' : NonlinearSys n m') (U' : Set (Vec ℝ m')) (x' : ℝ → Vec ℝ n)
@@ -204,11 +207,12 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachAdaptivePassFloat_outer
       rw [show (-e') i = neg (e' i) from rfl, toReal_neg]
       constructor <;> linarith
     exact ⟨_, Plus.plus_outer Vbase _ (Set.add_mem_add
-      (h.toEncloses.base_mem B xs (traj.input 0 ⟨le_rfl, hΔt.le⟩))
+      (h.toEncloses.base_mem B xs hDs (traj.input 0 ⟨le_rfl, hΔt.le⟩))
       (Interval.zonotope_contains _ h0))⟩
   -- the fixed point confines the run, and the final step holds it
-  have hconf := h.toEncloses.mem_of_fixedPoint (sys := sys) hΔt.le (K := E.1.toSet) E.1
-    (Scalar.toRealMat A) xs hVb hVne (Zonotope.isCompact_toSet E.1).isClosed subset_rfl
+  have hconf := h.toEncloses.mem_of_fixedPoint (sys := sys) hΔt.le (K := E.1.toSet)
+    (Scalar.toRealMat A) hD hVb hVne (Zonotope.isCompact_toSet E.1).isClosed
+    (Zonotope.interval_contains E.1)
     hdom hlin' traj
   exact hout traj fun t ht => hlin (hconf t ht) (traj.input t ht)
 

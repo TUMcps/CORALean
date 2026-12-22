@@ -1,21 +1,22 @@
 module
 
 public import CORALean.ContDynamics.NonlinearSys.Definitions.FloatHessModel
+public import CORALean.ContDynamics.NonlinearSys.Operations.HessCenterTable
+public import CORALean.ContSet.Conversion.Float.Operations.ConPolyZono_to_PolyZonotope
 public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_PolyZonotope
-public import CORALean.ContSet.Interval.Float.Operations.CenterMat
-public import CORALean.ContSet.Interval.Float.Operations.MatPlus
-public import CORALean.ContSet.Interval.Float.Operations.MtimesIntervalMat
-public import CORALean.ContSet.Interval.Float.Operations.Basic
-public import CORALean.ContSet.PolyZonotope.Float.Operations.QuadMap
-public import CORALean.ContSet.Zonotope.Float.Instances
-public import CORALean.Global.Float.BilinUp
-public import CORALean.ContSet.Conversion.Float.Operations.ConPolyZono_to_PolyZonotope
 public import CORALean.ContSet.Conversion.Real.Operations.Interval_to_Zonotope
 public import CORALean.ContSet.Conversion.Real.Operations.PolyZonotope_to_Zonotope
 public import CORALean.ContSet.Conversion.Real.Operations.Zonotope_to_Interval
+public import CORALean.ContSet.Interval.Float.Operations.Basic
+public import CORALean.ContSet.Interval.Float.Operations.CenterMat
+public import CORALean.ContSet.Interval.Float.Operations.MatPlus
+public import CORALean.ContSet.Interval.Float.Operations.MtimesIntervalMat
+public import CORALean.ContSet.PolyZonotope.Float.Operations.QuadMap
+public import CORALean.ContSet.Zonotope.Float.Instances
+public import CORALean.Global.Float.BilinUp
 
 @[expose] public section
 
@@ -55,7 +56,7 @@ centers, not the Jacobian, so `hessRemainder`'s first-order slack is added.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       02-October-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -76,7 +77,7 @@ def NonlinearSys.FloatHessModel.abstrErrPolyFloat (fm : NonlinearSys.FloatHessMo
     (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) (xs : Vec 𝕋 n) (us : Vec 𝕋 m) (X : Interval (Vec 𝕋 n))
     (U : Interval (Vec 𝕋 m)) (Rdelta Rdiff : Zonotope (Vec 𝕋 n)) : Zonotope (Vec 𝕋 n) :=
   -- priv_precompStatError: half the Hessian at `z✱`, on the start set
-  let Hs := fun i => (fm.hess (Interval.point xs) (Interval.point us) i).centerMat  -- H(z✱)
+  let Hs := (fm.hessCenterTable xs us).get                          -- H(z✱), evaluated once
   let Q : Fin n → Mat 𝕋 n n := fun i j k => half (Hs i (Fin.castAdd m j) (Fin.castAdd m k))
   let errorStat := (PolyZonotope.quadMap Q Rdelta.polyZonotope).zonotope    -- 0.5*quadMap(Zdelta,H)
   -- the first-order slack of linearizing at centers
@@ -89,7 +90,7 @@ def NonlinearSys.FloatHessModel.abstrErrPolyFloat (fm : NonlinearSys.FloatHessMo
   -- priv_abstrerr_poly: the products carrying a difference, and the Hessian's spread
   let dδ : Vec 𝕋 (n + m) := Fin.append Rdelta.interval.normMag fun _ => zero  -- |Zdelta|
   let dd : Vec 𝕋 (n + m) := Fin.append Rdiff.interval.normMag IHu.normMag    -- |Z_diff|
-  let H := fm.hess X U                                              -- [H] over the step
+  let H := (Vector.ofFn (fm.hess X U)).get                          -- [H] over the step, stored
   let Habs := fun i j k => maximum (absolute ((H i).inf j k)) (absolute ((H i).sup j k))
   let Hdev := fun i j k =>                                          -- |[H] - H(z✱)|
     maximum (subUp ((H i).sup j k) (Hs i j k)) (subUp (Hs i j k) ((H i).inf j k))

@@ -31,6 +31,8 @@ expansion less `Hp` are in the shifted boxes, and `hessRemainder_mem` applies.
 
 ## Hypotheses
 * `h` – the model encloses the system
+* `hD` – the model holds on the boxes
+* `hDs` – the model holds at the expansion point
 * `hxs` – the state point is in `X`
 * `hus` – the input point is in `U'`
 * `hx` – the state is in `X`
@@ -42,7 +44,7 @@ expansion less `Hp` are in the shifted boxes, and `hessRemainder_mem` applies.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       11-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -77,6 +79,8 @@ theorem NonlinearSys.FloatHessModel.Encloses.hessShiftRemainder_mem
     {fm : NonlinearSys.FloatHessModel 𝕋 n m} {sys : NonlinearSys n m} (h : fm.Encloses sys)
     (Hp : Fin n → Mat 𝕋 (n + m) (n + m)) (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) (xs : Vec 𝕋 n)
     (us : Vec 𝕋 m) {X : Interval (Vec 𝕋 n)} {U' : Interval (Vec 𝕋 m)}
+    (hD : fm.dom X U' = true)
+    (hDs : fm.dom (Interval.point xs) (Interval.point us) = true)
     (hxs : toRealVec xs ∈ X.toSet) (hus : toRealVec us ∈ U'.toSet) {x : Vec ℝ n} {u : Vec ℝ m}
     (hx : x ∈ X.toSet) (hu : u ∈ U'.toSet) : -- --- CONCL ---
     sys.f x u - (sys.f (toRealVec xs) (toRealVec us) + Scalar.toRealMat A *ᵥ (x - toRealVec xs)
@@ -90,7 +94,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.hessShiftRemainder_mem
     { fm with hess := fun X U i => Interval.matPlus (fm.hess X U i) (Interval.point (-Hp i)) }
     with hfmS
   -- the expansion about `(x✱, u✱)` over the boxes
-  obtain ⟨Jx, hJx, Ju, hJu, H, hH, htay⟩ := h.taylor_mem X U' xs us hxs hus x hx u hu
+  obtain ⟨Jx, hJx, Ju, hJu, H, hH, htay⟩ := h.taylor_mem X U' xs us hD hDs hxs hus x hx u hu
   set dz := Fin.append (x - toRealVec xs) (u - toRealVec us)
   -- the remainder less the quadratic part at `Hp`, in terms of `H - Hp`
   have hrem : sys.f x u - (sys.f (toRealVec xs) (toRealVec us)

@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContDynamics.NonlinearSys.Definitions.FloatModel
+public import CORALean.ContDynamics.NonlinearSys.Theorems.FloatModelEnclosesOfForall
 public import Mathlib.Analysis.Calculus.Deriv.MeanValue
 public import Mathlib.Analysis.Calculus.Deriv.Prod
 
@@ -30,7 +31,7 @@ box of matrices, entrywise. The derivative `D` is a continuous linear map on the
 
 -- Authors:       Claude Opus 5.5
 -- Written:       01-October-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -76,7 +77,7 @@ theorem NonlinearSys.FloatModel.Encloses.of_hasFDerivAt
             HasFDerivAt (fun p : Vec ℝ n × Vec ℝ m => sys.f p.1 p.2) D (x, u) ∧
             ∀ v w, D (v, w) = Jx *ᵥ v + Ju *ᵥ w) : -- --- CONCL ---
     fm.Encloses sys := by -- --- PROOF ---
-  refine ⟨hf, fun X U x hx x' hx' u hu u' hu' => ?_⟩
+  refine .of_forall hf fun X U x hx x' hx' u hu u' hu' => ?_
   set dx := x - x'
   set du := u - u'
   -- a derivative at every point of the segment, chosen once

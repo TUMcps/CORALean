@@ -11,7 +11,7 @@ public import CORALean.Global.Float.SoundFloatArithmetic
 The domain conditions of `div`, `log`, `tan` and negative powers on the boxes
 `DynExpr.encloseFloat` computes over `X`, `U`: a certified nonzero divisor, a certified positive
 argument of `log`, a `tan` certified free of poles. `sqrt` and `atan` are total and need none; `exp`
-needs the scalar's own, as in `DynExpr.IsSmooth`.
+needs the scalar's own.
 
 ## Inputs
 * `p` – tuning of the interval functions
@@ -24,7 +24,7 @@ needs the scalar's own, as in `DynExpr.IsSmooth`.
 
 -- Authors:       Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 

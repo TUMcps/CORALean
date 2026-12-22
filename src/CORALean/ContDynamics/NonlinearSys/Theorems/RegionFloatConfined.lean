@@ -43,7 +43,7 @@ each coordinate moves at a rate in `[F_i⁻, F_i⁺]`; the integral of that rate
 
 -- Authors:       Claude Opus 5.5
 -- Written:       01-October-2026
--- Last update:   18-October-2026
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -82,8 +82,8 @@ private theorem aux_norm_le_bound {I : Interval (Vec 𝕋 n)} {y : Vec ℝ n}
 `X ⊕ [0, Δt] f(Ω × U)` over the same window. -/
 private theorem aux_picard {fm : NonlinearSys.FloatModel 𝕋 n m} {sys : NonlinearSys n m}
     (h : fm.Encloses sys) {Δt : 𝕋} {X Ω : Interval (Vec 𝕋 n)}
-    {Ub : Interval (Vec 𝕋 m)} {T : Set ℝ} {R₀ : Set (Vec ℝ n)} {U : Set (Vec ℝ m)}
-    {x : ℝ → Vec ℝ n} {u : ℝ → Vec ℝ m}
+    {Ub : Interval (Vec 𝕋 m)} (hd : fm.dom Ω Ub = true) {T : Set ℝ} {R₀ : Set (Vec ℝ n)}
+    {U : Set (Vec ℝ m)} {x : ℝ → Vec ℝ n} {u : ℝ → Vec ℝ m}
     {y : ℝ → Vec ℝ sys.q} (traj : sys.IsTrajectory (S := ExactSet) T R₀ U x u y)
     (hU : U ⊆ Ub.toSet) {a : ℝ} (hT : Set.Icc a (a + toReal Δt) ⊆ T)
     (hxa : x a ∈ X.toSet)
@@ -97,7 +97,7 @@ private theorem aux_picard {fm : NonlinearSys.FloatModel 𝕋 n m} {sys : Nonlin
   set hi := toReal ((fm.f Ω Ub).sup i)
   -- the field's coordinate stays in `[lo, hi]` over the window
   have hF : ∀ s ∈ Set.Icc a (a + toReal Δt), lo ≤ sys.f (x s) (u s) i ∧ sys.f (x s) (u s) i ≤ hi :=
-    fun s hs => h.f_mem Ω Ub _ (hΩ s hs) _ (hU (traj.input s (hT hs))) i
+    fun s hs => h.f_mem Ω Ub hd _ (hΩ s hs) _ (hU (traj.input s (hT hs))) i
   -- the coordinate moved by the integral of its rate, between `(t - a) lo` and `(t - a) hi`
   obtain ⟨ht1, ht2⟩ := ht
   have haT : a ∈ T := hT ⟨le_rfl, le_trans ht1 ht2⟩
@@ -163,7 +163,9 @@ theorem NonlinearSys.FloatModel.Encloses.regionFloat_confined {fm : NonlinearSys
   intro Ω (hΩ : fm.regionFloat Δt X Ub = some Ω)
   -- the check passed, and `Ω` is the twice-refined box
   rw [NonlinearSys.FloatModel.regionFloat] at hΩ
-  split_ifs at hΩ with hlt
+  split_ifs at hΩ with hif
+  simp only [Bool.and_eq_true] at hif
+  obtain ⟨⟨hd₀, hd₁⟩, hlt⟩ := hif
   obtain rfl := Option.some.inj hΩ
   set M₀ := maximumOver fun i => maximum (absolute ((fm.f X Ub).inf i))
     (absolute ((fm.f X Ub).sup i))
@@ -175,7 +177,7 @@ theorem NonlinearSys.FloatModel.Encloses.regionFloat_confined {fm : NonlinearSys
     rw [toReal_maximum, toReal_absolute]; exact le_max_of_le_left (abs_nonneg _)
   -- the field's bound over `Ω₀`, and the strict margin `MΔt < δ`
   have hM : ∀ y ∈ (Ω₀.toSet : Set (Vec ℝ n)), ∀ v ∈ toSet U, ‖sys.f y v‖ ≤ toReal M :=
-    fun y hy v hv => aux_norm_le_bound (h.f_mem Ω₀ Ub y hy v (hU hv))
+    fun y hy v hv => aux_norm_le_bound (h.f_mem Ω₀ Ub hd₀ y hy v (hU hv))
   have hρ : toReal M * (a + toReal Δt - a) < toReal δ := by
     rw [add_sub_cancel_left]
     exact lt_of_le_of_lt (mul_le_mulUp _ _) (toReal_lt_of_ltStrict hlt)
@@ -196,7 +198,7 @@ theorem NonlinearSys.FloatModel.Encloses.regionFloat_confined {fm : NonlinearSys
     exact ⟨by show toReal (subDown (X.inf i) δ) ≤ (y i : ℝ); linarith,
       by show (y i : ℝ) ≤ toReal (addUp (X.sup i) δ); linarith⟩
   have hcoarse := traj.confined_of_ball (by linarith) hT hM₀ hM hρ hball
-  exact aux_picard h traj hU hT hxa (aux_picard h traj hU hT hxa hcoarse)
+  exact aux_picard h hd₁ traj hU hT hxa (aux_picard h hd₀ traj hU hT hxa hcoarse)
 
 end CORALean
 

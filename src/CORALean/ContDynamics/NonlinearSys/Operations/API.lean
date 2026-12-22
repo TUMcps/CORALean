@@ -102,7 +102,8 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.ReachInnerMinkdiff
 public import CORALean.ContDynamics.NonlinearSys.Operations.PolyOpsAdaptiveFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprDiff
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprEncloseFloat
-public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprIsSmoothCheck
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprIsRegularCheck
+public import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
 
 /-!

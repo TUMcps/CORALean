@@ -8,12 +8,11 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachFloatOuter
 /-!
 # The oracle's `linReachFloat` on dynamics trees encloses the real runs
 
-What `nonlinearSys.linReach` evaluates, with no hypothesis left on the model: `linReachFloat` on
-the model the oracle
-builds from the request's trees (`dynModelFloat`), for trees of the proved fragment
-(`DynExpr.IsSmooth`): every run over the step is in the time-interval set, and at its end in the
-end set, for the system whose field is the trees' real value.
-`dynModelFloat_encloses` discharges the `Encloses` hypothesis of `linReachFloat_outer`.
+What `nonlinearSys.linReach` evaluates, with no hypothesis left on the model: `linReachFloat` on the
+model the oracle builds from the request's trees (`dynModelFloat`), for every tree, `tan` and
+quotients of states included, since a box off their domain is refused: every run over the step is in
+the time-interval set, and at its end in the end set, for the system whose field is the trees' real
+value. `dynModelFloat_encloses` discharges the `Encloses` hypothesis of `linReachFloat_outer`.
 
 ## Inputs
 * `p` – the tuning of the elementary functions
@@ -26,7 +25,6 @@ end set, for the system whose field is the trees' real value.
 * `step` – the linear step used
 
 ## Hypotheses
-* `hf` – every tree lies in the fragment
 * `hsys` – the system's field is the trees' value
 
 ## Conclusion
@@ -51,7 +49,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem NonlinearSys.dynModelFloat_linReachFloat_outer {p : ℕ} {f : Fin n → DynExpr 𝕋}
-    (hf : ∀ i, (f i).IsSmooth n m) {sys : NonlinearSys n m}
+    {sys : NonlinearSys n m}
     (hsys : ∀ x u, sys.f x u = fun i => (f i).eval x u)
     {alg : NonlinearSys.LinReachAlg} {U : Zonotope (Vec 𝕋 m)}
     {options : LinearSys.ReachFloatOptions 𝕋}
@@ -62,7 +60,7 @@ theorem NonlinearSys.dynModelFloat_linReachFloat_outer {p : ℕ} {f : Fin n → 
           R.toSet U.toSet x u y →
         (∀ t ∈ Set.Icc 0 (toReal options.Δt), x t ∈ Rτ.toSet) ∧
           x (toReal options.Δt) ∈ Rt.toSet :=
-  (NonlinearSys.dynModelFloat_encloses hf hsys).linReachFloat_outer
+  (NonlinearSys.dynModelFloat_encloses hsys).linReachFloat_outer
 
 end CORALean
 

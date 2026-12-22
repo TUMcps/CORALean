@@ -735,26 +735,42 @@ interval, and a matrix zonotope is not read. `B` is likewise optional, and so is
 `nonlinearSys.` (`Ops/NonlinearSysOps.lean`). The dynamics are a tree in the request, `f`, a list of `n`
 trees. A leaf is `{"x":i}`, `{"u":j}` or `{"const":scalar}`; an operation is `{"op":name,"args":[...]}` with
 `name` one of `add`, `sub`, `mul`, `div` (two arguments), `neg`, `sin`, `cos`, `exp`, `sqrt`, `log`, `atan`,
-`tan` (one) and `pow` (one argument, plus an integer `"exponent"`, negative allowed). `tan` is bounded only
-where the range is certified free of poles; a box of the run where it is not poisons the result with a NaN,
-and the op answers with an error (a dtype without a NaN, `dyadic:p` or `fixedpoint:k`, refuses `tan` at once).
+`tan` (one) and `pow` (one argument, plus an integer `"exponent"`, negative allowed).
 
 The tree is evaluated over boxes by the interval natural extension and differentiated symbolically, which
 gives the `FloatHessModel` (`f`, `jacX`, `jacU`, `hess`) of `NonlinearSys.dynModelFloat`. That this model
-encloses the field, the hypothesis of `linReachFloat_outer`, is proved for trees of the fragment
-`DynExpr.IsSmooth` (`dynModelFloat_encloses`): states, inputs, constants, `add`, `sub`, `mul`, `neg`, `sin`,
-`cos`, `exp` where the dtype has its own (the series of the sound dtypes is sound only up to `2^p/2`), and
-`pow` with `exponent >= 0` whose coefficients the dtype holds exactly. `reach`, `linReach`, `linReachPoly`,
-`reachAdaptive`, `linReachAdaptive` and `linReachAdaptivePass` serve every dtype for such trees
-(`requireProvedDynModel`, which decides the fragment by `DynExpr.isSmoothCheck`) and refuse the others at a
-guaranteed dtype; the other ops are served at `nearest` only (`DtypeOps.requireUnguaranteed`).
-`scripts/check-axioms.lean` fails when a handler that builds a model calls neither gate. `div`, `sqrt`, `log`,
-`tan`, `atan` and negative powers stay outside the fragment: their derivatives have poles, and their boxes are
-sound only away from them.
+encloses the field, the hypothesis of `linReachFloat_outer`, is proved for every tree
+(`dynModelFloat_encloses`), on the boxes its check `dom` accepts.
 
-An operand outside a function's domain (a divisor box holding 0, `sqrt` of a negative box) is not refused but
-evaluated by CORALean's definition. The elementary functions are CORALean's interval definitions, tuned by
-`p`; their cost grows with `p` and the tree depth, and is high at the sound dtypes.
+**The domain check.** `dom(X, U)` evaluates every tree of the field, of its first and of its second
+derivatives on the box and accepts it where every operation is certified smooth (`DynExpr.isRegularCheck`):
+
+- `div`, and `pow` with a negative exponent: the box of the divisor, or of the positive power, excludes 0;
+- `sqrt`, `log`: the lower end of the argument is above 0;
+- `tan`: the range is certified free of poles (one sign of the cosine at both ends, shorter than pi);
+- `exp`: the dtype has its own (the series of the sound dtypes is sound only up to `2^p/2`);
+- the coefficients the derivatives write (`2`, `|exponent|`) are held exactly by the dtype.
+
+An algorithm asks it before it uses an enclosure, and fails where it is false:
+
+- the region form (`linReach`, `reach`): on the candidate region and its first Picard image, times the box of `U`;
+- every form, `domHull`: at the expansion point `(xs, center(U))`, and on the box of the step's states joined
+  with `xs` times the box of `U` joined with its center. Those states are the region, or in an error loop the
+  `Rmax` of every pass, asked before its remainder is computed. A pass of an adaptive op that fails is
+  repeated at half the step size, as one that does not converge.
+
+A box that only tunes (the field at the center of `R`, the tensor order and the orders `q_i`) is not asked:
+no guarantee reads it. The check is part of the algorithm, so it runs at `nearest` too. Without a failed check
+the floats are the ones of the unchecked algorithm. The error of a failed run says that a box may have left
+the domain, or that the start set already does.
+
+`reach`, `linReach`, `linReachPoly`, `reachAdaptive`, `linReachAdaptive` and `linReachAdaptivePass` serve
+every dtype (`dynModelFloat_reachAlgFloat_outer` and its siblings, no hypothesis on the trees). The other ops
+are served at `nearest` only (`DtypeOps.requireUnguaranteed`). `scripts/check-axioms.lean` fails when a
+handler that builds a model neither refuses the guaranteed dtypes nor runs algorithms with such a theorem.
+
+The elementary functions are CORALean's interval definitions, tuned by `p`; their cost grows with `p` and the
+tree depth, and is high at the sound dtypes.
 
 | op | fields | float definition |
 |---|---|---|
@@ -794,7 +810,7 @@ step (`reachLoopFloat`). Its evaluation order, one named step per line of CORA:
 5. the sets are `oneStepFloat(A, xs, Vbase ⊞ VerrorDyn, R)`: `timeInterval`, `timePoint`; `abstrerr = trueError`.
 
 The soundness theorems are `Encloses.linReachLoopFloat_outer` and `reachLoopFloat_outer`, on `Encloses` alone
-(`IsTrajectory.mem_of_fixedPoint`). Like the other `Encloses` ops they are served at `nearest` only.
+(`IsTrajectory.mem_of_fixedPoint`).
 
 `nonlinearSys.linReachPoly` is the loop of `linReachLoopFloat` with the start set a polynomial zonotope, `lin` only,
 at the closed-form linear step (`LinearSys.polyOneStepClosedFormFloat`, from `[e^{AΔt}]`, `[F]`, `[G]` and the

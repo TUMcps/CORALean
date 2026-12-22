@@ -1,8 +1,11 @@
 module
 
 public import CORALean.ContDynamics.NonlinearSys.Definitions.FloatHessModel
-public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprEncloseFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprDiff
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprEncloseFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprIsRegularCheck
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseFloatEqStored
+public import CORALean.ContSet.Interval.Float.Operations.Materialise
 
 @[expose] public section
 
@@ -14,7 +17,9 @@ The `FloatHessModel` the oracle evaluates for the field `f` (`nonlinearSys.*`,
 derivatives (`DynExpr.diff`) for the Jacobian boxes and its second derivatives for the Hessian
 boxes, every tree by `DynExpr.encloseFloat`. The derivative trees are built once, as tables
 indexed by the variables, the inputs' columns after the `n` states'; an entry outside a table
-reads as `[0, 0]`.
+reads as `[0, 0]`. The model holds on a box (`dom`) where every one of these trees passes
+`DynExpr.isRegularCheck`, so the reach algorithms refuse a box on which the field, its Jacobian or
+its Hessian leaves the domain of a division, a `tan`, a `log`, a `sqrt` or a negative power.
 
 ## Inputs
 * `p` – the tuning of the elementary functions
@@ -23,12 +28,12 @@ reads as `[0, 0]`.
 * `f` – the tree of each component
 
 ## Output
-* the model of the field, its Jacobian and its Hessian
+* the model of the field, its Jacobian, its Hessian and the boxes it holds on
 -/
 
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -38,7 +43,7 @@ namespace CORALean
 
 open CORALean.Float
 
-variable {𝕋 : Type} [FloatOps 𝕋]
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -57,22 +62,31 @@ def NonlinearSys.dynModelFloat (p n m : Nat) (f : Fin n → DynExpr 𝕋) :
     es.map (DynExpr.encloseFloat p X U)
   let entry := fun (r : Array (Interval (Vec 𝕋 1))) (j : Nat) =>
     r.getD j (Interval.point fun _ => FloatOps.zero)
-  -- 3. the model: each field evaluates its table once per call
+  -- 3. the model: each field evaluates its table once per call, on the stored boxes
   { f := fun X U =>
+      let X := X.materialise; let U := U.materialise
       let r := Array.ofFn fun (i : Fin n) => (f i).encloseFloat p X U
       ⟨fun i => (entry r i).inf 0, fun i => (entry r i).sup 0⟩
     jacX := fun X U =>
+      let X := X.materialise; let U := U.materialise
       let T := d1.map (evalRow X U)
       ⟨fun i j => (entry (T.getD i #[]) j).inf 0, fun i j => (entry (T.getD i #[]) j).sup 0⟩
     -- the input columns come after the `n` state columns
     jacU := fun X U =>
+      let X := X.materialise; let U := U.materialise
       let T := d1.map (evalRow X U)
       ⟨fun i j => (entry (T.getD i #[]) (n + j)).inf 0,
         fun i j => (entry (T.getD i #[]) (n + j)).sup 0⟩
     -- the Hessian box of component `i` over the joint variables
     hess := fun X U i =>
-      let T := (d2.getD i #[]).map (·.map (DynExpr.encloseFloat p X U))
-      ⟨fun a b => (entry (T.getD a #[]) b).inf 0, fun a b => (entry (T.getD a #[]) b).sup 0⟩ }
+      let X := X.materialise; let U := U.materialise
+      let T := (d2.getD i #[]).map (evalRow X U)
+      ⟨fun a b => (entry (T.getD a #[]) b).inf 0, fun a b => (entry (T.getD a #[]) b).sup 0⟩
+    -- 4. the boxes it holds on: every tree smooth on them
+    dom := fun X U =>
+      let X := X.materialise; let U := U.materialise
+      let ok := DynExpr.isRegularCheck p X U
+      (Array.ofFn f).all ok && d1.all (·.all ok) && d2.all (·.all (·.all ok)) }
 
 end CORALean
 

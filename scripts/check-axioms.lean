@@ -52,11 +52,12 @@ its bench reaches it, whether or not the axiom itself is true. Twelve questions:
    at run time from a request. The sweep finds every `CORALean.Oracle.handle*` whose definition,
    transitively through definitions, mentions such a structure (a name `M…Model` with a constant
    `M…Model.Encloses`), and requires it to reach `DtypeOps.requireUnguaranteed`, the refusal at
-   every dtype with a guarantee, or `requireProvedDynModel`, which serves a guaranteed dtype only
-   for dynamics whose model `dynModelFloat` is proved to enclose the system
-   (`dynModelFloat_encloses`, `isSmooth_of_isSmoothCheck`, both required to exist); a handler
-   behind that gate must build its model by `dynModelFloat`. Nothing is listed by hand. The
-   positive control is the set of handlers found: it must not be empty, and each is shown.
+   every dtype with a guarantee, or to rest on a proof: it builds its model by `dynModelFloat`,
+   proved to enclose the dynamics with no hypothesis (`dynModelFloat_encloses`, required to exist),
+   and for each algorithm `X` on the model that it or its private helpers name (`FloatModel.X`,
+   `FloatHessModel.X`, but for the domain check `domHull`) the theorem `dynModelFloat_X_outer`
+   exists. Nothing is listed by hand. The positive control is the set of handlers found: it must
+   not be empty, and each is shown.
 
 10. Does every oracle handler that runs CORA.cpp's simplex solver (`linprogFloat`, untrusted: it
    branches on rounded values) either keep to `nearest` or check the solver's answers? The sweep
@@ -302,20 +303,34 @@ partial def closureWithPrivate (env : Environment) (root : Name) : NameSet := Id
         if !seen.contains c && ours c then todo := todo.push c
   return seen
 
+/-- The algorithms on a model of a continuous system that the oracle's `root` names, in its own body
+or in that of an oracle definition it calls: definitions of `FloatModel` or `FloatHessModel`, not the
+structures' own parts, but for the domain check `domHull`. -/
+def modelOpsNamed (env : Environment) (root : Name) : Array Name := Id.run do
+  let oracle (c : Name) : Bool := (`CORALean.Oracle).isPrefixOf c ||
+    ((toString c).startsWith "_private.CORALean.Examples.Oracle")
+  let mut ops : NameSet := {}
+  for n in (closureWithPrivate env root).toList.filter oracle do
+    let some ci := env.find? n | continue
+    for c in usedConstants ci do
+      let p := c.getPrefix
+      unless p == `CORALean.NonlinearSys.FloatModel || p == `CORALean.NonlinearSys.FloatHessModel do
+        continue
+      unless c.isStr && (env.find? c matches some (.defnInfo _)) do continue
+      if env.isProjectionFn c || c.getString! == "domHull" then continue
+      ops := ops.insert c
+  return ops.toArray
+
 run_cmd do
   let env ← getEnv
   let modules := env.header.moduleNames
   let moduleOf (n : Name) : Option Name := (env.getModuleIdxFor? n).map (modules[·.toNat]!)
   let gate : Name := `CORALean.Oracle.DtypeOps.requireUnguaranteed
   unless env.contains gate do logError m!"{gate}: not found — renamed? update scripts/check-axioms.lean"
-  -- the gate of the proved model, with the theorems it rests on and the model it is about
-  let proved : Name := `CORALean.Oracle.requireProvedDynModel
+  -- the proved model, and the algorithms on a model that a handler names itself
   let model : Name := `CORALean.NonlinearSys.dynModelFloat
-  for t in [proved, model, `CORALean.NonlinearSys.dynModelFloat_encloses,
-      `CORALean.DynExpr.isSmooth_of_isSmoothCheck] do
+  for t in [model, `CORALean.NonlinearSys.dynModelFloat_encloses] do
     unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
-  unless (closureOf env proved).contains `CORALean.DynExpr.isSmoothCheck do
-    logError m!"{proved} does not reach `DynExpr.isSmoothCheck`, the check its theorem is about"
   let mut found : Array Name := #[]
   for (n, _) in env.constants.map₁.toList do
     unless ((moduleOf n).map isOurs).getD false do continue
@@ -324,10 +339,16 @@ run_cmd do
     if cl.toList.any (isModelPart env) then
       found := found.push n
       if cl.contains gate then logInfo m!"ok      {n} builds on a model and keeps to `nearest`"
-      else if cl.contains proved && (closureWithPrivate env n).contains model then
-        logInfo m!"ok      {n} builds on `dynModelFloat`, proved for the dynamics it serves"
-      else logError m!"{n} builds on a hand-made model (its soundness rests on an `Encloses` \
-        hypothesis nobody proves) and does not call `DtypeOps.requireUnguaranteed`"
+      else
+        let ops := modelOpsNamed env n
+        let thmOf (o : Name) : Name :=
+          `CORALean.NonlinearSys ++ Name.mkSimple s!"dynModelFloat_{o.getString!}_outer"
+        let missing := ops.filter fun o => !env.contains (thmOf o)
+        if (closureWithPrivate env n).contains model && !ops.isEmpty && missing.isEmpty then
+          logInfo m!"ok      {n} runs {ops} on `dynModelFloat`, each with its theorem"
+        else logError m!"{n} builds on a hand-made model (its soundness rests on an `Encloses` \
+          hypothesis nobody proves), or runs {missing} with no `dynModelFloat_…_outer`, and does \
+          not call `DtypeOps.requireUnguaranteed`"
   if found.isEmpty then
     logError m!"no oracle handler builds on a model — the check sees nothing, or the model ops \
       were removed: update scripts/check-axioms.lean"

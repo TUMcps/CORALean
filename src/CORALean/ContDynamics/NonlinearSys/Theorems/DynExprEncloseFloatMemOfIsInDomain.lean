@@ -22,7 +22,7 @@ public import CORALean.Global.Float.Log
 /-!
 # `DynExpr.encloseFloat` encloses the value of every tree within its domain
 
-The value half of `encloseFloat_mem`, for the functions `DynExpr.IsSmooth` excludes: within
+For every function of the tree, the partial ones included: within
 `DynExpr.IsInDomain` the box of a tree holds its value, so also the box of any derivative tree
 `DynExpr.diff` builds that is within its domain. That the derivative tree is the derivative, and
 that a reach run stays within the domain, this theorem does not say.
@@ -46,7 +46,7 @@ that a reach run stays within the domain, this theorem does not say.
 
 -- Authors:       Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
