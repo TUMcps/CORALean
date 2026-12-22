@@ -712,47 +712,21 @@ private theorem LinearSys.aux_vector (p q : ℕ) (hq : 1 ≤ q) (εb : 𝕋) (A 
     rw [LinearSys.aux_vecMul_exp_transpose] at heq
     simpa using heq
 
-/-- A homogeneous end set holds `(a + δ) + Σ β_i (a_i + δ_i)` for `a`'s in the boxes and `δ`'s
-within the radii. -/
+/-- A homogeneous end set holds `a + Σ β_i a_i` for `a`'s in the boxes. -/
 private theorem LinearSys.aux_end (rc : LinearSys.KrylovTrackStep 𝕋 o)
     (rg : Fin h → LinearSys.KrylovTrackStep 𝕋 o)
-    (box : LinearSys.KrylovTrackStep 𝕋 o → Interval (Vec 𝕋 o))
-    (errOf : LinearSys.KrylovTrackStep 𝕋 o → Vec 𝕋 o) {a δ : Vec ℝ o} {ag δg : Fin h → Vec ℝ o}
-    (ha : a ∈ (box rc).toSet) (hag : ∀ i, ag i ∈ (box (rg i)).toSet)
-    (hδ : ∀ r, |δ r| ≤ toReal (errOf rc r)) (hδg : ∀ i r, |δg i r| ≤ toReal (errOf (rg i) r))
+    (box : LinearSys.KrylovTrackStep 𝕋 o → Interval (Vec 𝕋 o)) {a : Vec ℝ o}
+    {ag : Fin h → Vec ℝ o} (ha : a ∈ (box rc).toSet) (hag : ∀ i, ag i ∈ (box (rg i)).toSet)
     {β : Fin h → ℝ} (hβ : ∀ i, |β i| ≤ 1) : -- --- CONCL ---
-    (a + δ) + ∑ i, β i • (ag i + δg i) ∈
-      (LinearSys.step_krylovEnd rc rg box errOf).toSet := by -- --- PROOF ---
-  unfold LinearSys.step_krylovEnd
-  rw [LinearSys.aux_table]
-  have hsplit : (a + δ) + ∑ i, β i • (ag i + δg i) =
-      (a + ∑ i, β i • ag i) + (δ + ∑ i, β i • δg i) := by
-    simp only [smul_add, Finset.sum_add_distrib]; abel
-  rw [hsplit]
-  refine Zonotope.plus_outer _ _ (Set.add_mem_add ?_ ?_)
-  · -- the boxes' points, a real zonotope inside `ofEntryBounds`
-    have hz : a + ∑ i, β i • ag i ∈
-        (⟨h, a, ag⟩ : CORALean.Real.Zonotope (Vec ℝ o)).toSet + (⟨fun _ => FloatOps.zero,
-          fun _ => FloatOps.zero⟩ : Interval (Vec 𝕋 o)).toSet := by
-      refine ⟨_, ⟨β, hβ, rfl⟩, 0, ?_, add_zero _⟩
-      rw [Interval.mem_vec_iff]; intro r; simp [toReal_zero]
-    exact Zonotope.ofEntryBounds_outer (⟨h, a, ag⟩ : CORALean.Real.Zonotope (Vec ℝ o)) _
-      (fun r => (Interval.mem_vec_iff.mp ha) r) (fun r i => (Interval.mem_vec_iff.mp (hag i)) r) hz
-  · -- the errors, inside the box of their summed radii
-    refine Interval.zonotope_contains _ (Interval.mem_vec_iff.mpr fun r => ?_)
-    have hb : |δ r + ∑ i, β i * δg i r| ≤ toReal (errOf rc r) + ∑ i, toReal (errOf (rg i) r) := by
-      refine le_trans (abs_add_le _ _) (add_le_add (hδ r) (le_trans (Finset.abs_sum_le_sum_abs _ _)
-        (Finset.sum_le_sum fun i _ => ?_)))
-      rw [abs_mul]
-      exact le_trans (mul_le_of_le_one_left (abs_nonneg _) (hβ i)) (hδg i r)
-    have hup : toReal (errOf rc r) + ∑ i, toReal (errOf (rg i) r) ≤
-        toReal (addUp (errOf rc r) (sumUp fun i => errOf (rg i) r)) :=
-      le_trans (add_le_add le_rfl (sum_le_sumUp _)) (add_le_addUp _ _)
-    have hval : (δ + ∑ i, β i • δg i) r = δ r + ∑ i, β i * δg i r := by
-      simp [Finset.sum_apply]
-    rw [hval]
-    have := abs_le.mp (le_trans hb hup)
-    exact ⟨by simp only [Pi.neg_apply, toReal_neg']; linarith, this.2⟩
+    a + ∑ i, β i • ag i ∈ (LinearSys.step_krylovEnd rc rg box).toSet := by -- --- PROOF ---
+  -- a real zonotope inside `ofEntryBounds`
+  have hz : a + ∑ i, β i • ag i ∈
+      (⟨h, a, ag⟩ : CORALean.Real.Zonotope (Vec ℝ o)).toSet + (⟨fun _ => FloatOps.zero,
+        fun _ => FloatOps.zero⟩ : Interval (Vec 𝕋 o)).toSet := by
+    refine ⟨_, ⟨β, hβ, rfl⟩, 0, ?_, add_zero _⟩
+    rw [Interval.mem_vec_iff]; intro r; simp [toReal_zero]
+  exact Zonotope.ofEntryBounds_outer (⟨h, a, ag⟩ : CORALean.Real.Zonotope (Vec ℝ o)) _
+    (fun r => (Interval.mem_vec_iff.mp ha) r) (fun r i => (Interval.mem_vec_iff.mp (hag i)) r) hz
 
 /-- The input set `B (c_U + G_U [-1, 1]^u)`. -/
 private def LinearSys.aux_U (B : Mat 𝕋 n m) (cU : Vec 𝕋 m) (GU : Mat 𝕋 m u) : Set (Vec ℝ n) :=
@@ -1020,20 +994,31 @@ private theorem LinearSys.aux_input (sys : LinearSys 𝕋 n) (B : Mat 𝕋 n m) 
     have e2 := mul_le_mulUp Δt (Jhi r)
     linarith [hsh r]
 
-/-- The window's errors of the center and of the generators, the latter by `β`, are within their
-summed radii. -/
+/-- The errors of the center and of the generators, the latter by `β`, are within their summed
+radii. -/
 private theorem LinearSys.aux_errSum (rc : LinearSys.KrylovTrackStep 𝕋 o)
-    (rg : Fin h → LinearSys.KrylovTrackStep 𝕋 o) {ε : Vec ℝ o} {εg : Fin h → Vec ℝ o}
-    (hε : ∀ r, |ε r| ≤ toReal (rc.err r)) (hεg : ∀ i r, |εg i r| ≤ toReal ((rg i).err r))
+    (rg : Fin h → LinearSys.KrylovTrackStep 𝕋 o)
+    (errOf : LinearSys.KrylovTrackStep 𝕋 o → Vec 𝕋 o) {ε : Vec ℝ o} {εg : Fin h → Vec ℝ o}
+    (hε : ∀ r, |ε r| ≤ toReal (errOf rc r)) (hεg : ∀ i r, |εg i r| ≤ toReal (errOf (rg i) r))
     {β : Fin h → ℝ} (hβ : ∀ i, |β i| ≤ 1) (r : Fin o) : -- --- CONCL ---
-    |ε r + ∑ i, β i * εg i r| ≤ toReal (LinearSys.step_krylovTable
-      (fun r => addUp (rc.err r) (sumUp fun i => (rg i).err r)) r) := by -- --- PROOF ---
-  rw [LinearSys.aux_table]
+    |ε r + ∑ i, β i * εg i r| ≤
+      toReal (LinearSys.step_krylovErrSum rc rg errOf r) := by -- --- PROOF ---
+  rw [LinearSys.step_krylovErrSum, LinearSys.aux_table]
   refine le_trans (abs_add_le _ _) (le_trans (add_le_add (hε r) (le_trans
     (Finset.abs_sum_le_sum_abs _ _) (Finset.sum_le_sum fun i _ => ?_))) (le_trans
       (add_le_add le_rfl (sum_le_sumUp _)) (add_le_addUp _ _)))
   rw [abs_mul]
   exact le_trans (mul_le_of_le_one_left (abs_nonneg _) (hβ i)) (hεg i r)
+
+/-- A convex combination of two errors is within the larger radius. -/
+private theorem LinearSys.aux_errMax {x y θ : ℝ} {a b : 𝕋} (hθ0 : 0 ≤ θ) (hθ1 : θ ≤ 1)
+    (hx : |x| ≤ toReal a) (hy : |y| ≤ toReal b) : -- --- CONCL ---
+    |(1 - θ) * x + θ * y| ≤ toReal (maximum a b) := by -- --- PROOF ---
+  rw [toReal_maximum]
+  have ha := le_trans hx (le_max_left _ (toReal b))
+  have hb := le_trans hy (le_max_right (toReal a) _)
+  rw [abs_le] at ha hb ⊢
+  constructor <;> nlinarith
 
 /-- Step `j`'s sets hold its outputs, and the input's sums move on to `j + 1`. -/
 private theorem LinearSys.aux_sets (sys : LinearSys 𝕋 n) (B : Mat 𝕋 n m) (C : Mat 𝕋 o n)
@@ -1078,25 +1063,30 @@ private theorem LinearSys.aux_sets (sys : LinearSys 𝕋 n) (B : Mat 𝕋 n m) (
       (fun l => LinearSys.aux_term C _ _ hΔt (hb l) h1 h2) x hx r
   obtain ⟨hin, hlo', hhi'⟩ := LinearSys.aux_input sys B C cU GU hΔt hlo hhi hJ
   -- the step's sets, spelt out
-  obtain ⟨κs, hκs⟩ : ∃ k : Vec 𝕋 o, k = LinearSys.step_krylovTable fun r =>
-      addUp (rc.err r) (sumUp fun i => (rg i).err r) := ⟨_, rfl⟩
+  obtain ⟨κs, hκs⟩ : ∃ k : Vec 𝕋 o, k = LinearSys.step_krylovErrSum rc rg (·.err) := ⟨_, rfl⟩
+  obtain ⟨ρs, hρs⟩ : ∃ k : Vec 𝕋 o, k = LinearSys.step_krylovErrSum rc rg (·.startErr) := ⟨_, rfl⟩
+  obtain ⟨ρe, hρe⟩ : ∃ k : Vec 𝕋 o, k = LinearSys.step_krylovErrSum rc rg (·.stopErr) := ⟨_, rfl⟩
   obtain ⟨tp, htp⟩ : ∃ I : Interval (Vec 𝕋 o), I =
-      ⟨fun r => subDown (addDown (Ilo r) (mulDown Δt (minimum (Jlo r) zero))) (κs r),
-        fun r => addUp (addUp (Ihi r) (mulUp Δt (maximum (Jhi r) zero))) (κs r)⟩ := ⟨_, rfl⟩
+      ⟨fun r => subDown (addDown (Ilo r) (mulDown Δt (minimum (Jlo r) zero)))
+          (addUp (κs r) (ρe r)),
+        fun r => addUp (addUp (Ihi r) (mulUp Δt (maximum (Jhi r) zero)))
+          (addUp (κs r) (ρe r))⟩ := ⟨_, rfl⟩
   obtain ⟨ti, hti⟩ : ∃ I : Interval (Vec 𝕋 o), I =
-      ⟨fun r => addDown (tp.inf r) (subDown (rc.curv.inf r)
+      ⟨fun r => addDown (subDown (addDown (Ilo r) (mulDown Δt (minimum (Jlo r) zero)))
+          (addUp (κs r) (maximum (ρs r) (ρe r)))) (subDown (rc.curv.inf r)
           (sumUp fun i => LinearSys.step_krylovMagnitude (rg i).curv r)),
-        fun r => addUp (tp.sup r) (addUp (rc.curv.sup r)
+        fun r => addUp (addUp (addUp (Ihi r) (mulUp Δt (maximum (Jhi r) zero)))
+          (addUp (κs r) (maximum (ρs r) (ρe r)))) (addUp (rc.curv.sup r)
           (sumUp fun i => LinearSys.step_krylovMagnitude (rg i).curv r))⟩ := ⟨_, rfl⟩
   -- the step's two sets and the moved sums
   have hres : LinearSys.step_krylovSets cU ρU Δt ρ rc rg rb Ilo Ihi =
-      ((Zonotope.reduceGirard ((LinearSys.step_krylovEnd rc rg (·.stop) (·.stopErr)).plus
+      ((Zonotope.reduceGirard ((LinearSys.step_krylovEnd rc rg (·.stop)).plus
           (Interval.zonotope tp)) ρ,
-        Zonotope.reduceGirard (((LinearSys.step_krylovEnd rc rg (·.start) (·.startErr)).linComb
-          (LinearSys.step_krylovEnd rc rg (·.stop) (·.stopErr))).plus (Interval.zonotope ti)) ρ),
+        Zonotope.reduceGirard (((LinearSys.step_krylovEnd rc rg (·.start)).linComb
+          (LinearSys.step_krylovEnd rc rg (·.stop))).plus (Interval.zonotope ti)) ρ),
         LinearSys.step_krylovTable fun r => addDown (Ilo r) (mulDown Δt (Jlo r)),
         LinearSys.step_krylovTable fun r => addUp (Ihi r) (mulUp Δt (Jhi r))) := by
-    subst hJlo hJhi hκs htp hti
+    subst hJlo hJhi hκs hρs hρe htp hti
     simp only [LinearSys.step_krylovSets, Interval.materialise_eq]
   rw [hres]
   refine ⟨fun t h1 h2 β hβ y hy => ?_, hlo', hhi'⟩
@@ -1128,17 +1118,17 @@ private theorem LinearSys.aux_sets (sys : LinearSys 𝕋 n) (B : Mat 𝕋 n m) (
     set θ := (t - j * Δ) / Δ with hθ
     have hθ0 : 0 ≤ θ := div_nonneg (by linarith) hΔt.le
     have hθ1 : θ ≤ 1 := (div_le_one hΔt).mpr (by linarith)
-    -- the two ends of the step, in the end zonotopes, and their combination
-    set y1 := (a + δs) + ∑ i, β i • (ag i + δsg i) with hy1
-    set y2 := (b + δe) + ∑ i, β i • (bg i + δeg i) with hy2
-    have hy1m := LinearSys.aux_end rc rg (·.start) (·.startErr) ha hag hδs hδsg hβ
-    have hy2m := LinearSys.aux_end rc rg (·.stop) (·.stopErr) hb' hbg hδe hδeg hβ
+    -- the two ends of the step without their errors, in the end zonotopes, and their combination
+    set y1 := a + ∑ i, β i • ag i with hy1
+    set y2 := b + ∑ i, β i • bg i with hy2
+    have hy1m := LinearSys.aux_end rc rg (·.start) ha hag hβ
+    have hy2m := LinearSys.aux_end rc rg (·.stop) hb' hbg hβ
     have hlc : (1 - θ) • y1 + θ • y2 ∈
-        ((LinearSys.step_krylovEnd rc rg (·.start) (·.startErr)).linComb
-        (LinearSys.step_krylovEnd rc rg (·.stop) (·.stopErr))).toSet :=
+        ((LinearSys.step_krylovEnd rc rg (·.start)).linComb
+        (LinearSys.step_krylovEnd rc rg (·.stop))).toSet :=
       Zonotope.linComb_outer _ _ ⟨y1, hy1m, y2, hy2m, 1 - θ, ⟨by linarith, by linarith⟩,
         by rw [sub_sub_cancel]⟩
-    -- what is left: curvature, errors and input, in the time-interval box
+    -- what is left: curvature, both kinds of errors and input, in the time-interval box
     have hrest : X - ((1 - θ) • y1 + θ • y2) ∈ ti.toSet := by
       rw [Interval.mem_vec_iff]
       intro r
@@ -1149,17 +1139,17 @@ private theorem LinearSys.aux_sets (sys : LinearSys 𝕋 n) (B : Mat 𝕋 n m) (
           (1 - θ) * (ag i r + δsg i r) + θ * (bg i r + δeg i r) + κg i r + εg i r := fun i => by
         rw [heqg i]; simp; ring
       have hsum : ∑ i, β i * ((1 - θ) * (ag i r + δsg i r) + θ * (bg i r + δeg i r) + κg i r +
-            εg i r) = (1 - θ) * ∑ i, β i * (ag i r + δsg i r) +
-          θ * ∑ i, β i * (bg i r + δeg i r) + ∑ i, β i * κg i r + ∑ i, β i * εg i r := by
+            εg i r) = (1 - θ) * (∑ i, β i * ag i r + ∑ i, β i * δsg i r) +
+          θ * (∑ i, β i * bg i r + ∑ i, β i * δeg i r) + ∑ i, β i * κg i r +
+          ∑ i, β i * εg i r := by
         simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
         exact Finset.sum_congr rfl fun i _ => by ring
       -- the rest, row by row
       have hval : (X - ((1 - θ) • y1 + θ • y2)) r =
-          (κ r + ∑ i, β i * κg i r) + (ε r + ∑ i, β i * εg i r) + (toRealMat C *ᵥ y) r := by
-        have h1r : y1 r = a r + δs r + ∑ i, β i * (ag i r + δsg i r) := by
-          simp [hy1, Finset.sum_apply, mul_add]
-        have h2r : y2 r = b r + δe r + ∑ i, β i * (bg i r + δeg i r) := by
-          simp [hy2, Finset.sum_apply, mul_add]
+          (κ r + ∑ i, β i * κg i r) + (ε r + ∑ i, β i * εg i r) + ((1 - θ) * (δs r +
+            ∑ i, β i * δsg i r) + θ * (δe r + ∑ i, β i * δeg i r)) + (toRealMat C *ᵥ y) r := by
+        have h1r : y1 r = a r + ∑ i, β i * ag i r := by simp [hy1, Finset.sum_apply]
+        have h2r : y2 r = b r + ∑ i, β i * bg i r := by simp [hy2, Finset.sum_apply]
         rw [show (X - ((1 - θ) • y1 + θ • y2)) r = X r - ((1 - θ) * y1 r + θ * y2 r) from rfl,
           hxr r, hcr, h1r, h2r]
         simp_rw [hgi]
@@ -1181,21 +1171,30 @@ private theorem LinearSys.aux_sets (sys : LinearSys 𝕋 n) (B : Mat 𝕋 n m) (
       have hK2 : ∑ i, β i * κg i r ≤ ∑ i, toReal (LinearSys.step_krylovMagnitude (rg i).curv r) :=
         Finset.sum_le_sum fun i _ => (abs_le.mp (hκg i)).2
       have hS := sum_le_sumUp fun i => LinearSys.step_krylovMagnitude (rg i).curv r
-      have hE := abs_le.mp (hκs ▸ LinearSys.aux_errSum rc rg hε hεg hβ r)
+      have hE := abs_le.mp (hκs ▸ LinearSys.aux_errSum rc rg (·.err) hε hεg hβ r)
+      -- the windows' and the iterates' errors, within their summed radii
+      have hD := abs_le.mp (LinearSys.aux_errMax hθ0 hθ1
+        (hρs ▸ LinearSys.aux_errSum rc rg (·.startErr) hδs hδsg hβ r)
+        (hρe ▸ LinearSys.aux_errSum rc rg (·.stopErr) hδe hδeg hβ r))
+      have hR := add_le_addUp (κs r) (maximum (ρs r) (ρe r))
       have hUr := hU r
       -- the box's bounds, rounded outward
       subst hti htp
       constructor
       · have e1 := addDown_le_add (subDown (addDown (Ilo r) (mulDown Δt (minimum (Jlo r) zero)))
-          (κs r)) (subDown (rc.curv.inf r) (sumUp fun i =>
+          (addUp (κs r) (maximum (ρs r) (ρe r)))) (subDown (rc.curv.inf r) (sumUp fun i =>
             LinearSys.step_krylovMagnitude (rg i).curv r))
-        have e2 := subDown_le_sub (addDown (Ilo r) (mulDown Δt (minimum (Jlo r) zero))) (κs r)
+        have e2 := subDown_le_sub (addDown (Ilo r) (mulDown Δt (minimum (Jlo r) zero)))
+          (addUp (κs r) (maximum (ρs r) (ρe r)))
         have e3 := subDown_le_sub (rc.curv.inf r) (sumUp fun i =>
           LinearSys.step_krylovMagnitude (rg i).curv r)
         exact le_trans e1 (by linarith)
-      · have e1 := add_le_addUp (addUp (addUp (Ihi r) (mulUp Δt (maximum (Jhi r) zero))) (κs r))
-          (addUp (rc.curv.sup r) (sumUp fun i => LinearSys.step_krylovMagnitude (rg i).curv r))
-        have e2 := add_le_addUp (addUp (Ihi r) (mulUp Δt (maximum (Jhi r) zero))) (κs r)
+        -- the upper end likewise
+      · have e1 := add_le_addUp (addUp (addUp (Ihi r) (mulUp Δt (maximum (Jhi r) zero)))
+          (addUp (κs r) (maximum (ρs r) (ρe r)))) (addUp (rc.curv.sup r) (sumUp fun i =>
+            LinearSys.step_krylovMagnitude (rg i).curv r))
+        have e2 := add_le_addUp (addUp (Ihi r) (mulUp Δt (maximum (Jhi r) zero)))
+          (addUp (κs r) (maximum (ρs r) (ρe r)))
         have e3 := add_le_addUp (rc.curv.sup r) (sumUp fun i =>
           LinearSys.step_krylovMagnitude (rg i).curv r)
         exact le_trans (by linarith) e1
@@ -1207,8 +1206,8 @@ private theorem LinearSys.aux_sets (sys : LinearSys 𝕋 n) (B : Mat 𝕋 n m) (
     intro htj
     obtain ⟨δe, ε, hδe, hε, heq⟩ := hcp
     choose δeg εg hδeg hεg heqg using hgp
-    set y2 := (b + δe) + ∑ i, β i • (bg i + δeg i) with hy2
-    have hy2m := LinearSys.aux_end rc rg (·.stop) (·.stopErr) hb' hbg hδe hδeg hβ
+    set y2 := b + ∑ i, β i • bg i with hy2
+    have hy2m := LinearSys.aux_end rc rg (·.stop) hb' hbg hβ
     -- what is left: errors and input, in the time-point box
     have hrest : X - y2 ∈ tp.toSet := by
       rw [Interval.mem_vec_iff]
@@ -1219,24 +1218,28 @@ private theorem LinearSys.aux_sets (sys : LinearSys 𝕋 n) (B : Mat 𝕋 n m) (
           bg i r + δeg i r + εg i r := fun i => by
         rw [htj, heqg i]; simp
       -- the rest, row by row
-      have hval : (X - y2) r = (ε r + ∑ i, β i * εg i r) + (toRealMat C *ᵥ y) r := by
-        have h2r : y2 r = b r + δe r + ∑ i, β i * (bg i r + δeg i r) := by
-          simp [hy2, Finset.sum_apply, mul_add]
+      have hval : (X - y2) r = (ε r + ∑ i, β i * εg i r) + (δe r + ∑ i, β i * δeg i r) +
+          (toRealMat C *ᵥ y) r := by
+        have h2r : y2 r = b r + ∑ i, β i * bg i r := by simp [hy2, Finset.sum_apply]
         rw [show (X - y2) r = X r - y2 r from rfl, hxr r, hcr, h2r]
         simp_rw [hgi]
         have : ∑ i, β i * (bg i r + δeg i r + εg i r) =
-            ∑ i, β i * (bg i r + δeg i r) + ∑ i, β i * εg i r := by
-          rw [← Finset.sum_add_distrib]; exact Finset.sum_congr rfl fun i _ => by ring
+            ∑ i, β i * bg i r + ∑ i, β i * δeg i r + ∑ i, β i * εg i r := by
+          simp only [← Finset.sum_add_distrib]; exact Finset.sum_congr rfl fun i _ => by ring
         rw [this]; ring
       rw [hval]
       -- the errors and the input within the box, rounded outward
-      have hE := abs_le.mp (hκs ▸ LinearSys.aux_errSum rc rg hε hεg hβ r)
+      have hE := abs_le.mp (hκs ▸ LinearSys.aux_errSum rc rg (·.err) hε hεg hβ r)
+      have hD := abs_le.mp (hρe ▸ LinearSys.aux_errSum rc rg (·.stopErr) hδe hδeg hβ r)
+      have hR := add_le_addUp (κs r) (ρe r)
       have hUr := hU r
       subst htp
       constructor
-      · have e2 := subDown_le_sub (addDown (Ilo r) (mulDown Δt (minimum (Jlo r) zero))) (κs r)
+      · have e2 := subDown_le_sub (addDown (Ilo r) (mulDown Δt (minimum (Jlo r) zero)))
+          (addUp (κs r) (ρe r))
         exact le_trans e2 (by linarith)
-      · have e2 := add_le_addUp (addUp (Ihi r) (mulUp Δt (maximum (Jhi r) zero))) (κs r)
+      · have e2 := add_le_addUp (addUp (Ihi r) (mulUp Δt (maximum (Jhi r) zero)))
+          (addUp (κs r) (ρe r))
         exact le_trans (by linarith) e2
     have hsplit : X = y2 + (X - y2) := by abel
     rw [hsplit]
