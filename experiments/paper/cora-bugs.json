@@ -781,6 +781,12 @@
       "kind": "unsound",
       "matlab": "not run"
     },
+    "potInt": {
+      "description": "hit swapped for next time-point set; earlier jump lost",
+      "kind": "unsound",
+      "cex": "PotIntSwapCora.lean",
+      "matlab": "confirmed"
+    },
     "reach": {
       "description": "split location indexes whole result; jump time errors",
       "kind": "other",

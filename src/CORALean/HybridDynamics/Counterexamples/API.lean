@@ -9,6 +9,7 @@ public import CORALean.HybridDynamics.Counterexamples.GuardIntersectZonoGirardCo
 public import CORALean.HybridDynamics.Counterexamples.HitHessianMatZono
 public import CORALean.HybridDynamics.Counterexamples.NonlinearResetResolveCORA
 public import CORALean.HybridDynamics.Counterexamples.NonlinearResetSynchronizeResolveCORA
+public import CORALean.HybridDynamics.Counterexamples.PotIntSwapCora
 public import CORALean.HybridDynamics.Counterexamples.ResetTaylor
 public import CORALean.HybridDynamics.Counterexamples.RobustProjectionCora
 public import CORALean.HybridDynamics.Counterexamples.TransitionSynchronizeTargetCORA
