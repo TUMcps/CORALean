@@ -77,7 +77,8 @@ def NonlinearSys.FloatHessModel.abstrErrPolyFloat (fm : NonlinearSys.FloatHessMo
     (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) (xs : Vec 𝕋 n) (us : Vec 𝕋 m) (X : Interval (Vec 𝕋 n))
     (U : Interval (Vec 𝕋 m)) (Rdelta Rdiff : Zonotope (Vec 𝕋 n)) : Zonotope (Vec 𝕋 n) :=
   -- priv_precompStatError: half the Hessian at `z✱`, on the start set
-  let Hs := (fm.hessCenterTable xs us).get                          -- H(z✱), evaluated once
+  let HT := fm.hessCenterTable xs us                                -- H(z✱), evaluated once
+  let Hs : Fin n → Mat 𝕋 (n + m) (n + m) := fun i a b => ((HT.get i).get a).get b
   let Q : Fin n → Mat 𝕋 n n := fun i j k => half (Hs i (Fin.castAdd m j) (Fin.castAdd m k))
   let errorStat := (PolyZonotope.quadMap Q Rdelta.polyZonotope).zonotope    -- 0.5*quadMap(Zdelta,H)
   -- the first-order slack of linearizing at centers

@@ -63,7 +63,7 @@ def step_withinTolPoly (a b tol : 𝕋) : Bool :=
 /-- `zeroWidthDim`: the dimensions whose generators sum to at most `tol` in magnitude. -/
 @[step_of NonlinearSys.FloatHessModel.linReachPolyAdaptiveFloat]
 def step_zeroWidthDimPoly (R : PolyZonotope (Vec 𝕋 n)) (tol : 𝕋) : Fin n → Bool :=
-  fun i => le (sumUp fun j => absolute (R.zonotopeEven.G j i)) tol  -- withinTol(sum(abs(G),2),0)
+  fun i => le (sumUp fun j => absolute (R.zonotopeFold.G j i)) tol  -- withinTol(sum(abs(G),2),0)
 
 /-- `min(orders)`, the finite ones; `0` if all are `Inf`. -/
 @[step_of NonlinearSys.FloatHessModel.linReachPolyAdaptiveFloat]
@@ -79,7 +79,7 @@ def step_maxRatioPoly (mask : Fin n → Bool) (num den : Vec 𝕋 n) : 𝕋 :=
 /-- `rad(interval(R))`, the radius of the interval hull. -/
 @[step_of NonlinearSys.FloatHessModel.linReachPolyAdaptiveFloat]
 def step_radHullPoly (R : PolyZonotope (Vec 𝕋 n)) : Vec 𝕋 n :=
-  fun i => half (subUp (R.zonotopeEven.interval.sup i) (R.zonotopeEven.interval.inf i))
+  fun i => half (subUp (R.zonotopeFold.interval.sup i) (R.zonotopeFold.interval.inf i))
 
 /-- `options` after a pass: the zero-width dimensions and, when they changed (or at the very
 first pass), the orders `q_i` of the abstraction error (`aux_getPowers`, `sigma + 1` if the third-

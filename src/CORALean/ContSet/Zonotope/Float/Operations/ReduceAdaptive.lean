@@ -50,7 +50,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 ties in index order. -/
 @[step_of Zonotope.reduceAdaptive]
 def Zonotope.step_reduceAdaptiveRank (Z : Zonotope (Vec 𝕋 n)) : Equiv.Perm (Fin Z.h) :=
-  sortPerm fun j₁ j₂ => le (Z.girardMetric j₁) (Z.girardMetric j₂)
+  let metric := (Vector.ofFn Z.girardMetric).get                        -- evaluated once
+  sortPerm fun j₁ j₂ => le (metric j₁) (metric j₂)
 
 /-- How many generators CORA's adaptive rule boxes, counted in rank order: the metric-zero ones,
 then the longest prefix of the rest whose distance bound stays under `dHmax`. -/
@@ -63,15 +64,17 @@ def Zonotope.step_reduceAdaptiveCount (Z : Zonotope (Vec 𝕋 n)) (diagpercent :
   let zeros := (ranked.filter fun j => le (Z.girardMetric j) zero).length  -- hzeroIdx
   let rest := ranked.drop zeros                                         -- gensred
   -- gensred - mugensred: the largest entry of the column zeroed (its first, as `max` picks)
-  let off := fun (j : Fin Z.h) (i : Fin n) =>
-    if (List.finRange n).find? (fun k => le (maximumOver (Gabs j)) (Gabs j k)) = some i
-    then zero else Gabs j i
+  let off := fun (j : Fin Z.h) =>
+    let top := maximumOver (Gabs j)
+    let imax := (List.finRange n).find? fun k => le top (Gabs j k)
+    fun (i : Fin n) => if imax = some i then zero else Gabs j i
   -- cumsum over the columns, the bound `2‖·‖₂` at each, and the last index under dHmax
-  let cum := rest.foldl (fun (s : Vec 𝕋 n × ℕ × ℕ) j =>
-    let acc : Vec 𝕋 n := fun i => addUp (s.1 i) (off j i)
+  let cum := rest.foldl (fun (s : Vector 𝕋 n × ℕ × ℕ) j =>
+    let add := off j
+    let acc := Vector.ofFn fun i : Fin n => addUp (s.1.get i) (add i)
     let k := s.2.1 + 1
-    (acc, k, if le (mulUp (addUp one one) (normUp p acc)) dHmax then k else s.2.2))
-    (fun _ => zero, 0, 0)
+    (acc, k, if le (mulUp (addUp one one) (normUp p acc.get)) dHmax then k else s.2.2))
+    (Vector.replicate n zero, 0, 0)
   zeros + cum.2.2                                                       -- redIdx
 
 

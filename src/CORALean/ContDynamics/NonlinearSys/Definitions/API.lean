@@ -39,7 +39,6 @@ public import CORALean.ContDynamics.NonlinearSys.Definitions.IsInnerMinkDiffCorr
 public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachInnerOps
 public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachInnerState
 public import CORALean.ContDynamics.NonlinearSys.Definitions.IsLinReachInnerCert
-public import CORALean.ContDynamics.NonlinearSys.Definitions.HasTrackedStaticError
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExpr
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprEval
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprIsRegularAt

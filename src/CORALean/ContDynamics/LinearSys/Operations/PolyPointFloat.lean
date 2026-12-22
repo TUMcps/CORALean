@@ -83,7 +83,7 @@ def LinearSys.polyPointFloat (sys : LinearSys 𝕋 n) (Δt : 𝕋) (η : ℕ) (�
     ζ p                                                             -- reduce([e^{AΔt}] X₀)
   let Ps := PolyZonotope.mtimesIntervalMat                      -- eAtInt * Vstat, the part
     (MatExp.adaptiveIntegral (Interval.point sys.A) Δt η') Vs.depPart  -- constant in time
-  pure (((eA.exactPlusAlign Ps).compactGens ⊞ Pu) ⊞ PU)
+  pure (((eA.exactPlusAlign Ps).compactGensStored ⊞ Pu) ⊞ PU)
 
 end CORALean
 

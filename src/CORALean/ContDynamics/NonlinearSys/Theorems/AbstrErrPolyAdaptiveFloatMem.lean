@@ -4,14 +4,11 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrPolyAdaptive
 public import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
 public import CORALean.ContDynamics.NonlinearSys.Theorems.HessCenterTableEq
 public import CORALean.ContDynamics.NonlinearSys.Theorems.HessShiftRemainderMem
-public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeEvenContains
-public import CORALean.ContSet.PolyZonotope.Float.Theorems.FiberMaterialise
-public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemFiberOfIndep
-public import CORALean.ContSet.PolyZonotope.Float.Theorems.OfIndepOuter
-public import CORALean.ContSet.PolyZonotope.Float.Theorems.PlusFiber
-public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapMixedOuter
-public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapOuter
+public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeFoldContains
 public import CORALean.ContSet.Zonotope.Float.Theorems.CartProdExact
+public import CORALean.ContSet.Zonotope.Float.Theorems.QuadMapMixedOuter
+public import CORALean.ContSet.Zonotope.Float.Theorems.QuadMapTriFilteredOuter
+public import CORALean.ContSet.Zonotope.Float.Theorems.RecenterSubMem
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceAdaptiveOuter
 
 @[expose] public section
@@ -20,12 +17,12 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceAdaptiveOuter
 # `abstrErrPolyAdaptiveFloat` holds the remainder, less the static error
 
 At a state `x = x✱ + a + d` of `Rmax` (`a` a point of the start set, `d` a difference the step
-spans) and an input of `U`, the field less its affine part at the linearization point and less the
-static error `½ zᵀ H✱ z` at `z = (a, u - u✱)` lies in `VerrorDyn`. The expansion about `x✱` splits
-the quadratic part at `z + (d, 0)` into `½ zᵀ H✱ z` and the three products that carry `d`, which are
-`quadMapMixed` and `quadMap` of the sets `Zdelta` and `Zdiff` hold; the rest is the remainder of the
-model whose Hessian boxes are shifted by `-H✱` (`hessShiftRemainder_mem`). The reductions only
-enlarge.
+spans) and an input `u` of `U`, the field less its affine part at the linearization point and less
+the static error `½ zᵀ H✱ z` at `z = (a, 0)` lies in `VerrorDyn`. The expansion about `x✱` splits
+the quadratic part at `z + (d, u - u✱)` into `½ zᵀ H✱ z` and the three products that carry
+`(d, u - u✱)`, which `quadMapMixed` and `quadMap` of `Zdelta` and `Zdiff` hold; the rest is the
+remainder of the model whose Hessian boxes are shifted by `-H✱` (`hessShiftRemainder_mem`). The
+reductions only enlarge.
 
 ## Inputs
 * `fm` – float Hessian model
@@ -34,7 +31,7 @@ enlarge.
 * `B` – input matrix
 * `xs` – state expansion point
 * `Rmax` – state set
-* `Zdelta` – zonotope of the start set with the input
+* `Zdelta` – zonotope of the start set with a zero input
 * `Rdiff` – differences
 * `U` – input zonotope
 * `redFactor` – reduction factor
@@ -49,7 +46,7 @@ enlarge.
 * `hD` – the model holds on the boxes joined with the expansion point
 * `hx` – state in `Rmax`
 * `hxd` – the state less `x✱` is `a + d`
-* `ha` – the start part with the input is in `Zdelta`
+* `ha` – the start part with a zero input is in `Zdelta`
 * `hd` – the difference is in `Rdiff`
 * `hu` – input in `U`
 
@@ -57,9 +54,9 @@ enlarge.
 * the remainder less the static error lies in `VerrorDyn`
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       11-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -98,8 +95,8 @@ private theorem aux_apa_append_add {k l : ℕ} (a b : Vec ℝ k) (c d : Vec ℝ 
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-/-- The remainder at a state `x✱ + a + d` of `Rmax`, less the static error at `(a, u - u✱)`, lies
-in `abstrErrPolyAdaptiveFloat`. -/
+/-- The remainder at a state `x✱ + a + d` of `Rmax`, less the static error at `(a, 0)`, lies in
+`abstrErrPolyAdaptiveFloat`. -/
 theorem NonlinearSys.FloatHessModel.Encloses.abstrErrPolyAdaptiveFloat_mem
     {fm : NonlinearSys.FloatHessModel 𝕋 n m} {sys : NonlinearSys n m} (h : fm.Encloses sys)
     (A : Mat 𝕋 n n) (B : Mat 𝕋 n m) (xs : Vec 𝕋 n) (Rmax : Zonotope (Vec 𝕋 n))
@@ -107,13 +104,13 @@ theorem NonlinearSys.FloatHessModel.Encloses.abstrErrPolyAdaptiveFloat_mem
     (U : Zonotope (Vec 𝕋 m)) (redFactor : 𝕋) (p : ℕ) {x a d : Vec ℝ n} {u : Vec ℝ m}
     (hD : fm.domHull Rmax.interval xs U = true)
     (hx : x ∈ Rmax.toSet) (hxd : x - toRealVec xs = a + d)
-    (ha : Fin.append a (u - toRealVec U.c) ∈ Zdelta.toSet) (hd : d ∈ Rdiff.toSet)
+    (ha : Fin.append a (0 : Vec ℝ m) ∈ Zdelta.toSet) (hd : d ∈ Rdiff.toSet)
     (hu : u ∈ U.toSet) : -- --- CONCL ---
     sys.f x u - (sys.f (toRealVec xs) (toRealVec U.c) + Scalar.toRealMat A *ᵥ (x - toRealVec xs)
       + Scalar.toRealMat B *ᵥ (u - toRealVec U.c))
-      - (fun i => Fin.append a (u - toRealVec U.c) ⬝ᵥ (Scalar.toRealMat
+      - (fun i => Fin.append a (0 : Vec ℝ m) ⬝ᵥ (Scalar.toRealMat
         ((fm.hess (Interval.point xs) (Interval.point U.c) i).centerMat) *ᵥ
-          Fin.append a (u - toRealVec U.c)) / 2) ∈
+          Fin.append a (0 : Vec ℝ m)) / 2) ∈
       (fm.abstrErrPolyAdaptiveFloat A B xs Rmax Zdelta Rdiff U redFactor
         p).toSet := by -- --- PROOF ---
   set Hc : Fin n → Mat 𝕋 (n + m) (n + m) :=
@@ -121,7 +118,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.abstrErrPolyAdaptiveFloat_mem
   unfold NonlinearSys.FloatHessModel.abstrErrPolyAdaptiveFloat
   dsimp only
   simp only [NonlinearSys.FloatHessModel.hessCenterTable_eq]
-  rw [Zonotope.materialise_eq]
+  simp only [Zonotope.materialise_eq]
   refine Zonotope.reduceAdaptive_outer _ _ _ ?_
   -- the boxes the Hessian is read over
   have hxsX := (aux_apa_mem_hull Rmax.interval xs).2
@@ -130,26 +127,20 @@ theorem NonlinearSys.FloatHessModel.Encloses.abstrErrPolyAdaptiveFloat_mem
   have huU := (aux_apa_mem_hull U.interval U.c).1 (Zonotope.interval_contains U hu)
   obtain ⟨hDs, hD'⟩ := (Bool.and_eq_true _ _).mp hD
   have hrest := h.hessShiftRemainder_mem Hc A B xs U.c hD' hDs hxsX husU hxX huU
-  -- the quadratic part at `z + (d, 0)` splits into the three products
+  -- the quadratic part at `z + (d, μ)` splits into the three products
   set μ := u - toRealVec U.c with hμ
-  set a' : Vec ℝ (n + m) := Fin.append a μ with ha'
-  set b' : Vec ℝ (n + m) := Fin.append d (0 : Vec ℝ m) with hb'
+  set a' : Vec ℝ (n + m) := Fin.append a (0 : Vec ℝ m) with ha'
+  set b' : Vec ℝ (n + m) := Fin.append d μ with hb'
   have hdz : Fin.append (x - toRealVec xs) μ = a' + b' := by
     rw [hxd]
-    have := aux_apa_append_add a d μ (0 : Vec ℝ m)
-    rwa [add_zero] at this
-  -- the sets the three products read
-  have hPδ : a' ∈ (Zdelta.ofIndep).toSet := Zonotope.ofIndep_outer _ ha
-  -- the differences, boxed and reduced, with a zero input, are in the Cartesian product
-  have hdRed : d ∈
-      (Rdiff.zonotopeEven.materialise.reduceAdaptive (sqrtUp p redFactor) p).toSet := by
-    rw [Zonotope.materialise_eq]
-    exact Zonotope.reduceAdaptive_outer _ _ _ (PolyZonotope.zonotopeEven_contains _ hd)
-  have hb : b' ∈ ((Rdiff.zonotopeEven.materialise.reduceAdaptive (sqrtUp p redFactor) p).cartProd
+    have := aux_apa_append_add a d (0 : Vec ℝ m) μ
+    rwa [zero_add] at this
+  -- the differences, boxed and reduced, with the input, are in the Cartesian product
+  have hPd : b' ∈ ((Rdiff.zonotopeFold.reduceAdaptive (sqrtUp p redFactor) p).cartProd
       (Recenter.recenter U)).toSet := by
     rw [Zonotope.cartProd_exact]
-    exact ⟨(d, 0), ⟨hdRed, Recenter.zero_mem_recenter U⟩, rfl⟩
-  have hPd := Zonotope.ofIndep_outer _ hb
+    exact ⟨(d, μ), ⟨Zonotope.reduceAdaptive_outer _ _ _ (PolyZonotope.zonotopeFold_contains _ hd),
+      Zonotope.sub_center_mem_recenter hu⟩, rfl⟩
   set Q : Fin n → Mat 𝕋 (n + m) (n + m) :=
     fun i a b => half ((fm.hess (Interval.point xs) (Interval.point U.c) i).centerMat a b)
     with hQdef
@@ -163,39 +154,30 @@ theorem NonlinearSys.FloatHessModel.Encloses.abstrErrPolyAdaptiveFloat_mem
     rw [toReal_half]
     change toReal (Hc i a b) / 2 = 1 / 2 * toReal (Hc i a b)
     ring
-  have m1 := PolyZonotope.quadMapMixed_outer Q Zdelta.ofIndep _ ⟨(a', b'), ⟨hPδ, hPd⟩, rfl⟩
-  have m2 := PolyZonotope.quadMapMixed_outer Q _ Zdelta.ofIndep ⟨(b', a'), ⟨hPd, hPδ⟩, rfl⟩
-  have m3 := PolyZonotope.quadMap_outer Q _ ⟨b', hPd, rfl⟩
+  have m1 := Zonotope.quadMapMixed_outer Q Zdelta _ ha hPd
+  have m2 := Zonotope.quadMapMixed_outer Q _ Zdelta hPd ha
+  have m3 := Zonotope.quadMapTriFiltered_outer Q _ ⟨b', hPd, rfl⟩
   -- the remainder is the three products and the shifted model's remainder
   rw [hdz] at hrest
   -- the field less its affine part and the static error splits into those pieces
   have heq : sys.f x u - (sys.f (toRealVec xs) (toRealVec U.c)
         + Scalar.toRealMat A *ᵥ (x - toRealVec xs) + Scalar.toRealMat B *ᵥ μ) - (fun i => a' ⬝ᵥ
           (Scalar.toRealMat (Hc i) *ᵥ a') / 2)
-      = ((Real.PolyZonotope.quadBilin (fun k => toRealMat (Q k)) a' b'
-          + Real.PolyZonotope.quadBilin (fun k => toRealMat (Q k)) b' a')
+      = (((fun i => a' ⬝ᵥ (toRealMat (Q i) *ᵥ b')) + fun i => b' ⬝ᵥ (toRealMat (Q i) *ᵥ a'))
           + Real.PolyZonotope.quadEval (fun k => toRealMat (Q k)) b')
         + (sys.f x u - (sys.f (toRealVec xs) (toRealVec U.c)
           + Scalar.toRealMat A *ᵥ (x - toRealVec xs) + Scalar.toRealMat B *ᵥ μ)
           - (fun i => (a' + b') ⬝ᵥ (Scalar.toRealMat (Hc i) *ᵥ (a' + b')) / 2)) := by
     funext k
-    simp only [Pi.add_apply, Pi.sub_apply, Real.PolyZonotope.quadBilin, Real.PolyZonotope.quadEval,
-      LinearMap.mk₂_apply, hQ k, Matrix.smul_mulVec, dotProduct_smul, smul_eq_mul,
-      Matrix.mulVec_add, dotProduct_add, add_dotProduct]
+    simp only [Pi.add_apply, Pi.sub_apply, Real.PolyZonotope.quadEval, hQ k,
+      Matrix.smul_mulVec, dotProduct_smul, smul_eq_mul, Matrix.mulVec_add,
+      dotProduct_add, add_dotProduct]
     ring
   rw [heq]
   -- the three products are in the reduced sets
-  refine Plus.plus_outer (S := Zonotope (Vec 𝕋 n)) _ _ (Set.add_mem_add ?_ hrest)
-  rw [Zonotope.materialise_eq]
-  refine PolyZonotope.zonotopeEven_contains _ ?_
-  refine Plus.plus_outer (S := PolyZonotope (Vec 𝕋 n)) _ _ (Set.add_mem_add
-    (Plus.plus_outer (S := PolyZonotope (Vec 𝕋 n)) _ _ (Set.add_mem_add ?_ ?_)) ?_)
-  · rw [PolyZonotope.materialise_eq]
-    exact m1
-  · rw [PolyZonotope.materialise_eq]
-    exact m2
-  · rw [PolyZonotope.materialise_eq]
-    exact m3
+  exact Plus.plus_outer (S := Zonotope (Vec 𝕋 n)) _ _ (Set.add_mem_add
+    (Plus.plus_outer (S := Zonotope (Vec 𝕋 n)) _ _ (Set.add_mem_add
+      (Plus.plus_outer (S := Zonotope (Vec 𝕋 n)) _ _ (Set.add_mem_add m1 m2)) m3)) hrest)
 
 end CORALean
 

@@ -7,6 +7,8 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.MtimesOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.PlusOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReindexExact
+public import CORALean.ContSet.Interval.Float.Instances
+public import CORALean.Global.Float.NoNaN
 
 @[expose] public section
 
@@ -74,6 +76,11 @@ instance : Reindex 𝒫𝒵[𝕋] where
   reindex_exact e pZ := by
     rw [PolyZonotope.materialise_eq]
     exact PolyZonotope.reindex_exact e pZ
+
+/-- Center, generators and error box, for `ifNoNaN`. -/
+instance {n : ℕ} : Floats 𝕋 (PolyZonotope (Vec 𝕋 n)) :=
+  ⟨fun pZ => Floats.floats pZ.c ++ Floats.floats pZ.G ++ Floats.floats pZ.GI ++
+    Floats.floats pZ.I_error⟩
 
 end CORALean.Float
 

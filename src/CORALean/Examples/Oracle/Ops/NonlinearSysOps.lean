@@ -39,8 +39,9 @@ over boxes and differentiates it symbolically, giving the `FloatHessModel` the f
 definitions take. Its `Encloses`, their hypothesis, is proved for every tree
 (`dynModelFloat_encloses`), on the boxes its own check accepts (`DynExpr.isRegularCheck`): the
 algorithms refuse a box that leaves the domain of an operation. The ops with a
-`dynModelFloat_…_outer` theorem serve every dtype, the check included at `nearest`; the rest serve
-`nearest` only. The ops are in `experiments/oracle/README.md`.
+`dynModelFloat_…_outer` theorem serve every dtype, the check included at `nearest`, and so does
+`polyWindow` (`polyWindowFloat_outer`, `polyPointFloat_outer`); the rest serve `nearest` only. The
+ops are in `experiments/oracle/README.md`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -50,9 +51,9 @@ algorithms refuse a box that leaves the domain of an operation. The ops with a
 * response fields or an error message
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       09-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -588,7 +589,6 @@ private def aux_parsePolyState (dops : DtypeOps 𝕋) (o : NonlinearSys.LinReach
 /-- `nonlinearSys.linReachPolyAdaptive`: one step `FloatHessModel.linReachPolyAdaptiveFloat`
 from the state of the request, the state after it (sets unreduced). -/
 def handleNonlinearLinReachPolyAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  dops.requireUnguaranteed "nonlinearSys.linReachPolyAdaptive"
   checkFields "linReachPolyAdaptive" req (["n", "m", "f", "p", "U", "R", "i", "t", "timeStep",
     "finitehorizon", "varphi", "errAdmHorizon", "errAdmDeltatopt", "orders", "minorder",
     "zeroWidthDim", "steps"] ++ aux_polyFields)
@@ -596,10 +596,12 @@ def handleNonlinearLinReachPolyAdaptive (dops : DtypeOps 𝕋) (req : Json) : Re
   let o ← aux_polyOptions dops req
   let st ← aux_parsePolyState dops o n req
   match fm.linReachPolyAdaptiveFloat (← aux_input dops req m) o st with
-  | none => throw (aux_failMsg fm st.R.zonotopeEven.interval (← aux_input dops req m)
+  | none => throw (aux_failMsg fm st.R.zonotopeFold.interval (← aux_input dops req m)
         "linReachPolyAdaptive: the step's loop ran out of fuel")
   -- the state after the step, its sets unreduced
-  | some s => pure [("i", Lean.toJson s.i), ("t", Json.str (← aux_showRat s.t)),
+  | some s => do
+    if !noNaN (𝕋 := 𝕋) (s.R, s.Rτ, s.timeStep) then throw aux_nanMsg
+    pure [("i", Lean.toJson s.i), ("t", Json.str (← aux_showRat s.t)),
       ("timePoint", printPolyZonotope dops.showExact s.R),
       ("timeInterval", printPolyZonotope dops.showExact s.Rτ),
       ("timeStep", Json.str (dops.showExact s.timeStep)),
@@ -618,7 +620,6 @@ def handleNonlinearLinReachPolyAdaptive (dops : DtypeOps 𝕋) (req : Json) : Re
 polynomial zonotope), at most `maxSteps` steps: the step sizes, the last time-point set, and every
 time-interval set when `sets` is true. -/
 def handleNonlinearReachPolyAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  dops.requireUnguaranteed "nonlinearSys.reachPolyAdaptive"
   checkFields "reachPolyAdaptive" req (["n", "m", "f", "p", "R0", "U", "maxSteps", "sets"] ++
     aux_polyFields)
   let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
@@ -631,10 +632,11 @@ def handleNonlinearReachPolyAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp 
     | none => false
   match fm.reachPolyAdaptiveFloat U o ratio (← aux_natOr req "maxSteps" 1000000)
       (NonlinearSys.linReachPolyAdaptiveInit o R0) with
-  | none => throw (aux_failMsg fm R0.zonotopeEven.interval U
+  | none => throw (aux_failMsg fm R0.zonotopeFold.interval U
         "reachPolyAdaptive: a step's loop ran out of fuel")
   | some ss =>
     let last := (ss.getLast?).getD (NonlinearSys.linReachPolyAdaptiveInit o R0)
+    if !noNaN (𝕋 := 𝕋) (ss.map fun s => (s.R, s.Rτ, s.timeStep)) then throw aux_nanMsg
     pure ([("steps", Json.arr (ss.toArray.map fun s => Json.str (dops.showExact s.timeStep))),
       ("t", Json.str (← aux_showRat last.t)),
       ("timePoint", printPolyZonotope dops.showExact last.R)] ++
@@ -644,7 +646,6 @@ def handleNonlinearReachPolyAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp 
 /-- `nonlinearSys.linReachPolyAdaptivePass`: `FloatHessModel.linReachPolyAdaptivePassFloat`, one
 pass at `timeStep` from the polynomial zonotope `R` and `errorAdm`. -/
 def handleNonlinearLinReachPolyAdaptivePass (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  dops.requireUnguaranteed "nonlinearSys.linReachPolyAdaptivePass"
   checkFields "linReachPolyAdaptivePass" req ["n", "m", "f", "p", "U", "R", "timeStep",
     "taylorTerms", "zonotopeOrder", "errorAdm", "redFactor", "enlarge", "fuel"]
   let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
@@ -653,11 +654,14 @@ def handleNonlinearLinReachPolyAdaptivePass (dops : DtypeOps 𝕋) (req : Json) 
   let opts : LinearSys.ReachFloatOptions 𝕋 :=
     ⟨⟨← dops.readExact "timeStep" (← scalarField req "timeStep"), o.taylorTerms⟩, o.zonotopeOrder⟩
   let e ← parseVecFixed dops.readExact n (← field req "errorAdm")
+  -- the pass, or why there is none
   match fm.linReachPolyAdaptivePassFloat (← aux_input dops req m) opts o.enlarge o.redFactor
       o.prec o.fuel R e with
-  | none => throw (aux_failMsg fm R.zonotopeEven.interval (← aux_input dops req m)
+  | none => throw (aux_failMsg fm R.zonotopeFold.interval (← aux_input dops req m)
         "linReachPolyAdaptivePass: the abstraction-error loop did not converge")
-  | some P => pure [("timeInterval", printPolyZonotope dops.showExact P.Rti),
+  | some P => do
+    if !noNaN (𝕋 := 𝕋) (P.Rti, P.Rtp) then throw aux_nanMsg
+    pure [("timeInterval", printPolyZonotope dops.showExact P.Rti),
       ("timePoint", printPolyZonotope dops.showExact P.Rtp), ("A", printMat dops.showExact P.A),
       ("xs", printVec dops.showExact P.xs),
       ("trueError", printVec dops.showExact P.trueError),
@@ -706,9 +710,8 @@ def handleNonlinearOrdersAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := 
 
 /-- `nonlinearSys.polyWindow`: `LinearSys.polyWindowFloat` of `ẋ = Ax + u`, `u ∈ V`, from `X0`
 (`timeInterval`, `diff`) and `polyPointFloat` with `Vs` if given (`timePoint`), the factors that
-no generator reads dropped as CORA.cpp does. -/
+no generator reads dropped as CORA.cpp does (`compactFactors`). -/
 def handleNonlinearPolyWindow (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  dops.requireUnguaranteed "nonlinearSys.polyWindow"
   checkFields "polyWindow" req ["n", "A", "timeStep", "taylorTerms", "redFactor", "p", "V", "X0",
     "Vs"]
   let n ← natField req "n"
@@ -717,6 +720,7 @@ def handleNonlinearPolyWindow (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     let lin : LinearSys 𝕋 n := LinearSys.canonicalFloat (h ▸ A)
     let sc := fun (name : String) => do dops.readExact name (← scalarField req name)
     let Δt ← sc "timeStep"
+    if !FloatOps.ltStrict FloatOps.zero Δt then throw "polyWindow: `timeStep` must be positive"
     let η ← natField req "taylorTerms"
     let ζ ← sc "redFactor"
     let p ← natField req "p"
@@ -770,10 +774,6 @@ def handleNonlinearVarphiEstAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp 
     (← parseVecFixed dops.readExact n (← field req "abstrerrH"))
     (← parseVecFixed dops.readExact n (← field req "abstrerr")) o.decrFactor
     (← aux_boolsField req "mask" n) (← natField req "minorder") o.varphiTol o.varphiStep o.fuel)
-
-/-- The model of the dynamics tree `f`, for the ops that take the plant of a larger system. -/
-def dynModel (p n m : Nat) (f : Fin n → DynExpr 𝕋) : NonlinearSys.FloatHessModel 𝕋 n m :=
-  NonlinearSys.dynModelFloat p n m f
 
 /-- A tree from its JSON: the states `x_i`, `i < n`, and the inputs `u_j`, `j < m`. -/
 def parseDynExpr (dops : DtypeOps 𝕋) (n m : Nat) (j : Json) : Except String (DynExpr 𝕋) :=

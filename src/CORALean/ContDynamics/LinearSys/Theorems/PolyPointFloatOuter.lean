@@ -14,6 +14,7 @@ public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
 public import CORALean.ContSet.Conversion.Float.Theorems.IntervalZonotopeContains
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.Basic
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensStoredEq
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.FiberExactPlus
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MtimesIntervalMatOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceAdaptiveFiber
@@ -108,6 +109,7 @@ theorem LinearSys.IsCanonicalTrajectory.polyPointFloat_outer {sys : LinearSys �
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
     Option.some.injEq] at h
   obtain ⟨η', hη', s, hs, rfl⟩ := h
+  rw [PolyZonotope.compactGensStored_eq]
   have hexp := sys.exp_mem_expSquaringFloat (η := 16) (t := toReal Δt)
     (LinearSys.halvingsFloat_spec (by norm_num) s hs) le_rfl le_rfl
   have hη := (LinearSys.reachOrderFloat_spec _ hη').1

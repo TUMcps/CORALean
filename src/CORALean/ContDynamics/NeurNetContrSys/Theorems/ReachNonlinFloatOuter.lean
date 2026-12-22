@@ -14,15 +14,15 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceOuter
 @[expose] public section
 
 /-!
-# `reachClosedLoopFloat` contains every sampled run at the period boundaries
+# `reachClosedLoopFloat` contains every sampled run, in every step
 
 At a nonlinear plant, `reachWith_timePoint_outer`'s induction ([1, Alg. 2]) with CORA's loop in
 the period: a period is a run of the augmented system (`augmentNonlin_flow`), started in the joint
-set of the state set and the network's image and ended in the set of `N` steps of
-`linReachLoopFloat` (`aux_linReachLoopEndFloat_outer`: the first step's end set holds the run at
-`Δt`, re-anchored there it is a run of the next). The joint set holds `[x; π(x)]` for every state
-`x` of the set (`joint_mem`) when the network's layers track `π`, i.e. keep the generators of the
-state set in front of their image (`Layer.Tracks`), which the linear and the activation layers do.
+set of the state set and the network's image. Each of its `N` steps of `linReachLoopFloat` holds
+the run over its window and at its end (`aux_period_outer`: the first step's end set holds the run
+at `Δt`, re-anchored there it is a run of the next). The joint set holds `[x; π(x)]` for every
+state `x` of the set (`joint_mem`) when the network's enclosure tracks `π`, i.e. keeps the
+generators of the state set in front of the image (`Layer.Tracks`).
 
 ## Inputs
 * `M` – plant input dimension
@@ -38,19 +38,14 @@ state set in front of their image (`Layer.Tracks`), which the linear and the act
 * `step` – linear step
 * `H` – number of periods
 * `X₀` – initial zonotope
-* `W` – disturbance set
-* `x` – plant states
-* `v` – external input signal
-* `w` – disturbance signal
 
 ## Hypotheses
 * `hfm` – model encloses the augmented plant
 * `hL` – the layers track the controller
 * `hdt` – the period is `N` steps
-* `traj` – closed-loop trajectory
 
 ## Conclusion
-* the state at every period boundary lies in the float reachable set
+* every run is in the set over each step in its window, and in the set at each step's end
 
 ## References
 
@@ -59,9 +54,9 @@ state set in front of their image (`Layer.Tracks`), which the linear and the act
       2022.](../../../../../references/2022/kochdumper-arxiv-nn-polyzono.md)
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       13-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -76,118 +71,189 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- A run of `sys` on `[0, kΔt]` from `R` under inputs in `U` is at `kΔt` in the end set of `k`
-loop steps. -/
-private theorem NonlinearSys.FloatHessModel.Encloses.aux_linReachLoopEndFloat_outer
+/-- A run of `sys` on `[0, kΔt]` from `R` under inputs in `U` is in each of the `k` steps' sets. -/
+private theorem NonlinearSys.FloatHessModel.Encloses.aux_period_outer
     {fm : NonlinearSys.FloatHessModel 𝕋 n m} {sys : NonlinearSys n m} (h : fm.Encloses sys)
     {U : Zonotope (Vec 𝕋 m)} {options : LinearSys.ReachFloatOptions 𝕋} {enlarge : 𝕋} {fuel : ℕ}
     {step : NonlinearSys.LinearStep} : -- --- CONCL ---
-    ∀ (k : ℕ) {R : Zonotope (Vec 𝕋 n)} {err : Vec 𝕋 n} {Rend : Zonotope (Vec 𝕋 n)},
-      fm.step_linReachLoopEndFloat U options enlarge fuel step k R err = some Rend →
-        ∀ {x : ℝ → Vec ℝ n} {u : ℝ → Vec ℝ m} {y : ℝ → Vec ℝ sys.q},
+    ∀ (k : ℕ) {R : Zonotope (Vec 𝕋 n)} {err : Vec 𝕋 n}
+      {W : List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n))},
+      fm.step_periodFloat U options enlarge fuel step k R err = some W →
+        W.length = k ∧ ∀ {x : ℝ → Vec ℝ n} {u : ℝ → Vec ℝ m} {y : ℝ → Vec ℝ sys.q},
           sys.IsTrajectory (S := ExactSet) (Set.Icc 0 ((k : ℝ) * toReal options.Δt)) R.toSet
-            U.toSet x u y → x ((k : ℝ) * toReal options.Δt) ∈ Rend.toSet := by -- --- PROOF ---
+            U.toSet x u y → ∀ (j : ℕ) (hj : j < W.length),
+              (∀ t ∈ Set.Icc ((j : ℝ) * toReal options.Δt) (((j : ℝ) + 1) * toReal options.Δt),
+                x t ∈ W[j].1.toSet) ∧
+              x (((j : ℝ) + 1) * toReal options.Δt) ∈ W[j].2.toSet := by -- --- PROOF ---
   intro k
   induction k with
   | zero =>
-    intro R err Rend hR x u y traj
-    simp only [NonlinearSys.FloatHessModel.step_linReachLoopEndFloat, Option.some.injEq] at hR
-    subst hR
-    simpa using traj.init
+    intro R err W hW
+    simp only [NonlinearSys.FloatHessModel.step_periodFloat, Option.some.injEq] at hW
+    subst hW
+    exact ⟨rfl, fun _ j hj => absurd hj (Nat.not_lt_zero j)⟩
   | succ k ih =>
-    intro R err Rend hR x u y traj
-    simp only [NonlinearSys.FloatHessModel.step_linReachLoopEndFloat, Option.bind_eq_bind,
-      Option.bind_eq_some_iff] at hR
-    obtain ⟨⟨Rτ, Rt, err'⟩, hstep, hrest⟩ := hR
+    intro R err W hW
+    simp only [NonlinearSys.FloatHessModel.step_periodFloat, Option.bind_eq_bind,
+      Option.bind_eq_some_iff] at hW
+    obtain ⟨⟨Rτ, Rt, err'⟩, hstep, rest, hrest, hpure⟩ := hW
+    simp only [pure, Option.some.injEq] at hpure
+    subst hpure
     obtain ⟨hΔt, hout⟩ := h.linReachLoopFloat_outer _ _ _ hstep
+    obtain ⟨hlen, hind⟩ := ih hrest
+    refine ⟨by simp [hlen], fun {x u y} traj j hj => ?_⟩
     set Δt := toReal options.Δt
     -- the first step, on its own window
     have hsub : Set.Icc 0 Δt ⊆ Set.Icc 0 (((k + 1 : ℕ) : ℝ) * Δt) := fun s hs =>
       ⟨hs.1, le_trans hs.2 (by push_cast; nlinarith [(Nat.cast_nonneg k : (0 : ℝ) ≤ k)])⟩
-    obtain ⟨-, hend⟩ := hout (traj.restrict hsub)
-    -- the run re-anchored at `Δt`, from where the first step left it
-    have hmaps : Set.MapsTo (fun s => Δt + s) (Set.Icc 0 ((k : ℝ) * Δt))
-        (Set.Icc 0 (((k + 1 : ℕ) : ℝ) * Δt)) := fun s hs =>
-      ⟨by linarith [hs.1], by push_cast; linarith [hs.2]⟩
-    have shifted := traj.shift (R₀' := (Rt.reduce options.ρ).toSet) hmaps (hsub ⟨hΔt.le, le_rfl⟩)
-      (Zonotope.reduce_outer Rt options.ρ hend)
-    have key := ih hrest shifted
-    simpa [add_mul, add_comm] using key
+    obtain ⟨hwin, hend⟩ := hout (traj.restrict hsub)
+    have hend' : x Δt ∈ (Rt.reduce options.ρ).materialise.toSet := by
+      rw [Zonotope.materialise_eq]
+      exact Zonotope.reduce_outer Rt options.ρ hend
+    cases j with
+    | zero =>
+      refine ⟨fun t ht => ?_, by simpa using hend'⟩
+      have hx := Zonotope.reduce_outer Rτ options.ρ (hwin t (by simpa using ht))
+      simpa [Zonotope.materialise_eq] using hx
+    | succ j =>
+      -- the run re-anchored at `Δt`, from where the first step left it
+      have hmaps : Set.MapsTo (fun s => Δt + s) (Set.Icc 0 ((k : ℝ) * Δt))
+          (Set.Icc 0 (((k + 1 : ℕ) : ℝ) * Δt)) := fun s hs =>
+        ⟨by linarith [hs.1], by push_cast; linarith [hs.2]⟩
+      have shifted := traj.shift (R₀' := (Rt.reduce options.ρ).materialise.toSet) hmaps
+        (hsub ⟨hΔt.le, le_rfl⟩) hend'
+      obtain ⟨h1, h2⟩ := hind shifted j (by simpa using hj)
+      refine ⟨fun t ht => ?_, ?_⟩
+      · have := h1 (t - Δt) ⟨by have := ht.1; push_cast at this; linarith,
+          by have := ht.2; push_cast at this; linarith⟩
+        simpa using this
+      · have he : (((j + 1 : ℕ) : ℝ) + 1) * Δt = Δt + ((j : ℝ) + 1) * Δt := by push_cast; ring
+        rw [he]
+        exact h2
 
-
-/-- The loop with any joint set `jt` that holds `[x; π(x)]` for every state of the set it is
-given. -/
-private theorem NeurNetContrSys.aux_reachClosedLoopFloat_outer {M : ℕ}
-    (sys : NeurNetContrSys (NonlinearSys n M) 𝒵[𝕋] n)
-    {fm : NonlinearSys.FloatHessModel 𝕋 (n + sys.m) sys.nExt} (hfm : fm.Encloses sys.augmentNonlin)
-    {jt : Zonotope (Vec 𝕋 n) → Option (Zonotope (Vec 𝕋 (n + sys.m)))}
-    {π : Vec ℝ n → Vec ℝ sys.m}
-    (hjt : ∀ (X : Zonotope (Vec 𝕋 n)) (J : Zonotope (Vec 𝕋 (n + sys.m))), jt X = some J →
-      ∀ x ∈ toSet X, (Fin.append x (π x) : Vec ℝ (n + sys.m)) ∈ toSet J)
-    {U_ext : Zonotope (Vec 𝕋 sys.nExt)} {options : LinearSys.ReachFloatOptions 𝕋} {N : ℕ}
-    {enlarge : 𝕋} {fuel : ℕ} {step : NonlinearSys.LinearStep}
-    (hdt : sys.dt = (N : ℝ) * toReal options.Δt) {H : ℕ} {X₀ : Zonotope (Vec 𝕋 n)}
-    {W : Set (Vec ℝ (ContDynamics.nrOfDisturbances sys.plant))}
-    {x : ℝ → Vec ℝ n} {v : ℝ → Vec ℝ sys.nExt}
-    {w : ℝ → Vec ℝ (ContDynamics.nrOfDisturbances sys.plant)}
-    (traj : sys.IsTrajectory π H X₀ (toSet U_ext) W x v w) : -- --- CONCL ---
-    ∀ i ≤ H, ∀ R, fm.reachClosedLoopFloat jt U_ext options N enlarge fuel step X₀ i = some R →
-      x ((i : ℝ) * sys.dt) ∈ toSet R := by -- --- PROOF ---
-  intro i
-  induction i with
-  | zero =>
-    intro _ R hR
-    simp only [NonlinearSys.FloatHessModel.reachClosedLoopFloat, Option.some.injEq] at hR
-    subst hR
-    simpa using traj.init
-  | succ i ih =>
-    intro hi R hR
-    have hiH : i < H := Nat.lt_of_succ_le hi
-    simp only [NonlinearSys.FloatHessModel.reachClosedLoopFloat, Option.bind_eq_bind,
-      Option.bind_eq_some_iff] at hR
-    obtain ⟨Xi, hXi, J, hJ, Z, hZ, hpure⟩ := hR
-    simp only [pure, Option.some.injEq] at hpure
-    subst hpure
-    have hend := ih hiH.le Xi hXi
-    -- the period is a run of the augmented system, started in the joint set
-    obtain ⟨-, haug⟩ := sys.augmentNonlin_flow (traj.flow i hiH)
-    have hstart := hjt Xi J hJ _ hend
-    have run0 := haug (toSet J) (by simpa using hstart)
-    -- the period is `N` steps of `Δt`
-    have run : sys.augmentNonlin.IsTrajectory (S := ExactSet)
-        (Set.Icc 0 ((N : ℝ) * toReal options.Δt)) (toSet J) (toSet U_ext)
-        (fun t => Fin.append (x ((i : ℝ) * sys.dt + t)) (π (x ((i : ℝ) * sys.dt))))
-        (fun t => v ((i : ℝ) * sys.dt + t)) (fun _ => fun i => i.elim0) := by
-      rw [← hdt]
-      exact run0
-    have hz := hfm.aux_linReachLoopEndFloat_outer N hZ run
-    rw [← hdt] at hz
-    have h := Zonotope.project_outer Z (Fin.castAdd sys.m) ⟨_, hz, rfl⟩
-    simp only [Fin.append_left] at h
-    rw [show (i : ℝ) * sys.dt + sys.dt = ((i + 1 : ℕ) : ℝ) * sys.dt by push_cast; ring] at h
-    exact h
+omit [ToRat 𝕋] in
+/-- A state is kept by the restriction of the augmented state to the plant's. -/
+private theorem aux_plantStates_mem {Z : Zonotope (Vec 𝕋 (n + m))} {x : Vec ℝ n} {a : Vec ℝ m}
+    (h : Fin.append x a ∈ Z.toSet) : x ∈ (step_plantStates Z).toSet := by
+  rw [step_plantStates, Zonotope.materialise_eq]
+  simpa only [Fin.append_left] using Zonotope.project_outer Z (Fin.castAdd m) ⟨_, h, rfl⟩
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-/-- Every zero-order-hold run of `H` control periods is inside `reachClosedLoopFloat` at every
-period boundary where it returns a set, the network being the composite of layers `L` that
-track `π`. -/
+/-- Every zero-order-hold run of `H` control periods from `X₀` is, wherever `reachClosedLoopFloat`
+returns sets, in the set of every step over its window and in the set at its end, the network being
+the composite of layers `L` that track `π`. -/
 theorem NeurNetContrSys.reachClosedLoopFloat_outer {M : ℕ}
     (sys : NeurNetContrSys (NonlinearSys n M) 𝒵[𝕋] n)
     {fm : NonlinearSys.FloatHessModel 𝕋 (n + sys.m) sys.nExt} (hfm : fm.Encloses sys.augmentNonlin)
     {L : Layer 𝒵[𝕋] n sys.m} {π : Vec ℝ n → Vec ℝ sys.m} (hL : L.Tracks π)
     {U_ext : Zonotope (Vec 𝕋 sys.nExt)} {options : LinearSys.ReachFloatOptions 𝕋} {N : ℕ}
     {enlarge : 𝕋} {fuel : ℕ} {step : NonlinearSys.LinearStep}
-    (hdt : sys.dt = (N : ℝ) * toReal options.Δt) {H : ℕ} {X₀ : Zonotope (Vec 𝕋 n)}
-    {W : Set (Vec ℝ (ContDynamics.nrOfDisturbances sys.plant))}
-    {x : ℝ → Vec ℝ n} {v : ℝ → Vec ℝ sys.nExt}
-    {w : ℝ → Vec ℝ (ContDynamics.nrOfDisturbances sys.plant)}
-    (traj : sys.IsTrajectory π H X₀ (toSet U_ext) W x v w) : -- --- CONCL ---
-    ∀ i ≤ H, ∀ R, fm.reachClosedLoopFloat (NeurNetContrSys.joint L.enclose) U_ext options N enlarge
-      fuel step X₀ i = some R → x ((i : ℝ) * sys.dt) ∈ toSet R := by -- --- PROOF ---
-  exact NeurNetContrSys.aux_reachClosedLoopFloat_outer sys hfm
-    (fun X J hJ _ hx => NeurNetContrSys.joint_mem hL X J hJ _ hx) hdt traj
+    (hdt : sys.dt = (N : ℝ) * toReal options.Δt) {H : ℕ}
+    {X₀ : Zonotope (Vec 𝕋 n)} : -- --- CONCL ---
+    ∀ Ws ∈ fm.reachClosedLoopFloat (NeurNetContrSys.joint L.enclose) U_ext options N enlarge
+      fuel step H X₀, Ws.length = H ∧ (∀ W ∈ Ws, W.length = N) ∧
+      ∀ {W : Set (Vec ℝ (ContDynamics.nrOfDisturbances sys.plant))}
+        {x : ℝ → Vec ℝ n} {v : ℝ → Vec ℝ sys.nExt}
+        {w : ℝ → Vec ℝ (ContDynamics.nrOfDisturbances sys.plant)},
+        sys.IsTrajectory π H X₀ (toSet U_ext) W x v w →
+        ∀ (i : ℕ) (hi : i < Ws.length) (j : ℕ) (hj : j < Ws[i].length),
+          (∀ t ∈ Set.Icc ((i : ℝ) * sys.dt + (j : ℝ) * toReal options.Δt)
+              ((i : ℝ) * sys.dt + ((j : ℝ) + 1) * toReal options.Δt), x t ∈ toSet Ws[i][j].1) ∧
+            x ((i : ℝ) * sys.dt + ((j : ℝ) + 1) * toReal options.Δt) ∈
+              toSet Ws[i][j].2 := by -- --- PROOF ---
+  -- the periods from the `i₀`-th on, from any set that holds the state at its start
+  suffices key : ∀ (k i₀ : ℕ) (X : Zonotope (Vec 𝕋 n)), ∀ Ws ∈ fm.reachClosedLoopFloat
+      (NeurNetContrSys.joint L.enclose) U_ext options N enlarge fuel step k X,
+      Ws.length = k ∧ (∀ W ∈ Ws, W.length = N) ∧
+      ∀ {W : Set (Vec ℝ (ContDynamics.nrOfDisturbances sys.plant))}
+        {x : ℝ → Vec ℝ n} {v : ℝ → Vec ℝ sys.nExt}
+        {w : ℝ → Vec ℝ (ContDynamics.nrOfDisturbances sys.plant)},
+        sys.IsTrajectory π H X₀ (toSet U_ext) W x v w → i₀ + k ≤ H →
+        x ((i₀ : ℝ) * sys.dt) ∈ toSet X →
+        ∀ (i : ℕ) (hi : i < Ws.length) (j : ℕ) (hj : j < Ws[i].length),
+          (∀ t ∈ Set.Icc (((i₀ + i : ℕ) : ℝ) * sys.dt + (j : ℝ) * toReal options.Δt)
+              (((i₀ + i : ℕ) : ℝ) * sys.dt + ((j : ℝ) + 1) * toReal options.Δt),
+                x t ∈ toSet Ws[i][j].1) ∧
+            x (((i₀ + i : ℕ) : ℝ) * sys.dt + ((j : ℝ) + 1) * toReal options.Δt) ∈
+              toSet Ws[i][j].2 by
+    intro Ws hWs
+    obtain ⟨h1, h2, h3⟩ := key H 0 X₀ Ws hWs
+    refine ⟨h1, h2, fun {W x v w} traj i hi j hj => ?_⟩
+    simpa using h3 traj (by simp) (by simpa using traj.init) i hi j hj
+  -- induction on the periods left
+  intro k
+  induction k with
+  | zero =>
+    intro i₀ X Ws hWs
+    simp only [NonlinearSys.FloatHessModel.reachClosedLoopFloat, Option.mem_def,
+      Option.some.injEq] at hWs
+    subst hWs
+    exact ⟨rfl, by simp, fun _ _ _ i hi => absurd hi (Nat.not_lt_zero i)⟩
+  | succ k ih =>
+    intro i₀ X Ws hWs
+    simp only [NonlinearSys.FloatHessModel.reachClosedLoopFloat, Option.mem_def,
+      Option.bind_eq_bind, Option.bind_eq_some_iff] at hWs
+    -- the joint set, the sets of the first period and those of the rest
+    obtain ⟨J, hJ, Ŵ, hŴ, rest, hrest, hpure⟩ := hWs
+    simp only [pure, Option.some.injEq] at hpure
+    subst hpure
+    obtain ⟨hlen, hstep⟩ := hfm.aux_period_outer N hŴ
+    obtain ⟨hr1, hr2, hr3⟩ := ih (i₀ + 1) _ rest hrest
+    refine ⟨by simp [hr1], fun W hW => ?_, fun {W x v w} traj hH hX => ?_⟩
+    · rcases List.mem_cons.mp hW with rfl | hW
+      · simp [hlen]
+      · exact hr2 W hW
+    -- the period is a run of the augmented system, started in the joint set
+    obtain ⟨-, haug⟩ := sys.augmentNonlin_flow (traj.flow i₀ (by omega))
+    have hstart := NeurNetContrSys.joint_mem hL X J hJ _ hX
+    have run := haug (toSet J) (by simp only [add_zero]; exact hstart)
+    have hsets := hstep (x := fun t => Fin.append (x ((i₀ : ℝ) * sys.dt + t))
+      (π (x ((i₀ : ℝ) * sys.dt)))) (u := fun t => v ((i₀ : ℝ) * sys.dt + t))
+      (y := fun _ i => i.elim0) (by rw [← hdt]; exact run)
+    -- the plant's sets of the period hold the state over the steps and at their ends
+    have hper : ∀ (j : ℕ) (hj : j < Ŵ.length),
+        (∀ t ∈ Set.Icc ((i₀ : ℝ) * sys.dt + (j : ℝ) * toReal options.Δt)
+          ((i₀ : ℝ) * sys.dt + ((j : ℝ) + 1) * toReal options.Δt),
+            x t ∈ toSet (step_plantStates Ŵ[j].1)) ∧
+          x ((i₀ : ℝ) * sys.dt + ((j : ℝ) + 1) * toReal options.Δt) ∈
+            toSet (step_plantStates Ŵ[j].2) := by
+      intro j hj
+      obtain ⟨h1, h2⟩ := hsets j hj
+      refine ⟨fun t ht => ?_, ?_⟩
+      · have := h1 (t - (i₀ : ℝ) * sys.dt) ⟨by linarith [ht.1], by linarith [ht.2]⟩
+        have hx := aux_plantStates_mem this
+        rwa [add_sub_cancel] at hx
+      · exact aux_plantStates_mem h2
+    -- so the set at its end holds the state the next period starts from
+    have hend : x (((i₀ + 1 : ℕ) : ℝ) * sys.dt) ∈ toSet (step_periodEnd X
+        (Ŵ.map fun S => (step_plantStates S.1, step_plantStates S.2))) := by
+      rcases Nat.eq_zero_or_pos N with h0 | hN
+      · have hnil : Ŵ = [] := List.length_eq_zero_iff.mp (hlen.trans h0)
+        have hdt0 : sys.dt = 0 := by rw [hdt, h0]; simp
+        simpa [step_periodEnd, hnil, hdt0] using hX
+      · have hj : N - 1 < Ŵ.length := by omega
+        -- the end of the last step is the end of the period
+        have hlast := (hper (N - 1) hj).2
+        have hcast : ((N - 1 : ℕ) : ℝ) + 1 = N := by
+          rw [Nat.cast_sub hN]; simp
+        rw [hcast, ← hdt] at hlast
+        have htime : ((i₀ + 1 : ℕ) : ℝ) * sys.dt = (i₀ : ℝ) * sys.dt + sys.dt := by
+          push_cast; ring
+        rw [htime]
+        have hget : Ŵ.getLast? = some Ŵ[N - 1] := by
+          rw [List.getLast?_eq_getElem?, hlen]
+          exact List.getElem?_eq_getElem hj
+        simpa [step_periodEnd, List.getLast?_map, hget] using hlast
+    -- the first period, or one of the rest
+    intro i hi j hj
+    cases i with
+    | zero => simpa using hper j (by simpa using hj)
+    | succ i =>
+      have h := hr3 traj (by omega) hend i (by simpa using hi) j (by simpa using hj)
+      rw [show i₀ + (i + 1) = i₀ + 1 + i by omega]
+      exact h
 
 end CORALean
 

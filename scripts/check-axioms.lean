@@ -56,7 +56,8 @@ its bench reaches it, whether or not the axiom itself is true. Twelve questions:
    proved to enclose the dynamics with no hypothesis (`dynModelFloat_encloses`, required to exist),
    and for each algorithm `X` on the model that it or its private helpers name (`FloatModel.X`,
    `FloatHessModel.X`, but for the domain check `domHull`) the theorem `dynModelFloat_X_outer`
-   exists. Nothing is listed by hand. The positive control is the set of handlers found: it must
+   exists. One entry is listed by hand: the closed loop with a network, `reachTreesFloat`, builds
+   its model from the plant's trees itself and must have `reachTreesFloat_outer`. The positive control is the set of handlers found: it must
    not be empty, and each is shown.
 
 10. Does every oracle handler that runs CORA.cpp's simplex solver (`linprogFloat`, untrusted: it
@@ -337,7 +338,10 @@ run_cmd do
   unless env.contains gate do logError m!"{gate}: not found — renamed? update scripts/check-axioms.lean"
   -- the proved model, and the algorithms on a model that a handler names itself
   let model : Name := `CORALean.NonlinearSys.dynModelFloat
-  for t in [model, `CORALean.NonlinearSys.dynModelFloat_encloses] do
+  -- the closed loop builds its model itself, from the plant's trees, and has its own theorem
+  let loop : Name := `CORALean.NeurNetContrSys.reachTreesFloat
+  let loopThm : Name := `CORALean.NeurNetContrSys.reachTreesFloat_outer
+  for t in [model, `CORALean.NonlinearSys.dynModelFloat_encloses, loop, loopThm] do
     unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
   let mut found : Array Name := #[]
   for (n, _) in env.constants.map₁.toList do
@@ -354,6 +358,8 @@ run_cmd do
         let missing := ops.filter fun o => !env.contains (thmOf o)
         if (closureWithPrivate env n).contains model && !ops.isEmpty && missing.isEmpty then
           logInfo m!"ok      {n} runs {ops} on `dynModelFloat`, each with its theorem"
+        else if ops.isEmpty && (closureWithPrivate env n).contains loop && env.contains loopThm then
+          logInfo m!"ok      {n} runs `{loop}` on the plant's trees: {loopThm}"
         else logError m!"{n} builds on a hand-made model (its soundness rests on an `Encloses` \
           hypothesis nobody proves), or runs {missing} with no `dynModelFloat_…_outer`, and does \
           not call `DtypeOps.requireUnguaranteed`"

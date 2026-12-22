@@ -789,7 +789,7 @@ tree depth, and is high at the sound dtypes.
 | `nonlinearSys.linReachPoly` | `n`, `m`, `f`, `p`, `U`, `R` (polynomial zonotope, with `id`), `timeStep`, `taylorTerms`, `zonotopeOrder`, `abstrerr`, `enlarge`, `fuel`, `maxError`, `reduce` | `FloatHessModel.linReachPolyLoopFloat`, one step of `lin` from a polynomial zonotope; at `reduce: true` the sets `post` leaves, reduced to `zonotopeOrder` (`linReachPolyFloat`); `timeInterval`, `timePoint` (with `id`), `abstrerr` |
 | `nonlinearSys.abstrErrAdaptive` | `n`, `m`, `f`, `p`, `U`, `xs`, `Rmax`, `tensorOrder`, `redFactor` | `FloatHessModel.abstrErrAdaptiveFloat`, the Hessian over the box of `Rmax` joined with `xs`; `VerrorDyn`, `trueError` |
 | `nonlinearSys.ordersAdaptive` | `n`, `m`, `f`, `p`, `U`, `A`, `xs`, `zeroWidthDim`, `Gzero` | `NonlinearSys.adaptiveOrdersFloat`; `orders` |
-| `nonlinearSys.polyWindow` | `n`, `A`, `timeStep`, `taylorTerms`, `redFactor`, `p`, `V` (zonotope), `X0` (polynomial zonotope), `Vs` (polynomial zonotope, optional) | `LinearSys.polyWindowFloat` of `ẋ = Ax + u`, `u ∈ V` (CORA.cpp's `priv_poly_window`), and `polyPointFloat` with `Vs`; `timeInterval`, `diff`, `timePoint`; `nearest` only |
+| `nonlinearSys.polyWindow` | `n`, `A`, `timeStep`, `taylorTerms`, `redFactor`, `p`, `V` (zonotope), `X0` (polynomial zonotope), `Vs` (polynomial zonotope, optional) | `LinearSys.polyWindowFloat` of `ẋ = Ax + u`, `u ∈ V` (CORA.cpp's `priv_poly_window`), and `polyPointFloat` with `Vs`; `timeInterval`, `diff`, `timePoint`; `timeStep` must be positive |
 | `nonlinearSys.optimalDeltatAdaptive` | `p`, `decrFactor`, `redFactor`, `rR`, `rerr1`, `deltat`, `varphimin`, `zetaP` | `NonlinearSys.optimalDeltatAdaptiveFloat`; `value` |
 | `nonlinearSys.varphiTotalAdaptive` | `p`, `varphi`, `varphiLim`, `prev`, `curr`, `decrFactor` | `NonlinearSys.varphiTotalFloat`; `value` |
 | `nonlinearSys.varphiEstAdaptive` | `n`, `p`, `horizon`, `deltat`, `abstrerrH`, `abstrerr`, `decrFactor`, `mask`, `minorder`, `varphiTol`, `varphiStep`, `fuel` | `NonlinearSys.varphiEstFloat`; `value` |
@@ -860,10 +860,30 @@ of integers, default the identity), `E` the error box. The poly-adaptive default
 `'poly'`: `redFactor` 0.0001, `zetaphi` [0.80; 0.75; 0.63], `dHused` 0.3, `maxDepGenOrder` 50,
 `maxPolyZonoRatio` 0.05. Evaluation order a C++ port follows: `reachPolyAdaptiveFloat` is, per step,
 the restructure test on `R`, one `linReachPolyAdaptiveFloat` (its passes in
-`linReachPolyAdaptivePassFloat`: `Rdelta`, the static error `step_precompStatErrorAdaptive`, the error loop of
+`linReachPolyAdaptivePassFloat`: `Rdelta`, the static error `precompStatErrorAdaptiveFloat`, the error loop of
 `step_abstrErrLoopPolyAdaptive` on `polyWindowFloat`'s differences, then `polyWindowFloat` and
-`polyPointFloat`), and the reductions `reduceAdaptive`, `aux_reduceOnlyDep`. Fixtures 3201, 3150, 3151 (unsound; the last two a scalar system, 1 s together), 3068–3070 (refusals at the guaranteed dtypes).
-Their soundness theorem is not proved (`PolyZonotope.reduceAdaptive_outer` only).
+`polyPointFloat`), and the reductions `reduceAdaptive`, `aux_reduceOnlyDep`.
+
+The three ops serve every dtype. Their theorems are `dynModelFloat_linReachPolyAdaptivePassFloat_outer`,
+`dynModelFloat_linReachPolyAdaptiveFloat_outer` and `dynModelFloat_reachPolyAdaptiveFloat_outer`: every run of
+the system the trees denote, under any input in `U` that varies in time, is in each step's `timeInterval` over
+its window and in its `timePoint` at its end. Nothing is assumed of the options or of the state. Fixtures
+12905–12909 (guaranteed), 3150, 3151, 3160, 3161, 3201, 12514 and 12957–12959 (`nearest`).
+
+The two errors of a pass, in the order they are evaluated, with `rf = sqrtUp p redFactor`, `H` the centers of
+the Hessian boxes at `(xs, us)` (`hessCenterTable`) and `zonotope(·) = PolyZonotope.zonotopeFold` (a constant column
+whole into the center, an even one halved, its shift in the center):
+
+1. **Static error** (`precompStatErrorAdaptiveFloat`), once per pass. `Rred = reduceAdaptive_P(Rdelta, rf)`;
+   `Qx(i) = ½ H(i)` on the state block `n x n`; `Vstat = reduceAdaptive_P(quadMap(Qx, Rred), rf)`. The start set
+   alone enters: `Vstat` is constant over the step, and an input is not. `Zdelta` is
+   `reduceAdaptive_Z(zonotope(Rdelta), rf)` with `m` zero rows appended (no generator, no center of the input).
+2. **Dynamic error** (`abstrErrPolyAdaptiveFloat`), once per round. `Zdiff` is the Cartesian product of
+   `reduceAdaptive_Z(zonotope(Rdiff), rf)` and `U - U.c`; `Q = ½ H` on the joint block. Then
+   `Z2 = (quadMap(Zdelta, Zdiff, Q) ⊞ quadMap(Zdiff, Zdelta, Q)) ⊞ quadMap(Zdiff, Q)`, each a zonotope quadratic
+   map with CORA's `nonzeroFilter` (`quadMapMixed`, `quadMapTriFiltered`), so the products with the input are here,
+   and `VerrorDyn = reduceAdaptive_Z(Z2 ⊞ zonotope(rest), rf)`, `rest` the box `hessRemainder` of `H(X, U') - H`.
+3. `trueError = normMag(interval(VerrorDyn ⊞ zonotope(Vstat)))`.
 
 The linear step of the passes (`LinearSys.polyWindowFloat`, `polyPointFloat`) in the order the float
 definition evaluates it. `ζ` is the pass's `redFactor` (CORA's `zeta_z`) and `p` its square root
@@ -1507,11 +1527,11 @@ and step 5 is `Zonotope.ofIndep` of it summed in. So `GI' = [GI scaled by diag(l
 `D` has one column per neuron, also where the radius is zero, where CORA drops the column.
 The next linear layer then maps the generators and not a box. A zonotope has no error box: `errorForm` on `Z` is an error.
 
-`neurNetContrSys.` (`Ops/NeurNetContrSysOps.lean`), served at `nearest` only:
+`neurNetContrSys.` (`Ops/NeurNetContrSysOps.lean`), `reach` at every dtype, `verify` at `nearest` only:
 
 | op | fields | float definition |
 |---|---|---|
-| `neurNetContrSys.reach` | `n`, `m` (network outputs), `mExt` (external inputs, default 0), `f` (the plant's tree over `x_i`, `u_j`, `j < m + mExt`, the first `m` driven by the network), `p`, `layers`, `poly_method`, `X0`, `U` (optional), `dt`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `linearStep`, `enlarge`, `fuel` | `FloatHessModel.reachClosedLoopFloat`; `timePoint`, the state sets at the ends of the periods `1 ... tFinal / dt` |
+| `neurNetContrSys.reach` | `n`, `m` (network outputs), `mExt` (external inputs, default 0), `f` (the plant's tree over `x_i`, `u_j`, `j < m + mExt`, the first `m` driven by the network), `p`, `layers`, `poly_method`, `X0`, `U` (optional), `dt`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `linearStep`, `enlarge`, `fuel`, `sets` (optional) | `NeurNetContrSys.reachTreesFloat` (`FloatHessModel.reachClosedLoopFloat` on the plant's trees); `timePoint`, the state sets at the ends of the periods `1 ... tFinal / dt`; with `sets: true` also `timeInterval` and `stepPoint`, the state sets over and at the end of every step |
 
 A period is `N = dt / timeStep` steps, and there are `tFinal / dt` periods; both quotients are natural numbers. Per period:
 
@@ -1522,7 +1542,13 @@ A period is `N = dt / timeStep` steps, and there are `tFinal / dt` periods; both
 3. `N` steps of `nonlinearSys.linReach` at `errorBound: "loop"` on the plant extended by the network's output (derivative zero).
    The first step starts from error 0, the others from the error of the step before; each end set is reduced to order
    `zonotopeOrder` (Girard, as `post`).
-4. The projection of the last set to the first `n` coordinates.
+4. The projection of the last set to the first `n` coordinates. The sets of `timeInterval` are those of the steps,
+   reduced to order `zonotopeOrder` and projected likewise.
+
+The soundness theorem is `NeurNetContrSys.reachTreesFloat_outer`: every zero-order-hold run of the plant the trees
+denote, under the exact network and any external input in `U` that varies in time, is in `timeInterval` over every
+step and in `stepPoint` at its end. The layers are `linear`, `relu`, `leakyRelu` (`alpha` at most 1), `sigmoid`
+and `tanh`; other kinds are refused. Fixtures 12900–12904 (guaranteed), 3580–3589, 12515 and 12950–12954 (`nearest`).
 
 The joint set holding `[x; N(x)]` is proved of the layers the op serves (`NeurNetContrSys.joint_mem`: the linear and the activation layers keep the generators of their argument in front, `Layer.Tracks`); `reachClosedLoopFloat_outer` holds for `NeurNetContrSys.joint`, the joint set this op uses (the state set's zero generators dropped by `compactZeros`, the image's past the state set's by `compactZerosFrom`).
 

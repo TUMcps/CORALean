@@ -12,14 +12,9 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.HessRemainder
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinPointFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinearizeFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.PrecompStatErrorAdaptiveFloat
-public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
-public import CORALean.ContSet.PolyZonotope.Float.Operations.CartProd
+public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ZonotopeFold
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Materialise
-public import CORALean.ContSet.PolyZonotope.Float.Operations.QuadMap
-public import CORALean.ContSet.PolyZonotope.Float.Operations.QuadMapMixed
 public import CORALean.ContSet.PolyZonotope.Float.Operations.ReduceAdaptive
-public import CORALean.ContSet.Zonotope.Float.Operations.CartProd
-public import CORALean.ContSet.Zonotope.Float.Operations.ReduceAdaptive
 
 @[expose] public section
 
@@ -27,10 +22,11 @@ public import CORALean.ContSet.Zonotope.Float.Operations.ReduceAdaptive
 # One pass of CORA's `linReach_adaptive` at `'poly'` and a fixed `Δt`, repaired, in floats
 
 The body of the outer loop at `alg = 'poly'` up to `Rerror`: `linearize`, the static error
-`½ quadMap(Z, H)` over the reduced start set (`priv_precompStatError_adaptive`), kept as a
+`½ quadMap(δ, H)` over the reduced start set (`priv_precompStatError_adaptive`), kept as a
 polynomial, and the loop until `trueError ≤ error_adm`, the box of `VerrorDyn` and the static
 error together. `Rdiff` is the window's differences with input `f0 ⊕ B(U - p.u) ⊕ [-error_adm,
-error_adm]`; the end set adds the static error's dependent part by `exactPlus`. Repairs: the region
+error_adm]`; the end set adds the static error's dependent part by `exactPlus`. Repairs: the
+products with the input, which vary in time, are in `VerrorDyn`, not in the static error, the region
 joins the box with `p.x`, `RallError` and `VerrorDyn` enter the window over the whole step, the
 time-interval set includes the static error, and the step is none unless `options.Δt > 0`.
 
@@ -49,9 +45,9 @@ time-interval set includes the static error, and the step is none unless `option
 * the sets of the pass and what the tuning reads, or none
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       11-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -80,12 +76,12 @@ def NonlinearSys.FloatHessModel.step_abstrErrLoopPolyAdaptive
     let Verror := (⟨-errorAdm, errorAdm⟩ : Interval (Vec 𝕋 n)).zonotope  -- zonotope(0,diag(..))
     let pt := fun v =>
       (⟨0, v, fun j => j.elim0, ⟨fun _ => zero, fun _ => zero⟩⟩ : Zonotope (Vec 𝕋 n))
-    let Vsz := Vstat.zonotopeEven.materialise                       -- zonotope(Vstat)
+    let Vsz := Vstat.zonotopeFold.materialise                       -- zonotope(Vstat)
     -- Rdiff: the differences over the step, with RallError (total error within error_adm) as input
     (LinearSys.canonicalFloat A : LinearSys 𝕋 n).polyWindowFloat options.Δt options.η redFactor p
         (Vbase ⊞ Verror) Rdelta |>.bind fun W =>
       let Rdiff := W.2
-      let Rmax := ((Rdelta.zonotopeEven.materialise ⊞ Rdiff.zonotopeEven.materialise) ⊞
+      let Rmax := ((Rdelta.zonotopeFold.materialise ⊞ Rdiff.zonotopeFold.materialise) ⊞
         pt xs).materialise                                          -- Rdelta+zonotope(Rdiff), abs.
       if fm.domHull Rmax.interval xs U = false then none else       -- a box left the domain
       let VerrorDyn := fm.abstrErrPolyAdaptiveFloat A B xs Rmax Zdelta Rdiff U redFactor p
@@ -124,7 +120,7 @@ def NonlinearSys.FloatHessModel.linReachPolyAdaptivePassFloat
   let E ← fm.step_abstrErrLoopPolyAdaptive A B xs Vbase Rdelta S.1 S.2 U options enlarge
     redFactor p fuel 1 zero errorAdm                                -- the loop
   let Vdyn := E.1                                                   -- VerrorDyn
-  let Vsz := S.1.zonotopeEven.materialise                           -- zonotope(Vstat)
+  let Vsz := S.1.zonotopeFold.materialise                           -- zonotope(Vstat)
   let W ← lin.polyWindowFloat Δt options.η redFactor p ((Vbase ⊞ Vdyn) ⊞ Vsz) Rdelta  -- Rti
   let Rtp ← lin.polyPointFloat Δt options.η redFactor p (Vbase ⊞ Vdyn) Rdelta S.1  -- Rtp, exactPlus
   let pt := (Interval.point xs).zonotope.ofIndep                    -- + p.x

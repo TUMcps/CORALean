@@ -15,11 +15,11 @@ public import CORALean.Global.StepOf
 CORA's `neurNetContrSys/reach` at a `nonlinearSys` and zonotopes, in `𝕋`. Each control period
 joins the state set with the network's image (`jt`, CORA's `evaluate_` and `aux_appendU2X`), runs
 `N` steps of `linReachLoopFloat` of the augmented plant `augmentNonlin` from it, each handing its
-abstraction error to the next, the first guessing from zero (`initReach`), each end set reduced
-to order `ρ` (`post`), and projects the end set to the plant's states; the next period starts
-from it. The network's part is the caller's `jt`, `NeurNetContrSys.joint` of the layers'
-image for a network (`reachClosedLoopFloat_outer` holds it to `[x; π(x)]`); `maxError` is none,
-as CORA refuses a split. `none` is returned where `jt` or a step fails.
+abstraction error to the next, the first guessing from zero (`initReach`), every set reduced to
+order `ρ` (`post`), and projects the sets to the plant's states; the next period starts from the
+last end set. The network's part is the caller's `jt`, `NeurNetContrSys.joint` of the network's
+enclosure (`reachClosedLoopFloat_outer` holds it to `[x; π(x)]`); `maxError` is none, as CORA
+refuses a split. `none` is returned where `jt` or a step fails.
 
 ## Inputs
 * `fm` – float Hessian model of the augmented plant
@@ -30,10 +30,9 @@ as CORA refuses a split. `none` is returned where `jt` or a step fails.
 * `enlarge` – enlargement of the error, CORA's `1.1`
 * `fuel` – iteration bound of each step's loop
 * `step` – linear step
-* `X₀` – initial zonotope
 
 ## Output
-* the set at the end of the last control period, or none
+* the sets over and at the end of every step, a list per control period, or none
 
 ## References
 
@@ -42,9 +41,9 @@ as CORA refuses a split. `none` is returned where `jt` or a step fails.
       2022.](../../../../../references/2022/kochdumper-arxiv-nn-polyzono.md)
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       13-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -59,40 +58,53 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
 
-/-- The set at the end of `k` loop steps from `R`, each guessing from the last one's error `err`,
-or `none` if one of them fails. -/
+/-- The sets of `k` loop steps from `R`, each guessing from the last one's error `err`: over the
+step and at its end, both reduced; or `none` if one of them fails. -/
 @[step_of NonlinearSys.FloatHessModel.reachClosedLoopFloat]
-def NonlinearSys.FloatHessModel.step_linReachLoopEndFloat (fm : NonlinearSys.FloatHessModel 𝕋 n m)
+def NonlinearSys.FloatHessModel.step_periodFloat (fm : NonlinearSys.FloatHessModel 𝕋 n m)
     (U : Zonotope (Vec 𝕋 m)) (options : LinearSys.ReachFloatOptions 𝕋) (enlarge : 𝕋) (fuel : ℕ)
     (step : NonlinearSys.LinearStep) :
-    ℕ → Zonotope (Vec 𝕋 n) → Vec 𝕋 n → Option (Zonotope (Vec 𝕋 n))
-  | 0, R, _ => some R
+    ℕ → Zonotope (Vec 𝕋 n) → Vec 𝕋 n → Option (List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n)))
+  | 0, _, _ => some []
   | k + 1, R, err => do
     let S ← fm.linReachLoopFloat U options enlarge fuel R err none step  -- (R(τ), R(t+Δt), err)
-    fm.step_linReachLoopEndFloat U options enlarge fuel step k (S.2.1.reduce options.ρ) S.2.2
+    let Rt := (S.2.1.reduce options.ρ).materialise
+    let rest ← fm.step_periodFloat U options enlarge fuel step k Rt S.2.2
+    pure (((S.1.reduce options.ρ).materialise, Rt) :: rest)
+
+/-- A set of the augmented system as one of the plant's states. -/
+@[step_of NonlinearSys.FloatHessModel.reachClosedLoopFloat]
+def step_plantStates (Z : Zonotope (Vec 𝕋 (n + m))) : Zonotope (Vec 𝕋 n) :=
+  (Z.project (Fin.castAdd m)).materialise
+
+/-- The set at the end of a period, the last step's end set; the start set `X` of no steps. -/
+@[step_of NonlinearSys.FloatHessModel.reachClosedLoopFloat]
+def step_periodEnd (X : Zonotope (Vec 𝕋 n)) (W : List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n))) :
+    Zonotope (Vec 𝕋 n) :=
+  (W.getLast?.map (·.2)).getD X
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- [1, Alg. 2] over `H` control periods from `X₀` at the augmented plant `fm` of `n` states and
-`m` network outputs: the set at the end of the last, or `none`. -/
+/-- [1, Alg. 2] over a number of control periods from a state set, at the augmented plant `fm` of
+`n` states and `m` network outputs: the plant's sets of every step, period by period, or `none`. -/
 def NonlinearSys.FloatHessModel.reachClosedLoopFloat
     (fm : NonlinearSys.FloatHessModel 𝕋 (n + m) e)
     (jt : Zonotope (Vec 𝕋 n) → Option (Zonotope (Vec 𝕋 (n + m))))
     (U_ext : Zonotope (Vec 𝕋 e)) (options : LinearSys.ReachFloatOptions 𝕋) (N : ℕ)
-    (enlarge : 𝕋) (fuel : ℕ) (step : NonlinearSys.LinearStep) (X₀ : Zonotope (Vec 𝕋 n)) :
-    ℕ → Option (Zonotope (Vec 𝕋 n))
-  -- 1. `R(t₀) ← X₀`
-  | 0 => some X₀
-  | i + 1 => do
-    -- the loop so far, `i` cycles
-    let X ← fm.reachClosedLoopFloat jt U_ext options N enlarge fuel step X₀ i
+    (enlarge : 𝕋) (fuel : ℕ) (step : NonlinearSys.LinearStep) :
+    ℕ → Zonotope (Vec 𝕋 n) → Option (List (List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n))))
+  | 0, _ => some []
+  | i + 1, X => do
     -- 3-4. the joint set of `X` and the network's image `Y`, `R̂(tᵢ) ← R(tᵢ) × Y`
     let J ← jt X
     -- 6. `R̂(tᵢ₊₁)` by the reachable-set step, `N` loop steps
-    let Z ← fm.step_linReachLoopEndFloat U_ext options enlarge fuel step N J (fun _ => zero)
+    let Ŵ ← fm.step_periodFloat U_ext options enlarge fuel step N J (fun _ => zero)
     -- 7. project back, `R(tᵢ₊₁) ← proj(R̂(tᵢ₊₁))`
-    pure (Z.project (Fin.castAdd m))
+    let W := Ŵ.map fun S => (step_plantStates S.1, step_plantStates S.2)
+    -- the periods after it, from the set at its end
+    let rest ← fm.reachClosedLoopFloat jt U_ext options N enlarge fuel step i (step_periodEnd X W)
+    pure (W :: rest)
 
 end CORALean
 

@@ -3,16 +3,15 @@ module
 public import CORALean.ContDynamics.LinearSys.Theorems.CanonicalFloatInput
 public import CORALean.ContDynamics.LinearSys.Theorems.PolyPointFloatOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.PolyWindowFloatOuter
-public import CORALean.ContDynamics.NonlinearSys.Definitions.HasTrackedStaticError
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachPolyAdaptivePassFloat
 public import CORALean.ContDynamics.NonlinearSys.Theorems.AbstrErrPolyAdaptiveFloatMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.FloatModelEnclosesBaseMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.FloatModelEnclosesMemOfFixedPoint
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinearizeSub
-public import CORALean.ContDynamics.NonlinearSys.Theorems.PrecompStatErrorAdaptiveFloatMemStat
+public import CORALean.ContDynamics.NonlinearSys.Theorems.PrecompStatErrorAdaptiveFloatFiber
 public import CORALean.ContDynamics.NonlinearSys.Theorems.PrecompStatErrorAdaptiveFloatMemZdelta
 public import CORALean.ContSet.Conversion.Float.Theorems.IntervalZonotopeContains
-public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeEvenContains
+public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeFoldContains
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.DepPointMemFiberDepPart
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemToSetIffFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.PlusFiber
@@ -32,11 +31,11 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.RecenterSubMem
 The loop of `linReachPolyAdaptivePassFloat` stops at an `error_adm` whose box holds
 `VerrorDyn ⊕ Vstat`, the remainder over `Rmax` (`abstrErrPolyAdaptiveFloat_mem`). So the field less
 `A (x - x✱)` lies in the window's input on `x✱ + Rdelta + Rdiff`, and every run dominated by it
-stays there (`polyWindowFloat_outer`): this is the fixed point, which
-`Encloses.mem_of_fixedPoint` turns into confinement of every run of `sys` in `x✱ + Rdelta + Rdiff`,
-a compact set inside the zonotope `Rmax`, over which the field is Lipschitz by `Encloses`. The
-run's differences are then in `Rdiff`, its static error is a point of `Vstat` at the factors of its
-start point (`HasTrackedStaticError`), and `polyPointFloat_outer` puts the run's end in the end set.
+stays there (`polyWindowFloat_outer`): the fixed point, which `Encloses.mem_of_fixedPoint` turns
+into confinement of every run of `sys` in `x✱ + Rdelta + Rdiff`, a compact set inside `Rmax`. The
+run's differences are then in `Rdiff`, its static error, a constant of the run, is a point of
+`Vstat` at the factors of its start point (`precompStatErrorAdaptiveFloat_fiber`), and
+`polyPointFloat_outer` puts the run's end in the end set.
 
 ## Inputs
 * `fm` – float Hessian model
@@ -52,15 +51,14 @@ start point (`HasTrackedStaticError`), and `polyPointFloat_outer` puts the run's
 
 ## Hypotheses
 * `h` – model encloses system
-* `htrack` – the static error follows the factors of the start set
 
 ## Conclusion
 * a successful pass has a positive width and encloses every run over its window and at its end
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       11-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -132,6 +130,17 @@ private theorem aux_ppass_mem_pt {k : ℕ} (v : Vec 𝕋 k) : -- --- CONCL ---
   rw [toReal_zero]
   exact ⟨le_refl 0, le_refl 0⟩
 
+/-- A point of a set lies in the fiber at some factor values, given by position. -/
+private theorem aux_ppass_factors {R : PolyZonotope (Vec 𝕋 n)} {x : Vec ℝ n}
+    (hx : x ∈ R.toSet) : -- --- CONCL ---
+    ∃ α : ℕ → ℝ, (∀ k, |α k| ≤ 1) ∧ x ∈ R.fiber fun k => α k := by -- --- PROOF ---
+  obtain ⟨a, ha, hfib⟩ := (PolyZonotope.mem_toSet_iff_fiber R x).mp hx
+  refine ⟨fun k => if hk : k < R.p then a ⟨k, hk⟩ else 0, fun k => ?_, ?_⟩
+  · by_cases hk : k < R.p
+    · simpa only [dif_pos hk] using ha _
+    · simp [hk]
+  · simpa using hfib
+
 /-- What the abstraction-error loop returns: a window of the linear step at some `error_adm`, the
 differences `Rdiff` of which give the region `VerrorDyn` is read over, and a box of `VerrorDyn`
 and `Vstat` within `error_adm`. -/
@@ -147,14 +156,14 @@ private theorem aux_ppass_loop {fm : NonlinearSys.FloatHessModel 𝕋 n m} {A : 
         (LinearSys.canonicalFloat A : LinearSys 𝕋 n).polyWindowFloat options.Δt
           options.η redFactor p (Vbase ⊞ (⟨-e', e'⟩ : Interval (Vec 𝕋 n)).zonotope) Rdelta
             = some (Wd, Rdiff) ∧
-        fm.domHull ((Rdelta.zonotopeEven.materialise ⊞ Rdiff.zonotopeEven.materialise) ⊞
+        fm.domHull ((Rdelta.zonotopeFold.materialise ⊞ Rdiff.zonotopeFold.materialise) ⊞
           (⟨0, xs, fun j => j.elim0, ⟨fun _ => zero, fun _ => zero⟩⟩ :
             Zonotope (Vec 𝕋 n))).materialise.interval xs U = true ∧
-        res.1 = fm.abstrErrPolyAdaptiveFloat A B xs ((Rdelta.zonotopeEven.materialise ⊞
-          Rdiff.zonotopeEven.materialise) ⊞ (⟨0, xs, fun j => j.elim0,
+        res.1 = fm.abstrErrPolyAdaptiveFloat A B xs ((Rdelta.zonotopeFold.materialise ⊞
+          Rdiff.zonotopeFold.materialise) ⊞ (⟨0, xs, fun j => j.elim0,
             ⟨fun _ => zero, fun _ => zero⟩⟩ : Zonotope (Vec 𝕋 n))).materialise Zdelta Rdiff U
               redFactor p ∧
-        ∀ i, le ((res.1 ⊞ Vstat.zonotopeEven.materialise).interval.normMag i) (e' i)
+        ∀ i, le ((res.1 ⊞ Vstat.zonotopeFold.materialise).interval.normMag i) (e' i)
           = true := by -- --- PROOF ---
   intro fuel
   induction fuel with
@@ -182,8 +191,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
     {fm : NonlinearSys.FloatHessModel 𝕋 n m} {sys : NonlinearSys n m} (h : fm.Encloses sys)
     {U : Zonotope (Vec 𝕋 m)}
     {options : LinearSys.ReachFloatOptions 𝕋} {enlarge redFactor : 𝕋} {p fuel : ℕ}
-    {R : PolyZonotope (Vec 𝕋 n)} {errorAdm : Vec 𝕋 n}
-    (htrack : fm.HasTrackedPassStaticError U options redFactor p R) : -- --- CONCL ---
+    {R : PolyZonotope (Vec 𝕋 n)} {errorAdm : Vec 𝕋 n} : -- --- CONCL ---
     ∀ P ∈ fm.linReachPolyAdaptivePassFloat U options enlarge redFactor p fuel R errorAdm,
       0 < toReal options.Δt ∧ ∀ {x : ℝ → Vec ℝ n} {u : ℝ → Vec ℝ m} {y : ℝ → Vec ℝ sys.q},
         sys.IsTrajectory (S := ExactSet) (Set.Icc 0 (toReal options.Δt)) R.toSet U.toSet x u y →
@@ -217,11 +225,11 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
   -- the loop's fixed point: the window at some `error_adm` whose box holds `VerrorDyn ⊕ Vstat`
   obtain ⟨e', Wd, Rdiff, hwin, hD, hV, hle⟩ := aux_ppass_loop _ _ _ _ E hE
   have hDs := ((Bool.and_eq_true _ _).mp hD).1
-  set Vsz := S.1.zonotopeEven.materialise with hVsz
+  set Vsz := S.1.zonotopeFold.materialise with hVsz
   set Verror := (⟨-e', e'⟩ : Interval (Vec 𝕋 n)).zonotope with hVerror
   set pt0 : Zonotope (Vec 𝕋 n) :=
     ⟨0, xs, fun j => j.elim0, ⟨fun _ => zero, fun _ => zero⟩⟩ with hpt0
-  set Rmax := ((Rdelta.zonotopeEven.materialise ⊞ Rdiff.zonotopeEven.materialise) ⊞ pt0).materialise
+  set Rmax := ((Rdelta.zonotopeFold.materialise ⊞ Rdiff.zonotopeFold.materialise) ⊞ pt0).materialise
     with hRmax
   -- the start set less `x✱`
   have hRd : ∀ x₀ ∈ R.toSet, x₀ - toRealVec xs ∈ Rdelta.toSet := by
@@ -238,10 +246,10 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
     intro a d ha hd
     rw [hRmax, Zonotope.materialise_eq]
     have hm := Plus.plus_outer (S := Zonotope (Vec 𝕋 n)) _ pt0 (Set.add_mem_add
-      (Plus.plus_outer (S := Zonotope (Vec 𝕋 n)) Rdelta.zonotopeEven.materialise
-        Rdiff.zonotopeEven.materialise (Set.add_mem_add
-          (by rw [Zonotope.materialise_eq]; exact PolyZonotope.zonotopeEven_contains _ ha)
-          (by rw [Zonotope.materialise_eq]; exact PolyZonotope.zonotopeEven_contains _ hd)))
+      (Plus.plus_outer (S := Zonotope (Vec 𝕋 n)) Rdelta.zonotopeFold.materialise
+        Rdiff.zonotopeFold.materialise (Set.add_mem_add
+          (by rw [Zonotope.materialise_eq]; exact PolyZonotope.zonotopeFold_contains _ ha)
+          (by rw [Zonotope.materialise_eq]; exact PolyZonotope.zonotopeFold_contains _ hd)))
       (aux_ppass_mem_pt xs))
     rwa [show toRealVec xs + a + d = a + d + toRealVec xs by abel]
   -- the remainder less the static error is in `VerrorDyn`, the static error in `Vsz`
@@ -249,27 +257,29 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
       a ∈ Rdelta.toSet → d ∈ Rdiff.toSet → v ∈ U.toSet →
       sys.f x v - (sys.f (toRealVec xs) (toRealVec U.c) + Scalar.toRealMat A *ᵥ (x - toRealVec xs)
         + Scalar.toRealMat B *ᵥ (v - toRealVec U.c))
-        - (fun i => Fin.append a (v - toRealVec U.c) ⬝ᵥ (Scalar.toRealMat
+        - (fun i => Fin.append a (0 : Vec ℝ m) ⬝ᵥ (Scalar.toRealMat
           ((fm.hess (Interval.point xs) (Interval.point U.c) i).centerMat) *ᵥ
-            Fin.append a (v - toRealVec U.c)) / 2) ∈ E.1.toSet := by
+            Fin.append a (0 : Vec ℝ m)) / 2) ∈ E.1.toSet := by
     intro x v a d hxd ha hd hv
     -- the state is in the region
     have hx : x ∈ Rmax.toSet := by
       have := hK ha hd
       rwa [show toRealVec xs + a + d = x by rw [add_assoc, ← hxd]; abel] at this
-    have hμ : v - toRealVec U.c ∈ (Recenter.recenter U).toSet := Zonotope.sub_center_mem_recenter hv
     rw [hV]
     exact h.abstrErrPolyAdaptiveFloat_mem A B xs Rmax S.2 Rdiff U redFactor p hD hx hxd
-      (fm.precompStatErrorAdaptiveFloat_mem_Zdelta xs U redFactor p Rdelta ha hμ) hd hv
-  -- the static error at a start point and an input is in `Vstat`
-  have hstat : ∀ {a : Vec ℝ n} {v : Vec ℝ m}, a ∈ Rdelta.toSet → v ∈ U.toSet →
-      (fun i => Fin.append a (v - toRealVec U.c) ⬝ᵥ (Scalar.toRealMat
+      (fm.precompStatErrorAdaptiveFloat_mem_Zdelta xs U redFactor p Rdelta ha) hd hv
+  -- the static error at a start point is in `Vstat`
+  have hstat : ∀ {a : Vec ℝ n}, a ∈ Rdelta.toSet →
+      (fun i => Fin.append a (0 : Vec ℝ m) ⬝ᵥ (Scalar.toRealMat
         ((fm.hess (Interval.point xs) (Interval.point U.c) i).centerMat) *ᵥ
-          Fin.append a (v - toRealVec U.c)) / 2) ∈ Vsz.toSet := by
-    intro a v ha hv
+          Fin.append a (0 : Vec ℝ m)) / 2) ∈ Vsz.toSet := by
+    intro a ha
     rw [hVsz, Zonotope.materialise_eq]
-    exact PolyZonotope.zonotopeEven_contains _ (fm.precompStatErrorAdaptiveFloat_mem_stat xs U
-      redFactor p Rdelta ha (Zonotope.sub_center_mem_recenter hv))
+    obtain ⟨α, hα, hfib⟩ := aux_ppass_factors ha
+    obtain ⟨α', hα', -, hst⟩ := fm.precompStatErrorAdaptiveFloat_fiber xs U redFactor p Rdelta
+      hα hfib
+    exact PolyZonotope.zonotopeFold_contains _
+      ((PolyZonotope.mem_toSet_iff_fiber _ _).mpr ⟨_, fun k => hα' k, hst⟩)
   -- on the region, the field less `A (x - x✱)` is in the loop's input
   have hloop : ∀ {x : Vec ℝ n} {v : Vec ℝ m} {a d : Vec ℝ n}, x - toRealVec xs = a + d →
       a ∈ Rdelta.toSet → d ∈ Rdiff.toSet → v ∈ U.toSet →
@@ -277,7 +287,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
     intro x v a d hxd ha hd hv
     have hr := hrem hxd ha hd hv
     have hsum := Plus.plus_outer (S := Zonotope (Vec 𝕋 n)) E.1 Vsz
-      (Set.add_mem_add hr (hstat ha hv))
+      (Set.add_mem_add hr (hstat ha))
     rw [sub_add_cancel] at hsum
     have hL := aux_ppass_box hle hsum
     have hres := aux_ppass_input h.toEncloses A B xs hDs (s := 0) hv (L := Verror)
@@ -349,29 +359,27 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
   have hdiff : ∀ t ∈ Set.Icc 0 (toReal options.Δt),
       x t - toRealVec xs - (x 0 - toRealVec xs) ∈ Rdiff.toSet := fun t ht =>
     (LinearSys.IsCanonicalTrajectory.polyWindowFloat_outer hΔt lt1 subset_rfl ht _ hwin).2
-  -- the static error of the run's start point with its input at time `t`
-  set statAt : ℝ → Vec ℝ n := fun t => fun i => Fin.append (x 0 - toRealVec xs)
-    (u t - toRealVec U.c) ⬝ᵥ (Scalar.toRealMat
-      ((fm.hess (Interval.point xs) (Interval.point U.c) i).centerMat) *ᵥ
-        Fin.append (x 0 - toRealVec xs) (u t - toRealVec U.c)) / 2 with hstatAt
+  -- the static error of the run's start point, a constant of the run
+  set stat : Vec ℝ n := fun i => Fin.append (x 0 - toRealVec xs) (0 : Vec ℝ m) ⬝ᵥ
+    (Scalar.toRealMat ((fm.hess (Interval.point xs) (Interval.point U.c) i).centerMat) *ᵥ
+      Fin.append (x 0 - toRealVec xs) (0 : Vec ℝ m)) / 2 with hstatdef
   -- the remainder at the run, less the static error at its start point, is in `VerrorDyn`
   have hrem_t : ∀ t ∈ Set.Icc 0 (toReal options.Δt), sys.f (x t) (u t) - (sys.f (toRealVec xs)
       (toRealVec U.c) + Scalar.toRealMat A *ᵥ (x t - toRealVec xs)
         + Scalar.toRealMat B *ᵥ (u t - toRealVec U.c))
-      - statAt t ∈ E.1.toSet :=
+      - stat ∈ E.1.toSet :=
     fun t ht => hrem (by abel) (hRd _ traj.init) (hdiff t ht) (traj.input t ht)
-  have hstat_t : ∀ t ∈ Set.Icc 0 (toReal options.Δt), statAt t ∈ Vsz.toSet :=
-    fun t ht => hstat (hRd _ traj.init) (traj.input t ht)
+  have hstat₀ : stat ∈ Vsz.toSet := hstat (hRd _ traj.init)
   -- the field less its static error is in the pass's input
   have hfield : ∀ t ∈ Set.Icc 0 (toReal options.Δt), sys.f (x t) (u t)
-      - Scalar.toRealMat A *ᵥ (x t - toRealVec xs) - statAt t ∈ (Vbase ⊞ E.1).toSet :=
+      - Scalar.toRealMat A *ᵥ (x t - toRealVec xs) - stat ∈ (Vbase ⊞ E.1).toSet :=
     fun t ht => aux_ppass_input h.toEncloses A B xs hDs (traj.input t ht) (hrem_t t ht)
   -- the window
   have hwf : ∀ t ∈ Set.Icc 0 (toReal options.Δt), sys.f (x t) (u t)
       - Scalar.toRealMat A *ᵥ (x t - toRealVec xs) ∈ ((Vbase ⊞ E.1) ⊞ Vsz).toSet := by
     intro t ht
     have := Plus.plus_outer (S := Zonotope (Vec 𝕋 n)) _ Vsz
-      (Set.add_mem_add (hfield t ht) (hstat_t t ht))
+      (Set.add_mem_add (hfield t ht) hstat₀)
     rwa [sub_add_cancel] at this
   have lt2 := traj.linearize_sub (lsys := (LinearSys.canonicalFloat A : LinearSys 𝕋 n))
     (xs := toRealVec xs) (X₀ := Rdelta.toSet) (V := ((Vbase ⊞ E.1) ⊞ Vsz).toSet)
@@ -386,27 +394,13 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
   · exact hback
       (LinearSys.IsCanonicalTrajectory.polyWindowFloat_outer hΔt lt2 subset_rfl ht _ hW).1
   · -- the end set: the start point's factors carry the static error
-    obtain ⟨a₀, ha₀, hfib0⟩ := (PolyZonotope.mem_toSet_iff_fiber Rdelta _).mp (hRd _ traj.init)
-    set α : ℕ → ℝ := fun k => if hk : k < Rdelta.p then a₀ ⟨k, hk⟩ else 0 with hα
-    -- the factors, zero beyond the start set's own
-    have hαb : ∀ k, |α k| ≤ 1 := by
-      intro k
-      by_cases hk : k < Rdelta.p
-      · simp only [hα, dif_pos hk]
-        exact ha₀ _
-      · simp [hα, hk]
-    have hαa : (fun k : Fin Rdelta.p => α k) = a₀ := funext fun k => by simp [hα]
+    obtain ⟨α₀, hα₀, hfib0⟩ := aux_ppass_factors (hRd _ traj.init)
+    obtain ⟨α, hαb, hαα, hstat_fib⟩ := fm.precompStatErrorAdaptiveFloat_fiber xs U redFactor p
+      Rdelta hα₀ hfib0
     have hfib : x 0 - toRealVec xs ∈ Rdelta.fiber (fun k : Fin Rdelta.p => α k) := by
-      rw [hαa]
-      exact hfib0
-    have htr : fm.HasTrackedStaticError xs U redFactor p Rdelta := htrack
+      rwa [show (fun k : Fin Rdelta.p => α k) = fun k : Fin Rdelta.p => α₀ k from
+        funext fun k => hαα k k.isLt]
     set vd := S.1.nominal.point (fun k : Fin S.1.p => α k) with hvd
-    have hstat_fib : ∀ t ∈ Set.Icc 0 (toReal options.Δt),
-        (fun i => Fin.append (x 0 - toRealVec xs) (u t - toRealVec U.c) ⬝ᵥ (Scalar.toRealMat
-          ((fm.hess (Interval.point xs) (Interval.point U.c) i).centerMat) *ᵥ
-            Fin.append (x 0 - toRealVec xs) (u t - toRealVec U.c)) / 2)
-          ∈ S.1.fiber (fun k => α k) := fun t ht =>
-      htr α hαb _ hfib _ (Zonotope.sub_center_mem_recenter (traj.input t ht))
     -- the input less the constant `vd` is in the input of `polyPointFloat`
     set Vt := (Vbase ⊞ E.1) ⊞ S.1.indepZonotope with hVt
     set Uset : Set (Vec ℝ n) := (fun z => z + vd) '' Vt.toSet with hUset
@@ -422,7 +416,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptivePassFloat_outer
       refine ⟨_ - vd, ?_, sub_add_cancel _ _⟩
       have := Plus.plus_outer (S := Zonotope (Vec 𝕋 n)) (Vbase ⊞ E.1) S.1.indepZonotope
         (Set.add_mem_add (hfield t ht)
-          (PolyZonotope.sub_depPoint_mem_indepZonotope S.1 (hstat_fib t ht)))
+          (PolyZonotope.sub_depPoint_mem_indepZonotope S.1 hstat_fib))
       rwa [sub_add_sub_cancel] at this
     have lt3 := traj.linearize_sub (lsys := (LinearSys.canonicalFloat A : LinearSys 𝕋 n))
       (xs := toRealVec xs) (X₀ := Rdelta.toSet) (V := Uset)

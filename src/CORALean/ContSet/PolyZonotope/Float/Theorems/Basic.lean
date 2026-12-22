@@ -12,7 +12,6 @@ public import CORALean.ContSet.PolyZonotope.Float.Operations.Materialise
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Mtimes
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Plus
 public import CORALean.ContSet.PolyZonotope.Float.Operations.QuadMap
-public import CORALean.ContSet.PolyZonotope.Float.Operations.ReduceAdaptive
 public import CORALean.ContSet.PolyZonotope.Float.Operations.RepTab
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Restructure
 public import CORALean.ContSet.PolyZonotope.Float.PolyZonotope
@@ -280,19 +279,6 @@ theorem PolyZonotope.pick_p (pZ : PolyZonotope (Vec 𝕋 n)) (m : ℕ) (idx : Fi
 theorem PolyZonotope.construct_p (pZ : PolyZonotope (Vec 𝕋 n))
     (order : ℕ → Array (Array ℕ) → Array ℕ) : (pZ.construct order).p = pZ.p :=
   (PolyZonotope.pick_p _ _ _).trans (PolyZonotope.pick_p _ _ _)
-
-
--- ===========================  `PolyZonotope.reduceAdaptive_outer`  ============================ --
--- Authors:       Claude Sonnet 5.5
--- Written:       11-November-2026
--- Last update:   12-November-2026
--- Reviewed:      ---
-
-/-- Boxing the selected generators and adding equal exponent columns only grow the set. -/
-theorem PolyZonotope.reduceAdaptive_outer [SoundFloatArithmetic 𝕋] (pZ : PolyZonotope (Vec 𝕋 n))
-    (diagpercent : 𝕋) (p : ℕ) : pZ.toSet ⊆ (pZ.reduceAdaptive diagpercent p).toSet := by
-  rw [PolyZonotope.reduceAdaptive, PolyZonotope.materialise_eq]
-  exact (PolyZonotope.reduceBy_outer pZ _ _).trans (PolyZonotope.compactGens_outer _)
 
 end
 

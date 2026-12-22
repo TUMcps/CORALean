@@ -84,7 +84,8 @@ def NonlinearSys.FloatHessModel.abstrErrAdaptiveFloat (fm : NonlinearSys.FloatHe
     let pt : Zonotope (Vec 𝕋 n) := ⟨0, -xs, fun j => j.elim0, ⟨fun _ => zero, fun _ => zero⟩⟩
     let Rred := (Rmax ⊞ pt).reduceAdaptive (sqrtUp p redFactor) p   -- reduce(R,'adaptive',..)
     let Z := Rred.cartProd (Recenter.recenter U)                    -- Z = cartProd(Rred,U)
-    let Hp := (fm.hessCenterTable xs us).get                        -- H at p, evaluated once
+    let HT := fm.hessCenterTable xs us                              -- H at p, evaluated once
+    let Hp : Fin n → Mat 𝕋 (n + m) (n + m) := fun i a b => ((HT.get i).get a).get b
     let errorSec := Z.quadMapTriFiltered fun i a b => half (Hp i a b)      -- 0.5*quadMap(Z,H)
     let rest := (fm.step_hessShift Hp).hessRemainder A B xs us X U'      -- |H(X) - H| and A, B
     (errorSec ⊞ rest.zonotope).reduceAdaptive                       -- reduce(VerrorDyn,

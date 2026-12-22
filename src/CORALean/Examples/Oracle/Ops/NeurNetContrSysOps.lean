@@ -1,5 +1,5 @@
-import CORALean.ContDynamics.NeurNetContrSys.Operations.Joint
-import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachNonlinFloat
+import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachTreesFloat
+import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachTreesFloatOuter
 import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifyFloat
 import CORALean.Examples.Oracle.Ops.NnOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
@@ -12,11 +12,12 @@ import CORALean.Global.Float.NoNaN
 
 A control period joins the state set with the network's image of it (`aux_appendU2X`), runs the
 augmented plant by `N = dt / timeStep` steps of CORA's `lin` error loop (`linReachLoopFloat`) and
-projects the end set to the plant's states. The plant's tree is over `x_0 … x_{n-1}` and the
+projects the sets to the plant's states. The plant's tree is over `x_0 … x_{n-1}` and the
 inputs `u_0 … u_{m+mExt-1}`, the first `m` of which the network drives. The network is the
 request's `layers` at its `poly_method`, on the zonotope; the reply is the state sets at the ends
-of the periods `1 … tFinal / dt`. `verify` is CORA.cpp's verdict (`NeurNetContrSys.verifyFloat`)
-with the reach verdicts, the checks of points and the sensitivities given. Both at `nearest` only.
+of the periods `1 … tFinal / dt`, on request the sets of every step (`reachTreesFloat_outer`, every
+dtype). `verify` is CORA.cpp's verdict (`NeurNetContrSys.verifyFloat`) with the reach verdicts, the
+checks of points and the sensitivities given, at `nearest` only.
 
 ## Inputs
 * `dops` – dtype operations
@@ -26,9 +27,9 @@ with the reach verdicts, the checks of points and the sensitivities given. Both 
 * response fields or an error message
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       13-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -44,86 +45,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- The plant's tree on the augmented system: the first `m` inputs are the states `x_{n+j}`, the
-others the inputs `u_{j-m}`. -/
-private def aux_closedLoop (n m : Nat) : DynExpr 𝕋 → DynExpr 𝕋
-  | .zero => .zero
-  | .one => .one
-  | .const c => .const c
-  | .x i => .x i
-  | .u j => if j < m then .x (n + j) else .u (j - m)
-  | .add a b => .add (aux_closedLoop n m a) (aux_closedLoop n m b)
-  | .sub a b => .sub (aux_closedLoop n m a) (aux_closedLoop n m b)
-  | .mul a b => .mul (aux_closedLoop n m a) (aux_closedLoop n m b)
-  | .div a b => .div (aux_closedLoop n m a) (aux_closedLoop n m b)
-  | .neg a => .neg (aux_closedLoop n m a)
-  | .sin a => .sin (aux_closedLoop n m a)
-  | .cos a => .cos (aux_closedLoop n m a)
-  | .exp a => .exp (aux_closedLoop n m a)
-  | .sqrt a => .sqrt (aux_closedLoop n m a)
-  | .log a => .log (aux_closedLoop n m a)
-  | .tan a => .tan (aux_closedLoop n m a)
-  | .atan a => .atan (aux_closedLoop n m a)
-  | .pow a k => .pow (aux_closedLoop n m a) k
-
-/-- The network of the request on a state set, of `m` outputs. The request's layers were run on
-the initial set before, so they parse and fit, and the fallback is not reached. -/
-private def aux_network (dops : DtypeOps 𝕋) (req : Json) (n m : Nat) (X : Zonotope (Vec 𝕋 n)) :
-    Zonotope (Vec 𝕋 m) :=
-  match networkOnZonotope dops "neurNetContrSys.reach" req n X with
-  | .ok ⟨k, Y⟩ => if h : k = m then h ▸ Y else Zonotope.origin m
-  | .error _ => Zonotope.origin m
-
-
--- =====================================  MAIN DEFINITION  ====================================== --
-
-/-- `neurNetContrSys.reach`: `reachClosedLoopFloat` for `1 … tFinal / dt` periods. -/
-def handleNeurNetContrSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  dops.requireUnguaranteed "neurNetContrSys.reach"
-  checkFields "reach" req ["n", "m", "mExt", "f", "p", "layers", "poly_method", "X0", "U", "dt",
-    "tFinal", "timeStep", "taylorTerms", "zonotopeOrder", "linearStep", "enlarge", "fuel"]
-  let n ← natField req "n"
-  let m ← natField req "m"
-  let e ← natOrDefault req "mExt" 0
-  -- the plant's tree on the augmented system
-  let fs ← (← arrField req "f").mapM (parseDynExpr dops n (m + e))
-  if h : fs.size = n then
-    let f : Fin (n + m) → DynExpr 𝕋 := fun i =>
-      if hi : i.val < n then aux_closedLoop n m (fs[i.val]'(h ▸ hi)) else .zero
-    let fm := dynModel (← natField req "p") (n + m) e f
-    -- the step, the period and the horizon, as natural numbers of steps
-    let Δt ← dops.readExact "timeStep" (← scalarField req "timeStep")
-    let options : LinearSys.ReachFloatOptions 𝕋 :=
-      { Δt := Δt, η := ← natField req "taylorTerms", ρ := ← natField req "zonotopeOrder" }
-    let dt := ratOfScalar (← scalarField req "dt")
-    let tFinal := ratOfScalar (← scalarField req "tFinal")
-    let some N := Reach.steps 0 dt (ToRat.toRat Δt)
-      | throw "`dt` / `timeStep` is not a natural number"
-    let some H := Reach.steps 0 tFinal dt | throw "`tFinal` / `dt` is not a natural number"
-    let X0 ← parseZonotopeFixed dops.readExact n (← field req "X0")
-    let U ← match fieldOpt req "U" with
-      | some j => parseZonotopeFixed dops.readExact e j
-      | none => pure (Zonotope.origin e)
-    -- the network must run on the initial set (its layers parse and fit)
-    match networkOnZonotope dops "neurNetContrSys.reach" req n X0 with
-    | .error msg => throw msg
-    | .ok ⟨k, _⟩ => if k ≠ m then throw s!"the network gives {k} outputs, `m` is {m}"
-    let enlarge ← scalarOrDefault dops req "enlarge" 2476979795053773 (-51)
-    let fuel ← natOrDefault req "fuel" 10000
-    let step ← parseLinearStep req
-    -- the state set at the end of every period
-    let mut sets : Array Json := #[]
-    for i in List.range H do
-      let jt := NeurNetContrSys.joint (aux_network dops req n m)
-      match fm.reachClosedLoopFloat jt U options N enlarge fuel step X0 (i + 1) with
-      | none => throw s!"period {i + 1}: the network or a step failed, or a box of the run \
-          left the domain of the dynamics"
-      | some R =>
-        if !noNaN (𝕋 := 𝕋) R then throw nanMsg
-        sets := sets.push (printZonotope dops.showExact R)
-    pure [("timePoint", Json.arr sets)]
-  else throw s!"`f` has {fs.size} components, expected n = {n}"
-
 /-- A list of booleans of the request. -/
 private def aux_bools (j : Json) : Except String (List Bool) := do
   (← j.getArr?).toList.mapM fun b => b.getBool?
@@ -131,6 +52,52 @@ private def aux_bools (j : Json) : Except String (List Bool) := do
 /-- A box `(lo, hi)` on the wire. -/
 private def aux_box (dops : DtypeOps 𝕋) {n : Nat} (b : Vec 𝕋 n × Vec 𝕋 n) : Json :=
   Json.mkObj [("lo", printVec dops.showExact b.1), ("hi", printVec dops.showExact b.2)]
+
+
+-- =====================================  MAIN DEFINITION  ====================================== --
+
+/-- `neurNetContrSys.reach`: `NeurNetContrSys.reachTreesFloat` over `tFinal / dt` periods. -/
+def handleNeurNetContrSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reach" req ["n", "m", "mExt", "f", "p", "layers", "poly_method", "X0", "U", "dt",
+    "tFinal", "timeStep", "taylorTerms", "zonotopeOrder", "linearStep", "enlarge", "fuel", "sets"]
+  let n ← natField req "n"
+  let m ← natField req "m"
+  let e ← natOrDefault req "mExt" 0
+  -- the plant's trees and the network
+  let fs ← (← arrField req "f").mapM (parseDynExpr dops n (m + e))
+  let ⟨k, net⟩ ← parseControlNet dops "neurNetContrSys.reach" req n
+  if k ≠ m then throw s!"the network gives {k} outputs, `m` is {m}"
+  if h : fs.size = n then
+    -- the step, the period and the horizon, as natural numbers of steps
+    let Δt ← dops.readExact "timeStep" (← scalarField req "timeStep")
+    let options : LinearSys.ReachFloatOptions 𝕋 :=
+      { Δt := Δt, η := ← natField req "taylorTerms", ρ := ← natField req "zonotopeOrder" }
+    let dt := ratOfScalar (← scalarField req "dt")
+    let tFinal := ratOfScalar (← scalarField req "tFinal")
+    if (Reach.steps 0 dt (ToRat.toRat Δt)).isNone then
+      throw "`dt` / `timeStep` is not a natural number"
+    if (Reach.steps 0 tFinal dt).isNone then throw "`tFinal` / `dt` is not a natural number"
+    let X0 ← parseZonotopeFixed dops.readExact n (← field req "X0")
+    let U ← match fieldOpt req "U" with
+      | some j => parseZonotopeFixed dops.readExact e j
+      | none => pure (Zonotope.origin e)
+    let enlarge ← scalarOrDefault dops req "enlarge" 2476979795053773 (-51)
+    let fuel ← natOrDefault req "fuel" 10000
+    -- the sets of every step, a list per period
+    match NeurNetContrSys.reachTreesFloat (← natField req "p") (fun i => fs[i.val]'(h ▸ i.isLt)) net
+        U options dt tFinal enlarge fuel (← parseLinearStep req) X0 with
+    | none => throw "the network or a step failed, or a box of the run left the domain of the \
+        dynamics"
+    | some Ws =>
+      if !noNaN (𝕋 := 𝕋) Ws then throw nanMsg
+      let print := fun (Zs : List (Zonotope (Vec 𝕋 n))) =>
+        Json.arr (Zs.toArray.map (printZonotope dops.showExact))
+      let ends := ("timePoint", print (Ws.filterMap fun W => W.getLast?.map (·.2)))
+      if ((fieldOpt req "sets").bind (·.getBool?.toOption)).getD false then
+        pure [ends, ("timeInterval", print (Ws.flatten.map (·.1))),
+          ("stepPoint", print (Ws.flatten.map (·.2)))]
+      else pure [ends]
+  else throw s!"`f` has {fs.size} components, expected n = {n}"
 
 /-- `neurNetContrSys.verify`: `NeurNetContrSys.verifyFloat`, CORA.cpp's verdict of verify. -/
 def handleNeurNetContrSysVerify (dops : DtypeOps 𝕋) (req : Json) : Resp := do

@@ -1,3 +1,4 @@
+import CORALean.ContDynamics.NeurNetContrSys.Operations.ControlLayerPropagate
 import CORALean.NN.Layers.Operations.Relu
 import CORALean.NN.Layers.Operations.Sigmoid
 import CORALean.NN.Layers.Operations.SigmoidRegression
@@ -72,9 +73,9 @@ stencil; `relaxation`, `productLine`, `softmaxSumBounds` are CORA.cpp's lines. S
 * the names of the ops served, or the response fields of an op
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       12-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -89,11 +90,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
-/-- The relaxation of sigmoid and tanh the request asks for. -/
-private inductive PolyMethod where
-  | singh | curvature | regression | regressionExtremum
-  deriving DecidableEq
 
 /-- CORA.cpp's rounding margin of the square's band, `8 eps` of binary64, `2⁻⁴⁹` (exact). -/
 private def aux_squareMargin : 𝕋 := FloatOps.half^[49] FloatOps.one
@@ -210,7 +206,7 @@ private def aux_expBound (k : ℕ) : 𝕋 := (fun x => FloatOps.addDown x x)^[k 
 
 /-- CORA.cpp's line of the activation `kind` (exp, reciprocal, cube, inverse, softplus, root or
 invSqrt) as a layer, after a check of the domain its theorem asks of the boxes `[lo, hi]`. -/
-private def aux_lineRelaxation (dops : DtypeOps 𝕋) (method : PolyMethod) (layer : Json)
+private def aux_lineRelaxation (dops : DtypeOps 𝕋) (method : SCurveRule) (layer : Json)
     (kind : String) {n : ℕ} (lo hi : Vec 𝕋 n) : Except String (Relaxation 𝕋) := do
   if method = .curvature then throw s!"{kind}: the poly_method curvature has no line of `{kind}`"
   -- CORA.cpp's evaluate: the least-squares slope for `regression`, Singh's otherwise
@@ -252,44 +248,50 @@ private def aux_lineRelaxation (dops : DtypeOps 𝕋) (method : PolyMethod) (lay
     if !aboveZero then throw "invSqrt: every neuron's `l` must be above zero"
     pure (invSqrtRootLineRelaxation regression (← natField layer "k") (← natField layer "p"))
 
-/-- One layer of the request on a set of the family `S`, of dimension `n`; the set of the new
-dimension. `method` picks the relaxation for sigmoid and tanh. -/
-private def aux_runLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)]
-    [∀ n, Plus (S n) (Vec ℝ n)] [Mtimes (Mat 𝕋) S] [IntervalOuter S 𝕋] [OfInterval S 𝕋]
-    [AddError S 𝕋]
-    (method : PolyMethod) (layer : Json) (s : Σ n, S n) : Except String (Σ n, S n) := do
-  let ⟨n, X⟩ := s
-  -- the layer by its kind, its weights read at the scalar of the dtype
+/-- The kinds of `aux_controlLayer`. -/
+private def aux_controlKinds : List String :=
+  ["linear", "relu", "leakyRelu", "sigmoid", "tanh"]
+
+/-- A layer of the request the closed loop takes, on `n` inputs: its kind and its weights, read at
+the scalar of the dtype. `method` picks the relaxation for sigmoid and tanh. -/
+private def aux_controlLayer (dops : DtypeOps 𝕋) (method : SCurveRule) (layer : Json) (n : ℕ) :
+    Except String (Σ m, ControlLayer 𝕋 n m) := do
   match ← strField layer "kind" with
   | "linear" =>
     checkFields "linear" layer ["kind", "W", "b"]
     let ⟨m, W⟩ ← parseMatColsFixed dops.readExact n (← field layer "W")
     let b ← parseVecFixed dops.readExact m (← field layer "b")
-    pure ⟨m, (Layer.linear (S := S) W b).enclose X⟩
+    pure ⟨m, .linear W b⟩
   | "relu" =>
     checkFields "relu" layer ["kind"]
-    pure ⟨n, (Layer.relu (S := S) (n := n)).enclose X⟩
+    pure ⟨n, .relu⟩
   | "leakyRelu" =>
     checkFields "leakyRelu" layer ["kind", "alpha"]
     let α ← dops.readExact "alpha" (← scalarField layer "alpha")
-    pure ⟨n, (Layer.leakyRelu (S := S) (n := n) α).enclose X⟩
+    if h : FloatOps.le α FloatOps.one = true then pure ⟨n, .leakyRelu α h⟩
+    else throw "leakyRelu: `alpha` must be at most 1"
   -- the two with the choice of the relaxation
   | "sigmoid" =>
     checkFields "sigmoid" layer ["kind", "k"]
-    let k ← natField layer "k"
-    pure ⟨n, (match method with
-      | .curvature => (Layer.sigmoid (S := S) (n := n) k).enclose X
-      | .singh => (Layer.sigmoidSingh (S := S) (n := n) k).enclose X
-      | .regression => (Layer.sigmoidRegression (S := S) (n := n) k).enclose X
-      | .regressionExtremum => (Layer.sigmoidRegressionExact (S := S) (n := n) k).enclose X)⟩
+    pure ⟨n, .sigmoid method (← natField layer "k")⟩
   | "tanh" =>
     checkFields "tanh" layer ["kind", "k"]
-    let k ← natField layer "k"
-    pure ⟨n, (match method with
-      | .curvature => (Layer.tanh (S := S) (n := n) k).enclose X
-      | .singh => (Layer.tanhSingh (S := S) (n := n) k).enclose X
-      | .regression => (Layer.tanhRegression (S := S) (n := n) k).enclose X
-      | .regressionExtremum => (Layer.tanhRegressionExact (S := S) (n := n) k).enclose X)⟩
+    pure ⟨n, .tanh method (← natField layer "k")⟩
+  | k => throw s!"the closed loop takes the layers {aux_controlKinds}, not `{k}`"
+
+/-- One layer of the request on a set of the family `S`, of dimension `n`; the set of the new
+dimension. `method` picks the relaxation for sigmoid and tanh. -/
+private def aux_runLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)]
+    [∀ n, Plus (S n) (Vec ℝ n)] [Mtimes (Mat 𝕋) S] [IntervalOuter S 𝕋] [OfInterval S 𝕋]
+    [AddError S 𝕋]
+    (method : SCurveRule) (layer : Json) (s : Σ n, S n) : Except String (Σ n, S n) := do
+  let ⟨n, X⟩ := s
+  let kind ← strField layer "kind"
+  if kind ∈ aux_controlKinds then
+    let ⟨m, L⟩ ← aux_controlLayer dops method layer n
+    return ⟨m, (L.propagate (S := S)).enclose X⟩
+  -- the layers of CORA.cpp only, by kind
+  match kind with
   -- CORA.cpp's layers without a CORA counterpart: the sign and the square's chord-tangent band
   | "sign" =>
     checkFields "sign" layer ["kind"]
@@ -301,7 +303,7 @@ private def aux_runLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContS
   -- CORA.cpp's lines of the activations it adds, a softmax's exp and reciprocal among them
   | "exp" | "reciprocal" | "cube" | "inverse" | "softplus" | "root" | "invSqrt" =>
     let J := IntervalOuter.interval X
-    let R ← aux_lineRelaxation dops method layer (← strField layer "kind") J.inf J.sup
+    let R ← aux_lineRelaxation dops method layer kind J.inf J.sup
     pure ⟨n, (Layer.activation (S := S) (n := n) R).enclose X⟩
   | "conv" => aux_convLayer dops layer n X
   -- the linear layers of CORA.cpp's port, each as the map CORA.cpp folds it to
@@ -489,12 +491,12 @@ private def aux_softmaxSumBounds (dops : DtypeOps 𝕋) (req : Json) : Resp := d
 private def aux_runLayers (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)]
     [∀ n, Plus (S n) (Vec ℝ n)] [Mtimes (Mat 𝕋) S] [IntervalOuter S 𝕋] [OfInterval S 𝕋]
     [AddError S 𝕋]
-    (method : PolyMethod) (layers : List Json) (s : Σ n, S n) : Except String (Σ n, S n) :=
+    (method : SCurveRule) (layers : List Json) (s : Σ n, S n) : Except String (Σ n, S n) :=
   layers.foldlM (fun s l => aux_runLayer dops method l s) s
 
 /-- The layers on a polynomial zonotope; with `gi`, CORA's `add_approx_error_to_GI`: the box of a
 layer goes to the independent generators. -/
-private def aux_runPoly (dops : DtypeOps 𝕋) (method : PolyMethod) (gi : Bool) (layers : List Json)
+private def aux_runPoly (dops : DtypeOps 𝕋) (method : SCurveRule) (gi : Bool) (layers : List Json)
     (s : Σ n, 𝒫𝒵[𝕋] n) : Except String (Σ n, 𝒫𝒵[𝕋] n) :=
   if gi then
     letI : OfInterval 𝒫𝒵[𝕋] 𝕋 := OfInterval.polyIndep
@@ -503,7 +505,7 @@ private def aux_runPoly (dops : DtypeOps 𝕋) (method : PolyMethod) (gi : Bool)
 
 /-- The layers on the zonotope `Z` or the polynomial zonotope `P` of the request, the output set
 under the same key. `gi` puts the error of a layer into the independent generators of `P`. -/
-private def aux_run (dops : DtypeOps 𝕋) (name : String) (req : Json) (method : PolyMethod)
+private def aux_run (dops : DtypeOps 𝕋) (name : String) (req : Json) (method : SCurveRule)
     (gi : Bool) (layers : List Json) : Resp := do
   match fieldOpt req "Z", fieldOpt req "P" with
   | some zj, none =>
@@ -521,7 +523,7 @@ private def aux_run (dops : DtypeOps 𝕋) (name : String) (req : Json) (method 
 
 /-- The `poly_method`: `singh` (or none), `curvature` or `regression`, the last with its
 `regression_error`: `bracket` (or none) or `extremum`, which only `regression` takes. -/
-private def aux_method (name : String) (req : Json) : Except String PolyMethod := do
+private def aux_method (name : String) (req : Json) : Except String SCurveRule := do
   let err := (fieldOpt req "regression_error").bind (·.getStr?.toOption)
   if (fieldOpt req "regression_error").isSome && err.isNone then
     throw s!"{name}: `regression_error` must be a string"
@@ -551,6 +553,19 @@ image, of whatever dimension the last layer gives. -/
 def networkOnZonotope (dops : DtypeOps 𝕋) (name : String) (req : Json) (n : ℕ)
     (X : Zonotope (Vec 𝕋 n)) : Except String (Σ k, Zonotope (Vec 𝕋 k)) := do
   aux_runLayers dops (S := 𝒵[𝕋]) (← aux_method name req) (← arrField req "layers").toList ⟨n, X⟩
+
+/-- The layers of the request's `layers` as the controller of a closed loop on `n` states, of
+whatever number of outputs the last layer gives. -/
+def parseControlNet (dops : DtypeOps 𝕋) (name : String) (req : Json) (n : ℕ) :
+    Except String (Σ m, ControlNet 𝕋 n m) := do
+  let method ← aux_method name req
+  let rec go (n : ℕ) : List Json → Except String (Σ m, ControlNet 𝕋 n m)
+    | [] => pure ⟨n, .nil⟩
+    | l :: ls => do
+      let ⟨k, L⟩ ← aux_controlLayer dops method l n
+      let ⟨m, N⟩ ← go k ls
+      pure ⟨m, .cons L N⟩
+  go n (← arrField req "layers").toList
 
 /-- Every op of `nnLayer.`, without the prefix. -/
 def nnLayerOpNames : List String :=
