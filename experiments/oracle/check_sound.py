@@ -48,7 +48,7 @@ arithmetic -- never floats:
 * `linearSys.reachAdaptiveSound`: the steps cover the grid without a gap, their errors are within
   the bound, and the same runs lie in the hulls of their steps' sets (`check_adaptive_reach`).
 * `linearSys.reachStandardSound`: the same runs over its fixed steps (`check_standard_reach`).
-* `neuralNetwork.verifyPgd`, `neurNetContrSys.verify`, `levelSet.intersect`, `nonlinearSys.polyWindow`,
+* `neuralNetwork.verifyPgd`, `neurNetContrSys.verify`, `levelSet.intersect`,
   `linearSys.reachKrylov`, `nonlinDASys.linError`, `global.expr`, `global.trajectory`,
   `polytope.compactRows`, `polytope.hullPrograms`, `conZonotope.factorPrograms`,
   `zonotope.encloseCut`, and CORA.cpp's Taylor-model
@@ -112,8 +112,13 @@ arithmetic -- never floats:
   `R`, lie in the hulls of the response (`check_pz_lin_reach`).
 * `nonlinearSys.linReach`, `linReachAdaptivePass`, `linReachAdaptive`, `reach`, `reachAdaptive`: the
   same runs from the start set's center and corners, step by step, lie in the hull of every
-  `timeInterval` and of `timePoint` (`check_nonlinear_runs`); the tree at a run's points also takes a
+  `timeInterval` and of `timePoint` (`check_nonlinear_runs`); so do those from points of a polynomial
+  zonotope, one input switching in every window, for `linReachPolyAdaptivePass`,
+  `linReachPolyAdaptive` and `reachPolyAdaptive`; the tree at a run's points also takes a
   division, `tan`, `atan`, `log` and `sqrt`, whose domain the oracle checks.
+* `neurNetContrSys.reach`: zero-order-hold runs under the exact network lie in the hulls of its
+  sets (`check_closed_loop`); `nonlinearSys.polyWindow`: runs of the affine system lie in its window,
+  move within `diff` and end in `timePoint` (`check_poly_window`).
 * `ellipsoid.supportFunc`: `value - d'q >= 0` and `(value - d'q)^2 >= d'Qd`, exactly (an input
   without an error box); `ellipsoid.minkDiff`: the shape kept and `q - p` in the reply's center plus
   its box; `ellipsoid.dim`, `conZonotope.dim`: the dimension of the input; `ellipsoid.isnan`: false
@@ -2089,15 +2094,17 @@ def decimal_atan(x: Decimal) -> Decimal:
 
 
 def check_nonlinear_runs(req, resp, fails):
-    """The float reach ops of a zonotope start set: constant-input runs of the system from its
-    center and corners, by RK4 in 60 digits at 16 steps per window, lie in the hull of each
-    `timeInterval` at every step of its window and in that of `timePoint` at the end (a necessary
-    condition: the sets are outer approximations of the reach set)."""
+    """The float reach ops of a zonotope or polynomial-zonotope start set: runs of the system from
+    its center and corners (points of a polynomial zonotope), under constant inputs and, from a
+    polynomial zonotope, one that switches in the middle of every window, by RK4 in 60 digits at 16
+    steps per window, lie in the hull of each `timeInterval` at every step of its window and in that
+    of `timePoint` at the end (a necessary condition: the sets are outer approximations)."""
     import itertools
     rid, op = req.get("id"), req["op"]
     n, m = req["n"], req["m"]
     # the windows and their sets, the start set and the end set
-    if op.endswith("reachAdaptive"):
+    poly = "PolyAdaptive" in op
+    if op.endswith(("reachAdaptive", "reachPolyAdaptive")):
         steps_dt = [dec(parse_scalar(s)) for s in resp["steps"]]
         start, windows = req["R0"], resp.get("timeInterval", [None] * len(steps_dt))
     elif op.endswith(".reach"):
@@ -2105,9 +2112,12 @@ def check_nonlinear_runs(req, resp, fails):
         steps_dt = [dec(parse_scalar(req["timeStep"]))] * len(windows)
     else:
         windows, start = [resp["timeInterval"]], req["R"]
-        steps_dt = [dec(parse_scalar((resp if op.endswith("linReachAdaptive") else req)["timeStep"]))]
+        steps_dt = [dec(parse_scalar((resp if op.endswith(("linReachAdaptive", "linReachPolyAdaptive"))
+                                       else req)["timeStep"]))]
 
     def hull(Z):
+        if poly:
+            return pz_hull(Z)
         c = parse_vec(Z["c"])
         _, h, G = parse_mat(Z["G"])
         E = Z.get("E")
@@ -2127,6 +2137,12 @@ def check_nonlinear_runs(req, resp, fails):
     hulls = [None if W is None else hull(W) for W in windows]
     end = hull(resp["timePoint"]) if "timePoint" in resp else None
     inputs = corners(req["U"], m, 2) if m > 0 and "U" in req else [[Decimal(0)] * m]
+    # an input per half of a window
+    signals = [(u, u) for u in inputs]
+    if poly and len(inputs) > 1:
+        signals += [(inputs[1], inputs[-1]), (inputs[-1], inputs[1])]
+    starts = [[dec(v) for v in x] for x in itertools.islice(pz_points(start), 0, None, 5)] \
+        if poly else corners(start, n, 3)
     slack = Decimal(10) ** -9
 
     def inside(y, H, what):
@@ -2137,13 +2153,13 @@ def check_nonlinear_runs(req, resp, fails):
                 return False
         return True
 
-    for x0 in corners(start, n, 3):
-        for u in inputs:
+    for x0 in starts:
+        for signal in signals:
             x = list(x0)
-            f = lambda y: [eval_field(t, y, u) for t in req["f"]]
             for w, dt in enumerate(steps_dt):
                 hh = dt / 16
                 for k in range(17):
+                    f = lambda y: [eval_field(t, y, signal[min(k // 8, 1)]) for t in req["f"]]
                     if hulls[w] is not None and not inside(x, hulls[w], f"window {w}"):
                         return
                     if k == 16:
@@ -2155,6 +2171,116 @@ def check_nonlinear_runs(req, resp, fails):
                     k4 = f([x[i] + hh * k3[i] for i in range(n)])
                     x = [x[i] + hh / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) for i in range(n)]
             if end is not None and not inside(x, end, "the end set"):
+                return
+
+
+def rk4(f, x, hh):
+    """One Runge-Kutta step of `x' = f(x)` of the size `hh`, in `Decimal`."""
+    n = len(x)
+    k1 = f(x)
+    k2 = f([x[i] + hh / 2 * k1[i] for i in range(n)])
+    k3 = f([x[i] + hh / 2 * k2[i] for i in range(n)])
+    k4 = f([x[i] + hh * k3[i] for i in range(n)])
+    return [x[i] + hh / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) for i in range(n)]
+
+
+def outside(y, H, slack):
+    """The first coordinate of `y` outside the hull `H = (lo, hi)`, or None."""
+    for i, v in enumerate(y):
+        if v < H[0][i] - slack or v > H[1][i] + slack:
+            return i
+    return None
+
+
+def check_closed_loop(req, resp, fails):
+    """`neurNetContrSys.reach`: zero-order-hold runs of the plant under the network from corners of
+    `X0`, the external input constant or switching in the middle of every step, by RK4 in 60 digits
+    at 8 steps per step, lie in the hull of `timePoint` at the end of every period, and with `sets`
+    in those of `timeInterval` and `stepPoint` over and at the end of every step."""
+    import itertools
+    rid, n, m, e = req.get("id"), req["n"], req["m"], req.get("mExt", 0)
+    dt, step = parse_scalar(req["dt"]), parse_scalar(req["timeStep"])
+    per, periods = int(dt / step), len(resp["timePoint"])
+    ends = [pz_hull(Z) for Z in resp["timePoint"]]
+    over = [pz_hull(Z) for Z in resp["timeInterval"]] if "timeInterval" in resp else None
+    points = [pz_hull(Z) for Z in resp["stepPoint"]] if "stepPoint" in resp else None
+
+    def corners(Z, d):
+        c = parse_vec(Z["c"])
+        _, h, G = parse_mat(Z["G"])
+        k = min(h, 3)
+        return [[c[i] + sum(G[i][j] * s[j % k] for j in range(h)) for i in range(d)]
+                for s in [(F(0),) * k] + list(itertools.product([F(-1), F(1)], repeat=k))]
+
+    ext = [[dec(v) for v in u] for u in corners(req["U"], e)] if e and "U" in req \
+        else [[Decimal(0)] * e]
+    hh, slack = dec(step) / 8, Decimal(10) ** -9
+    for x0 in corners(req["X0"], n):
+        for v in [(u, u) for u in ext] + ([(ext[1], ext[-1])] if len(ext) > 1 else []):
+            x = [dec(t) for t in x0]
+            for i in range(periods):
+                # the network's output, held over the period
+                a = [F(t) for t in x]
+                for layer in req["layers"]:
+                    a = nn_apply(layer, a)
+                a = [t if isinstance(t, Decimal) else dec(t) for t in a]
+                for j in range(per):
+                    for k in range(8):
+                        w = i * per + j
+                        bad = outside(x, over[w], slack) if over else None
+                        if bad is not None:
+                            fails.append(f"id {rid}: closed loop: coordinate {bad} of a run at step "
+                                         f"{w} = {float(x[bad])} leaves the set over the step")
+                            return
+                        x = rk4(lambda y: [eval_field(t, y, a + v[k // 4]) for t in req["f"]], x, hh)
+                    bad = outside(x, points[i * per + j], slack) if points else None
+                    if bad is None and j == per - 1:
+                        bad = outside(x, ends[i], slack)
+                    if bad is not None:
+                        fails.append(f"id {rid}: closed loop: coordinate {bad} of a run at the end "
+                                     f"of step {i * per + j} = {float(x[bad])} leaves the set")
+                        return
+
+
+def check_poly_window(req, resp, fails):
+    """`nonlinearSys.polyWindow`: runs of `x' = A x + v + s` from points of `X0`, `v` a corner of
+    `V`, constant or switching in the middle of the step, by RK4 in 60 digits, lie in the hull of
+    `timeInterval` and move by a point of the hull of `diff` (`s = 0`), and end in the hull of
+    `timePoint` (`s` a point of `Vs` at the factors of the start)."""
+    rid, n = req.get("id"), req["n"]
+    _, _, A = parse_mat(req["A"])
+    A = [[dec(a) for a in row] for row in A]
+    c = parse_vec(req["V"]["c"])
+    _, h, G = parse_mat(req["V"]["G"])
+    vs = [[dec(c[i] + sum(G[i][j] * s[j] for j in range(h))) for i in range(n)]
+          for s in list(itertools_product(h))[:4]]
+    hh, slack = dec(parse_scalar(req["timeStep"])) / 16, Decimal(10) ** -9
+    tight = [None if resp.get(k) is None else pz_hull(resp[k])
+             for k in ("timeInterval", "diff", "timePoint")]
+    # the start points, and the constants at the same factor values
+    starts = [([dec(t) for t in x], None) for x in pz_points_uniform(req["X0"])]
+    if "Vs" in req and tight[2] is not None:
+        starts += [([dec(t) for t in x], [dec(t) for t in s])
+                   for x, s in zip(pz_points_uniform(req["X0"]), pz_points_uniform(req["Vs"]))]
+    for x0, s in starts:
+        for u in [(v, v) for v in vs] + [(vs[0], vs[-1]), (vs[-1], vs[0])]:
+            x = list(x0)
+            for k in range(17):
+                if s is None and tight[0] is not None:
+                    bad = outside(x, tight[0], slack)
+                    if bad is None:
+                        bad = outside([a - b for a, b in zip(x, x0)], tight[1], slack)
+                    if bad is not None:
+                        fails.append(f"id {rid}: polyWindow: coordinate {bad} of a run at "
+                                     f"{k}/16 of the step leaves the window or the differences")
+                        return
+                if k == 16:
+                    break
+                w = [a + (s[i] if s else 0) for i, a in enumerate(u[k // 8])]
+                x = rk4(lambda y: [sum(A[i][j] * y[j] for j in range(n)) + w[i]
+                                   for i in range(n)], x, hh)
+            if s is not None and outside(x, tight[2], slack) is not None:
+                fails.append(f"id {rid}: polyWindow: the end of a run leaves `timePoint`")
                 return
 
 
@@ -3092,7 +3218,7 @@ def check_adaptive_reach(req, resp, fails):
 # The ops served at `nearest` only (requireUnguaranteed), with no soundness theorem: the sound
 # oracle must refuse every request of them.
 NEAREST_ONLY_OPS = ("neuralNetwork.verifyPgd", "neurNetContrSys.verify", "levelSet.intersect",
-                    "nonlinearSys.polyWindow", "linearSys.reachKrylov", "nonlinDASys.linError",
+                    "linearSys.reachKrylov", "nonlinDASys.linError",
                     "global.expr", "global.trajectory", "polytope.compactRows",
                     "polytope.hullPrograms", "conZonotope.factorPrograms",
                     "zonotope.encloseCut",
@@ -3161,8 +3287,13 @@ def main() -> int:
                 check_taylm_op(op, req, resp, fails)
             elif op in ("nonlinearSys.linReach", "nonlinearSys.linReachAdaptivePass",
                         "nonlinearSys.linReachAdaptive", "nonlinearSys.reach",
-                        "nonlinearSys.reachAdaptive"):
+                        "nonlinearSys.reachAdaptive", "nonlinearSys.linReachPolyAdaptivePass",
+                        "nonlinearSys.linReachPolyAdaptive", "nonlinearSys.reachPolyAdaptive"):
                 check_nonlinear_runs(req, resp, fails)
+            elif op == "neurNetContrSys.reach":
+                check_closed_loop(req, resp, fails)
+            elif op == "nonlinearSys.polyWindow":
+                check_poly_window(req, resp, fails)
             elif op == "nonlinearSys.linReachPoly":
                 check_pz_lin_reach(req, resp, fails)
             elif op == "linearSys.reachKrylovSound":

@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContSet.PolyZonotope.Float.Operations.ReduceAdaptive
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensFiber
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensStoredEq
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.FiberMaterialise
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceByPoint
 
@@ -62,12 +63,17 @@ private theorem PolyZonotope.aux_reduceBy_fiber (pZ : PolyZonotope (Vec 𝕋 n))
   simp only [Pi.add_apply]
   exact congrArg (· + e i) (hpt i)
 
-/-- `materialise` changes nothing the fiber can see, so `compactGens` keeps it through it. -/
-private theorem PolyZonotope.aux_materialise_compactGens_fiber (Q : PolyZonotope (Vec 𝕋 n))
-    {a : Fin Q.p → ℝ} (ha : ∀ k, |a k| ≤ 1) {x : Vec ℝ n} (hx : x ∈ Q.fiber a) :
-    x ∈ Q.materialise.compactGens.fiber a :=
-  PolyZonotope.compactGens_fiber Q.materialise (a := a) ha
-    ((PolyZonotope.fiber_materialise Q a).symm ▸ hx)
+/-- Storing changes nothing the fiber can see, so `compactGensStored` keeps it. -/
+private theorem PolyZonotope.aux_compactGensStored_fiber (Q : PolyZonotope (Vec 𝕋 n))
+    {a : Fin Q.p → ℝ} (ha : ∀ k, |a k| ≤ 1) {x : Vec ℝ n} (hx : x ∈ Q.fiber a) : -- --- CONCL ---
+    x ∈ Q.materialise.compactGensStored.fiber a := by -- --- PROOF ---
+  -- the factor values by position, which do not name the set
+  obtain ⟨α, rfl⟩ : ∃ α : ℕ → ℝ, a = fun k : Fin Q.p => α k :=
+    ⟨fun k => if h : k < Q.p then a ⟨k, h⟩ else 0, funext fun k => by simp⟩
+  exact (congrArg (fun P : PolyZonotope (Vec 𝕋 n) => x ∈ P.fiber fun k => α k)
+    (PolyZonotope.compactGensStored_eq Q.materialise)).mpr
+      (PolyZonotope.compactGens_fiber Q.materialise (a := fun k : Fin Q.p => α k) ha
+        ((PolyZonotope.fiber_materialise Q fun k => α k).symm ▸ hx))
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
@@ -77,8 +83,7 @@ theorem PolyZonotope.reduceAdaptive_fiber (pZ : PolyZonotope (Vec 𝕋 n)) (diag
     (p : ℕ) {a : Fin pZ.p → ℝ} (ha : ∀ k, |a k| ≤ 1) {x : Vec ℝ n} (hx : x ∈ pZ.fiber a) :
     x ∈ (pZ.reduceAdaptive diagpercent p).fiber a := by
   unfold PolyZonotope.reduceAdaptive
-  simp only []
-  exact PolyZonotope.aux_materialise_compactGens_fiber (pZ.reduceBy _ _) ha
+  exact PolyZonotope.aux_compactGensStored_fiber (pZ.reduceBy _ _) ha
     (PolyZonotope.aux_reduceBy_fiber pZ _ _ ha hx)
 
 end CORALean.Float

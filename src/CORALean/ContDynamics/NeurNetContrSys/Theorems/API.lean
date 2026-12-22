@@ -2,7 +2,9 @@ module
 
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.AppendU2XMem
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.AugmentFlow
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.AugmentTreeEval
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.CartProdOuter
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ControlNetEncloseTracks
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.HoldsOfCheck
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.HoldsOfCheckFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.HoldsOfReach
@@ -17,6 +19,7 @@ public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachOrderAdmissibl
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachOuter
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachSetExactOuter
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachSetExactSubsetReach
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachTreesFloatOuter
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachUnionFloatOuter
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachUnionOuter
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachWithOuter
@@ -42,7 +45,9 @@ are the product and projection it runs with.
 
 At a nonlinear plant `AugmentNonlinFlow` reads a period as a run of the augmented system and
 `ReachNonlinFloatOuter` chains the periods with CORA's loop in each, the network's joint set held
-to the state and the controller's output by `JointMem` and `AppendU2XMem`.
+to the state and the controller's output by `JointMem` and `AppendU2XMem`. `ReachTreesFloatOuter`
+is it for the oracle's data, trees and layers, with nothing left to assume of the model
+(`AugmentTreeEval`) or of the network (`ControlNetEncloseTracks`).
 
 `ReachSetExactOuter`/`ReachSetExactSubsetReach` restate `ReachOuter` on the reachable set
 rather than on one run — every run is in it, and it, in turn, is inside `reach`.

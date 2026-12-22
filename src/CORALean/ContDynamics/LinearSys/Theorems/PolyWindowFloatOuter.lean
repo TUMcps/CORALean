@@ -15,6 +15,7 @@ public import CORALean.ContSet.Interval.Float.Theorems.MatPlusOuter
 public import CORALean.ContSet.Interval.Float.Theorems.MemPoint
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.Basic
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MtimesIntervalMatOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceAdaptiveOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceAdaptiveOuter
 
 @[expose] public section

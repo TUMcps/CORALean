@@ -24,15 +24,14 @@ by that step size, exactly.
 
 ## Hypotheses
 * `h` – model encloses system
-* `htrack` – the static error follows the factors of the start set, at every step size
 
 ## Conclusion
 * a successful step advances the time and encloses every run over the step and at its end
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       10-November-2026
--- Last update:   12-November-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -144,8 +143,6 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptiveFloat_outer
     {fm : NonlinearSys.FloatHessModel 𝕋 n m} {sys : NonlinearSys n m} (h : fm.Encloses sys)
     {U : Zonotope (Vec 𝕋 m)}
     {o : NonlinearSys.LinReachPolyAdaptiveOptions 𝕋}
-    (htrack : ∀ (R : PolyZonotope (Vec 𝕋 n)) (Δt : 𝕋),
-      fm.HasTrackedPassStaticError U ⟨⟨Δt, o.taylorTerms⟩, o.zonotopeOrder⟩ o.redFactor o.prec R)
     {st : NonlinearSys.LinReachPolyAdaptiveState 𝕋 n} : -- --- CONCL ---
     ∀ s' ∈ fm.linReachPolyAdaptiveFloat U o st,
       st.t < s'.t ∧ ∀ {x : ℝ → Vec ℝ n} {u : ℝ → Vec ℝ m} {y : ℝ → Vec ℝ sys.q},
@@ -172,7 +169,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyAdaptiveFloat_outer
     · exact hP
   -- the pass's guarantee, and its step size as the time advanced
   obtain ⟨e, hpass⟩ := hF
-  obtain ⟨hpos, hout⟩ := h.linReachPolyAdaptivePassFloat_outer (htrack _ _) _ hpass
+  obtain ⟨hpos, hout⟩ := h.linReachPolyAdaptivePassFloat_outer _ hpass
   have hΔ : ((st.t + ToRat.toRat F.1 - st.t : ℚ) : ℝ) = toReal F.1 := by
     rw [add_sub_cancel_left, ToRat.toReal_toRat]
   refine ⟨?_, fun {x u y} traj => ?_⟩

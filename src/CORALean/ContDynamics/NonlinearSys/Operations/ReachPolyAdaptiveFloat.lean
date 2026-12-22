@@ -61,7 +61,7 @@ def step_volumeRatioExceeds (R : PolyZonotope (Vec 𝕋 n)) (ratio : 𝕋) : Boo
   else if R.h = 0 then true                                         -- isempty(G): ratio = Inf
   else
     let radInd : Vec 𝕋 n := fun i => sumUp fun j => absolute (R.GI j i)  -- rad(interval(Z))
-    let Idep := ({ R with q := 0, GI := Fin.elim0 } : PolyZonotope (Vec 𝕋 n)).zonotopeEven.interval
+    let Idep := ({ R with q := 0, GI := Fin.elim0 } : PolyZonotope (Vec 𝕋 n)).zonotopeFold.interval
     let radDep : Vec 𝕋 n := fun i => half (subUp (Idep.sup i) (Idep.inf i))  -- rad(Idep)
     let ind := (List.finRange n).filter fun i =>
       !(le (radDep i) zero) && !(le (radInd i) zero)               -- rad ~= 0 in both
@@ -74,7 +74,7 @@ equal exponent columns added. -/
 def step_reduceOnlyDep (R : PolyZonotope (Vec 𝕋 n)) (order p : ℕ) : PolyZonotope (Vec 𝕋 n) :=
   if R.h < (order + 1) * n then R                                   -- Gsize/n < order+1
   else (R.reduceBy (PolyZonotope.girardSplit (fun l => normUp p (R.G l)) (order * n))
-    ((Partition.split R.q 0).reindex (finCongr (Nat.add_zero R.q).symm))).compactGens
+    ((Partition.split R.q 0).reindex (finCongr (Nat.add_zero R.q).symm))).compactGensStored
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --

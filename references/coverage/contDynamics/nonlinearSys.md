@@ -61,8 +61,8 @@ is CORA's fixed-point argument; it holds for a field Lipschitz in the state, and
 proves it for a closed `Rmax`. [`Encloses.mem_of_fixedPoint`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/FloatModelEnclosesMemOfFixedPoint.lean)
 supplies the Lipschitz bound from `Encloses` (`lipschitz_near`, a little beyond the box of `Rmax` joined
 with `x✱`). The error loops of `linReachLoopFloat`, `linReachAdaptivePassFloat` and
-`linReachPolyAdaptivePassFloat` use it, so the adaptive theorems hold under `Encloses` alone (and
-`HasTrackedPassStaticError` at `'poly-adaptive'`); for polynomial zonotopes the set is the compact
+`linReachPolyAdaptivePassFloat` use it, so the adaptive theorems hold under `Encloses` alone;
+for polynomial zonotopes the set is the compact
 `x✱ + Rdelta + Rdiff` inside the zonotope `Rmax`.
 
 **Dynamics with partial functions — the model's domain.** A division by a state, `tan`, `log`, `sqrt` or a
@@ -113,15 +113,16 @@ and
 [`linReachPolyAdaptiveFloat_outer`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/LinReachPolyAdaptiveFloatOuter.lean)
 and
 [`reachPolyAdaptiveFloat_outer`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/ReachPolyAdaptiveFloatOuter.lean),
-under `Encloses` and the hypothesis
-[`HasTrackedPassStaticError`](../../../src/CORALean/ContDynamics/NonlinearSys/Definitions/HasTrackedStaticError.lean).
+under `Encloses` alone. At the model of a dynamics tree nothing is left to assume
+([`dynModelFloat_reachPolyAdaptiveFloat_outer`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynModelFloatReachPolyAdaptiveFloatOuter.lean),
+and the same for the step and the pass).
 
 **`poly-adaptive` — parts.** The pass is built from the guarantees of its parts:
 [`abstrErrPolyAdaptiveFloat_mem`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/AbstrErrPolyAdaptiveFloatMem.lean)
 (with
 [`hessShiftRemainder_mem`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/HessShiftRemainderMem.lean) and
 [`hessRemainder_mem`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/HessRemainderMem.lean)),
-[`precompStatErrorAdaptiveFloat_mem_stat`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/PrecompStatErrorAdaptiveFloatMemStat.lean),
+[`precompStatErrorAdaptiveFloat_fiber`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/PrecompStatErrorAdaptiveFloatFiber.lean),
 [`precompStatErrorAdaptiveFloat_mem_Zdelta`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/PrecompStatErrorAdaptiveFloatMemZdelta.lean),
 [`hessCenterTable_eq`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/HessCenterTableEq.lean),
 [`polyWindowFloat_outer`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/PolyWindowFloatOuter.lean) and
@@ -135,7 +136,10 @@ The fibers of
 [`materialise`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/FiberMaterialise.lean) (`fiber_materialise`),
 [`exactPlusAlign`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/FiberExactPlus.lean) (`exactPlusAlign_fiber`) and
 [`mtimesIntervalMat`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/MtimesIntervalMatFiber.lean) (`mtimesIntervalMat_fiber`)
-are the building blocks, with
+are the building blocks, as are those of
+[`quadMap`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/QuadMapFiber.lean) (`quadMap_fiber`, the new
+factors appended) and
+[`reduceAdaptive`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/ReduceAdaptiveFiber.lean) (`reduceAdaptive_fiber`), with
 [`sub_depPoint_mem_indepZonotope`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/SubDepPointMemIndepZonotope.lean) and
 [`depPoint_mem_fiber_depPart`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/DepPointMemFiberDepPart.lean)
 telling the dependent part (constant in time) from the independent one (varying).
@@ -165,8 +169,7 @@ dependency on the start set through the reduction ([`PolyZonotope.reduceAdaptive
 **`poly-adaptive` — departures and gaps.** `reduceAdaptive` boxes an even-exponent generator at its
 full radius (CORA halves it and moves the center). `restructure` stands in for CORA's `reducePca`,
 which fires at 5 of 1193 steps of LALO20 W = 0.1. Every run of the real system is in the sets the
-pass and the run return (`Encloses`), on one hypothesis more than at
-`'lin'`: `HasTrackedPassStaticError`.
+pass and the run return, on the hypothesis of `'lin'` (`Encloses`).
 
 **`poly-adaptive` — CORA.cpp's operations.**
 [`NonlinearSys.polyOpsAdaptiveFloat`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/PolyOpsAdaptiveFloat.lean)
@@ -175,10 +178,13 @@ is CORA.cpp's `priv_poly_ops` in its order at nearest: the adaptive reduction (C
 an interval matrix, the restructuring and the volume ratio, on the sets as CORA.cpp stores them.
 The oracle runs one operation per call (`nonlinearSys.polyOps`). No soundness statement.
 
-**`poly-adaptive` — the extra hypothesis.** `HasTrackedPassStaticError` says that the static error
-`Vstat`, a polynomial zonotope over the factors of the start set, holds at the factors of a start
-point the static error of that point with every input. Each of the reductions, the Cartesian product
-and the quadratic map keeps the factors, so it should hold, but it is not proved here.
+**`poly-adaptive` — the static error holds no input.** CORA's `priv_precompStatError_adaptive` maps
+`Rdelta × (U - p.u)`, and its end set adds the result as a constant of the run. A product with an
+input that varies in time is no constant, so that step has no proof once `U` has a generator (no
+run outside the set was looked for).
+Here `Vstat` is `½ quadMap` of the start set alone (`precompStatErrorAdaptiveFloat_fiber`), and the
+products with the input stand in `VerrorDyn`, through `Zdiff = Rdiff × (U - p.u)`. At a system
+without inputs the two agree.
 
 **`linReach_adaptive` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): reach(nonlinearSys(f,1,1),...) for f(x)=1-(59049/39400)x+(468559/236400)x^6-(40951/27580)x^7, R0={0}, tFinal=200, alg 'lin-adaptive' takes the first step on [0,2] with Rti=[-0.0029067,4.28235e-09], and ode45 gives x(1/4)=0.208511, outside it (confirmed).
 

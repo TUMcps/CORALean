@@ -4,6 +4,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.AbsLeErrorBound
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.AddedTermsHessianOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.AddedTermsNominal
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.Basic
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.BilinFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.BilinGClose
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.BilinOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.BilinRefines
@@ -14,6 +15,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.CenterMemToSet
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactFactorsNominal
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensStoredEq
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactCoraOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ConstructFiber
@@ -22,6 +24,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsSetApproxSoun
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ConvHullOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CubMapDepPoint
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CubMapOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.AbsorbRoundingFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.AbsorbRoundingNominal
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.AbsorbRoundingOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.EvalPolyOuter
@@ -73,10 +76,12 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.PolygonOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ProjectOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadDownLe
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapCoraFiber
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapMixedOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapCoraP
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceAdaptiveFiber
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceAdaptiveOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceByH
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceByOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceByPoint

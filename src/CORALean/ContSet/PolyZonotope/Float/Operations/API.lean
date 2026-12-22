@@ -30,6 +30,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Operations.MergedCol
 public import CORALean.ContSet.PolyZonotope.Float.Operations.MergedColUp
 public import CORALean.ContSet.PolyZonotope.Float.Operations.CompactGap
 public import CORALean.ContSet.PolyZonotope.Float.Operations.CompactGens
+public import CORALean.ContSet.PolyZonotope.Float.Operations.CompactGensStored
 public import CORALean.ContSet.PolyZonotope.Float.Operations.CompactFactors
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Compact
 public import CORALean.ContSet.PolyZonotope.Float.Operations.ErrorBound

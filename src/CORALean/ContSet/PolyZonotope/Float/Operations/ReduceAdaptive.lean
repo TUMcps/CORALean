@@ -1,6 +1,6 @@
 module
 
-public import CORALean.ContSet.PolyZonotope.Float.Operations.CompactGens
+public import CORALean.ContSet.PolyZonotope.Float.Operations.CompactGensStored
 public import CORALean.ContSet.PolyZonotope.Float.Operations.GirardMetric
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Materialise
 public import CORALean.ContSet.PolyZonotope.Float.Operations.ReduceBy
@@ -20,8 +20,8 @@ smallest first in one stable ranking. Along it the box distance grows by `½‖�
 dependent and by `2‖Σ(|g| with its largest entry zeroed)‖₂` over the independent generators; the
 longest prefix within `dHmax = ½ · diagpercent · ‖Σ|g|‖₂` is boxed by `reduceBy`, sound at every
 partition. CORA halves the box of an even-exponent generator and moves its center; here the box is
-the full radius, sound and a little wider. CORA's `reduce` ends in `compact`: equal exponent
-columns are added (`compactGens`; the factors keep their positions, so a shared set stays aligned).
+the full radius, sound and wider. As in CORA's `compact`, equal exponent columns are then added
+(`compactGensStored`); the factors keep their positions, so a shared set stays aligned.
 
 ## Inputs
 * `pZ` – polynomial zonotope
@@ -66,13 +66,14 @@ def PolyZonotope.step_adaptiveMetric (pZ : PolyZonotope (Vec 𝕋 n)) : Fin (pZ.
 @[step_of PolyZonotope.reduceAdaptive]
 def PolyZonotope.step_adaptiveRank (pZ : PolyZonotope (Vec 𝕋 n)) :
     Equiv.Perm (Fin (pZ.h + pZ.q)) :=
-  sortPerm fun a b => le (pZ.step_adaptiveMetric a) (pZ.step_adaptiveMetric b)
+  let metric := (Vector.ofFn pZ.step_adaptiveMetric).get              -- evaluated once
+  sortPerm fun a b => le (metric a) (metric b)
 
 /-- `hext` for the dependent generators (`hadapG`): the increments of `½‖cumsum(|g|)‖₂` in their
 own ranking, one entry per generator. -/
 @[step_of PolyZonotope.reduceAdaptive]
 def PolyZonotope.step_adaptiveIncDep (pZ : PolyZonotope (Vec 𝕋 n)) (p : ℕ) : Array 𝕋 :=
-  let m := fun a : Fin pZ.h => pZ.step_adaptiveMetric (Fin.castAdd pZ.q a)
+  let m := (Vector.ofFn fun a : Fin pZ.h => pZ.step_adaptiveMetric (Fin.castAdd pZ.q a)).get
   let rk := sortPerm fun a b => le (m a) (m b)
   ((List.finRange pZ.h).map rk).foldl
     (fun (s : Array 𝕋 × 𝕋 × Array 𝕋) a =>
@@ -85,7 +86,7 @@ def PolyZonotope.step_adaptiveIncDep (pZ : PolyZonotope (Vec 𝕋 n)) (p : ℕ) 
 `2‖cumsum(|g| - μ)‖₂` in their own ranking, one entry per generator. -/
 @[step_of PolyZonotope.reduceAdaptive]
 def PolyZonotope.step_adaptiveIncIndep (pZ : PolyZonotope (Vec 𝕋 n)) (p : ℕ) : Array 𝕋 :=
-  let m := PolyZonotope.girardMetric pZ.GI
+  let m := (Vector.ofFn (PolyZonotope.girardMetric pZ.GI)).get
   let rk := sortPerm fun a b => le (m a) (m b)
   let off := fun (a : Fin pZ.q) (i : Fin n) =>                       -- |GI| - μ
     if (List.finRange n).find? (fun k => le (maximumOver fun r => absolute (pZ.GI a r))
@@ -137,7 +138,7 @@ def PolyZonotope.reduceAdaptive (pZ : PolyZonotope (Vec 𝕋 n)) (diagpercent : 
   (pZ.reduceBy
     (Partition.ofPred fun j : Fin pZ.h => pZ.step_adaptiveRed rank r (Fin.castAdd pZ.q j) = true)
     (Partition.ofPred fun j : Fin pZ.q =>
-      pZ.step_adaptiveRed rank r (Fin.natAdd pZ.h j) = true)).materialise.compactGens
+      pZ.step_adaptiveRed rank r (Fin.natAdd pZ.h j) = true)).materialise.compactGensStored
 
 end CORALean.Float
 
