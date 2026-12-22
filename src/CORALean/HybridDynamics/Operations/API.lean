@@ -1,6 +1,11 @@
 module
 
 public import CORALean.HybridDynamics.Operations.CalcBasisBox
+public import CORALean.HybridDynamics.Operations.ExprAutomatonSystem
+public import CORALean.HybridDynamics.Operations.ExprLocationSoundVisitFloat
+public import CORALean.HybridDynamics.Operations.ExprLocationSystem
+public import CORALean.HybridDynamics.Operations.ExprReachSoundFloat
+public import CORALean.HybridDynamics.Operations.FlowTubeFloat
 public import CORALean.HybridDynamics.Operations.GapRuns
 public import CORALean.HybridDynamics.Operations.GuardGroups
 public import CORALean.HybridDynamics.Operations.GuardIntersectGrouped
@@ -12,6 +17,7 @@ public import CORALean.HybridDynamics.Operations.InputSet
 public import CORALean.HybridDynamics.Operations.InputSetFloat
 public import CORALean.HybridDynamics.Operations.LevelSetIntersectSound
 public import CORALean.HybridDynamics.Operations.LevelSetTightenDomain
+public import CORALean.HybridDynamics.Operations.NonlinearTubeFloat
 public import CORALean.HybridDynamics.Operations.TimeInterval
 public import CORALean.HybridDynamics.Operations.TimeIntervalInv
 public import CORALean.HybridDynamics.Operations.TimeIntervalSplit
@@ -89,12 +95,22 @@ public import CORALean.HybridDynamics.Operations.AbstractionError
 public import CORALean.HybridDynamics.Operations.GuardIntersectHyperplaneMap
 public import CORALean.HybridDynamics.Operations.GuardIntersectPancake
 public import CORALean.HybridDynamics.Operations.AbstractionErrorFloat
+public import CORALean.HybridDynamics.Operations.GuardCrossingsFloat
+public import CORALean.HybridDynamics.Operations.GuardCutFloat
+public import CORALean.HybridDynamics.Operations.HybridAutomatonSystem
+public import CORALean.HybridDynamics.Operations.HybridVisitFloat
 public import CORALean.HybridDynamics.Operations.HitHessianMatZonoFloat
 public import CORALean.HybridDynamics.Operations.GuardIntersectHyperplaneMapFloat
+public import CORALean.HybridDynamics.Operations.LinearTubeFloat
+public import CORALean.HybridDynamics.Operations.LocationSoundVisitFloat
 public import CORALean.HybridDynamics.Operations.TrajectoryErrorFloat
 public import CORALean.HybridDynamics.Operations.MatlabLinspace
 public import CORALean.HybridDynamics.Operations.SimulateRandomTimes
 public import CORALean.HybridDynamics.Operations.NonlinearResetSecondOrderBound
+public import CORALean.HybridDynamics.Operations.PinCrossingFloat
+public import CORALean.HybridDynamics.Operations.ReachSoundFloat
+public import CORALean.HybridDynamics.Operations.SoundQueueFloat
+public import CORALean.HybridDynamics.Operations.StepTimeFloat
 
 /-!
 # What a hybrid automaton computes, collected

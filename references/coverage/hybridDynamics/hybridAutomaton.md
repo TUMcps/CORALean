@@ -17,7 +17,7 @@ CORA methods of `hybridDynamics/@hybridAutomaton/`, one row each, and where CORA
 | `isemptyobject` | out-of-scope | n/a — matlab-runtime |  |
 | `isequal` | out-of-scope | n/a — matlab-runtime |  |
 | `ne` | out-of-scope | n/a — matlab-runtime |  |
-| `reach` | float | [`HybridAutomaton.reachSetExact`](../../../src/CORALean/HybridDynamics/Definitions/ReachSetExact.lean), [`HybridAutomaton.reachLocationsExact`](../../../src/CORALean/HybridDynamics/Definitions/ReachSetExact.lean), [`HybridAutomaton.IsRun.reachSetExact_outer`](../../../src/CORALean/HybridDynamics/Theorems/ReachSetExactOuter.lean), [`HybridAutomaton.reachSetExact_subset_isInvariant`](../../../src/CORALean/HybridDynamics/Theorems/ReachSetExactSubsetInvariant.lean), [`HybridAutomaton.IsRun.reachLocationsExact_outer`](../../../src/CORALean/HybridDynamics/Theorems/ReachLocationsExactOuter.lean) · float: [`HybridAutomaton.reachFloat`](../../../src/CORALean/HybridDynamics/Operations/ReachFloat.lean), [`HybridAutomaton.reachFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/ReachFloatOuter.lean), [`HybridAutomaton.reachSetExact_subset_reachFloat`](../../../src/CORALean/HybridDynamics/Theorems/ReachSetExactSubsetReachFloat.lean), [`HybridAutomaton.IsRunUntil`](../../../src/CORALean/HybridDynamics/Definitions/IsRunUntil.lean), [`HybridAutomaton.isRun_iff_exists_isRunUntil`](../../../src/CORALean/HybridDynamics/Theorems/IsRunIffExistsIsRunUntil.lean), [`HybridAutomaton.reachSetExact_eq_iUnion_isRunUntil`](../../../src/CORALean/HybridDynamics/Theorems/ReachSetExactEqIUnionIsRunUntil.lean) | float side: zonotope states, halfspace guards and invariants; encloses every run lasting at most `tFinal` with at most `K` jumps (`IsRunUntil`, which is a `IsRun` with a duration bound). Each stay is taken over the whole `tFinal` rather than the time left, and the guard is met by the box method; run on the bouncing ball at `Dyadic 24` in `Examples/BouncingBallFloat.lean`. cora-issue — CORA's `aux_set_HA_inputs` writes `uloc{i} = ...` where `uloc = ...` was meant, so a numeric `params.u` is not applied to the locations as given; [`HybridAutomaton.ulocCora_counterexample`](../../../src/CORALean/HybridDynamics/Counterexamples/UlocCora.lean), over [`HybridAutomaton.ulocCora`](../../../src/CORALean/HybridDynamics/Counterexamples/UlocCora.lean) and [`HybridAutomaton.uloc`](../../../src/CORALean/HybridDynamics/Operations/Basic.lean). Details below. |
+| `reach` | float | [`HybridAutomaton.reachSetExact`](../../../src/CORALean/HybridDynamics/Definitions/ReachSetExact.lean), [`HybridAutomaton.reachLocationsExact`](../../../src/CORALean/HybridDynamics/Definitions/ReachSetExact.lean), [`HybridAutomaton.IsRun.reachSetExact_outer`](../../../src/CORALean/HybridDynamics/Theorems/ReachSetExactOuter.lean), [`HybridAutomaton.reachSetExact_subset_isInvariant`](../../../src/CORALean/HybridDynamics/Theorems/ReachSetExactSubsetInvariant.lean), [`HybridAutomaton.IsRun.reachLocationsExact_outer`](../../../src/CORALean/HybridDynamics/Theorems/ReachLocationsExactOuter.lean) · float: [`HybridAutomaton.reachFloat`](../../../src/CORALean/HybridDynamics/Operations/ReachFloat.lean), [`HybridAutomaton.reachFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/ReachFloatOuter.lean), [`HybridAutomaton.reachSetExact_subset_reachFloat`](../../../src/CORALean/HybridDynamics/Theorems/ReachSetExactSubsetReachFloat.lean), [`HybridAutomaton.IsRunUntil`](../../../src/CORALean/HybridDynamics/Definitions/IsRunUntil.lean), [`HybridAutomaton.isRun_iff_exists_isRunUntil`](../../../src/CORALean/HybridDynamics/Theorems/IsRunIffExistsIsRunUntil.lean), [`HybridAutomaton.reachSetExact_eq_iUnion_isRunUntil`](../../../src/CORALean/HybridDynamics/Theorems/ReachSetExactEqIUnionIsRunUntil.lean), [`HybridAutomaton.reachSoundFloat`](../../../src/CORALean/HybridDynamics/Operations/ReachSoundFloat.lean), [`HybridAutomaton.reachSoundFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/ReachSoundFloatOuter.lean), [`ExprAutomaton.reachSoundFloat`](../../../src/CORALean/HybridDynamics/Operations/ExprReachSoundFloat.lean), [`ExprAutomaton.reachSoundFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/ExprReachSoundFloatOuter.lean) | float side: zonotope states, halfspace guards and invariants; encloses every run lasting at most `tFinal` with at most `K` jumps (`IsRunUntil`, which is a `IsRun` with a duration bound). Each stay is taken over the whole `tFinal` rather than the time left, and the guard is met by the box method; run on the bouncing ball at `Dyadic 24` in `Examples/BouncingBallFloat.lean`. cora-issue — CORA's `aux_set_HA_inputs` writes `uloc{i} = ...` where `uloc = ...` was meant, so a numeric `params.u` is not applied to the locations as given; [`HybridAutomaton.ulocCora_counterexample`](../../../src/CORALean/HybridDynamics/Counterexamples/UlocCora.lean), over [`HybridAutomaton.ulocCora`](../../../src/CORALean/HybridDynamics/Counterexamples/UlocCora.lean) and [`HybridAutomaton.uloc`](../../../src/CORALean/HybridDynamics/Operations/Basic.lean). Details below. |
 | `simulate` | — | — | R-CTSIM: simulates each location by the continuous `simulate`, which calls `ode45` or `ode15s` |
 | `simulateRandom` | out-of-scope | n/a — random/sampling |  |
 | `viewGraph` | out-of-scope | n/a — plotting/display |  |
@@ -74,6 +74,61 @@ Not modelled: the swap of a lone
 hyperplane hit for the next time-point set (sound only for a flow that crosses the hyperplane at
 that instant). Also not modelled: the specifications, the `pca` and `flow` bases, the guard methods
 other than `zonoGirard`, and guards that are not a bare hyperplane (the pass then fails).
+
+**`reach` — the reach that holds every run (CORA.cpp#641).** `HybridAutomaton.reachSoundFloat` is the
+loop of `reach.m` with the options of the benchmarks of CORA.cpp whose flows are linear: start sets that
+are bundles, `guardIntersect` `'zonoGirard'`, `'nondetGuard'` and `'conZonotope'` in any list of bases, any
+polytope as guard, and horizons that the step size does not divide.
+
+What the theorem says. [`HybridAutomaton.reachSoundFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/ReachSoundFloatOuter.lean): at every
+sound dtype, every run of the automaton from the initial bundle that lasts at most `tFinal - tStart`,
+under any inputs in `U` and disturbances in `W`, ends in a set of a branch of its last location, and the
+times printed with the set hold the time of the state. No margin before `tFinal`, no bound on the number
+of jumps, no hypothesis on the automaton. Two kinds of runs are left out: those that enter a final
+location (`params.finalLoc`), whose states CORA does not compute either, and, with `checkFlow`, those
+that jump at once from a state on the guard. A run of `HybridAutomaton.IsRunUntilDwell` is one of these
+runs ([`HybridAutomaton.IsRunUntilDwell.isRunAt`](../../../src/CORALean/HybridDynamics/Theorems/IsRunUntilDwellIsRunAt.lean)).
+
+The parts. The queue ([`soundQueueFloat`](../../../src/CORALean/HybridDynamics/Operations/SoundQueueFloat.lean),
+[`HybridSystem.soundQueueFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/SoundQueueFloatOuter.lean)) and the visit of a location
+([`hybridVisitFloat`](../../../src/CORALean/HybridDynamics/Operations/HybridVisitFloat.lean),
+[`hybridVisitFloat_enclosesStays`](../../../src/CORALean/HybridDynamics/Theorems/HybridVisitFloatEnclosesStays.lean)) are proven for any hybrid
+system ([`HybridSystem`](../../../src/CORALean/HybridDynamics/Definitions/HybridSystem.lean)), any kind of set and any flow with sound windows
+([`IsFlowTube`](../../../src/CORALean/HybridDynamics/Definitions/FlowTube.lean)). For linear flows they are
+
+* the stay: [`LinearSys.tubeFloat`](../../../src/CORALean/HybridDynamics/Operations/LinearTubeFloat.lean),
+  [`LinearSys.tubeFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/LinearTubeFloatOuter.lean), the steps of the certified `verify`
+  (`LinearSys.verifyZonoStepFloat`) with CORA's reduction, their rounding error carried in the Lyapunov
+  weight of the location where one is given, a last shorter step where one is needed
+  ([`flowTubeFloat`](../../../src/CORALean/HybridDynamics/Operations/FlowTubeFloat.lean), [`flowTubeFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/FlowTubeFloatOuter.lean));
+* the crossing time: [`Location.pinCrossingFloat`](../../../src/CORALean/HybridDynamics/Operations/PinCrossingFloat.lean),
+  [`Location.pinCrossingFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/PinCrossingFloatOuter.lean), in place of the swap of
+  `potInt` (`location.md`);
+* the cut: [`Location.guardCutFloat`](../../../src/CORALean/HybridDynamics/Operations/GuardCutFloat.lean),
+  [`Location.guardCutFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/GuardCutFloatOuter.lean), per basis one member, for bundles;
+* the jumps: [`Location.guardCrossingsFloat`](../../../src/CORALean/HybridDynamics/Operations/GuardCrossingsFloat.lean),
+  [`Location.guardCrossingsFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/GuardCrossingsFloatOuter.lean);
+* the visit: [`Location.soundVisitFloat`](../../../src/CORALean/HybridDynamics/Operations/LocationSoundVisitFloat.lean),
+  [`Location.soundVisitFloat_enclosesStays`](../../../src/CORALean/HybridDynamics/Theorems/LocationSoundVisitFloatEnclosesStays.lean).
+
+**`reach` — nonlinear flows.** [`ExprAutomaton.reachSoundFloat`](../../../src/CORALean/HybridDynamics/Operations/ExprReachSoundFloat.lean) runs the same
+queue for an automaton whose flows are given by expressions
+([`ExprAutomaton`](../../../src/CORALean/HybridDynamics/Definitions/ExprAutomaton.lean), its runs [`ExprAutomaton.system`](../../../src/CORALean/HybridDynamics/Operations/ExprAutomatonSystem.lean)): every step is
+`linReach` with `alg` `'lin'` and the error loop, its sets reduced as `post` does
+([`NonlinearSys.FloatHessModel.tubeFloat`](../../../src/CORALean/HybridDynamics/Operations/NonlinearTubeFloat.lean),
+[`NonlinearSys.FloatHessModel.Encloses.tubeFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/NonlinearTubeFloatOuter.lean)).
+[`ExprAutomaton.reachSoundFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/ExprReachSoundFloatOuter.lean) says of it what
+`HybridAutomaton.reachSoundFloat_outer` says of the linear one, jumps at once from a state on the guard
+included. A stay ends at any time of a step, and a nonlinear flow need not go on from there, so the step is
+proven for shorter runs too
+([`NonlinearSys.oneStepFloat_outer_of_le`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/OneStepFloatOuterOfLe.lean),
+[`NonlinearSys.FloatHessModel.Encloses.linReachLoopFloat_outer_of_le`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/LinReachLoopFloatOuterOfLe.lean)).
+The visit is [`ExprLocation.soundVisitFloat`](../../../src/CORALean/HybridDynamics/Operations/ExprLocationSoundVisitFloat.lean),
+[`ExprLocation.soundVisitFloat_enclosesStays`](../../../src/CORALean/HybridDynamics/Theorems/ExprLocationSoundVisitFloatEnclosesStays.lean).
+Polynomial zonotopes, `alg` `'poly'` and guards that are level sets are not served.
+
+Not modelled: the specifications and the stop at the first violated one, and instant transitions (a guard
+that is the full space), which CORA takes without a stay.
 
 **`reach` — cora-issue account.** CORA's `aux_set_HA_inputs` (`postProcessing.m` l. 603-617) writes,
 for a numeric `params.u`, `uloc{i} = repmat({params.u},numLoc,1);` where `uloc = repmat(...)` was

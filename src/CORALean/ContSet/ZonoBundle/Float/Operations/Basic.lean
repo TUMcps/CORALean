@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContSet.ZonoBundle.Float.ZonoBundle
 public import CORALean.ContSet.Zonotope.Float.Operations.Basic
+public import CORALean.ContSet.Zonotope.Float.Operations.Materialise
 
 @[expose] public section
 
@@ -34,6 +35,18 @@ whose intersection is empty. The second center is `one` in the first coordinate
 and `zero` elsewhere. -/
 def ZonoBundle.empty (n : ℕ) (hn : 0 < n) : ZonoBundle (Vec 𝕋 n) :=
   ⟨2, ![Zonotope.origin n, Zonotope.point fun i => if i = ⟨0, hn⟩ then one else zero]⟩
+
+
+-- ===================================  `ZonoBundle.ofList`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The bundle with the zonotopes `Zs` as its members, in order, each stored. -/
+def ZonoBundle.ofList (Zs : List (Zonotope (Vec 𝕋 n))) : ZonoBundle (Vec 𝕋 n) :=
+  let a := (Zs.map Zonotope.materialise).toArray
+  ⟨a.size, fun i => a[i]⟩
 
 
 -- ===================================  `ZonoBundle.origin`  ==================================== --

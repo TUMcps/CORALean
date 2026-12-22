@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.BalanceScalesFloat
 public import CORALean.ContDynamics.LinearSys.Operations.Basic
+public import CORALean.ContDynamics.LinearSys.Operations.StandardReduceFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyBoxOutFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoLevelFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoStepFloat
@@ -61,17 +62,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m k p q : 
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
 
-/-- The state with at most `count` generators of the varying input: the others, those of smallest
-metric (stable), join the box. -/
-@[step_of LinearSys.reachStandardSoundFloat]
-def LinearSys.step_standardReduceFloat (count : ℕ) (st : LinearSys.VerifyZonoState 𝕋 n m) :
-    LinearSys.VerifyZonoState 𝕋 n m :=
-  let gir := st.P.map LinearSys.verifyGirardFloat
-  let order := (List.range st.P.length).mergeSort fun i j => le (gir.getD i zero) (gir.getD j zero)
-  let out := order.take (st.P.length - count)
-  let red := LinearSys.verifyBoxOutFloat (st.P.zipIdx.map fun g => (g.1, !out.contains g.2)) st.b
-  { st with P := red.1, b := red.2 }
-
 /-- The remaining steps from the state `st`: per step the output set over it and at its end. -/
 @[step_of LinearSys.reachStandardSoundFloat]
 def LinearSys.step_standardLoopFloat (s : Vec 𝕋 n) (C : Mat 𝕋 q n)
@@ -84,7 +74,7 @@ def LinearSys.step_standardLoopFloat (s : Vec 𝕋 n) (C : Mat 𝕋 q n)
     | none => none
     | some r =>
       match r.sets, LinearSys.step_standardLoopFloat s C cert count L N
-          (LinearSys.step_standardReduceFloat count r.state) with
+          (LinearSys.standardReduceFloat count r.state) with
       | some (_, Y, Ye), some rest => some ((Y, Ye) :: rest)
       | _, _ => none
 

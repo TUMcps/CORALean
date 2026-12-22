@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContDynamics.NonlinearSys.Definitions.IsAbstractionError
+public import CORALean.ContDynamics.NonlinearSys.Definitions.IsFlow
 public import CORALean.ContDynamics.NonlinearSys.Definitions.IsPolyAbstractionError
 public import CORALean.ContDynamics.NonlinearSys.Definitions.LinStep
 public import CORALean.ContDynamics.NonlinearSys.Definitions.AbstrState

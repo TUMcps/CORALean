@@ -92,7 +92,8 @@ theorem LinearSys.IsCanonicalTrajectory.oneStepClosedFormFloat_timePoint_outer
   set uR := toRealVec u with huR
   -- the order the step enclosed the exponential at, and the remainder bound it computed
   unfold LinearSys.oneStepClosedFormFloat at h
-  dsimp only at h
+  have hpt' : ∀ M : Mat 𝕋 n n, (Interval.point M).inf = M := fun _ => rfl
+  simp only [Interval.materialiseMat_eq, Zonotope.materialise_eq, hpt'] at h
   cases hop : MatExp.admissibleOrder (MatExp.normUpperBound (Interval.smul Δt Δt
       (Interval.point (Interval.magnitudeMat (Interval.point sys.A)))))
       η MatExp.expEnclosureFuel with

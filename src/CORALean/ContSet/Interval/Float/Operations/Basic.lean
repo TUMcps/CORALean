@@ -3,6 +3,7 @@ module
 public import CORALean.ContSet.Interval.Float.Interval
 public import CORALean.ContSet.Interval.Float.Operations.CoshHi
 public import CORALean.ContSet.Interval.Float.Operations.Mask
+public import CORALean.ContSet.Interval.Float.Operations.Materialise
 public import CORALean.ContSet.Interval.Float.Operations.Recip
 public import CORALean.ContSet.Interval.Float.Operations.Times
 public import CORALean.Global.Float.Atanh
@@ -328,6 +329,18 @@ def Interval.convHull (I₁ I₂ : Interval (Vec 𝕋 n)) : Interval (Vec 𝕋 n
 def Interval.origin (n : ℕ) : Interval (Vec 𝕋 n) where
   inf := fun _ => zero
   sup := fun _ => zero
+
+
+-- ====================================  `Interval.orList`  ===================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- `J` joined with every box of `Is`, in order, each result stored. -/
+def Interval.orList (J : Interval (Vec 𝕋 n)) (Is : List (Interval (Vec 𝕋 n))) :
+    Interval (Vec 𝕋 n) :=
+  Is.foldl (fun J K => (J.or K).materialise) J
 
 
 -- =====================================  `Interval.plus`  ====================================== --

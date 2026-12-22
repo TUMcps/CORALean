@@ -2,11 +2,14 @@ module
 
 public import CORALean.HybridDynamics.Theorems.CalcBasisBoxOrthogonal
 public import CORALean.HybridDynamics.Theorems.CalcBasisPcaFloatMemberMem
+public import CORALean.HybridDynamics.Theorems.ExprLocationSoundVisitFloatEnclosesStays
+public import CORALean.HybridDynamics.Theorems.ExprReachSoundFloatOuter
 public import CORALean.HybridDynamics.Theorems.FlowOuter
 public import CORALean.HybridDynamics.Theorems.FlowOuterInputSolution
 public import CORALean.HybridDynamics.Theorems.FlowOuterSplit
 public import CORALean.HybridDynamics.Theorems.FlowOuterFloat
 public import CORALean.HybridDynamics.Theorems.FlowOuterSplitFloat
+public import CORALean.HybridDynamics.Theorems.FlowTubeFloatOuter
 public import CORALean.HybridDynamics.Theorems.GuardIntersectFloatOuter
 public import CORALean.HybridDynamics.Theorems.GuardGroupsChain
 public import CORALean.HybridDynamics.Theorems.GuardGroupsMem
@@ -36,6 +39,7 @@ public import CORALean.HybridDynamics.Theorems.LocationReachFloatOuterWindow
 public import CORALean.HybridDynamics.Theorems.LocationStayFloatOuter
 public import CORALean.HybridDynamics.Theorems.LocationQueueJumpFloatEncloses
 public import CORALean.HybridDynamics.Theorems.LocationReachFloatCheckedEqSome
+public import CORALean.HybridDynamics.Theorems.NonlinearTubeFloatOuter
 public import CORALean.HybridDynamics.Theorems.ReachFloatOuter
 public import CORALean.HybridDynamics.Theorems.ReachQueueStepFloatEncloses
 public import CORALean.HybridDynamics.Theorems.ReachQueueLoopFloatEncloses
@@ -132,10 +136,20 @@ public import CORALean.HybridDynamics.Theorems.AbstractionErrorOuter
 public import CORALean.HybridDynamics.Theorems.GuardIntersectHyperplaneMapOuter
 public import CORALean.HybridDynamics.Theorems.GuardIntersectPancakeOuter
 public import CORALean.HybridDynamics.Theorems.AbstractionErrorFloatOuter
+public import CORALean.HybridDynamics.Theorems.GuardCrossingsFloatOuter
+public import CORALean.HybridDynamics.Theorems.GuardCutFloatOuter
+public import CORALean.HybridDynamics.Theorems.HybridVisitFloatEnclosesStays
 public import CORALean.HybridDynamics.Theorems.HitHessianMatZonoFloatMem
 public import CORALean.HybridDynamics.Theorems.GuardIntersectHyperplaneMapFloatOuter
+public import CORALean.HybridDynamics.Theorems.IsRunUntilDwellIsRunAt
 public import CORALean.HybridDynamics.Theorems.TrajectoryErrorFloatOuter
 public import CORALean.HybridDynamics.Theorems.IsTrajectoryOfHasDerivWithinAt
+public import CORALean.HybridDynamics.Theorems.LinearTubeFloatOuter
+public import CORALean.HybridDynamics.Theorems.LocationSoundVisitFloatEnclosesStays
+public import CORALean.HybridDynamics.Theorems.PinCrossingFloatOuter
+public import CORALean.HybridDynamics.Theorems.ReachSoundFloatOuter
+public import CORALean.HybridDynamics.Theorems.SoundQueueFloatOuter
+public import CORALean.HybridDynamics.Theorems.StepTimeFloatMem
 
 /-!
 # What a hybrid run guarantees, collected

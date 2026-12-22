@@ -745,6 +745,30 @@ specifications. Enclosure: `HybridAutomaton.reachQueueFloat_outer`, for runs tha
 for runs with positive dwell time at every jump (a run that jumps at once from a state on the guard is not claimed), with it off
 for every run.
 
+`hybridAutomaton.reachSound` (`Ops/HybridOps.lean`): `HybridAutomaton.reachSoundFloat`, the reach that holds every run up to
+`tFinal` (`HybridAutomaton.reachSoundFloat_outer`), with the options of CORA.cpp's benchmarks. Fields as `hybridAutomaton.reach`
+(no `taylorTerms`), but `R0` is a bundle `{"Zs": [...]}`, a guard is any polytope, `enclose` a list of `"box"` and `"pca"` (one
+member per basis), and `guardIntersect` is `"zonoGirard"` (a guard with an equality row), `"nondetGuard"` (`box`, `fmPasses`) or
+`"conZonotope"` (`guardOrder`, `box`, `fmPasses`), as the ops `location.guardIntersect_*`. A location may carry a Lyapunov
+certificate of its `A`, `P`, `L`, `a` and `growth`, as `linearSys.reachStandardSound`; it is checked, and it bounds the carried
+rounding errors where the infinity norm of an undamped `A` lets them grow. `branches`: per stay `loc`, `parent`, `sets` (the bundle
+over every step) and `times` (the two ends of the times of every set, `tStart` included).
+
+Order of a stay from an entry `[tlo, thi]`, `H = tFinal - tlo`: step `k` starts at `k dt` (a product, not a sum). There is no step
+if `H <= k dt`, and a last step of the length `H - k dt` if that is below `(1 - 2^-30) dt`. Every other step is a full one, the last
+one if its set is certainly outside of the invariant. A step is that of `linearSys.reachStandardSound`, per member of the start bundle. Crossings are
+the consecutive sets that may meet a guard. For a hyperplane guard crossed at a speed of one sign, within `2^-10 dt` of the start
+or the end of the first step, the crossing is that time-point set, widened by the time left (`Location.pinCrossingFloat`): the sound
+form of CORA's swap of a lone hit. `checkFlow` drops a set if one of its members certainly flows into the invariant. The cut is
+`Location.guardCutFloat`. An op fails if a stay has no enclosure or the queue is not empty after `fuel` entries.
+
+`hybridAutomaton.reachSoundNonlinear`: `ExprAutomaton.reachSoundFloat` (`ExprAutomaton.reachSoundFloat_outer`), the same for
+nonlinear flows. Fields: `n`, `locations` (each with the trees `f` of `nonlinearSys.`, optionally `m` and `U`, the `invariant`,
+`transitions` and `timeStep`), `taylorTerms`, `zonotopeOrder`, `p` (tuning of the elementary functions), optionally `enlarge` (CORA's
+1.1) and `rounds` (10000) of the error loop, and the other fields as above. A step is `nonlinearSys.linReach` with `errorBound:
+"loop"` and `linearStep: "closedForm"` from the last step's error, both sets reduced to `zonotopeOrder`; no crossing is pinned and
+`checkFlow` is not applied.
+
 `linParamSys.` (`Ops/LinParamSysOps.lean`). `A` is an interval matrix `{"inf","sup"}`, a plain matrix is the point
 interval, and a matrix zonotope is not read. `B` is likewise optional, and so is `c`:
 
@@ -1745,8 +1769,8 @@ Rows of the further classes not served, by reason:
   function and the distance routines as arguments), `initReach_adaptive`, `trajectoryError` and
   `linearSysDT`. `nonlinearSys`: the inner algorithms, and tensor order 3 of `reach`.
   `neurNetContrSys`: `alg: poly` (no float step of the plant).
-* Hybrid automata: the `flow` basis, a list of several bases (a zonoBundle start of the next stay) and `hybridAutomaton.reach` with another guard intersection than `zonoGirard`
-  or another basis than `box` and `pca`.
+* Hybrid automata: the `flow` basis, flows of `linParamSys`, guards and invariants that are level sets, stays of
+  polynomial zonotopes, and `alg: poly` in a location.
   `linParamSys`: `initReach` and `post` of CORA (mapping matrices), a matrix-zonotope `A` after the first window. They take witnesses or tuning records, or return a real-valued
   field (`LinParamSysDT.c`).
 

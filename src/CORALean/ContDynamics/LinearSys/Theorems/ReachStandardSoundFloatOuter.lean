@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContDynamics.LinearSys.Operations.ReachStandardSoundFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.StandardReduceFloatSound
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachInputBoxes
 public import CORALean.ContDynamics.LinearSys.Theorems.IsVerifyZonoInit
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyBoxOutFloat
@@ -64,29 +65,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m k p q : 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- The reduction keeps the enclosure: the generators that leave are held by the box. -/
-private theorem LinearSys.aux_reduce (sys : LinearSys 𝕋 n) {s c₀ u₀ : Vec ℝ n} {G₀ : Mat ℝ n m}
-    {V : Set (Vec ℝ n)} {t : ℝ} {st : LinearSys.VerifyZonoState 𝕋 n m} (count : ℕ)
-    (hinv : sys.IsVerifyZonoInvariant s c₀ G₀ u₀ V t st) : -- --- CONCL ---
-    sys.IsVerifyZonoInvariant s c₀ G₀ u₀ V t
-      (LinearSys.step_standardReduceFloat count st) := by -- --- PROOF ---
-  obtain ⟨ht, hh, hφ, hρ, hz, hΦ, hP⟩ := hinv
-  refine ⟨ht, hh, hφ, hρ, hz, hΦ, fun y hy => ?_⟩
-  obtain ⟨y', hy', e₁, e₂, he₁, he₂, rfl⟩ := hP y hy
-  -- the flagged list has the generators of the state
-  unfold LinearSys.step_standardReduceFloat
-  dsimp only
-  set out := ((List.range st.P.length).mergeSort fun i j =>
-    le ((st.P.map LinearSys.verifyGirardFloat).getD i zero)
-      ((st.P.map LinearSys.verifyGirardFloat).getD j zero)).take (st.P.length - count)
-  set F := st.P.zipIdx.map fun g => (g.1, !out.contains g.2) with hF
-  have hF1 : F.map Prod.fst = st.P := by
-    rw [hF, List.map_map]
-    exact List.zipIdx_map_fst 0 st.P
-  obtain ⟨y₁, hy₁, e, he, heq⟩ :=
-    LinearSys.mem_verifyBoxOutFloat F st.b (by rw [hF1]; exact hy') he₁
-  exact ⟨y₁, hy₁, e, e₂, he, he₂, by rw [heq]⟩
-
 /-- The steps from an enclosing state at `t`: one pair of sets per step, holding its outputs. -/
 private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
     (hs : ∀ i, 0 < toReal (s i)) {u0r : Mat ℝ n 1} {Mr : Mat ℝ n p} (C : Mat 𝕋 q n)
@@ -131,7 +109,7 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
     -- the shared step, the reduction, then the steps after it
     obtain ⟨hinv', hwt', -, hhold⟩ :=
       LinearSys.verifyZonoStepFloat_sound sys hs C hL hinv cert hwt _ r hr
-    obtain ⟨hlen, hlater⟩ := ih _ _ _ (sys.aux_reduce count hinv') hwt' hrest
+    obtain ⟨hlen, hlater⟩ := ih _ _ _ (sys.standardReduceFloat_sound count hinv') hwt' hrest
     refine ⟨by simp [hlen], fun j hj => ?_⟩
     cases j with
     | zero =>

@@ -338,6 +338,7 @@ public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoStepFloatWeight
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopeWitnessFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopeRunFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.DotProductLeOfMemInputReach
+public import CORALean.ContDynamics.LinearSys.Theorems.IsFlowExtend
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyKrylovBoundsFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyKrylovWindowsFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyKrylovPassFloat
@@ -346,6 +347,8 @@ public import CORALean.ContDynamics.LinearSys.Theorems.ReachStandardSoundFloatOu
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachAdaptiveSoundFloatTrial
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachAdaptiveSoundFloatTable
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachAdaptiveSoundFloatOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.StandardReduceFloatSound
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoToZonotopeContains
 
 /-!
 # What `LinearSys` guarantees
