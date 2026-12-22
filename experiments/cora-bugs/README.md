@@ -6,7 +6,7 @@ the scripts that produced it and the record.
 
 * `R.m` — the harness: `R(id, code)` evaluates the MATLAB statements `code` (which set `out`), catches
   an error and prints `RES|id|output`.
-* `runs/run01.m` … `runs/run20.m` — the batches, in the order they were run, errors of the invocation
+* `runs/run01.m` … `runs/run21.m` — the batches, in the order they were run, errors of the invocation
   included (a batch that failed because of a wrong call was repeated in a later one). Run one with
   `matlab -batch "run('experiments/cora-bugs/runs/run01.m')" | grep '^RES'`; CORA must be on the path
   (`installCORA`). `em/encloseMany.m` and `em/filterOut.m` are copies of the zonotope methods, which MATLAB cannot dispatch
@@ -25,6 +25,8 @@ the scripts that produced it and the record.
   (`'v2-input'`) and 5, 40, 53 (`'v2'`), run with `repair = {}`, `{'offset'}` and
   `{'dummy', 'stale', 'center', 'offset'}`. `nn/patchOffset.m` puts a copy of `@nnActivationLayer`
   first on the path whose `notdDimsIdx` is taken before `dDimsIdx` is cut to its first `dn` rows.
+* `runs/run21.m` — `location/potInt`: the unsafe set of the next location is verified at a step that ends on the
+  guard, and not at another step.
 * `results.tsv` — the record: coverage row, status (`confirmed`, `partly confirmed`, `not reproduced`,
   `not run`) and the observed output, as written into the notes. The status is also the `matlab` field
   of `cora-bugs.json`.
