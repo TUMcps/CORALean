@@ -3,8 +3,7 @@ module
 public import CORALean.NN.Operations.ReluLayerEncloseChain
 public import CORALean.NN.Operations.ReluLayerChainReal
 public import CORALean.NN.Definitions.SetBasedNetEnclosesSharing
-public import CORALean.NN.Theorems.EvaluateGraphContainsAt
-public import CORALean.NN.Layers.Theorems.ReluRelaxationEncloses
+public import CORALean.NN.Theorems.ReluLayerEncloseLayerContainsAt
 public import CORALean.ContSet.Zonotope.Float.Theorems.Basic
 
 @[expose] public section
@@ -13,15 +12,15 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.Basic
 # The layer-by-layer zonotope enclosure of a ReLU chain keeps its input's factors
 
 `ReluLayer.encloseChain` encloses the real network of its layers (`ReluLayer.chainReal`), sharing
-the input's weights (`SetBasedNet.EnclosesSharing`), with no hypothesis left: each layer is a
-one-layer graph network whose exact image is `W x + b`, then `relu` where the layer has one, since
-`reluRelaxation_encloses` says CORALean's ReLU line encloses `relu`; and
-`GraphNet.evaluateGraph_containsAt` carries the weights through it. A layer that does not read the
-width so far ends both chains alike.
+the input's weights (`SetBasedNet.EnclosesSharing`), at any slopes and with no hypothesis left:
+`ReluLayer.encloseLayer_containsAt` layer by layer. A layer that does not read the width so far ends
+both chains alike.
 
 ## Inputs
 * `n` – the inputs
 * `L` – the layers
+* `s` – the neurons whose errors get a generator, per ReLU layer
+* `α` – the slopes of the crossing neurons, per ReLU layer
 
 ## Hypotheses
 * none
@@ -55,47 +54,14 @@ private theorem ReluLayer.aux_cast {n d d' : ℕ} {E : Zonotope (Vec 𝕋 n) →
   subst e
   exact hE
 
-/-- One layer, as a graph network, keeps the weights of its input and maps it to `W x + b`, then
-`relu` where the layer has one. -/
-private theorem ReluLayer.aux_layer (L : ReluLayer 𝕋) (X : Zonotope (Vec 𝕋 L.c)) {β : ℕ → ℝ}
-    {z : Vec ℝ L.c} (hβ : ∀ j, |β j| ≤ 1) (hz : X.ContainsAt (fun j => β j.1) z) : -- --- CONCL ---
-    let v : Vec ℝ L.m := fun i => ∑ j, toReal (L.W i j) * z j + toReal (L.b i)
-    X.h ≤ ((GraphNet.layer (ReluLayer.step_graphLayer L) .done).evaluateGraph X).h ∧
-      ∃ β' : ℕ → ℝ, (∀ j, |β' j| ≤ 1) ∧ (∀ j < X.h, β' j = β j) ∧
-        ((GraphNet.layer (ReluLayer.step_graphLayer L) .done).evaluateGraph X).ContainsAt
-          (fun j => β' j.1) (if L.relu then fun i => Real.relu (v i) else v) := by -- --- PROOF ---
-  intro v
-  -- the exact activation the float one encloses
-  obtain ⟨a, ha, hav⟩ : ∃ a : Real.GraphAct L.m, (ReluLayer.step_graphLayer L).act.Images a ∧
-      a.apply v = if L.relu then fun i => Real.relu (v i) else v := by
-    cases hr : L.relu
-    · refine ⟨.identity, ?_, rfl⟩
-      simp only [ReluLayer.step_graphLayer, hr, Bool.false_eq_true, if_false]
-      exact .identity
-    · refine ⟨.elementwise Real.relu, ?_, rfl⟩
-      simp only [ReluLayer.step_graphLayer, hr, if_true]
-      exact .elementwise true (reluRelaxation_encloses reluSlope)
-  have hR : (GraphNet.layer (ReluLayer.step_graphLayer L) .done).Images
-      (.layer ((ReluLayer.step_graphLayer L).toReal a) .done) := .layer ha .done
-  obtain ⟨hh, β', hβ', hag, hmem⟩ := GraphNet.evaluateGraph_containsAt hR X hβ hz
-  refine ⟨hh, β', hβ', hag, ?_⟩
-  -- the exact network at `z` is the layer's map
-  have hv : v = ((ReluLayer.step_graphLayer L).toReal a).preact
-      (GraphEnv.cons z fun i => i.elim0) := by
-    funext i
-    simp only [Real.GraphLayer.preact, GraphLayer.toReal, ReluLayer.step_graphLayer, v,
-      List.map_nil, List.sum_nil, add_zero]
-    rfl
-  rw [← hav, hv]
-  exact hmem
-
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-theorem ReluLayer.encloseChain_enclosesSharing (n : ℕ) (L : List (ReluLayer 𝕋)) : -- --- CONCL ---
-    SetBasedNet.EnclosesSharing (ReluLayer.encloseChain n L)
+theorem ReluLayer.encloseChain_enclosesSharing (n : ℕ) (L : List (ReluLayer 𝕋))
+    (s : List (GraphSlots 𝕋)) (α : List (Array 𝕋)) : -- --- CONCL ---
+    SetBasedNet.EnclosesSharing (ReluLayer.encloseChain n L s α)
       (ReluLayer.chainReal n L) := by -- --- PROOF ---
-  induction L generalizing n with
+  induction L generalizing n s α with
   | nil =>
     intro X β z hβ hz
     exact ⟨le_rfl, β, hβ, fun _ _ => rfl, hz⟩
@@ -103,10 +69,10 @@ theorem ReluLayer.encloseChain_enclosesSharing (n : ℕ) (L : List (ReluLayer �
     by_cases h : L.c = n
     · -- the layer, then the rest from its outputs on
       subst h
-      have e₁ : ReluLayer.encloseChain L.c (L :: rest) = fun Z =>
+      have e₁ : ReluLayer.encloseChain L.c (L :: rest) s α = fun Z =>
           cast (by rw [ReluLayer.outDim, if_pos rfl]) (ReluLayer.encloseChain L.m rest
-            ((GraphNet.layer (ReluLayer.step_graphLayer L) .done).evaluateGraph Z).materialise) :=
-        by
+            (if L.relu then s.tail else s) (if L.relu then α.tail else α)
+              (L.encloseLayer (s.headD .all) (α.headD #[]) Z)) := by
         funext Z
         rw [ReluLayer.encloseChain, dif_pos rfl]
       have e₂ : ReluLayer.chainReal L.c (L :: rest) = fun x =>
@@ -119,14 +85,13 @@ theorem ReluLayer.encloseChain_enclosesSharing (n : ℕ) (L : List (ReluLayer �
       -- the layer keeps the weights, then the rest does
       refine ReluLayer.aux_cast ?_ (by rw [ReluLayer.outDim, if_pos rfl]) _ _
       intro X β z hβ hz
-      obtain ⟨hh, β₁, hβ₁, hag, hmem⟩ := ReluLayer.aux_layer L X hβ hz
-      obtain ⟨hh', β', hβ', hag', hmem'⟩ := ih L.m
-        ((GraphNet.layer (ReluLayer.step_graphLayer L) .done).evaluateGraph X).materialise β₁ _ hβ₁
-        (by rw [Zonotope.materialise_eq]; exact hmem)
+      obtain ⟨hh, β₁, hβ₁, hag, hmem⟩ :=
+        L.encloseLayer_containsAt (s.headD .all) (α.headD #[]) X hβ hz
+      obtain ⟨hh', β', hβ', hag', hmem'⟩ := ih L.m _ _ _ β₁ _ hβ₁ hmem
       exact ⟨hh.trans hh', β', hβ', fun j hj => by rw [hag' j (lt_of_lt_of_le hj hh), hag j hj],
         hmem'⟩
     · -- a layer that does not fit ends the chain
-      have e₁ : ReluLayer.encloseChain n (L :: rest) =
+      have e₁ : ReluLayer.encloseChain n (L :: rest) s α =
           fun Z => cast (by rw [ReluLayer.outDim, if_neg h]) Z := by
         funext Z
         rw [ReluLayer.encloseChain, dif_neg h]

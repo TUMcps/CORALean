@@ -1,5 +1,9 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Operations.MulHi
+public import CORALean.ContSet.Interval.Float.Operations.MulLo
+public import CORALean.NN.Definitions.Bracket
+public import CORALean.NN.Definitions.CrownBab
 public import CORALean.ContSet.Interval.Float.Interval
 public import CORALean.Global.Float.FloatOps
 public import CORALean.Global.Float.SoundFloatArithmetic
@@ -80,6 +84,133 @@ end CORALean
 
 
 namespace CORALean.Float
+
+section
+
+open FloatOps
+
+variable {𝕋 : Type} [FloatOps 𝕋]
+
+
+-- ======================================  `Bracket.abs`  ======================================= --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The absolute value. -/
+protected def Bracket.abs (I : Bracket 𝕋) : Bracket 𝕋 :=
+  ⟨maximum zero (maximum I.lo (neg I.hi)), maximum (neg I.lo) I.hi⟩
+
+
+-- ======================================  `Bracket.div`  ======================================= --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The quotient by a positive float. -/
+def Bracket.div (I : Bracket 𝕋) (h : 𝕋) : Bracket 𝕋 := ⟨divDown I.lo h, divUp I.hi h⟩
+
+
+-- ====================================  `Bracket.instAdd`  ===================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The sum. -/
+instance Bracket.instAdd : Add (Bracket 𝕋) :=
+  ⟨fun I J => ⟨addDown I.lo J.lo, addUp I.hi J.hi⟩⟩
+
+
+-- ====================================  `Bracket.instMul`  ===================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The product, from the four corners. -/
+instance Bracket.instMul : Mul (Bracket 𝕋) := ⟨fun I J =>
+  ⟨Interval.mulLo I.lo I.hi J.lo J.hi, Interval.mulHi I.lo I.hi J.lo J.hi⟩⟩
+
+
+-- ====================================  `Bracket.instNeg`  ===================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The negative, exact. -/
+instance Bracket.instNeg : Neg (Bracket 𝕋) := ⟨fun I => ⟨neg I.hi, neg I.lo⟩⟩
+
+
+-- ====================================  `Bracket.instSub`  ===================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The difference. -/
+instance Bracket.instSub : Sub (Bracket 𝕋) :=
+  ⟨fun I J => ⟨subDown I.lo J.hi, subUp I.hi J.lo⟩⟩
+
+
+-- ====================================  `Bracket.negPart`  ===================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The negative part, `min a 0`. -/
+def Bracket.negPart (I : Bracket 𝕋) : Bracket 𝕋 := ⟨minimum I.lo zero, minimum I.hi zero⟩
+
+
+-- =====================================  `Bracket.point`  ====================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The bracket of a float. -/
+def Bracket.point (a : 𝕋) : Bracket 𝕋 := ⟨a, a⟩
+
+
+-- ======================================  `Bracket.sum`  ======================================= --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The sum of a family, in the order of `sumUp`. -/
+def Bracket.sum {n : ℕ} (I : Fin n → Bracket 𝕋) : Bracket 𝕋 :=
+  ⟨sumDown fun i => (I i).lo, sumUp fun i => (I i).hi⟩
+
+
+-- ==================================  `CrownBab.Node.closed`  ================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether some row's bound exceeds the margin. -/
+def CrownBab.Node.closed {n K : ℕ} (margin : 𝕋)
+    (N : CrownBab.Node 𝕋 n K) : Bool :=
+  (List.finRange K).any fun i => ltStrict margin (N.best.get i)
+
+
+-- ===================================  `CrownBab.Node.own`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       21-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The node with the best bounds of its own rows, whatever it had. -/
+def CrownBab.Node.own {n K : ℕ} (N : CrownBab.Node 𝕋 n K) : CrownBab.Node 𝕋 n K :=
+  { N with best := Vector.ofFn fun i => (N.rows.get i).best }
+
+end
+
 
 section
 
@@ -183,6 +314,43 @@ def reluDerEnclosure (I : Interval 𝕋) : Interval 𝕋 :=
 
 /-- `[max 0 l, max 0 u]` of the box `[l, u]`: the activation `max 0` is monotone. -/
 def reluEnclosure (I : Interval 𝕋) : Interval 𝕋 := ⟨maximum zero I.inf, maximum zero I.sup⟩
+
+
+-- =================================  `SetBasedNet.errorBound`  ================================= --
+-- Authors:       Claude Opus 5.5
+-- Written:       03-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The bound `Σ_j |a_j| ρ_j` of `|a e|` over the error box `I`, `ρ_j = max(sup_j, -inf_j)`. -/
+def SetBasedNet.errorBound {k : ℕ} (I : Interval (Vec 𝕋 k)) (a : Vec 𝕋 k) : 𝕋 :=
+  sumUp fun j => mulUp (absolute (a j)) (maximum (I.sup j) (neg (I.inf j)))
+
+
+-- ==================================  `SetBasedNet.largest`  =================================== --
+-- Authors:       Claude Opus 5.5
+-- Written:       03-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The largest of the values, the first of equal ones, `none` for none. -/
+def SetBasedNet.largest (xs : List 𝕋) : Option 𝕋 :=
+  xs.foldl (fun m x => match m with
+    | none => some x
+    | some a => some (maximum x a)) none
+
+
+-- ===================================  `SetBasedNet.least`  ==================================== --
+-- Authors:       Claude Opus 5.5
+-- Written:       03-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The least of the values, the first of equal ones, `none` for none. -/
+def SetBasedNet.least (xs : List 𝕋) : Option 𝕋 :=
+  xs.foldl (fun m x => match m with
+    | none => some x
+    | some a => some (minimum a x)) none
 
 end
 

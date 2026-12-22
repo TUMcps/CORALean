@@ -11,7 +11,7 @@ CROWN's backward pass, in CORA.cpp's order (`priv_backward_lower`): a row `Λ` o
 travels to the inputs, through an affine map as `Wᵀ Λ` with `Λ · b` into the constant, through an
 activation as `Λ⁺ s_l + Λ⁻ s_u` with `Λ⁺ · b_l + Λ⁻ · b_u` into the constant (a positive weight
 takes the lower line, a negative one the upper). The last layer is passed first, so each layer's
-share is added to the constant of the layers after it.
+share is added to the constant of the layers after it. A split's row is added to the row.
 
 ## Inputs
 * none
@@ -22,7 +22,7 @@ share is added to the constant of the layers after it.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -46,6 +46,9 @@ noncomputable def CrownNet.backward : {n k : ℕ} → CrownNet n k → Vec ℝ k
     -- 2. the constant gains `ν⁺ · b_l + ν⁻ · b_u`, the row becomes `ν⁺ s_l + ν⁻ s_u`
     ((fun i => max (ν i) 0 * sl i + min (ν i) 0 * su i),
       (rest.backward Λ).2 + ∑ i, (max (ν i) 0 * bl i + min (ν i) 0 * bu i))
+  | _, _, .split m rest, Λ =>
+    -- the row gains `m`, whose value is at most zero
+    ((fun i => (rest.backward Λ).1 i + m i), (rest.backward Λ).2)
 
 end CORALean.Real
 

@@ -19,7 +19,7 @@ rounding has cost so far (all zero at nearest, where both directions round alike
 
 -- Authors:       Claude Opus 5.5
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -33,11 +33,13 @@ open SoundFloatArithmetic
 -- ========================================  MAIN TYPE  ========================================= --
 
 /-- A chain of affine maps `x ↦ W x + b` and element-wise activations, an activation given by its
-input box `[l, u]` and its lower and upper lines `sl t + bl`, `su t + bu`. -/
+input box `[l, u]` and its lower and upper lines `sl t + bl`, `su t + bu`, and rows `m` at most zero
+at the values that pass (a node's splits). -/
 inductive CrownNet (𝕋 : Type) : ℕ → ℕ → Type where
   | nil {n : ℕ} : CrownNet 𝕋 n n
   | linear {n m k : ℕ} (W : Mat 𝕋 m n) (b : Vec 𝕋 m) (rest : CrownNet 𝕋 m k) : CrownNet 𝕋 n k
   | act {n k : ℕ} (l u sl bl su bu : Vec 𝕋 n) (rest : CrownNet 𝕋 n k) : CrownNet 𝕋 n k
+  | split {n k : ℕ} (m : Vec 𝕋 n) (rest : CrownNet 𝕋 n k) : CrownNet 𝕋 n k
 
 /-- The row on a layer's inputs that the backward pass carries: the row, a bound of its rounding
 error per coordinate (`gap`, charged at the coordinate's magnitude), the constant, and the
@@ -61,6 +63,9 @@ inductive CrownNet.Images {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic �
       CrownNet.Images (.act l u sl bl su bu rest)
         (.act σ (fun i => toReal (l i)) (fun i => toReal (u i)) (fun i => toReal (sl i))
           (fun i => toReal (bl i)) (fun i => toReal (su i)) (fun i => toReal (bu i)) R)
+  | split {n k : ℕ} {m : Vec 𝕋 n} {rest : CrownNet 𝕋 n k} {R : Real.CrownNet n k}
+      (h : CrownNet.Images rest R) :
+      CrownNet.Images (.split m rest) (.split (fun i => toReal (m i)) R)
 
 end CORALean.Float
 

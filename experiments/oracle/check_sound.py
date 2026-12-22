@@ -37,9 +37,11 @@ arithmetic -- never floats:
   grid of the box lie in the box; `conZonotope.dualBound`: `h <= w' beta` at the feasible points of a grid of the box;
   `neuralNetwork.backwardBound`: `lower <= C N(x)` at the corners and the center of the input box,
   where every ReLU's input lies in its box `[l, u]` (else the fixture itself is wrong).
-* `neuralNetwork.verifyZonotack` (`SetBasedNet.verify_encloseChain_verified`): `unsat` leaves the
+* `neuralNetwork.verifyZonotack` (`SetBasedNet.verify_encloseChain_verified`, with the bounding
+  `zonotope-alpha` `SetBasedNet.verify_crownBounding_verified`): `unsat` leaves the
   exact network's output at the corners and the center of every case's box above a row of each of
-  its polytopes by more than the margin; `sat`'s `x` lies in its case's box.
+  its polytopes by more than the margin; `sat`'s `x` lies in its case's box. So does
+  `neuralNetwork.verifyCrownBab` (`SetBasedNet.verifyCrownBab_verified`).
 * `linearSys.reachKrylovSound`: runs from corners of the initial set under corner inputs, constant
   or switching, by the Taylor series in 60 digits, lie in the hulls of their steps' sets
   (`check_krylov_reach`).
@@ -1554,7 +1556,7 @@ def check_nn_batch10(op, req, resp, fails):
 
 
 def check_verify_zonotack(req, resp, fails):
-    """`neuralNetwork.verifyZonotack`: `unsat` -- at the corners and the center of every case's box
+    """`neuralNetwork.verifyZonotack`, `neuralNetwork.verifyCrownBab`: `unsat` -- at the corners and the center of every case's box
     the exact network (`Fraction`) has a row of each of the case's polytopes with
     `A y - b > margin`; `sat` -- `x` lies in a box of a case (`SetBasedNet.verify_falsified`)."""
     import itertools
@@ -1568,7 +1570,7 @@ def check_verify_zonotack(req, resp, fails):
     if resp.get("status") == "sat":
         x = parse_vec(resp["x"])
         if not any(all(lo[c][j] <= x[j] <= hi[c][j] for j in range(n)) for c in set(cases)):
-            fails.append(f"id {rid}: neuralNetwork.verifyZonotack: sat's x lies in no case's box")
+            fails.append(f"id {rid}: {req['op']}: sat's x lies in no case's box")
         return
     if resp.get("status") != "unsat":
         return
@@ -1587,7 +1589,7 @@ def check_verify_zonotack(req, resp, fails):
                     x = [max(v, F(0)) for v in x]
             rows = range(p * K, (p + 1) * K)
             if not any(sum(A[i][j] * x[j] for j in range(k)) - bv[i] > margin for i in rows):
-                fails.append(f"id {rid}: neuralNetwork.verifyZonotack: unsat, yet a point of "
+                fails.append(f"id {rid}: {req['op']}: unsat, yet a point of "
                              f"case {c}'s box has its output in polytope {p}")
                 return
 
@@ -1595,7 +1597,7 @@ def check_verify_zonotack(req, resp, fails):
 def check_nn_op(op, req, resp, fails):
     """`nnLayer.*` and `neuralNetwork.evaluate`: the exact network's outputs at points of the input
     set lie in the output set's hull (`c +- sum |G| +- sum |GI| +- E`)."""
-    if op == "neuralNetwork.verifyZonotack":
+    if op in ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyCrownBab"):
         check_verify_zonotack(req, resp, fails)
         return
     if op == "neuralNetwork.verifyHeuristic":

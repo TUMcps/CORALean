@@ -179,11 +179,70 @@ output in a polytope of that case, up to the margin
 any enclosure that keeps the input's weights (`SetBasedNet.EnclosesSharing`), since a child of an
 open set holds each of its inputs
 ([`SetBasedNet.verify_children_cover`](../../../src/CORALean/NN/Theorems/VerifyFloatChildrenCover.lean)).
-On a ReLU chain with the oracle's `ReluLayer.encloseChain` no hypothesis is left
+On a ReLU chain with the oracle's [`ReluLayer.enclosures`](../../../src/CORALean/NN/Operations/ReluLayerEnclosures.lean) no
+hypothesis is left
 ([`SetBasedNet.verify_encloseChain_verified`](../../../src/CORALean/NN/Theorems/VerifyFloatEncloseChainVerified.lean),
-by [`ReluLayer.encloseChain_enclosesSharing`](../../../src/CORALean/NN/Theorems/ReluLayerEncloseChainEnclosesSharing.lean)).
+by [`ReluLayer.enclosures_encloses`](../../../src/CORALean/NN/Theorems/ReluLayerEnclosuresEncloses.lean)).
 The lower bound (8) is rounded down, the error box read, the boxes and the rescaling rounded outward,
-a point child kept; all skipped at round-to-nearest.
+a point child kept; at round-to-nearest the same steps run and the rounding terms are zero.
+
+**`verify` — fewer generators.** The theorems hold whichever input dimensions and whichever neurons'
+errors get a generator, in the check and in each open set; the other radii go into the error box
+([`Zonotope.containsAt_ofRadii`](../../../src/CORALean/NN/Theorems/ZonotopeContainsAtOfRadii.lean)). The oracle takes CORA.cpp's
+choices for `num_init_gens` and `num_approx_err`: the gradient of the output interval's F-radius
+([`ReluLayer.inputGenerators`](../../../src/CORALean/NN/Operations/ReluLayerInputGenerators.lean)) and the errors times the
+sensitivities ([`ReluLayer.slotWeights`](../../../src/CORALean/NN/Operations/ReluLayerSlotWeights.lean)).
+
+**`verify` — the bounding of the check.** `SetBasedNet.verify` takes the bounding of its check as a
+parameter ([`SetBasedNet.Bounding`](../../../src/CORALean/NN/Definitions/SetBasedNetBounding.lean)): any function whose
+excluded polytopes the network does not reach (`KeepsReached`) leaves `VERIFIED` sound. With the
+zonotope alone it is CORA's `verify.m`
+([`SetBasedNet.zonotopeBounding_keepsReached`](../../../src/CORALean/NN/Theorems/SetBasedNetZonotopeBoundingKeepsReached.lean)).
+
+**`verify` — CORA.cpp's bounding `zonotope-alpha`.** CORA.cpp's VNN-COMP presets add to the check
+CROWN's backward bound of the rows still open and an ascent of the ReLU slopes, those of the
+zonotope's lines ([`ReluLayer.slopeGradient`](../../../src/CORALean/NN/Operations/ReluLayerSlopeGradient.lean)) or those of
+CROWN's per row ([`CrownNet.alphaSlopes`](../../../src/CORALean/NN/Operations/CrownNetAlphaSlopes.lean)). CORA has neither.
+[`SetBasedNet.crownBounding`](../../../src/CORALean/NN/Operations/SetBasedNetCrownBounding.lean) is that bounding on a ReLU
+chain, CORA.cpp's bit for bit at round-to-nearest.
+
+**`verify` — `zonotope-alpha` is sound.** Its `VERIFIED` holds for the real network with no
+hypothesis left, whatever the slopes
+([`SetBasedNet.verify_crownBounding_verified`](../../../src/CORALean/NN/Theorems/VerifyFloatCrownBoundingVerified.lean)).
+The record of the forward pass holds every ReLU's input in its bounds
+([`ReluLayer.record_traces`](../../../src/CORALean/NN/Theorems/ReluLayerRecordTraces.lean)), so CROWN's bound of a row holds
+at any slopes
+([`CrownNet.withNode_backwardBound_le`](../../../src/CORALean/NN/Theorems/CrownNetWithNodeBackwardBoundLe.lean)).
+
+**`verify` — splits of ReLUs with CROWN's bound.** CORA.cpp's `refinement_method` `"crown-bab"`, which
+CORA does not have, is
+[`SetBasedNet.verifyCrownBab`](../../../src/CORALean/NN/Operations/VerifyCrownBab.lean), CORA.cpp's bit for bit at
+round-to-nearest: per box CROWN's bounds of the layers' inputs
+([`CrownNet.tighten_traces`](../../../src/CORALean/NN/Theorems/CrownNetTightenTraces.lean)), the zonotope at them, its errors'
+generators only at crossing neurons
+([`CrownNet.enclose_containsAt`](../../../src/CORALean/NN/Theorems/CrownNetEncloseContainsAt.lean)), and per open polytope a
+branch and bound over the signs of ReLU neurons
+([`CrownNet.crownBab`](../../../src/CORALean/NN/Operations/CrownNetCrownBab.lean)).
+
+**`verify` — splits of ReLUs are sound.** A node's bound is CROWN's with a multiplier at least zero per
+split, weak duality over the node's inputs, at any slopes and multipliers
+([`CrownNet.withNode_backwardBound_le`](../../../src/CORALean/NN/Theorems/CrownNetWithNodeBackwardBoundLe.lean)), and every
+input of a node lies in one of its children
+([`CrownNet.meets_split`](../../../src/CORALean/NN/Theorems/CrownNetMeetsSplit.lean)). So a run that ends verified proves the
+property of the real network
+([`SetBasedNet.verifyCrownBab_verified`](../../../src/CORALean/NN/Theorems/VerifyCrownBabVerified.lean)), and a point it
+reports is a counterexample of the float one
+([`SetBasedNet.verifyCrownBab_falsified`](../../../src/CORALean/NN/Theorems/VerifyCrownBabFalsified.lean)).
+
+**`verify` — splits on the affine forms.** With `affine_bab` CORA.cpp first searches a polytope of one
+row on the root's affine forms: one slope per ReLU makes every neuron's input and the row affine in
+factors in `[-1, 1]` ([`CrownNet.affineForms_hold`](../../../src/CORALean/NN/Theorems/CrownNetAffineFormsHold.lean)), and
+a node replaces the factor of each split neuron by its form
+([`CrownNet.affineBab`](../../../src/CORALean/NN/Operations/CrownNetAffineBab.lean)). By weak duality any order of the
+splits, slopes and multipliers are sound
+([`CrownNet.affineBab_verified`](../../../src/CORALean/NN/Theorems/CrownNetAffineBabVerified.lean)). The numbers of the
+forms are kept between two floats ([`Bracket`](../../../src/CORALean/NN/Definitions/Bracket.lean)), equal at
+round-to-nearest, where the run is CORA.cpp's.
 
 **`verify` — CORA.cpp's rounding (counterexample).** CORA.cpp's order as it was, every operation
 rounded up and the error box unread, is the model `SetBasedNet.verifyCora`. Its `VERIFIED` is wrong
@@ -193,7 +252,7 @@ input `x = 1` of the box reaches
 
 **`verify` — not modelled.** Not modelled: one refinement per set where `aux_refineInputSet` repeats
 it `refinement_max_iter` times with re-propagation, safe-set (`safeSet`) and union specifications,
-the interval center of `options.nn.interval_center`, the ReLU tightening constraints, the input-side
+the ReLU tightening constraints, the input-side
 polytope `A_in`, `b_in`, batching, GPU and the timeout, and the `'fgsm'` and `'center'`
 falsifications.
 

@@ -35,7 +35,7 @@ gap received at `|σ t|`, which lies between the lines.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -49,6 +49,12 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n k : ℕ}
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
+
+/-- An entry of a vector built entry by entry. -/
+private theorem aux_get_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (j : Fin m) :
+    (Vector.ofFn f).get j = f j := by
+  rw [Vector.get]
+  simp
 
 /-- A row rounded down within its gap moves the row at `x` by at most the gap at `|x|`. -/
 private theorem aux_row_le {T μ e x : ℝ} (hlo : μ ≤ T) (he : T - μ ≤ e) :
@@ -89,6 +95,7 @@ theorem CrownNet.backward_le {F : CrownNet 𝕋 n k} {R : Real.CrownNet n k} (hF
     simp [CrownNet.backward, Real.CrownNet.eval, toReal_zero]
   | @linear n m k W b rest R hrest ih =>
     -- the layers after the map, at its outputs `z`
+    simp only [CrownNet.backward, aux_get_ofFn]
     obtain ⟨hg', hih⟩ := ih Λ _ hv
     set ρ := rest.backward Λ with hρ
     set z : Vec ℝ m := fun i => ∑ j, toReal (W i j) * x j + toReal (b i) with hz
@@ -144,6 +151,7 @@ theorem CrownNet.backward_le {F : CrownNet 𝕋 n k} {R : Real.CrownNet n k} (hF
     set z := x with hzx
     obtain ⟨hbox, hlines, hv'⟩ := hv
     -- the layers after the activation, at its outputs `h`
+    simp only [CrownNet.backward, aux_get_ofFn]
     obtain ⟨hg', hih⟩ := ih Λ _ hv'
     set ρ := rest.backward Λ with hρ
     set h : Vec ℝ n := fun i => σ (z i) with hh
@@ -194,7 +202,7 @@ theorem CrownNet.backward_le {F : CrownNet 𝕋 n k} {R : Real.CrownNet n k} (hF
       simp only [hhb, toReal_maximum]
       exact (abs_le_max_abs_abs (hlo i) (hhi i)).trans
         (max_le_max (hline (sl i) (bl i) i) (hline (su i) (bu i) i))
-    refine ⟨fun _ => by simp [CrownNet.backward, toReal_zero], ?_⟩
+    refine ⟨fun _ => by simp [toReal_zero], ?_⟩
     -- the row, rounded down within its gap, at `|t| ≤ m`
     have hrow : ∑ i, toReal (μ i) * z i - ∑ i, toReal (e i) * toReal (m i) ≤ ∑ i, T i * z i := by
       rw [← Finset.sum_sub_distrib]
@@ -217,6 +225,7 @@ theorem CrownNet.backward_le {F : CrownNet 𝕋 n k} {R : Real.CrownNet n k} (hF
         ≤ toReal (addUp (addUp ρ.slack (dotUp ρ.gap hb)) (dotUp e m)) := by
       linarith [add_le_addUp (addUp ρ.slack (dotUp ρ.gap hb)) (dotUp e m),
         add_le_addUp ρ.slack (dotUp ρ.gap hb), le_dotUp ρ.gap hb, le_dotUp e m]
+    -- the lines' offsets apart, and the sum of the parts
     have hsplit : ∑ i, (toReal (p i) * toReal (bl i) + toReal (q i) * toReal (bu i))
         = ∑ i, toReal (p i) * toReal (bl i) + ∑ i, toReal (q i) * toReal (bu i) :=
       Finset.sum_add_distrib
@@ -225,6 +234,32 @@ theorem CrownNet.backward_le {F : CrownNet 𝕋 n k} {R : Real.CrownNet n k} (hF
         - toReal (addUp (addUp ρ.slack (dotUp ρ.gap hb)) (dotUp e m))
         - ∑ i, toReal (zero : 𝕋) * |z i| ≤ ∑ i, toReal (Λ i) * R.eval h i
     simp only [toReal_zero, zero_mul, Finset.sum_const_zero, sub_zero]
+    linarith
+  | @split n k m rest R hrest ih =>
+    simp only [CrownNet.backward, aux_get_ofFn]
+    obtain ⟨hg', hih⟩ := ih Λ _ hv.2
+    set ρ := rest.backward Λ with hρ
+    -- the row's sum with `m`, rounded down within its gap
+    set μ : Vec 𝕋 n := fun i => addDown (ρ.row i) (m i) with hμ
+    set e : Vec 𝕋 n := fun i => subUp (addUp (ρ.row i) (m i)) (μ i) with he
+    have hlo : ∀ i, toReal (μ i) ≤ toReal (ρ.row i) + toReal (m i) := fun i =>
+      addDown_le_add _ _
+    have hhi : ∀ i, toReal (ρ.row i) + toReal (m i) - toReal (μ i) ≤ toReal (e i) := fun i => by
+      linarith [add_le_addUp (ρ.row i) (m i), sub_le_subUp (addUp (ρ.row i) (m i)) (μ i)]
+    have hg : ∀ i, toReal (ρ.gap i) + toReal (e i) ≤ toReal (addUp (ρ.gap i) (e i)) := fun i =>
+      add_le_addUp _ _
+    refine ⟨fun i => by linarith [hg i, hg' i, hlo i, hhi i], ?_⟩
+    -- entry by entry; the row `m` is at most zero at the input
+    have hrow : ∑ i, toReal (μ i) * x i - ∑ i, toReal (addUp (ρ.gap i) (e i)) * |x i|
+        ≤ ∑ i, toReal (ρ.row i) * x i - ∑ i, toReal (ρ.gap i) * |x i| := by
+      rw [← Finset.sum_sub_distrib, ← Finset.sum_sub_distrib]
+      refine Finset.sum_le_sum fun i _ => ?_
+      have h1 := aux_row_le (x := x i) (hlo i) (hhi i)
+      have h2 := mul_le_mul_of_nonneg_right (hg i) (abs_nonneg (x i))
+      have h3 := hv.1 i
+      nlinarith
+    show ∑ i, toReal (μ i) * x i + toReal ρ.const - toReal ρ.slack
+        - ∑ i, toReal (addUp (ρ.gap i) (e i)) * |x i| ≤ ∑ i, toReal (Λ i) * R.eval x i
     linarith
 
 end CORALean.Float

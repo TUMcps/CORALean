@@ -81,15 +81,16 @@ private def aux_residual (dops : DtypeOps 𝕋) (Γ : List ℕ) (k m : ℕ) (j :
 private def aux_act (dops : DtypeOps 𝕋) (k m : ℕ) (j : Json) :
     Except String (Σ m' : ℕ, PLift (m' = m) × GraphAct 𝕋 m') := do
   let slots ← match (fieldOpt j "slots").bind (·.getStr?.toOption) with
-    | none | some "all" => pure true
-    | some "none" => pure false
+    | none | some "all" => pure GraphSlots.all
+    | some "none" => pure (GraphSlots.largest 0 #[])
     | some s => throw s!"evaluateGraph: `slots` is all or none, not `{s}`"
   match (fieldOpt j "activation").bind (·.getStr?.toOption) with
   | none | some "identity" => pure ⟨m, ⟨rfl⟩, .identity⟩
-  | some "relu" => pure ⟨m, ⟨rfl⟩, .elementwise (reluRelaxation reluSlope) slots⟩
-  | some "sign" => pure ⟨m, ⟨rfl⟩, .elementwise signRelaxation slots⟩
+  | some "relu" => pure ⟨m, ⟨rfl⟩, .elementwise (fun _ => reluRelaxation reluSlope) slots⟩
+  | some "sign" => pure ⟨m, ⟨rfl⟩, .elementwise (fun _ => signRelaxation) slots⟩
   | some "square" => pure ⟨m, ⟨rfl⟩,
-      .elementwise (squareChordTangentRelaxation (FloatOps.half^[49] FloatOps.one)) slots⟩
+      .elementwise (fun _ => squareChordTangentRelaxation (FloatOps.half^[49] FloatOps.one))
+        slots⟩
   | some "product" =>
     if h : m % 2 = 0 then
       let p ← natField j "p"

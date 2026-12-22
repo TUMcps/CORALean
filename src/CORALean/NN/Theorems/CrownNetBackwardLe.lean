@@ -28,7 +28,7 @@ activation (the lines, on the box the input lies in).
 
 -- Authors:       Claude Opus 5.5
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -61,6 +61,12 @@ theorem CrownNet.backward_le (net : CrownNet n k) (Λ : Vec ℝ k) (x : Vec ℝ 
       (fun i => (hlines i (x i) (hbox i).1 (hbox i).2).1)
       (fun i => (hlines i (x i) (hbox i).1 (hbox i).2).2)
     simp only [CrownNet.backward, CrownNet.eval]
+    linarith
+  | split m rest ih =>
+    -- the split's row is at most zero at the input
+    have h := ih Λ _ hv.2
+    have hm := Finset.sum_nonpos fun i (_ : i ∈ Finset.univ) => hv.1 i
+    simp only [CrownNet.backward, CrownNet.eval, add_mul, Finset.sum_add_distrib]
     linarith
 
 end CORALean.Real

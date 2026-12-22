@@ -40,9 +40,10 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {m n : ℕ}
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-def GraphNet.maxPool (D B : Mat 𝕋 m n) (slots : Bool) : GraphNet 𝕋 [n] m :=
+def GraphNet.maxPool (D B : Mat 𝕋 m n) (slots : GraphSlots 𝕋) : GraphNet 𝕋 [n] m :=
   -- 1. relu(D x), from the input
-  .layer ⟨⟨0, Nat.succ_pos _⟩, D, fun _ => zero, [], .elementwise (reluRelaxation reluSlope) slots⟩
+  .layer ⟨⟨0, Nat.succ_pos _⟩, D, fun _ => zero, [],
+    .elementwise (fun _ => reluRelaxation reluSlope) slots⟩
     -- 2. that output, plus B x from the input
     (.layer ⟨⟨0, Nat.succ_pos _⟩, (diagonalBlock fun _ => one : Mat 𝕋 m m), fun _ => zero,
       [⟨⟨1, Nat.lt_succ_self _⟩, B⟩], .identity⟩ .done)

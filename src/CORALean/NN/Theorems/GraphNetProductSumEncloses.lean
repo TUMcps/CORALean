@@ -55,7 +55,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {k n o : ℕ}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem GraphNet.productSum_encloses (A : Mat 𝕋 (k + k) n) (a : Vec 𝕋 (k + k))
-    (S : Mat 𝕋 o (k + k)) (p : ℕ) {τ w₂ : 𝕋} {w₁ : ℕ → 𝕋} (slots : Bool)
+    (S : Mat 𝕋 o (k + k)) (p : ℕ) {τ w₂ : 𝕋} {w₁ : ℕ → 𝕋} (slots : GraphSlots 𝕋)
     (hτ : 0 < toReal τ) (hw₁ : ∀ q, 0 ≤ toReal (w₁ q)) (hw₂ : 0 ≤ toReal w₂)
     (X : Zonotope (Vec 𝕋 n)) {x : Vec ℝ n} (hx : x ∈ X.toSet) : -- --- CONCL ---
     (fun j => ∑ i : Fin k, toRealMat S j (Fin.castAdd k i)

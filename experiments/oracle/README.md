@@ -1707,7 +1707,7 @@ guaranteed dtype `lower` (at most the cost of every feasible point), `x` (a feas
 
 CORA.cpp's verify at the bounding `"conzonotope"` (`verify.cpp`, `priv_verify_zonotack.cpp`):
 `Float.SetBasedNet.verify` on a chain of `layers` (`relu` or `identity`) with the enclosure
-`Float.ReluLayer.encloseChain`, the binary32 boxes `lo`, `hi` and the polytopes `A`, `b`, `K`, `cases`,
+`Float.ReluLayer.enclosures`, the binary32 boxes `lo`, `hi` and the polytopes `A`, `b`, `K`, `cases`,
 the options under CORA.cpp's names. Reply: `status` (`sat` with `x`, `y`; `unsat`; `unknown`), `batches`
 and the counts. At round-to-nearest the run is CORA.cpp's, bit for bit. At a guaranteed dtype `unsat`
 is `SetBasedNet.verify_encloseChain_verified`: no input of a case's box has its real output in a
@@ -1716,6 +1716,38 @@ polytope of that case (fixture 10512); `sat` is `verify_falsified`'s, about the 
 `verifyHeuristic` is `Float.SetBasedNet.computeHeuristic`, its `candidate`
 `computeHeuristic_candidate`'s at every dtype (10511). `scripts/check-axioms.lean` (question 11)
 requires both theorems and the gate; `check_sound.py` checks `unsat` at the box's corners and center.
+
+CORA.cpp's VNN-COMP bounding: `bounding_method` `"zonotope-alpha"` (default `"conzonotope"`) and
+`backward_bound` take `Float.SetBasedNet.crownBounding`, CROWN's bound and the ascent of the ReLU
+slopes, with `alpha_method` (`"crown"`, `"zonotope"`), `alpha_iterations`, `alpha_patience` and,
+where there are steps, `alpha_step_size`, `adam_floor` and the powers `beta1_pow`, `beta2_pow`
+(`0.9^t`, `0.999^t` from `t = 1`). `unsat` is then `SetBasedNet.verify_crownBounding_verified`, at any
+slopes (12450-12452 at nearest, 12453-12458 at sound dtypes).
+
+Fewer generators: `num_init_gens` (the input dimensions with one), `num_approx_err` (the error slots
+per ReLU layer) and `approx_error_order` (`"sensitivity*length"`, default `"length"`), CORA.cpp's
+choices bit for bit with the `input_split_heuristic` `"zono-norm-gradient"` for limited inputs; not
+with the `alpha_method` `"zonotope"`. The theorems hold at any choice (12468, 12469, 12472-12476, 12486, 12487).
+
+## `neuralNetwork.verifyCrownBab`
+
+CORA.cpp's verify at `refinement_method` `"crown-bab"` without steps in float32 (`crown_bab_search`,
+`affine_bab_search`) or CROWN's windows: `Float.SetBasedNet.verifyCrownBab` on a chain and a property as
+`verifyZonotack`'s. The options have CORA.cpp's names (`crown_bab_steps`, `crown_bab_root_steps`,
+`crown_bab_alpha_step`, `crown_bab_beta_step`, `crown_bab_batch`, `crown_bab_witnesses`,
+`relu_bab_init_gens`, `relu_bab_crown_rounds` (0 or 1), `relu_bab_crown_iterations`, `relu_bab_crown_step`,
+`verified_margin`, `max_candidates`); `beta1_pow`, `beta2_pow`, `adam_floor` as there; `frontier` and
+`batches` bound the open nodes and the batches (CORA.cpp's memory and time). Reply: `status` (`sat`
+with `x`, `y`), `open_polytopes`, `nodes`, `verified_nodes` and, if there was a search, `root_margin`
+(CORA.cpp's `crown_bab_*` statistics). At round-to-nearest the run is CORA.cpp's, bit for bit; the
+closing attack is not part of it. At a guaranteed dtype `unsat` is
+`SetBasedNet.verifyCrownBab_verified` (12459-12461 at nearest, 12462-12467 at sound dtypes).
+
+With `affine_bab` polytopes of one row (`K` 1) are first searched on the affine forms, CORA.cpp's
+`affine_bab_steps` 0: `affine_bab_slopes` (`"crown"` or `"chord"`), `affine_bab_polyak`,
+`affine_bab_batch`, `frontier_bytes`, and its constants `affine_target` (`verified_margin` plus
+1e-4), `machine_eps`, `empty_side` and `tiny`. The reply adds `affine_verified` and `affine_nodes`
+(12477-12485).
 
 ## `neuralNetwork.verifyPgd`
 

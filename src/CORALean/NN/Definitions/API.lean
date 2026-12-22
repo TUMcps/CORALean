@@ -24,8 +24,11 @@ public import CORALean.NN.Definitions.WeightLayer
 public import CORALean.NN.Definitions.WeightNetwork
 public import CORALean.NN.Definitions.Basic
 public import CORALean.NN.Definitions.ActivationKind
+public import CORALean.NN.Definitions.AffineBab
+public import CORALean.NN.Definitions.Bracket
 public import CORALean.NN.Definitions.Cat
 public import CORALean.NN.Definitions.CatDomain
+public import CORALean.NN.Definitions.CrownBab
 public import CORALean.NN.Definitions.SetBasedLoss
 public import CORALean.NN.Definitions.IntervalChainFloat
 public import CORALean.NN.Definitions.ReluLayerFloat
@@ -52,6 +55,13 @@ public import CORALean.NN.Definitions.CrownNetFloat
 public import CORALean.NN.Definitions.GraphEnv
 public import CORALean.NN.Definitions.GraphNet
 public import CORALean.NN.Definitions.GraphNetFloat
+public import CORALean.NN.Definitions.CrownNetTraces
+public import CORALean.NN.Definitions.CrownNetMeets
+public import CORALean.NN.Definitions.GraphSlots
+public import CORALean.NN.Definitions.SetBasedNetAdamOptions
+public import CORALean.NN.Definitions.SetBasedNetBounding
+public import CORALean.NN.Definitions.SetBasedNetEnclosures
+public import CORALean.NN.Definitions.SetBasedNetSlopeOptions
 
 /-!
 # What a network means, collected
