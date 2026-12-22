@@ -33,7 +33,7 @@ satisfies `LinearSys.IsVerifyKrylovWindows` on the grid `Δt₀`.
 * `w` – float direction
 * `Δt₀` – float step size of the windows
 * `plan` – order and steps of every window
-* `cert` – Lyapunov certificate `(P, L, a)` of `A'`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A'`, if any
 
 ## Hypotheses
 * `hq` – at least one squaring
@@ -215,9 +215,9 @@ private theorem LinearSys.aux_window (p q : ℕ) (hq : 1 ≤ q) (εb : 𝕋) (At
   split_ifs at hW with hok
   rw [Bool.not_eq_true', Bool.not_eq_false] at hok
 -- name the subspace, the scale and the length; read the checks
-  have hH := Krylov.arnoldiFloat_hessenberg p εb At x (normUp p x) (k + 1)
-  generalize Krylov.arnoldiFloat p εb At x (normUp p x) (k + 1) = st at hok hW hH
-  generalize hν : normUp p x = ν at hok hW
+  have hH := Krylov.arnoldiFloat_hessenberg p εb At x (Krylov.startNormFloat p x) (k + 1)
+  generalize Krylov.arnoldiFloat p εb At x (Krylov.startNormFloat p x) (k + 1) = st at hok hW hH
+  generalize hν : Krylov.startNormFloat p x = ν at hok hW
   generalize hLd : nsmulUp m Δt₀ = L at hok hW
   simp only [Bool.and_eq_true] at hok
   obtain ⟨⟨⟨hex, hΔ0⟩, hcap⟩, hgr⟩ := hok
@@ -338,17 +338,17 @@ private def LinearSys.aux_history (M : Mat ℝ n n) (wr : Vec ℝ n) (Δt₀ : �
   ∑ j ∈ Finset.range Δts.length, toReal (Δts.getD j zero) = (S : ℝ) * toReal Δt₀
 
 /-- The Lyapunov carry of window `N = Δts.length`: within its bound of the true state. -/
-private theorem LinearSys.aux_weighted (p q : ℕ) (At P Lc : Mat 𝕋 n n) (a : 𝕋) (wr : Vec ℝ n)
+private theorem LinearSys.aux_weighted (p q : ℕ) (At P Lc : Mat 𝕋 n n) (a σ : 𝕋) (wr : Vec ℝ n)
     (Δt₀ : 𝕋) (S : ℕ) (x : Vec 𝕋 n) (Δts εs : List 𝕋) (ws : ℕ → Vec ℝ n) (L loc : 𝕋)
     (ψ : ℝ → Vec ℝ n)
     (hH : LinearSys.aux_history (toRealMat At) wr Δt₀ S x Δts εs ws)
-    (hok : Krylov.windowErrorOkFloat q (Krylov.lyapunovCertificateFloat At P Lc a)
+    (hok : Krylov.windowErrorOkFloat q (Krylov.lyapunovCertificateFloat At P Lc a σ)
       (fun j => (Δts ++ [L]).getD j zero) Δts.length = true)
     (hin : ∀ τ : ℝ, 0 ≤ τ → τ ≤ toReal L →
       ‖exp (τ • toRealMat At) *ᵥ toRealVec x - ψ τ‖₂ ≤ toReal loc) : -- --- CONCL ---
     ∀ τ : ℝ, 0 ≤ τ → τ ≤ toReal L →
       ‖exp (τ • toRealMat At) *ᵥ (exp (((S : ℝ) * toReal Δt₀) • toRealMat At) *ᵥ wr) - ψ τ‖₂ ≤
-        toReal (Krylov.windowErrorBoundFloat p q (Krylov.lyapunovCertificateFloat At P Lc a)
+        toReal (Krylov.windowErrorBoundFloat p q (Krylov.lyapunovCertificateFloat At P Lc a σ)
           (fun j => (Δts ++ [L]).getD j zero) (fun j => (εs ++ [loc]).getD j zero)
             Δts.length) := by -- --- PROOF ---
   obtain ⟨hlen, h0, hN, hloc, hsum⟩ := hH
@@ -363,7 +363,8 @@ private theorem LinearSys.aux_weighted (p q : ℕ) (At P Lc : Mat 𝕋 n n) (a :
     exact Finset.sum_congr rfl fun j hj =>
       by rw [LinearSys.aux_getD_left _ _ _ (Finset.mem_range.mp hj)]
   rw [← hvN]
-  refine Krylov.windowErrorBoundFloat_sound p q At P Lc a _ _ N (toReal L) hok v ws
+  refine Krylov.windowErrorBoundFloat_sound p q At P Lc a σ _ _ N (toReal L) hok
+    (by rw [LinearSys.aux_getD_last]) v ws
     (fun j _ => ws (j + 1)) ψ (fun j _ => ?_) (fun j _ => rfl) ?_ (fun j hj => ?_) ?_
   · -- `v` steps by the lengths
     show exp (_ • _) *ᵥ wr = _ *ᵥ (exp (_ • _) *ᵥ wr)
@@ -381,8 +382,8 @@ private theorem LinearSys.aux_weighted (p q : ℕ) (At P Lc : Mat 𝕋 n n) (a :
 holding `w' e^{tA}` from its offset. -/
 private theorem LinearSys.aux_loop (p q : ℕ) (hq : 1 ≤ q) (εb : 𝕋) (A : Mat 𝕋 n n) (Δt₀ : 𝕋)
     (wr : Vec ℝ n) (c : Option (Krylov.LyapunovCertificateFloat 𝕋))
-    (hc : ∀ c' ∈ c, ∃ P Lc a,
-      c' = Krylov.lyapunovCertificateFloat (fun i j => A j i) P Lc a) : -- --- CONCL ---
+    (hc : ∀ c' ∈ c, ∃ P Lc a σ,
+      c' = Krylov.lyapunovCertificateFloat (fun i j => A j i) P Lc a σ) : -- --- CONCL ---
     ∀ (plan : List (ℕ × ℕ)) (x : Vec 𝕋 n) (C : 𝕋) (S : ℕ) (Δts εs : List 𝕋) (ws : ℕ → Vec ℝ n)
       (wins : List (LinearSys.VerifyKrylovWindow 𝕋 n)),
       LinearSys.aux_history (toRealMat A)ᵀ wr Δt₀ S x Δts εs ws →
@@ -435,9 +436,9 @@ private theorem LinearSys.aux_loop (p q : ℕ) (hq : 1 ≤ q) (εb : 𝕋) (A : 
     unfold LinearSys.step_verifyKrylovCarryFloat
     dsimp only
     split_ifs with hok
-    · obtain ⟨P, Lc, a, rfl⟩ := hc _ rfl
+    · obtain ⟨P, Lc, a, σ, rfl⟩ := hc _ rfl
       refine Krylov.carryMinFloat_sound _ _ _ (hin τ h0 h1) ?_
-      exact LinearSys.aux_weighted p q _ P Lc a wr Δt₀ S x Δts εs ws L loc _ hH hok
+      exact LinearSys.aux_weighted p q _ P Lc a σ wr Δt₀ S x Δts εs ws L loc _ hH hok
         (fun τ h0 h1 => hown τ h0 (by rw [← hL]; exact h1)) τ h0 (by rw [hL]; exact h1)
     · exact hin τ h0 h1
   -- window `0` is this one, window `i + 1` the rest's `i`
@@ -495,18 +496,18 @@ private theorem LinearSys.aux_loop (p q : ℕ) (hq : 1 ≤ q) (εb : 𝕋) (A : 
 
 theorem LinearSys.verifyKrylovWindowsFloat_sound (p q : ℕ) (hq : 1 ≤ q) (εb : 𝕋)
     (A : Mat 𝕋 n n) (w : Vec 𝕋 n) (Δt₀ : 𝕋) (plan : List (ℕ × ℕ))
-    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)) : -- --- CONCL ---
+    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) : -- --- CONCL ---
     ∀ wins ∈ LinearSys.verifyKrylovWindowsFloat p q εb A w Δt₀ plan cert,
       LinearSys.IsVerifyKrylovWindows (toRealMat A) (toRealVec w) (toReal Δt₀)
         wins := by -- --- PROOF ---
   intro wins h i hi τ h0 h1
-  have hc : ∀ c' ∈ cert.map fun (P, L, a) =>
-      Krylov.lyapunovCertificateFloat (fun i j => A j i) P L a,
-      ∃ P L a, c' = Krylov.lyapunovCertificateFloat (fun i j => A j i) P L a := by
+  have hc : ∀ c' ∈ cert.map fun (P, L, a, σ) =>
+      Krylov.lyapunovCertificateFloat (fun i j => A j i) P L a σ,
+      ∃ P L a σ, c' = Krylov.lyapunovCertificateFloat (fun i j => A j i) P L a σ := by
     intro c' hc'
-    rcases cert with _ | ⟨P, L, a⟩
+    rcases cert with _ | ⟨P, L, a, σ⟩
     · cases hc'
-    · exact ⟨P, L, a, (Option.some.inj hc').symm⟩
+    · exact ⟨P, L, a, σ, (Option.some.inj hc').symm⟩
   have hH : LinearSys.aux_history (toRealMat A)ᵀ (toRealVec w) Δt₀ 0 w [] [] fun _ => toRealVec w :=
     ⟨rfl, rfl, rfl, fun j hj => absurd hj (Nat.not_lt_zero _), by simp⟩
   have := LinearSys.aux_loop p q hq εb A Δt₀ (toRealVec w) _ hc plan w FloatOps.zero 0 [] [] _

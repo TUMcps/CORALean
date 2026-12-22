@@ -15,6 +15,7 @@ Takes the directed subtraction as an argument rather than fixing one, since
 `linCombGDiff` needs the same column rounded both ways.
 
 ## Inputs
+* `hf` – directed half
 * `sub` – subtraction rounding
 * `G₁` – first generator block
 * `G₂` – second generator block
@@ -26,7 +27,7 @@ Takes the directed subtraction as an argument rather than fixing one, since
 
 -- Authors:       Claude Opus 5
 -- Written:       06-September-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -43,9 +44,9 @@ variable {𝕋 : Type} [FloatOps 𝕋] {h₁ h₂ : ℕ}
 
 /-- Half the difference, the other half of a pairing; past the shorter block it
 is the second set's surplus generator, copied. -/
-def Zonotope.pairDiff (sub : 𝕋 → 𝕋 → 𝕋) (G₁ : Fin h₁ → 𝕋) (G₂ : Fin h₂ → 𝕋)
+def Zonotope.pairDiff (hf : 𝕋 → 𝕋) (sub : 𝕋 → 𝕋 → 𝕋) (G₁ : Fin h₁ → 𝕋) (G₂ : Fin h₂ → 𝕋)
     (j : Fin h₂) : 𝕋 :=
-  if hj : (j : ℕ) < h₁ then half (sub (G₁ ⟨j, hj⟩) (G₂ j)) else G₂ j
+  if hj : (j : ℕ) < h₁ then hf (sub (G₁ ⟨j, hj⟩) (G₂ j)) else G₂ j
 
 end CORALean.Float
 

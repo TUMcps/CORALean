@@ -27,7 +27,7 @@ set at its end every output there. The errors, budgets and levels are read by no
 * `uc` – float center of the input set
 * `GU` – float generators of the input set
 * `C` – float output matrix
-* `cert` – Lyapunov certificate `(P, L, a)` of `A`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
 * `T` – horizon
 * `emax` – bound on the error of every set
 * `N` – finest level
@@ -86,7 +86,7 @@ private def LinearSys.aux_stepOk (sys : LinearSys 𝕋 n) (c₀ : Vec ℝ n) (G�
 and cover the cells from `j` on. -/
 private theorem LinearSys.aux_trials (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
     (hs : ∀ i, 0 < toReal (s i)) {u0r : Mat ℝ n 1} {Mr : Mat ℝ n p} (C : Mat 𝕋 q n)
-    (c₀ : Vec ℝ n) (G₀ : Mat ℝ n m) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋))
+    (c₀ : Vec ℝ n) (G₀ : Mat ℝ n m) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋))
     {emax red bmax T : 𝕋} {N : ℕ} {skip : List (ℕ × ℕ)}
     {level : ℕ → Option (LinearSys.VerifyZonoLevel 𝕋 n p)}
     (hlev : ∀ i L, level i = some L → i ≤ N ∧ L.Δt = halfPow i T ∧
@@ -98,8 +98,8 @@ private theorem LinearSys.aux_trials (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
       sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ (fun l => u0r l 0)
         (toReal T * j / 2 ^ N) st →
       LinearSys.step_adaptiveTrials s C
-        (cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat sys.A P L a) emax red bmax N skip
-        level fuel j i share st kept out = some steps →
+        (cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat sys.A P L a σ) emax red bmax N
+        skip level fuel j i share st kept out = some steps →
       ∃ new, steps = out.reverse ++ new ∧
         (2 ^ N ≤ j ∨ ∀ t ∈ Set.Icc (toReal T * j / 2 ^ N) (toReal T), ∃ r ∈ new,
           toReal T * r.start / 2 ^ N ≤ t ∧ t ≤ toReal T * (r.start + r.width) / 2 ^ N) ∧
@@ -202,7 +202,7 @@ private theorem LinearSys.aux_trials (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
 set over the step, at the end of the step in the set there; only skipped steps have no sets. -/
 theorem LinearSys.reachAdaptiveSoundFloat_outer (sys : LinearSys 𝕋 n) {c : Vec 𝕋 n}
     {G : Mat 𝕋 n m} {Bm : Mat 𝕋 n k} {uc : Vec 𝕋 k} {GU : Mat 𝕋 k p} {C : Mat 𝕋 q n}
-    {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)} {T emax : 𝕋} {N : ℕ} {skip : List (ℕ × ℕ)}
+    {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)} {T emax : 𝕋} {N : ℕ} {skip : List (ℕ × ℕ)}
     {fuel : ℕ} : -- --- CONCL ---
     let time := fun j : ℕ => toReal T * j / 2 ^ N
     ∀ steps ∈ LinearSys.reachAdaptiveSoundFloat sys.A c G Bm uc GU C cert T emax N skip fuel,

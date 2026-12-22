@@ -43,7 +43,7 @@ certificate the errors are carried in its weight too (`LinearSys.verifyZonoStepF
 * `G₀` – generators of the initial set
 * `t` – time of the state
 * `st` – float state at `t`
-* `cert` – Lyapunov certificate `(P, L, a)` of `A`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
 * `budget` – budget of the reduction
 
 ## Hypotheses
@@ -98,7 +98,7 @@ private theorem LinearSys.aux_mid {I : Interval (Vec 𝕋 n)} {x : Vec ℝ n} (h
       ≤ toReal ((LinearSys.step_verifyMidFloat I).2 i) := by -- --- PROOF ---
   obtain ⟨h1, h2⟩ := (Interval.mem_vec_iff.mp hx) i
   simp only [LinearSys.step_verifyMidFloat, Interval.materialise_eq, Interval.point]
-  set mid := addUp (I.inf i) (half (subUp (I.sup i) (I.inf i)))
+  set mid := addUp (I.inf i) (halfUp (subUp (I.sup i) (I.inf i)))
   rw [toReal_maximum, abs_le]
   have a := sub_le_subUp (I.sup i) mid
   have b := sub_le_subUp mid (I.inf i)
@@ -1084,7 +1084,7 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
   unfold LinearSys.step_verifyZonoIntervalFloat
   dsimp only
   set Fc := (Interval.point fun j l => addUp (F.inf j l)
-    (half (subUp (F.sup j l) (F.inf j l)))).materialiseMat.sup with hFc
+    (halfUp (subUp (F.sup j l) (F.inf j l)))).materialiseMat.sup with hFc
   set Fr := (Interval.point fun j l => maximum (subUp (F.sup j l) (Fc j l))
     (subUp (Fc j l) (F.inf j l))).materialiseMat.sup with hFr
   set wc := Interval.matMul (Interval.point Fc) (Interval.point fun l (_ : Fin 1) => st.c l)
@@ -1149,8 +1149,8 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
   set Fcr := toRealMat Fc
   set ĉ : Vec ℝ n := (1 / 2 : ℝ) • (cr + cr') + Fcr *ᵥ cr + gτ with hĉ
   -- the center `(c + c')/2 + F_c c + G_τ u₀` in its box
-  have hĉm : ĉ ∈ (⟨fun l => addDown (addDown (half (addDown (st.c l) (st'.c l))) (wc.inf l 0))
-      (gu.inf l 0), fun l => addUp (addUp (half (addUp (st.c l) (st'.c l))) (wc.sup l 0))
+  have hĉm : ĉ ∈ (⟨fun l => addDown (addDown (halfDown (addDown (st.c l) (st'.c l))) (wc.inf l 0))
+      (gu.inf l 0), fun l => addUp (addUp (halfUp (addUp (st.c l) (st'.c l))) (wc.sup l 0))
       (gu.sup l 0)⟩ : Interval (Vec 𝕋 n)).toSet := by
     rw [Interval.mem_vec_iff]
     intro l
@@ -1158,12 +1158,13 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
     obtain ⟨g1, g2⟩ := hgτ l
     have a1 := addDown_le_add (st.c l) (st'.c l)
     have a2 := add_le_addUp (st.c l) (st'.c l)
-    have a3 := addDown_le_add (half (addDown (st.c l) (st'.c l))) (wc.inf l 0)
-    have a4 := add_le_addUp (half (addUp (st.c l) (st'.c l))) (wc.sup l 0)
-    have a5 := addDown_le_add (addDown (half (addDown (st.c l) (st'.c l))) (wc.inf l 0))
+    have a3 := addDown_le_add (halfDown (addDown (st.c l) (st'.c l))) (wc.inf l 0)
+    have a4 := add_le_addUp (halfUp (addUp (st.c l) (st'.c l))) (wc.sup l 0)
+    have a5 := addDown_le_add (addDown (halfDown (addDown (st.c l) (st'.c l))) (wc.inf l 0))
       (gu.inf l 0)
-    have a6 := add_le_addUp (addUp (half (addUp (st.c l) (st'.c l))) (wc.sup l 0)) (gu.sup l 0)
-    rw [toReal_half] at a3 a4
+    have a6 := add_le_addUp (addUp (halfUp (addUp (st.c l) (st'.c l))) (wc.sup l 0)) (gu.sup l 0)
+    have h1 := halfDown_le (addDown (st.c l) (st'.c l))
+    have h2 := le_halfUp (addUp (st.c l) (st'.c l))
     simp only [hĉ, Pi.add_apply, Pi.smul_apply, smul_eq_mul, cr, cr', toRealVec] at w1 w2 ⊢
     simp only [Fcr] at *
     constructor <;> linarith
@@ -1173,31 +1174,35 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
   set g₃ : Vec ℝ n := fun l => (cr l - cr' l) / 2 with hg₃
   have hL : List.Forall₂ (fun (g : Vec ℝ n) (I : Interval (Vec 𝕋 n)) => g ∈ I.toSet)
       (List.ofFn g₁ ++ List.ofFn g₂ ++ [g₃])
-      ((List.ofFn fun j : Fin m => (⟨fun l => half (addDown (st.G l j) (st'.G l j)),
-        fun l => half (addUp (st.G l j) (st'.G l j))⟩ : Interval (Vec 𝕋 n))) ++
-      (List.ofFn fun j : Fin m => (⟨fun l => half (subDown (st.G l j) (st'.G l j)),
-        fun l => half (subUp (st.G l j) (st'.G l j))⟩ : Interval (Vec 𝕋 n))) ++
-      [(⟨fun l => half (subDown (st.c l) (st'.c l)), fun l => half (subUp (st.c l) (st'.c l))⟩ :
-        Interval (Vec 𝕋 n))]) := by
+      ((List.ofFn fun j : Fin m => (⟨fun l => halfDown (addDown (st.G l j) (st'.G l j)),
+        fun l => halfUp (addUp (st.G l j) (st'.G l j))⟩ : Interval (Vec 𝕋 n))) ++
+      (List.ofFn fun j : Fin m => (⟨fun l => halfDown (subDown (st.G l j) (st'.G l j)),
+        fun l => halfUp (subUp (st.G l j) (st'.G l j))⟩ : Interval (Vec 𝕋 n))) ++
+      [(⟨fun l => halfDown (subDown (st.c l) (st'.c l)),
+        fun l => halfUp (subUp (st.c l) (st'.c l))⟩ : Interval (Vec 𝕋 n))]) := by
     -- `(G + G')/2`, `(G − G')/2`, `(c − c')/2`, each between its halves rounded
     refine List.rel_append (List.rel_append (LinearSys.aux_forall₂_ofFn _ _ fun j => ?_)
       (LinearSys.aux_forall₂_ofFn _ _ fun j => ?_)) (List.Forall₂.cons ?_ List.Forall₂.nil)
     · rw [Interval.mem_vec_iff]; intro l
       have a1 := addDown_le_add (st.G l j) (st'.G l j)
       have a2 := add_le_addUp (st.G l j) (st'.G l j)
-      rw [toReal_half, toReal_half]
+      have h1 := halfDown_le (addDown (st.G l j) (st'.G l j))
+      have h2 := le_halfUp (addUp (st.G l j) (st'.G l j))
       simp only [hg₁, Gr, Gr', toRealMat]
       constructor <;> linarith
     · rw [Interval.mem_vec_iff]; intro l
       have a1 := subDown_le_sub (st.G l j) (st'.G l j)
       have a2 := sub_le_subUp (st.G l j) (st'.G l j)
-      rw [toReal_half, toReal_half]
+      have h1 := halfDown_le (subDown (st.G l j) (st'.G l j))
+      have h2 := le_halfUp (subUp (st.G l j) (st'.G l j))
       simp only [hg₂, Gr, Gr', toRealMat]
       constructor <;> linarith
+    -- the generator of the centers
     · rw [Interval.mem_vec_iff]; intro l
       have a1 := subDown_le_sub (st.c l) (st'.c l)
       have a2 := sub_le_subUp (st.c l) (st'.c l)
-      rw [toReal_half, toReal_half]
+      have h1 := halfDown_le (subDown (st.c l) (st'.c l))
+      have h2 := le_halfUp (subUp (st.c l) (st'.c l))
       simp only [hg₃, cr, cr', toRealVec]
       constructor <;> linarith
   -- CORA's `linComb` as a combination, `β = 1 − 2λ`
@@ -1357,11 +1362,12 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
     {t : ℝ} {st : LinearSys.VerifyZonoState 𝕋 n m}
     (hinv : sys.IsVerifyZonoInvariant (toRealVec s) c₀ G₀ (fun l => u0r l 0)
       ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) t st)
-    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋))
+    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋))
     (hwt : sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ (fun l => u0r l 0) t st)
     (budget : 𝕋) : -- --- CONCL ---
     ∀ r ∈ LinearSys.verifyZonoStepFloat s C
-      (cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat sys.A P L a) full budget Lv st,
+      (cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat sys.A P L a σ) full budget Lv
+        st,
     sys.IsVerifyZonoInvariant (toRealVec s) c₀ G₀ (fun l => u0r l 0)
       ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) (t + toReal Lv.Δt) r.state ∧
     sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ (fun l => u0r l 0) (t + toReal Lv.Δt)
@@ -1375,7 +1381,7 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
     := by -- --- PROOF ---
   intro r h
   replace h : LinearSys.verifyZonoStepFloat s C
-    (cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat sys.A P L a) full budget Lv st
+    (cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat sys.A P L a σ) full budget Lv st
       = some r := h
   obtain ⟨hΔt, hD, ⟨hw₀, hfacts⟩, hgu, hFF⟩ := hL
   obtain ⟨ht, hh, hφ, hρ, hz, hΦ, hP⟩ := hinv
@@ -1435,7 +1441,7 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
           - (toRealVec st₂.c + toRealMat st₂.G *ᵥ b)) i| ≤ toReal st₂.h * toReal (s i)) ∧
       (∀ a : ℝ, 0 ≤ a → ∀ x : Vec ℝ n, (∀ k, |x k| ≤ a * toReal (s k)) → ∀ i,
         |((E * exp (t • A) - toRealMat st₂.Φ) *ᵥ x) i| ≤ toReal st₂.φ * a * toReal (s i)) ∧
-      (∀ P L a, (P, L, a) ∈ cert → (Krylov.lyapunovCertificateFloat sys.A P L a).ok = true →
+      (∀ P L a σ, (P, L, a, σ) ∈ cert → (Krylov.lyapunovCertificateFloat sys.A P L a σ).ok = true →
         0 ≤ toReal st₂.β ∧ 0 ≤ toReal st₂.ψ ∧
         (∀ b, (∀ j, |b j| ≤ 1) →
           let e := E *ᵥ (toRealVec st.c + toRealMat st.G *ᵥ b + err b) + wr
@@ -1450,7 +1456,7 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
       rename_i hnone
       simp only [Option.some.injEq] at hW
       subst hW
-      refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, hh', hφ', hres₁, hΦ₁, fun P L a hc hok => ?_⟩
+      refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, hh', hφ', hres₁, hΦ₁, fun P L a σ hc hok => ?_⟩
       exfalso
       rw [Option.filter_eq_none_iff] at hnone
       exact absurd hok (by simpa using hnone _ (Option.mem_map_of_mem _ hc))
@@ -1460,15 +1466,15 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
         simp only [Option.some.injEq] at hW
         subst hW
         obtain ⟨hcm, hcok⟩ := Option.mem_filter_iff.mp hsome
-        obtain ⟨⟨P, L, a₀⟩, hPLa, rfl⟩ := Option.mem_map.mp hcm
+        obtain ⟨⟨P, L, a₀, σ⟩, hPLa, rfl⟩ := Option.mem_map.mp hcm
         -- the weighted bounds at `t`, then the step's weighted carry
-        obtain ⟨hβ0, hψ0, hνz, hνΦ⟩ := hwt P L a₀ hPLa hcok
+        obtain ⟨hβ0, hψ0, hνz, hνΦ⟩ := hwt P L a₀ σ hPLa hcok
         obtain ⟨-, -, -, -, -, -, h2h, h2φ, h2β, h2ψ, hwz, hwΦ⟩ :=
-          LinearSys.verifyZonoStepFloat_weight sys.A P L a₀ rfl hcok hs hΔt.le hcap
+          LinearSys.verifyZonoStepFloat_weight sys.A P L a₀ σ rfl hcok hs hΔt.le hcap
             (LinearSys.step_verifyZonoLocalFloat s Lv.D Lv.r Lv.I.w st) st st₁ hβ0 hψ0 hl10 hl20
             hh' hφ'
         set stW := LinearSys.step_verifyZonoWeightFloat
-          (Krylov.lyapunovCertificateFloat sys.A P L a₀) s Lv.Δt
+          (Krylov.lyapunovCertificateFloat sys.A P L a₀ σ) s Lv.Δt
           (LinearSys.step_verifyZonoLocalFloat s Lv.D Lv.r Lv.I.w st) st st₁ with hstW
         -- the zonotope: `e^{AΔt} ε + δ`
         have hz₂ : ∀ b, (∀ j, |b j| ≤ 1) →
@@ -1496,16 +1502,16 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
           rw [← hδe]
           exact hΦ₁ a ha x hx i
         refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, h2h, h2φ, fun b hb i => ?_, fun a ha x hx i => ?_,
-          fun P' L' a' hc' _ => ?_⟩
+          fun P' L' a' σ' hc' _ => ?_⟩
         · have := (hz₂ b hb).2 i
           rw [mul_one] at this
           exact this
         · exact (hΦ₂ a ha x hx).2 i
         · -- the certificate is the one of `cert`
-          have hPLa' : (P', L', a') = (P, L, a₀) := by
+          have hPLa' : (P', L', a', σ') = (P, L, a₀, σ) := by
             rw [Option.mem_def] at hc' hPLa; rw [hc'] at hPLa; exact Option.some.inj hPLa
           simp only [Prod.mk.injEq] at hPLa'
-          obtain ⟨rfl, rfl, rfl⟩ := hPLa'
+          obtain ⟨rfl, rfl, rfl, rfl⟩ := hPLa'
           exact ⟨h2β, h2ψ, fun b hb => by have := (hz₂ b hb).1; rw [mul_one] at this; exact this,
             fun a ha x hx => (hΦ₂ a ha x hx).1⟩
       · simp at hW
@@ -1531,8 +1537,8 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
     · rw [← hEt]; exact hΦ₂' a ha x hx i
   -- the weighted invariant at `t + Δt`
   have hwt' : sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ u0v (t + toReal Lv.Δt) st₂ := by
-    intro P L a hc hok
-    obtain ⟨hβ2, hψ2, hz2, hΦ2⟩ := hwt₂ P L a hc hok
+    intro P L a σ hc hok
+    obtain ⟨hβ2, hψ2, hz2, hΦ2⟩ := hwt₂ P L a σ hc hok
     refine ⟨hβ2, hψ2, fun b hb => ?_, fun a' ha x hx => ?_⟩
     · show Real.sqrt _ ≤ _
       rw [hflowε b hb]; exact hz2 b hb

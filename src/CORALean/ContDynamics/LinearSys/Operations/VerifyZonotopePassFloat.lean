@@ -17,7 +17,7 @@ checked). CORA's point `expm(AΔt)` becomes a ball (`MatExp.expBallFloat`), `e^{
 keeps the remainder CORA drops. A full step's set is CORA's `linComb` with `F ⟨c, G⟩` and `G u_c`
 as boxes plus the error ball, mapped by `C`, and each specification is checked on it. The
 Gershgorin carry grows like `e^{t μ_S}` (`μ_S` the balanced log norm, large for a non-normal `A`);
-with a Lyapunov certificate `(P, L, a)` of `A` the errors are also carried in its weight, by
+with a Lyapunov certificate `(P, L, a, σ)` of `A` the errors are also carried in its weight, by
 `e^{μΔt}` per step, and `h`, `φ` are the smaller of the two carries.
 
 ## Inputs
@@ -29,7 +29,7 @@ with a Lyapunov certificate `(P, L, a)` of `A` the errors are also carried in it
 * `GU` – float generators of the input set
 * `C` – float output matrix
 * `specs` – float safe and unsafe sets in the output space
-* `cert` – Lyapunov certificate `(P, L, a)` of `A`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
 * `grid` – the steps, from CORA's tuning
 
 ## Output
@@ -94,11 +94,11 @@ def LinearSys.step_verifyZonoStepsFloat (A : Mat 𝕋 n n) (s : Vec 𝕋 n)
 `⟨c, G⟩` at `t = 0` with `Φ = I`. -/
 def LinearSys.verifyZonotopePassFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
-    (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋))
+    (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋))
     (grid : List (LinearSys.VerifyGridStep 𝕋)) :
     Option (List (Option (LinearSys.VerifyZono 𝕋 q × List Bool))) :=
   let s := MatExp.balanceScalesFloat A                                   -- the scales
-  let wt := cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat A P L a  -- `A`'s weight
+  let wt := cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat A P L a σ  -- `A`'s weight
   let u₀ : Interval (Mat 𝕋 n 1) :=                                       -- [B u_c]
     (⟨matMulDown Bm fun j _ => uc j, matMulUp Bm fun j _ => uc j⟩ : Interval _).materialiseMat
   let MU : Interval (Mat 𝕋 n p) := (⟨matMulDown Bm GU, matMulUp Bm GU⟩ : Interval _).materialiseMat

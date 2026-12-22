@@ -46,12 +46,8 @@ theorem Zonotope.midpoint_mem_residual (a b : Vec 𝕋 n) :
       ∈ (Zonotope.midpointResidual a b).toSet :=
   Interval.sub_mem_residual fun i => by
     refine ⟨?_, ?_⟩
-    · rw [toReal_half]
-      have := addDown_le_add (a i) (b i)
-      linarith
-    · rw [toReal_half]
-      have := add_le_addUp (a i) (b i)
-      linarith
+    · linarith [addDown_le_add (a i) (b i), halfDown_le (addDown (a i) (b i))]
+    · linarith [add_le_addUp (a i) (b i), le_halfUp (addUp (a i) (b i))]
 
 end CORALean.Float
 

@@ -5,6 +5,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.Basic
 public import CORALean.ContSet.PolyZonotope.Float.Operations.QuadDown
 public import CORALean.ContSet.PolyZonotope.Float.Operations.QuadUp
 public import CORALean.ContSet.Interval.Float.Operations.Basic
+public import CORALean.ContSet.Interval.Float.Operations.Materialise
 public import CORALean.Global.StepOf
 public import Mathlib.Logic.Equiv.Fin.Basic
 
@@ -29,9 +30,9 @@ and left to the caller.
 * zonotope enclosing the quadratic image, with CORA's generators
 -/
 
--- Authors:       Claude Sonnet 5.5, Claude Opus 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.5, Claude Opus 5.6
 -- Written:       12-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -136,13 +137,75 @@ def Zonotope.step_quadMapTriCore (Q : Fin m → Mat 𝕋 n n) (Z : Zonotope (Vec
       subUp (Zonotope.step_quadMapTriGUp Q Z i l) (Zonotope.step_quadMapTriGDown Q Z i l))
 
 
+/-- Column and offset of entry `r` of a lower triangle whose columns from `j` on have `l`,
+`l - 1`, … entries. -/
+@[step_of Zonotope.quadMapTri]
+def Zonotope.step_quadMapTriWalk : ℕ → ℕ → ℕ → ℕ × ℕ
+  | 0, r, j => (j, r)
+  | l + 1, r, j =>
+    if r < l + 1 then (j, r) else Zonotope.step_quadMapTriWalk l (r - (l + 1)) (j + 1)
+
+/-- Row and column of the `u`-th entry, found by a walk over the columns and checked, so that the
+inverse of `finSigmaFinEquiv`, quadratic in `N` when run, is not evaluated. -/
+@[step_of Zonotope.quadMapTri]
+def Zonotope.step_quadMapTriPlace (N : ℕ) (u : Fin (Zonotope.step_quadMapTriPairs N)) :
+    Fin (N + 1) × Fin (N + 1) :=
+  let p := Zonotope.step_quadMapTriWalk N u.val 0
+  if h : p.1 < N ∧ p.2 < N - p.1 ∧ (∑ i : Fin p.1, (N - i.val)) + p.2 = u.val then
+    (⟨p.1 + 1 + p.2, by omega⟩, ⟨p.1, by omega⟩)
+  else (Zonotope.step_quadMapTriRow N u, Zonotope.step_quadMapTriCol N u)
+
+/-- `step_quadMapTriCore` with its tables stored once: the operand, the bracketed rows `Qᵀ z_a`, the
+places of the lower triangle and both roundings of the center and the generators. -/
+@[step_of Zonotope.quadMapTri]
+def Zonotope.step_quadMapTriStored (Q : Fin m → Mat 𝕋 n n) (Z : Zonotope (Vec 𝕋 n)) :
+    Zonotope (Vec 𝕋 m) :=
+  let zs : Vector (Vector 𝕋 n) (Z.h + 1) := Vector.ofFn fun a =>
+    Vector.ofFn ((Fin.cons Z.c Z.G : Fin (Z.h + 1) → Vec 𝕋 n) a)
+  let z : Fin (Z.h + 1) → Vec 𝕋 n := fun a k => (zs[a.val]'a.isLt)[k.val]'k.isLt
+  -- the rows `Qᵀ z_a`, rounded down and up, per output and column
+  let wd : Vector (Vector (Vector 𝕋 n) (Z.h + 1)) m := Vector.ofFn fun i => Vector.ofFn fun a =>
+    Vector.ofFn (mulVecDown (fun k j => Q i j k) (z a))
+  let wu : Vector (Vector (Vector 𝕋 n) (Z.h + 1)) m := Vector.ofFn fun i => Vector.ofFn fun a =>
+    Vector.ofFn (mulVecUp (fun k j => Q i j k) (z a))
+  let rd := fun (i : Fin m) (a : Fin (Z.h + 1)) (k : Fin n) =>
+    ((wd[i.val]'i.isLt)[a.val]'a.isLt)[k.val]'k.isLt
+  let ru := fun (i : Fin m) (a : Fin (Z.h + 1)) (k : Fin n) =>
+    ((wu[i.val]'i.isLt)[a.val]'a.isLt)[k.val]'k.isLt
+  -- the entries of `Zᵀ Q Z`, and the places of the lower triangle by columns
+  let dn := fun i a b => PolyZonotope.quadDown (z b) (rd i a) (ru i a)
+  let up := fun i a b => PolyZonotope.quadUp (z b) (rd i a) (ru i a)
+  let idx : Vector (Fin (Z.h + 1) × Fin (Z.h + 1)) (Zonotope.step_quadMapTriPairs Z.h) :=
+    Vector.ofFn (Zonotope.step_quadMapTriPlace Z.h)
+  let cd : Vector 𝕋 m := Vector.ofFn fun i =>
+    addDown (dn i 0 0) (sumDown fun s : Fin Z.h => half (dn i s.succ s.succ))
+  let cu : Vector 𝕋 m := Vector.ofFn fun i =>
+    addUp (up i 0 0) (sumUp fun s : Fin Z.h => half (up i s.succ s.succ))
+  -- the generators, the squares and then the lower triangle
+  let gd : Vector (Vector 𝕋 m) (Z.h + Zonotope.step_quadMapTriPairs Z.h) := Vector.ofFn fun l =>
+    Vector.ofFn fun i => Fin.append (fun s : Fin Z.h => half (dn i s.succ s.succ))
+      (fun u => addDown (dn i (idx[u.val]'u.isLt).1 (idx[u.val]'u.isLt).2)
+        (dn i (idx[u.val]'u.isLt).2 (idx[u.val]'u.isLt).1)) l
+  let gu : Vector (Vector 𝕋 m) (Z.h + Zonotope.step_quadMapTriPairs Z.h) := Vector.ofFn fun l =>
+    Vector.ofFn fun i => Fin.append (fun s : Fin Z.h => half (up i s.succ s.succ))
+      (fun u => addUp (up i (idx[u.val]'u.isLt).1 (idx[u.val]'u.isLt).2)
+        (up i (idx[u.val]'u.isLt).2 (idx[u.val]'u.isLt).1)) l
+  { h := Z.h + Zonotope.step_quadMapTriPairs Z.h
+    c := fun i => cd[i.val]'i.isLt
+    G := fun l i => (gd[l.val]'l.isLt)[i.val]'i.isLt
+    I_error := ((Interval.residual (fun i => cd[i.val]'i.isLt) (fun i => cu[i.val]'i.isLt)
+        (fun i => cd[i.val]'i.isLt)).plus (Zonotope.generatorError fun i l =>
+          subUp ((gu[l.val]'l.isLt)[i.val]'i.isLt)
+            ((gd[l.val]'l.isLt)[i.val]'i.isLt))).materialise }
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- CORA's `quadMap` of a zonotope: `N + N(N + 1)/2` generators, the squares then the lower
 triangle of `M + Mᵀ` by columns. -/
 def Zonotope.quadMapTri (Q : Fin m → Mat 𝕋 n n) (Z : Zonotope (Vec 𝕋 n)) :
     Zonotope (Vec 𝕋 m) :=
-  Zonotope.step_quadMapTriCore Q Z.absorbRoundingIfAny
+  Zonotope.step_quadMapTriStored Q Z.absorbRoundingIfAny
 
 end CORALean.Float
 

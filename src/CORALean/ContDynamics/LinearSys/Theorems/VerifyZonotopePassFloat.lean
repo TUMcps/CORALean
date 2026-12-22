@@ -29,7 +29,7 @@ is undecided and refined, never read as disjoint. The grid is CORA's tuning, an 
 * `GU` – float generators of the input set
 * `C` – float output matrix
 * `specs` – float specifications
-* `cert` – Lyapunov certificate `(P, L, a)` of `A`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
 * `grid` – the steps
 
 ## Hypotheses
@@ -77,7 +77,7 @@ private theorem LinearSys.aux_steps (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
     (hs : ∀ i, 0 < toReal (s i)) {u₀ : Interval (Mat 𝕋 n 1)} {MU : Interval (Mat 𝕋 n p)}
     {u0r : Mat ℝ n 1} (hu : u0r ∈ u₀.toSet) {Mr : Mat ℝ n p} (hM : Mr ∈ MU.toSet)
     (C : Mat 𝕋 q n) (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (c₀ : Vec ℝ n)
-    (G₀ : Mat ℝ n m) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)) : -- --- CONCL ---
+    (G₀ : Mat ℝ n m) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) : -- --- CONCL ---
     ∀ (grid : List (LinearSys.VerifyGridStep 𝕋)) (st : LinearSys.VerifyZonoState 𝕋 n m)
       (acc : List (Option (LinearSys.VerifyZono 𝕋 q × List Bool))) (t : ℝ)
       (out : List (Option (LinearSys.VerifyZono 𝕋 q × List Bool))),
@@ -85,7 +85,7 @@ private theorem LinearSys.aux_steps (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
         ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) t st →
       sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ (fun l => u0r l 0) t st →
       LinearSys.step_verifyZonoStepsFloat sys.A s u₀ MU C specs
-        (cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat sys.A P L a) st grid acc
+        (cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat sys.A P L a σ) st grid acc
         = some out →
       ∃ outs, out = acc.reverse ++ outs ∧ outs.length = grid.length ∧
         ∀ j g o, grid[j]? = some g → outs[j]? = some o →
@@ -152,7 +152,7 @@ private theorem LinearSys.aux_steps (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
 step is undecided and refined, never read as disjoint). The grid is CORA's tuning, not checked. -/
 theorem LinearSys.verifyZonotopePassFloat_sound (sys : LinearSys 𝕋 n) (c : Vec 𝕋 n)
     (G : Mat 𝕋 n m) (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
-    (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋))
+    (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋))
     (grid : List (LinearSys.VerifyGridStep 𝕋)) : -- --- CONCL ---
     let U := (fun β => toRealMat Bm *ᵥ (toRealVec uc + toRealMat GU *ᵥ β)) '' Set.Icc (-1) 1
     ∀ out ∈ LinearSys.verifyZonotopePassFloat sys.A c G Bm uc GU C specs cert grid,

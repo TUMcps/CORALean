@@ -25,7 +25,7 @@ every output there, whatever the order, the certificate and the rounding are.
 * `uc` – float center of the input set
 * `GU` – float generators of the input set
 * `C` – float output matrix
-* `cert` – Lyapunov certificate `(P, L, a)` of `A`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
 * `Δt` – float step size
 * `ρ` – order of the varying input's solution
 * `N` – number of steps
@@ -90,7 +90,7 @@ private theorem LinearSys.aux_reduce (sys : LinearSys 𝕋 n) {s c₀ u₀ : Vec
 /-- The steps from an enclosing state at `t`: one pair of sets per step, holding its outputs. -/
 private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
     (hs : ∀ i, 0 < toReal (s i)) {u0r : Mat ℝ n 1} {Mr : Mat ℝ n p} (C : Mat 𝕋 q n)
-    (c₀ : Vec ℝ n) (G₀ : Mat ℝ n m) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)) (count : ℕ)
+    (c₀ : Vec ℝ n) (G₀ : Mat ℝ n m) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (count : ℕ)
     {L : LinearSys.VerifyZonoLevel 𝕋 n p}
     (hL : sys.IsVerifyZonoLevel (toRealVec s) u0r Mr true L) : -- --- CONCL ---
     ∀ (N : ℕ) (t : ℝ) (st : LinearSys.VerifyZonoState 𝕋 n m)
@@ -99,7 +99,7 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
         ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) t st →
       sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ (fun l => u0r l 0) t st →
       LinearSys.step_standardLoopFloat s C
-        (cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat sys.A P L a) count L N st
+        (cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat sys.A P L a σ) count L N st
           = some sets →
       sets.length = N ∧ ∀ (j : ℕ) (hj : j < sets.length), ∀ b : Fin m → ℝ, (∀ i, |b i| ≤ 1) →
         ∀ τ : ℝ, 0 ≤ τ → τ ≤ toReal L.Δt → ∀ y ∈ sys.inputReach (S := ExactSet)
@@ -151,7 +151,7 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
 `u(t) ∈ ⟨u_c, G_U⟩`: over the step `j` in its first set, at the end of the step in its second. -/
 theorem LinearSys.reachStandardSoundFloat_outer (sys : LinearSys 𝕋 n) {c : Vec 𝕋 n}
     {G : Mat 𝕋 n m} {Bm : Mat 𝕋 n k} {uc : Vec 𝕋 k} {GU : Mat 𝕋 k p} {C : Mat 𝕋 q n}
-    {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)} {Δt : 𝕋} {ρ N : ℕ} : -- --- CONCL ---
+    {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)} {Δt : 𝕋} {ρ N : ℕ} : -- --- CONCL ---
     ∀ sets ∈ LinearSys.reachStandardSoundFloat sys.A c G Bm uc GU C cert Δt ρ N,
       sets.length = N ∧ ∀ (j : ℕ) (hj : j < sets.length), ∀ b : Fin m → ℝ, (∀ i, |b i| ≤ 1) →
         ∀ t ∈ Set.Icc (j * toReal Δt) ((j + 1) * toReal Δt), ∀ y ∈ sys.inputReach (S := ExactSet)

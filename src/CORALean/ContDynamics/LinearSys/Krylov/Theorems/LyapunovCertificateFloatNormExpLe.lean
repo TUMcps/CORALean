@@ -19,6 +19,7 @@ condition number in place of Gershgorin's rate, sharp for a stable non-normal `A
 * `P` – symmetric weight
 * `L` – factor of `P - aI`
 * `a` – shift
+* `σ` – growth
 * `x` – vector
 * `t` – time
 
@@ -57,16 +58,16 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 /-- An accepted weight: `‖e^{tA}x‖₂ ≤ √(upper/lower) e^{rate·t}‖x‖₂` for `t ≥ 0`. -/
-theorem Krylov.lyapunovCertificateFloat_norm_exp_le (A P L : Mat 𝕋 n n) (a : 𝕋)
-    (hok : (Krylov.lyapunovCertificateFloat A P L a).ok = true) (x : Vec ℝ n) {t : ℝ}
+theorem Krylov.lyapunovCertificateFloat_norm_exp_le (A P L : Mat 𝕋 n n) (a σ : 𝕋)
+    (hok : (Krylov.lyapunovCertificateFloat A P L a σ).ok = true) (x : Vec ℝ n) {t : ℝ}
     (ht : 0 ≤ t) : -- --- CONCL ---
     ‖exp (t • toRealMat A) *ᵥ x‖₂ ≤
-      Real.sqrt (toReal (Krylov.lyapunovCertificateFloat A P L a).upper /
-        toReal (Krylov.lyapunovCertificateFloat A P L a).lower) *
-        Real.exp (toReal (Krylov.lyapunovCertificateFloat A P L a).rate * t) *
+      Real.sqrt (toReal (Krylov.lyapunovCertificateFloat A P L a σ).upper /
+        toReal (Krylov.lyapunovCertificateFloat A P L a σ).lower) *
+        Real.exp (toReal (Krylov.lyapunovCertificateFloat A P L a σ).rate * t) *
         ‖x‖₂ := by -- --- PROOF ---
   -- the sound weight, against the real theorem
-  obtain ⟨hS, ha0, hb0, ha, hb, hPA⟩ := Krylov.lyapunovCertificateFloat_sound A P L a hok
+  obtain ⟨hS, ha0, hb0, ha, hb, hPA⟩ := Krylov.lyapunovCertificateFloat_sound A P L a σ hok
   exact _root_.CORALean.Krylov.norm_exp_le_weighted (toRealMat A) (toRealMat P) _ _ _ hS hPA ha hb
     ha0 hb0.le x ht
 

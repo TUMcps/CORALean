@@ -163,6 +163,8 @@ public import CORALean.ContSet.PolyZonotope.Float.Operations.SplitLongest
 public import CORALean.ContSet.PolyZonotope.Float.Operations.NonzeroIndepGens
 public import CORALean.ContSet.PolyZonotope.Float.Operations.SubstituteFactors
 public import CORALean.ContSet.PolyZonotope.Float.Operations.MergeColumns
+public import CORALean.ContSet.PolyZonotope.Float.Operations.AppendImage
+public import CORALean.ContSet.PolyZonotope.Float.Operations.DropZeroIndepFrom
 
 /-!
 # What `PolyZonotope` computes

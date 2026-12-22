@@ -15,9 +15,10 @@ import CORALean.Examples.Oracle.Ops.SetCodec
 `krylov.arnoldi` runs `Krylov.arnoldiFloat` on `A` and the start vector `c` (`nu` its norm);
 `errorBound` evaluates `Krylov.errorBoundFloat` and the test `Krylov.orderOkFloat`; `subspace` runs
 the order search `Krylov.subspaceFloat`, `windows` adds the windows of its small system. The
-Lyapunov ops: `lyapunovCertificate` checks a weight `P` with factor `L` of `P - aI`,
+Lyapunov ops: `lyapunovCertificate` checks a weight `P` with factor `L` of `P - aI` for a `growth`,
 `restartedBound` adds the windows' errors `eps` of lengths `dt`, `windowBound` the error inside the
-next window and the smaller of it and a Gershgorin carry `g`. `p`, `q` default to 20 and 10.
+next window, of the given `length`, and the smaller of it and a Gershgorin carry `g`.
+`p`, `q` default to 20 and 10.
 
 ## Inputs
 * `dops` – dtype operations
@@ -76,14 +77,22 @@ private def aux_square (dops : DtypeOps 𝕋) (n : Nat) (req : Json) (name : Str
   let ⟨r, M⟩ ← parseMatColsFixed dops.readExact n (← field req name)
   if h : r = n then pure (h ▸ M) else throw s!"`{name}` must be {n}×{n}, not {r}×{n}"
 
-/-- The checked weight of the request: `A`, `P`, `L` of one order and the shift `a`. -/
+/-- An optional scalar field, `0` if absent. -/
+private def aux_scalarOr (dops : DtypeOps 𝕋) (req : Json) (name : String) : Except String 𝕋 :=
+  match fieldOpt req name with
+  | none => pure Float.FloatOps.zero
+  | some _ => aux_scalar dops req name
+
+/-- The checked weight of the request: `A`, `P`, `L` of one order, the shift `a` and the `growth`
+(`0` if absent). -/
 private def aux_certificate (dops : DtypeOps 𝕋) (req : Json) :
     Except String (Krylov.LyapunovCertificateFloat 𝕋) := do
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let A : Mat 𝕋 dA.r dA.r := cast (congrArg (Mat 𝕋 dA.r) hA.symm) dA.M
     pure (Krylov.lyapunovCertificateFloat A (← aux_square dops dA.r req "P")
-      (← aux_square dops dA.r req "L") (← aux_scalar dops req "a"))
+      (← aux_square dops dA.r req "L") (← aux_scalar dops req "a")
+      (← aux_scalarOr dops req "growth"))
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
 
 /-- The fields of a checked weight. -/
@@ -185,11 +194,11 @@ def handleKrylovOp (dops : DtypeOps 𝕋) (name : String) (req : Json) : Option 
           ("timePoint", Json.arr (Rtp.toArray.map (printZonotope dops.showExact)))]))
   -- the check of a Lyapunov weight
   | "lyapunovCertificate" => some (do
-    checkFields "krylov.lyapunovCertificate" req ["A", "P", "L", "a"]
+    checkFields "krylov.lyapunovCertificate" req ["A", "P", "L", "a", "growth"]
     pure (aux_certFields dops (← aux_certificate dops req)))
   -- the weighted accumulation of the windows' errors
   | "restartedBound" => some (do
-    checkFields "krylov.restartedBound" req ["A", "P", "L", "a", "dt", "eps", "p", "q"]
+    checkFields "krylov.restartedBound" req ["A", "P", "L", "a", "growth", "dt", "eps", "p", "q"]
     let c ← aux_certificate dops req
     let p ← aux_natOr req "p" 20
     let q ← aux_natOr req "q" 10
@@ -202,14 +211,17 @@ def handleKrylovOp (dops : DtypeOps 𝕋) (name : String) (req : Json) : Option 
       aux_certFields dops c))
   -- the error at every time of the next window, and the smaller of it and the Gershgorin carry
   | "windowBound" => some (do
-    checkFields "krylov.windowBound" req ["A", "P", "L", "a", "dt", "eps", "g", "p", "q"]
+    checkFields "krylov.windowBound" req
+      ["A", "P", "L", "a", "growth", "dt", "length", "eps", "g", "p", "q"]
     let c ← aux_certificate dops req
     let p ← aux_natOr req "p" 20
     let q ← aux_natOr req "q" 10
     let g ← aux_scalar dops req "g"
     let ⟨N, dt⟩ ← parseVecDyn dops.readExact (← field req "dt")
     let eps ← parseVecFixed dops.readExact (N + 1) (← field req "eps")
-    let Δt : Nat → 𝕋 := fun j => if h : j < N then dt ⟨j, h⟩ else Float.FloatOps.zero
+    -- the length of the window in question, needed where the rate is positive
+    let T ← aux_scalarOr dops req "length"
+    let Δt : Nat → 𝕋 := fun j => if h : j < N then dt ⟨j, h⟩ else T
     let ε : Nat → 𝕋 := fun j => if h : j < N + 1 then eps ⟨j, h⟩ else Float.FloatOps.zero
     let inside := Krylov.windowErrorBoundFloat p q c Δt ε N
     pure ([("windowsOk", Json.bool (Krylov.windowErrorOkFloat q c Δt N)),

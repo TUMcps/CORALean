@@ -51,7 +51,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m : ℕ}
 
 theorem LinearSys.isVerifyZono_init (sys : LinearSys 𝕋 n) (s : Vec ℝ n) (c : Vec 𝕋 n)
     (G : Mat 𝕋 n m) (u₀ : Vec ℝ n) (V : Set (Vec ℝ n))
-    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)) : -- --- CONCL ---
+    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) : -- --- CONCL ---
     let st : LinearSys.VerifyZonoState 𝕋 n m := ⟨c, G, zero, fun i j => if i = j then one else zero,
       zero, [], fun _ => zero, zero, zero, zero⟩
     sys.IsVerifyZonoInvariant s (toRealVec c) (toRealMat G) u₀ V 0 st ∧
@@ -72,7 +72,7 @@ theorem LinearSys.isVerifyZono_init (sys : LinearSys 𝕋 n) (s : Vec ℝ n) (c 
     · obtain ⟨u, -, -, rfl⟩ := hy
       exact ⟨0, rfl, 0, 0, fun i => by simp [toReal_zero], fun i => by simp [toReal_zero],
         by simp⟩
-  · intro P L a _ _
+  · intro P L a σ _ _
     refine ⟨by simp [toReal_zero], by simp [toReal_zero], fun b _ => ?_, fun a' _ x _ => ?_⟩
     · simp [hΓ0, toReal_zero]
     · simp [hI, toReal_zero]

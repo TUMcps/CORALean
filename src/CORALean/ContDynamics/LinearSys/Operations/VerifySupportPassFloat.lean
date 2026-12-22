@@ -13,6 +13,7 @@ public import CORALean.ContDynamics.LinearSys.Operations.VerifyCurvatureUpFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifySupportDownFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifySupportUpFloat
 public import CORALean.ContSet.Interval.Float.Operations.Materialise
+public import CORALean.Global.Float.HalfRounded
 public import CORALean.Global.Float.Exp
 public import CORALean.Global.StepOf
 
@@ -54,7 +55,7 @@ verified; a time point within `T` above `0` falsifies, the first in CORA's scan 
 
 -- Authors:       Claude Opus 5.5
 -- Written:       17-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -156,7 +157,7 @@ def LinearSys.verifySupportPassFloat (A : Mat 𝕋 n n) (s c : Vec 𝕋 n) (G : 
   | none => .notConverged
   | some (I, g) =>
   let Fc := (Interval.point fun j k =>                                   -- F's center
-    addUp (F.inf j k) (half (subUp (F.sup j k) (F.inf j k)))).materialiseMat.sup
+    addUp (F.inf j k) (halfUp (subUp (F.sup j k) (F.inf j k)))).materialiseMat.sup
   let Fr := (Interval.point fun j k =>                                   -- F's radius about it
     maximum (subUp (F.sup j k) (Fc j k)) (subUp (Fc j k) (F.inf j k))).materialiseMat.sup
   let wc : Interval (Vec 𝕋 n) := (⟨mulVecDown Fc c, mulVecUp Fc c⟩ : Interval _).materialise

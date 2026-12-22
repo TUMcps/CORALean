@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.Float.HalfRounded
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoLevel
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoStep
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.CarryMinFloat
@@ -42,7 +43,7 @@ within `budget`.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -66,7 +67,7 @@ def LinearSys.step_verifyScaledVecFloat (s x : Vec 𝕋 n) : 𝕋 :=
 @[step_of LinearSys.verifyZonoStepFloat]
 def LinearSys.step_verifyMidFloat (I : Interval (Vec 𝕋 n)) : Vec 𝕋 n × Vec 𝕋 n :=
   let mid := (Interval.point fun i =>
-    addUp (I.inf i) (half (subUp (I.sup i) (I.inf i)))).materialise.sup
+    addUp (I.inf i) (halfUp (subUp (I.sup i) (I.inf i)))).materialise.sup
   (mid, (Interval.point fun i =>
     maximum (subUp (I.sup i) (mid i)) (subUp (mid i) (I.inf i))).materialise.sup)
 
@@ -217,7 +218,7 @@ def LinearSys.step_verifyZonoIntervalFloat (s : Vec 𝕋 n) (F : Interval (Mat �
     LinearSys.VerifyZono 𝕋 n :=
   let norm := LinearSys.step_verifyScaledNormFloat s
   let Fc := (Interval.point fun j l =>                                   -- F's center
-    addUp (F.inf j l) (half (subUp (F.sup j l) (F.inf j l)))).materialiseMat.sup
+    addUp (F.inf j l) (halfUp (subUp (F.sup j l) (F.inf j l)))).materialiseMat.sup
   let Fr := (Interval.point fun j l =>                                   -- F's radius about it
     maximum (subUp (F.sup j l) (Fc j l)) (subUp (Fc j l) (F.inf j l))).materialiseMat.sup
   let wc := Interval.matMul (Interval.point Fc) (Interval.point fun l (_ : Fin 1) => st.c l)
@@ -226,14 +227,14 @@ def LinearSys.step_verifyZonoIntervalFloat (s : Vec 𝕋 n) (F : Interval (Mat �
   let γ := addUp one (norm fun j l => addUp (absolute (Fc j l)) (Fr j l)) -- ≥ ‖(1−λ)I + F_τ‖
   let e := addUp (addUp st'.h (mulUp γ st.h)) st'.ρ                     -- the scaled error
   let cen : Interval (Vec 𝕋 n) :=                                        -- (c + c')/2 + F_c c + G u
-    ⟨fun l => addDown (addDown (half (addDown (st.c l) (st'.c l))) (wc.inf l 0)) (gu.inf l 0),
-      fun l => addUp (addUp (half (addUp (st.c l) (st'.c l))) (wc.sup l 0)) (gu.sup l 0)⟩
+    ⟨fun l => addDown (addDown (halfDown (addDown (st.c l) (st'.c l))) (wc.inf l 0)) (gu.inf l 0),
+      fun l => addUp (addUp (halfUp (addUp (st.c l) (st'.c l))) (wc.sup l 0)) (gu.sup l 0)⟩
   let cols : List (Interval (Vec 𝕋 n)) :=                                -- CORA's linComb
-    List.ofFn (fun j : Fin m => ⟨fun l => half (addDown (st.G l j) (st'.G l j)),
-      fun l => half (addUp (st.G l j) (st'.G l j))⟩) ++
-    List.ofFn (fun j : Fin m => ⟨fun l => half (subDown (st.G l j) (st'.G l j)),
-      fun l => half (subUp (st.G l j) (st'.G l j))⟩) ++
-    [⟨fun l => half (subDown (st.c l) (st'.c l)), fun l => half (subUp (st.c l) (st'.c l))⟩]
+    List.ofFn (fun j : Fin m => ⟨fun l => halfDown (addDown (st.G l j) (st'.G l j)),
+      fun l => halfUp (addUp (st.G l j) (st'.G l j))⟩) ++
+    List.ofFn (fun j : Fin m => ⟨fun l => halfDown (subDown (st.G l j) (st'.G l j)),
+      fun l => halfUp (subUp (st.G l j) (st'.G l j))⟩) ++
+    [⟨fun l => halfDown (subDown (st.c l) (st'.c l)), fun l => halfUp (subUp (st.c l) (st'.c l))⟩]
   let rad := fun l => addUp (addUp (addUp (st'.b l) (sumUp fun j => WG.magnitudeMat l j)) (wr l))
     (mulUp (s l) e)
   LinearSys.step_verifyZonoOfBoxesFloat cen cols st'.P rad

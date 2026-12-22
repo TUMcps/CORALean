@@ -4,6 +4,7 @@ public import CORALean.ContDynamics.NeurNetContrSysDT.Definitions.Linear
 public import CORALean.ContDynamics.NeurNetContrSysDT.Definitions.ReachOptions
 public import CORALean.ContDynamics.NeurNetContrSysDT.Definitions.ReachSetExact
 public import CORALean.ContDynamics.NeurNetContrSysDT.Definitions.ReachUnionExact
+public import CORALean.ContDynamics.NeurNetContrSysDT.Definitions.SwitchedNetLoop
 
 /-!
 # What `NeurNetContrSysDT` means

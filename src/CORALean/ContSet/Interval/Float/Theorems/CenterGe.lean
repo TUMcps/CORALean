@@ -8,8 +8,8 @@ public import CORALean.ContSet.Interval.Real.Operations.Basic
 /-!
 # `Interval.center` is at least the real midpoint
 
-The sum rounds up and `half` is exact, so the stored `center` is at least the midpoint of the
-stored bounds read as reals.
+The sum rounds up and `halfUp` is at least the half, so the stored `center` is at least the
+midpoint of the stored bounds read as reals.
 
 ## Inputs
 * `I` – interval box
@@ -49,9 +49,8 @@ private theorem Interval.aux_center_nominal (I : Interval (Vec 𝕋 n)) (i : Fin
 
 theorem Interval.center_ge (I : Interval (Vec 𝕋 n)) (i : Fin n) :
     I.nominal.center i ≤ toReal (I.center i) := by
-  rw [Interval.aux_center_nominal, Interval.center, toReal_half]
-  have := add_le_addUp (I.inf i) (I.sup i)
-  linarith
+  rw [Interval.aux_center_nominal, Interval.center]
+  linarith [add_le_addUp (I.inf i) (I.sup i), le_halfUp (addUp (I.inf i) (I.sup i))]
 
 end CORALean.Float
 

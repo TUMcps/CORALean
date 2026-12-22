@@ -43,7 +43,7 @@ round-to-nearest every bracket closes, every rounding error is zero; plans, cert
 * `cU` – float center of the input set
 * `GU` – float generators of the input set
 * `plans` – the windows' orders and steps per vector: the center, the generators, the columns of `B`
-* `cert` – Lyapunov certificate `(P, L, a)` of `A`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
 * `Δt` – float step size
 * `N` – number of steps
 * `ρ` – zonotope order of the reduction
@@ -64,7 +64,7 @@ round-to-nearest every bracket closes, every rounding error is zero; plans, cert
 
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -192,7 +192,7 @@ def LinearSys.step_krylovZeroStep : LinearSys.KrylovTrackStep 𝕋 o :=
 on `A` and its steps through them. -/
 @[step_of LinearSys.reachKrylovSoundFloat]
 def LinearSys.step_krylovVector (p q : ℕ) (εb : 𝕋) (A : Mat 𝕋 n n) (C : Mat 𝕋 o n)
-    (rows : Vec 𝕋 o) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)) (Δt : 𝕋) (N : ℕ)
+    (rows : Vec 𝕋 o) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (Δt : 𝕋) (N : ℕ)
     (v : Vec 𝕋 n) (plan : List (ℕ × ℕ)) : Option (List (LinearSys.KrylovTrackStep 𝕋 o)) :=
   if (List.finRange n).all fun i => le (v i) zero && le zero (v i) then
     some (List.replicate N LinearSys.step_krylovZeroStep)
@@ -230,7 +230,7 @@ def LinearSys.step_krylovEnd (rc : LinearSys.KrylovTrackStep 𝕋 o)
 def LinearSys.step_krylovSets (cU ρU : Vec 𝕋 m) (Δt : 𝕋) (ρ : ℕ)
     (rc : LinearSys.KrylovTrackStep 𝕋 o) (rg : Fin h → LinearSys.KrylovTrackStep 𝕋 o)
     (rb : Fin m → LinearSys.KrylovTrackStep 𝕋 o) (Ilo Ihi : Vec 𝕋 o) :
-    (Zonotope (Vec 𝕋 o) × Zonotope (Vec 𝕋 o)) × Vec 𝕋 o × Vec 𝕋 o :=
+    (Zonotope (Vec 𝕋 o) × Zonotope (Vec 𝕋 o)) × Interval (Vec 𝕋 o) :=
   -- 1. the homogeneous sets at the start and at the end of the step
   let Zs := LinearSys.step_krylovEnd rc rg (·.start)
   let Ze := LinearSys.step_krylovEnd rc rg (·.stop)
@@ -260,8 +260,8 @@ def LinearSys.step_krylovSets (cU ρU : Vec 𝕋 m) (Δt : 𝕋) (ρ : ℕ)
   -- 5. the sets at the end of and over the step, reduced; the input's sums with this step
   ((Zonotope.reduceGirard (Ze.plus (Interval.zonotope tp)) ρ,
       Zonotope.reduceGirard ((Zs.linComb Ze).plus (Interval.zonotope ti)) ρ),
-    LinearSys.step_krylovTable fun r => addDown (Ilo r) (mulDown Δt (J.inf r)),
-    LinearSys.step_krylovTable fun r => addUp (Ihi r) (mulUp Δt (J.sup r)))
+    (⟨fun r => addDown (Ilo r) (mulDown Δt (J.inf r)),
+      fun r => addUp (Ihi r) (mulUp Δt (J.sup r))⟩ : Interval _).materialise)
 
 /-- The steps `j, j + 1, …` of the tracks, `L` of them, with the input's sums so far and the
 sets so far (latest first). -/
@@ -277,7 +277,7 @@ def LinearSys.step_krylovSteps (cU ρU : Vec 𝕋 m) (Δt : 𝕋) (ρ : ℕ)
       a.getD j LinearSys.step_krylovZeroStep
     let r := LinearSys.step_krylovSets (h := h) cU ρU Δt ρ (pick tc)
       (fun i => pick (tg.getD i.val #[])) (fun l => pick (tb.getD l.val #[])) Ilo Ihi
-    LinearSys.step_krylovSteps cU ρU Δt ρ tc tg tb L (j + 1) r.2.1 r.2.2 (r.1 :: out)
+    LinearSys.step_krylovSteps cU ρU Δt ρ tc tg tb L (j + 1) r.2.inf r.2.sup (r.1 :: out)
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -286,7 +286,7 @@ def LinearSys.step_krylovSteps (cU ρU : Vec 𝕋 m) (Δt : 𝕋) (ρ : ℕ)
 `x(0) ∈ ⟨c, G⟩`, `u(t) ∈ ⟨c_U, G_U⟩`, every vector in its restart windows on `A`. -/
 def LinearSys.reachKrylovSoundFloat (p q : ℕ) (εb : 𝕋) (A : Mat 𝕋 n n) (B : Mat 𝕋 n m)
     (C : Mat 𝕋 o n) (c : Vec 𝕋 n) (G : Mat 𝕋 n h) (cU : Vec 𝕋 m) (GU : Mat 𝕋 m u)
-    (plans : List (List (ℕ × ℕ))) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)) (Δt : 𝕋)
+    (plans : List (List (ℕ × ℕ))) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (Δt : 𝕋)
     (N ρ : ℕ) : Option (List (Zonotope (Vec 𝕋 o) × Zonotope (Vec 𝕋 o))) :=
   if !ltStrict zero Δt || q == 0 then none else
   let rows := LinearSys.step_krylovTable fun r => normUp 30 (C r)        -- ≥ ‖C_r‖₂

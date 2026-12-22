@@ -5,7 +5,7 @@ public import CORALean.ContDynamics.LinearSys.Theorems.CanonicalFloatInput
 public import CORALean.ContDynamics.LinearSys.Theorems.PolyOneStepClosedFormFloatTimeIntervalOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.PolyOneStepClosedFormFloatTimePointOuter
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachPolyLoopFloat
-public import CORALean.ContDynamics.NonlinearSys.Theorems.AbstrErrAdaptiveFloatMem
+public import CORALean.ContDynamics.NonlinearSys.Theorems.AbstrErrLinFloatMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.FloatModelEnclosesBaseMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.FloatModelEnclosesMemOfFixedPoint
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinearizeSub
@@ -19,6 +19,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.IsCompact
 public import CORALean.ContSet.Zonotope.Float.Theorems.MemNominalSet
 public import CORALean.ContSet.Zonotope.Float.Theorems.RecenterSubMem
 public import CORALean.ContSet.Zonotope.Float.Theorems.RecenterZeroMem
+public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceOuter
 
 @[expose] public section
 
@@ -26,8 +27,8 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.RecenterZeroMem
 # One step of CORA's `linReach` from a polynomial zonotope holds every run of the real system
 
 `linReachLoopFloat_outer` with the start set a polynomial zonotope. The loop ends at an applied
-error `e` whose box holds `VerrorDyn`, the remainder over `Rmax` (`abstrErrAdaptiveFloat_mem` at
-order 2), `Rmax` being the zonotope of the window of the step with input
+error `e` whose box holds `VerrorDyn`, the remainder over `Rmax` (`abstrErrLinFloat_mem`, at
+either tensor order), `Rmax` being the zonotope of the window of the step with input
 `V = f(z✱) ⊕ B(U - u✱) ⊕ [-e, e]`. So the field less `A (x - x✱)` lies in `V` on `Rmax`, and the
 dominated runs are in the window (`aux_polyOneStepFloat_outer`), which `zonotope(·)` encloses. A
 run of `sys` is in `Rmax` too by `Encloses.mem_of_fixedPoint`, which needs `f` Lipschitz in the
@@ -44,6 +45,7 @@ state near `Rmax`: `Encloses` gives it on the box of `Rmax` joined with `x✱` w
 * `abstrerr` – the last step's abstraction error
 * `maxError` – largest admissible error, if any
 * `order` – the order of equal exponent columns
+* `tensor3` – the orders of the error at tensor order 3, if any
 
 ## Hypotheses
 * `h` – model encloses system
@@ -52,9 +54,9 @@ state near `Rmax`: `Encloses` gives it on the box of `Rmax` joined with `x✱` w
 * a successful step encloses every run over the step and at its end, before and after reduction
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       13-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -222,16 +224,15 @@ private theorem aux_polyLoop_result {fm : NonlinearSys.FloatHessModel 𝕋 n m} 
     {R : PolyZonotope (Vec 𝕋 n)}
     {U : Zonotope (Vec 𝕋 m)} {options : LinearSys.ReachFloatOptions 𝕋} {enlarge : 𝕋}
     {maxError : Option (Vec 𝕋 n)} {order : ℕ → Array (Array ℕ) → Array ℕ}
-    {M : LinearSys.ClosedFormMatrices 𝕋 n} : -- --- CONCL ---
+    {tensor3 : Option (ℕ × ℕ)} {M : LinearSys.ClosedFormMatrices 𝕋 n} : -- --- CONCL ---
     ∀ (fuel : ℕ) (err : Vec 𝕋 n) (res : Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n) × Vec 𝕋 n),
-      fm.step_abstrErrLoopLinPoly A B xs Vbase R U options enlarge maxError order M fuel err =
-        some res →
+      fm.step_abstrErrLoopLinPoly A B xs Vbase R U options enlarge maxError order tensor3 M
+          fuel err = some res →
       ∃ (e' : Vec 𝕋 n) (Rpz Rt : PolyZonotope (Vec 𝕋 n)), NonlinearSys.step_polyOneStepFloat A xs
           (Vbase ⊞ (⟨-e', e'⟩ : Interval (Vec 𝕋 n)).zonotope) R options order M =
             some (Rpz, Rt) ∧ res.1 = Rpz.zonotopeFold.materialise ∧
         fm.domHull res.1.interval xs U = true ∧
-        (∀ (redFactor : 𝕋) (p : ℕ),
-          res.2.1 = fm.abstrErrAdaptiveFloat 2 A B xs res.1 U redFactor p) ∧
+        res.2.1 = fm.step_lagrangeErr tensor3 A B xs res.1 U ∧
         ∀ i, le (res.2.1.interval.normMag i) (e' i) = true := by -- --- PROOF ---
   intro fuel
   induction fuel with
@@ -246,8 +247,28 @@ private theorem aux_polyLoop_result {fm : NonlinearSys.FloatHessModel 𝕋 n m} 
       split_ifs at hres with hdom hmax hconv
       · simp only [Option.some.injEq] at hres
         subst hres
-        exact ⟨_, Rpz, Rt', hstep, rfl, by simpa using hdom, fun _ _ => rfl, hconv⟩
+        exact ⟨_, Rpz, Rt', hstep, rfl, by simpa using hdom, rfl, hconv⟩
       · exact ih _ _ hres
+
+
+omit [ToRat 𝕋] in
+/-- The remainder at a state of `Rmax` and an input of `U` is in the loop's error, at either tensor
+order. -/
+private theorem aux_polyLoop_remainder {fm : NonlinearSys.FloatHessModel 𝕋 n m}
+    {sys : NonlinearSys n m} (h : fm.Encloses sys) (tensor3 : Option (ℕ × ℕ)) (A : Mat 𝕋 n n)
+    (B : Mat 𝕋 n m) (xs : Vec 𝕋 n) {Rmax : Zonotope (Vec 𝕋 n)} {U : Zonotope (Vec 𝕋 m)}
+    (hD : fm.domHull Rmax.interval xs U = true) {x : Vec ℝ n} {u : Vec ℝ m} (hx : x ∈ Rmax.toSet)
+    (hu : u ∈ U.toSet) : -- --- CONCL ---
+    sys.f x u - (sys.f (toRealVec xs) (toRealVec U.c) + Scalar.toRealMat A *ᵥ (x - toRealVec xs)
+      + Scalar.toRealMat B *ᵥ (u - toRealVec U.c)) ∈
+      (fm.step_lagrangeErr tensor3 A B xs Rmax U).toSet := by -- --- PROOF ---
+  have hred : ∀ (o : ℕ) (Z : Zonotope (Vec 𝕋 n)), Z.toSet ⊆ (Z.reduce o).materialise.toSet :=
+    fun o Z => by rw [Zonotope.materialise_eq]; exact Zonotope.reduce_outer Z o
+  cases tensor3 with
+  | none =>
+    exact h.abstrErrLinFloat_mem 2 A B xs Rmax U (red₁ := id) (red₂ := id)
+      (fun _ => subset_rfl) (fun _ => subset_rfl) hD hx hu
+  | some o => exact h.abstrErrLinFloat_mem 3 A B xs Rmax U (hred o.1) (hred o.2) hD hx hu
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
@@ -258,15 +279,15 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyLoopFloat_outer
     {fm : NonlinearSys.FloatHessModel 𝕋 n m} {sys : NonlinearSys n m} (h : fm.Encloses sys)
     {U : Zonotope (Vec 𝕋 m)} {options : LinearSys.ReachFloatOptions 𝕋} {enlarge : 𝕋} {fuel : ℕ}
     {R : PolyZonotope (Vec 𝕋 n)} {abstrerr : Vec 𝕋 n} {maxError : Option (Vec 𝕋 n)}
-    {order : ℕ → Array (Array ℕ) → Array ℕ} : -- --- CONCL ---
+    {order : ℕ → Array (Array ℕ) → Array ℕ} {tensor3 : Option (ℕ × ℕ)} : -- --- CONCL ---
     ∀ Rτ Rt err, (Rτ, Rt, err) ∈ fm.linReachPolyLoopFloat U options enlarge fuel R abstrerr
-        maxError order →
+        maxError order tensor3 →
       0 < toReal options.Δt ∧ ∀ {x : ℝ → Vec ℝ n} {u : ℝ → Vec ℝ m} {y : ℝ → Vec ℝ sys.q},
         sys.IsTrajectory (S := ExactSet) (Set.Icc 0 (toReal options.Δt)) R.toSet U.toSet x u y →
         (∀ t ∈ Set.Icc 0 (toReal options.Δt), x t ∈ Rτ.toSet) ∧
           x (toReal options.Δt) ∈ Rt.toSet := by -- --- PROOF ---
   intro Rτ Rt err (hP : fm.linReachPolyLoopFloat U options enlarge fuel R abstrerr maxError order
-    = some (Rτ, Rt, err))
+    tensor3 = some (Rτ, Rt, err))
   unfold NonlinearSys.FloatHessModel.linReachPolyLoopFloat at hP
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at hP
   obtain ⟨M, hM, E, hE, S, hS, hpure⟩ := hP
@@ -285,7 +306,7 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyLoopFloat_outer
   have hrem : ∀ {x : Vec ℝ n} {v : Vec ℝ m}, x ∈ E.1.toSet → v ∈ U.toSet →
       sys.f x v - (sys.f (toRealVec xs) (toRealVec U.c) + Scalar.toRealMat A *ᵥ
         (x - toRealVec xs) + Scalar.toRealMat B *ᵥ (v - toRealVec U.c)) ∈ E.2.1.toSet :=
-    fun hx hv => (hV one 0) ▸ h.abstrErrAdaptiveFloat_mem 2 A B xs E.1 U one 0 hD hx hv
+    fun hx hv => hV ▸ aux_polyLoop_remainder h tensor3 A B xs hD hx hv
   have hlin : ∀ {x : Vec ℝ n} {v : Vec ℝ m}, x ∈ E.1.toSet → v ∈ U.toSet →
       sys.f x v - Scalar.toRealMat A *ᵥ (x - toRealVec xs) ∈ (Vbase ⊞ E.2.1).toSet :=
     fun hx hv => aux_polyLoop_input h.toEncloses A B xs hDs hv (hrem hx hv)

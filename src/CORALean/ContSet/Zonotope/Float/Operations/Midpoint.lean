@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.Float.HalfRounded
 public import CORALean.ContSet.Zonotope.Float.Zonotope
 
 @[expose] public section
@@ -23,7 +24,7 @@ leaves to pay.
 
 -- Authors:       Claude Opus 5
 -- Written:       06-September-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -39,7 +40,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- The stored midpoint of the two centers. -/
-def Zonotope.midpoint (a b : Vec 𝕋 n) : Vec 𝕋 n := fun i => half (addDown (a i) (b i))
+def Zonotope.midpoint (a b : Vec 𝕋 n) : Vec 𝕋 n := fun i => halfDown (addDown (a i) (b i))
 
 end CORALean.Float
 

@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.Float.HalfRounded
 public import CORALean.ContSet.Interval.Float.Theorems.SubMemResidual
 public import CORALean.ContSet.PolyZonotope.Float.Operations.LinComb
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemNominalSet
@@ -90,13 +91,13 @@ what `linCombGIDiff` records. -/
 private theorem PolyZonotope.aux_linCombGI_error (pZ₁ pZ₂ : PolyZonotope (Vec 𝕋 n)) (i : Fin n)
     (j : Fin (pZ₁.q + pZ₂.q)) : -- --- CONCL ---
     |PolyZonotope.aux_linCombGIReal pZ₁ pZ₂ i j
-        - toReal (PolyZonotope.linCombGI addDown subDown pZ₁ pZ₂ i j)|
+        - toReal (PolyZonotope.linCombGI halfDown addDown subDown pZ₁ pZ₂ i j)|
       ≤ toReal (PolyZonotope.linCombGIDiff pZ₁ pZ₂ i j) := by -- --- PROOF ---
   have hbr : ∀ j : Fin (pZ₁.q + pZ₂.q),
-      toReal (PolyZonotope.linCombGI addDown subDown pZ₁ pZ₂ i j)
+      toReal (PolyZonotope.linCombGI halfDown addDown subDown pZ₁ pZ₂ i j)
           ≤ PolyZonotope.aux_linCombGIReal pZ₁ pZ₂ i j
         ∧ PolyZonotope.aux_linCombGIReal pZ₁ pZ₂ i j
-          ≤ toReal (PolyZonotope.linCombGI addUp subUp pZ₁ pZ₂ i j) := by
+          ≤ toReal (PolyZonotope.linCombGI halfUp addUp subUp pZ₁ pZ₂ i j) := by
     simp only [PolyZonotope.linCombGI, PolyZonotope.aux_linCombGIReal]
     refine Fin.addCases ?_ ?_
     · intro k
@@ -107,8 +108,8 @@ private theorem PolyZonotope.aux_linCombGI_error (pZ₁ pZ₂ : PolyZonotope (Ve
       exact Zonotope.pairDiff_bracket (fun j => pZ₁.GI j i) (fun j => pZ₂.GI j i) k
   -- the gap between the two directed spellings is what bounds the error
   obtain ⟨hlo, hhi⟩ := hbr j
-  have hgap := sub_le_subUp (PolyZonotope.linCombGI addUp subUp pZ₁ pZ₂ i j)
-    (PolyZonotope.linCombGI addDown subDown pZ₁ pZ₂ i j)
+  have hgap := sub_le_subUp (PolyZonotope.linCombGI halfUp addUp subUp pZ₁ pZ₂ i j)
+    (PolyZonotope.linCombGI halfDown addDown subDown pZ₁ pZ₂ i j)
   simp only [PolyZonotope.linCombGIDiff]
   rw [abs_le]
   constructor <;> linarith
@@ -243,11 +244,11 @@ theorem PolyZonotope.linComb_nominal_at (pZ₁ pZ₂ : PolyZonotope (Vec 𝕋 n)
   funext i
   -- the stored independent generators and their shortfalls recombine
   have hGI : (∑ j : Fin (pZ₁.q + pZ₂.q),
-        toReal (PolyZonotope.linCombGI addDown subDown pZ₁ pZ₂ i j)
+        toReal (PolyZonotope.linCombGI halfDown addDown subDown pZ₁ pZ₂ i j)
           * Fin.append (Real.Zonotope.pairCoeffSum β₁ β₂ lam)
               (Real.Zonotope.pairCoeffDiff β₁ β₂ lam) j)
       + (∑ j, (PolyZonotope.aux_linCombGIReal pZ₁ pZ₂ i j
-            - toReal (PolyZonotope.linCombGI addDown subDown pZ₁ pZ₂ i j))
+            - toReal (PolyZonotope.linCombGI halfDown addDown subDown pZ₁ pZ₂ i j))
           * Fin.append (Real.Zonotope.pairCoeffSum β₁ β₂ lam)
               (Real.Zonotope.pairCoeffDiff β₁ β₂ lam) j)
       = ∑ j, PolyZonotope.aux_linCombGIReal pZ₁ pZ₂ i j

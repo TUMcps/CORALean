@@ -26,7 +26,7 @@ nothing.
 * `GU` – float generators of the input set
 * `C` – float output matrix
 * `specs` – float specifications
-* `cert` – Lyapunov certificate `(P, L, a)` of `A`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
 * `passes` – the grids of the passes
 * `witnesses` – candidate falsifications
 * `tFinal` – horizon
@@ -122,7 +122,7 @@ private theorem LinearSys.aux_times (S : LinearSys.VerifySpecSet 𝕋 q) : -- --
 set_option maxHeartbeats 400000 in -- the run is unfolded with its `let`s
 theorem LinearSys.verifyZonotopeRunFloat_sound (sys : LinearSys 𝕋 n) (c : Vec 𝕋 n)
     (G : Mat 𝕋 n m) (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
-    (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋))
+    (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋))
     (passes : List (List (LinearSys.VerifyGridStep 𝕋)))
     (witnesses : List (ℕ × 𝕋 × Vec 𝕋 m × Vec 𝕋 p)) (tFinal : 𝕋) : -- --- CONCL ---
     let U := (fun β => toRealMat Bm *ᵥ (toRealVec uc + toRealMat GU *ᵥ β)) '' Set.Icc (-1) 1

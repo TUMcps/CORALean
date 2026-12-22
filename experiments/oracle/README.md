@@ -45,6 +45,13 @@ fraction of the series (the 2-state `sin` fixture 3008 of `nonlinearSys.reach` w
 of 0.4 s). The law for it is a field of the false axiom of `Axioms`; the sound dtypes keep the series.
 `pow` with a real exponent has no float definition (`Interval.power` is for integers) and is not served.
 
+`sin` and `cos` over a box `[l, u]` (`cosRange`, `sinRange`), `m = half(l + u)`, `r = max(u - m, m - l)`, `g` the function
+and `g'` its derivative, all at floats: where `|g'(m)| >= r` (certified) `g` is monotone and the range is that of the end
+values. Else where `g(m) - r >= 0` the box is on an arch above zero: the end values again if `g'(l) <= 0` or `g'(u) >= 0`,
+else `[min(g(l), g(u)), 1]`; where `g(m) + r <= 0`, below zero, the same mirrored, with `[-1, max(g(l), g(u))]`. Only what is
+left, a box around an extremal point and near a zero, is `[max(-1, g(m) - r), min(1, g(m) + r)]`. At `nearest` this is CORA.cpp's
+range wherever one of the first cases holds.
+
 Every strict test of a float operation is the dtype's own `ltStrict`, a field of `FloatOps`: for the
 sound dtypes `a` plus `2^-64`, rounded up, is at most `b`, a strict order wherever `addUp` rounds
 up. At `nearest` that sum rounds back to `a` for every `a` above about `2^-11`, so the default would
@@ -577,9 +584,9 @@ at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA
 | `affineSolution`, `particularSolution_constant`, `particularSolution_timeVarying` | `V`, `r`, `taylorTerms` | `LinearSys.inputSolutionFloat`; `Z` |
 | `errorSolution_adaptive` | `Vdyn`, `Vstat` (optional), `timeStep`, `taylorTerms` | `LinearSys.errorSolutionAdaptiveFloat`; `Z` |
 | `reachKrylov` | none of the system's: `C`, `R0`, `RV`, `vectors` (per vector of `R0`, null for zero: windows `{V, H, norm, F, error, steps}`), `inputSpaces` (`{V, H, norm, bound}`, null for zero), `constant` (`{proj, H, V, G, bound, active}`), `times`, `timeStep`, `zonotopeOrder`, `expm` (`{M, E}`: the exponentials CORA.cpp took, matched by `M`'s exact text), `U` and `B` (optional) | `LinearSys.reachKrylovFloat`, the steps of CORA.cpp's `alg::Krylov`; `steps` (`timePoint`, `timeInterval`), with `U` also `V` (`B ⟨0, G_U⟩`) and `uTrans` (`B c_U`); `nearest` only |
-| `reachAdaptiveSound` | `A`, `B`, `C` (optional; none: no input, the identity), `x0`, `G0`, `uc`, `GU` (with `B`), `P`, `L`, `a` (optional certificate of `A`), `tFinal`, `error`, `levels` (the finest step is `tFinal / 2^levels`), `skip` (optional, `[[from, to], …]` in cells `tFinal / 2^levels`: no sets needed), `maxTrials` | `LinearSys.reachAdaptiveSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachAdaptiveSoundFloat_outer`), every dtype. Returns `steps`, each `start`, `width` (in cells), `timeStep`, `budget`, `error`, `errorEnd` and the sets `timeInterval`, `timePoint` of `C x` (`c`, `G` a list of generators, `r` a box; `null` where skipped) |
-| `reachStandardSound` | `A`, `B`, `C`, `x0`, `G0`, `uc`, `GU`, `P`, `L`, `a` as `reachAdaptiveSound`, `timeStep`, `steps`, `zonotopeOrder` (of the varying input's solution) | `LinearSys.reachStandardSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachStandardSoundFloat_outer`), every dtype. Returns `steps`, each with the sets `timeInterval` and `timePoint` of `C x` (`c`, `G` a list of generators, `r` a box) |
-| `reachKrylovSound` | `A`, `B`, `C` (optional; none: no input, the identity), `x0`, `G0`, `uc`, `GU` (optional), `plans` (per vector: the center, the generators of `G0`, the columns of `B`, each `[[order, steps], …]`), `P`, `L`, `a` (optional certificate of `A'`), `eps`, `p`, `q`, `timeStep`, `steps`, `zonotopeOrder` | `LinearSys.reachKrylovSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachKrylovSoundFloat_outer`); `steps` (`timePoint`, `timeInterval`) of `C x`; every dtype |
+| `reachAdaptiveSound` | `A`, `B`, `C` (optional; none: no input, the identity), `x0`, `G0`, `uc`, `GU` (with `B`), `P`, `L`, `a`, `growth` (optional certificate of `A`; `growth` `0` if absent), `tFinal`, `error`, `levels` (the finest step is `tFinal / 2^levels`), `skip` (optional, `[[from, to], …]` in cells `tFinal / 2^levels`: no sets needed), `maxTrials` | `LinearSys.reachAdaptiveSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachAdaptiveSoundFloat_outer`), every dtype. Returns `steps`, each `start`, `width` (in cells), `timeStep`, `budget`, `error`, `errorEnd` and the sets `timeInterval`, `timePoint` of `C x` (`c`, `G` a list of generators, `r` a box; `null` where skipped) |
+| `reachStandardSound` | `A`, `B`, `C`, `x0`, `G0`, `uc`, `GU`, `P`, `L`, `a`, `growth` as `reachAdaptiveSound`, `timeStep`, `steps`, `zonotopeOrder` (of the varying input's solution) | `LinearSys.reachStandardSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachStandardSoundFloat_outer`), every dtype. Returns `steps`, each with the sets `timeInterval` and `timePoint` of `C x` (`c`, `G` a list of generators, `r` a box) |
+| `reachKrylovSound` | `A`, `B`, `C` (optional; none: no input, the identity), `x0`, `G0`, `uc`, `GU` (optional), `plans` (per vector: the center, the generators of `G0`, the columns of `B`, each `[[order, steps], …]`), `P`, `L`, `a`, `growth` (optional certificate of `A`), `eps`, `p`, `q`, `timeStep`, `steps`, `zonotopeOrder` | `LinearSys.reachKrylovSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachKrylovSoundFloat_outer`); `steps` (`timePoint`, `timeInterval`) of `C x`; every dtype |
 | `standardSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `order`, `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.standardStepsFloat`, CORA.cpp's `StandardSteps` in its order (`e^{AΔt}`, `F` and the input solution of one step are inputs, `nearest` only); `steps`, each `R` (over the step) and `tp` (at its end) |
 | `wrappingFreeSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.wrappingFreeStepsFloat`, CORA.cpp's `WrappingFreeSteps` in its order (the inputs of `standardSteps`, `nearest` only); `steps`, each `tp` (at its end) and `R` (over the step) |
 | `blockStep` | `X`, `U`, `u`, `dt`, `eAdt`, `Ainv` (none for a singular `A`), `terms` (`A`, `w`: `Aⁱ` and `Δtⁱ⁺¹/(i+1)!`), `rem`, `F`, `G` (`inf`, `sup`) | `LinearSys.blockStepFloat`, CORA.cpp's `priv_one_step` on one block in its order, the enclosure of the hull `Zonotope.encloseCut` (the inputs are the exponential, the inverse, the powers with their weights and the remainder and correction matrices, `nearest` only); `sets`, each `Z`: at the end of the step, over it, the homogeneous ones, the time-varying and the constant solution, the curvatures |
@@ -622,9 +629,14 @@ matrix:
 | `arnoldi` | `A`, `c`, `passes`, `eps`, `p` | `Krylov.arnoldiFloat`; `nu`, `V`, `H` |
 | `errorBound` | `A`, `c`, `order`, `tf`, `tol`, `eps`, `p`, `q` | `Krylov.errorBoundFloat`, `Krylov.orderOkFloat` on the Arnoldi data of `order` passes; `nu`, `residuals` (the column norms `ε_j`), `muA`, `muT`, `bound`, `ok`, `V`, `H` |
 | `subspace` | `A`, `c`, `k0`, `step`, `tf`, `tol`, `eps`, `p`, `q`, `fuel` (default `n + 1`) | `Krylov.subspaceFloat`; `order`, `ok`, `bound`, `nu`, `V`, `H` |
-| `lyapunovCertificate` | `A`, `P`, `L` (`n × n`), `a` | `Krylov.lyapunovCertificateFloat`; `ok`, `lower`, `upper`, `rate` |
-| `restartedBound` | `A`, `P`, `L`, `a`, `dt`, `eps` (columns of one length `N`), `p`, `q` | `Krylov.restartedErrorBoundFloat`, `Krylov.restartedErrorOkFloat`; `bound`, `windowsOk`, plus the `lyapunovCertificate` fields |
+| `lyapunovCertificate` | `A`, `P`, `L` (`n × n`), `a`, `growth` (optional, `0`) | `Krylov.lyapunovCertificateFloat`; `ok`, `lower`, `upper`, `rate` |
+| `restartedBound` | `A`, `P`, `L`, `a`, `growth`, `dt`, `eps` (columns of one length `N`), `p`, `q` | `Krylov.restartedErrorBoundFloat`, `Krylov.restartedErrorOkFloat`; `bound`, `windowsOk`, plus the `lyapunovCertificate` fields |
 | `windows` | as `subspace` with `tFinal` for `tf`, and `timeStep`, `taylorTerms`, `zonotopeOrder` | `Krylov.windowsFloat`: `LinearSys.reachFloat` on `ẏ = T y`, `y(0) = e₁`, `T` the first `order` columns of `H`; `timeInterval`, `timePoint` (`null` unless `ok`), plus the `subspace` fields |
+
+The restart windows (`linearSys.reachKrylovSound`, `linearSys.verifyKrylovPass`) scale their start by
+`Krylov.startNormFloat`: `ν = normUp p x`; if `le ν 0`, then with `m = maximumOver_i |x_i|` the scale is
+`1` for `le m 0`, else `mulUp(m, normUp p (divUp(x_i, m)))`. A start whose squares underflow has a
+nonzero scale that way; every other start keeps `normUp p x`.
 
 `krylov.errorBound` and `krylov.subspace` evaluate, in this order and at every dtype (the accepted
 order meets `tol` for every `A`, `Krylov.subspaceFloat_error_le`):
@@ -632,7 +644,7 @@ order meets `tol` for every `A`, `Krylov.subspaceFloat_error_le`):
 1. `ν = normUp p c` (`sqrtUp` of the sum of squares, summed from the last entry); `v(1)_r = divUp(c_r, ν)`.
 2. Pass `k` (`arnoldiFloat`). First `w_r = dotUp(A_r, v(k))` (summed from the last entry). Then for `j = 1..k`: `h_j = dotUp(w, v(j))`, then `w_r := subUp(w_r, mulUp(h_j, v(j)_r))` for all `r` (modified Gram–Schmidt, `w` updated before the next `h`); `h_{k+1,k} = normUp p w`; `v(k+1) = divUp(w_r, h_{k+1,k})`, or `0` when `le h_{k+1,k} eps`. Column `k` of `H` is `h_1..h_k, h_{k+1,k}`, zero below.
 3. `ε_j` for `j < k`: entry `r` of the residual of column `j`, `lo = subDown(dotDown(A_r, v(j)), sumUp_i mulUp(h_{i,j}, v(i)_r))`, `hi = subUp(dotUp(A_r, v(j)), sumDown_i mulDown(h_{i,j}, v(i)_r))` over `i = 1..j+1`, `max(|lo|, |hi|)`; `ε_j = normUp p` of the column.
-4. `μ_A = quadBoundUp A`, `μ_T = quadBoundUp T_k`, `T_k` the leading `k × k` block of `H`: `maximumOver_i addUp(M_ii, half(sumUp_{j≠i} addUp(|M_ij|, |M_ji|)))` (the maximum seeded at the last row); `μ = maximum(0, maximum(μ_A, μ_T))`.
+4. `μ_A = quadBoundUp A`, `μ_T = quadBoundUp T_k`, `T_k` the leading `k × k` block of `H`: `maximumOver_i addUp(M_ii, halfUp(sumUp_{j≠i} addUp(|M_ij|, |M_ji|)))` (the maximum seeded at the last row); `μ = maximum(0, maximum(μ_A, μ_T))`.
 5. The decay product `acc_0 = normUp p v(k+1)`, `acc_j = divUp(mulUp(mulUp(acc_{j-1}, |h_{j+1,j}|), t), maximum(1, nsmulDown(j, 1)))` for `j = 1..k`: no factorial is formed.
 6. `S = sumUp_{j<k} ε_j`; `ρ = normUp p` of `max(|subDown(c_r, mulUp(ν, v(1)_r))|, |subUp(c_r, mulDown(ν, v(1)_r))|)`.
 7. `bound = mulUp(expUp q (mulUp(t, μ)), addUp(mulUp(|ν|, addUp(acc_k, mulUp(S, t))), ρ))`. `ok` holds when `1 ≤ k`, `le(mulUp(t, μ), nsmulDown(2^{q-1}, 1))` and `le(bound, tol)`. At `nearest`, `sqrtUp` and `expUp` are the machine's.
@@ -641,23 +653,26 @@ order meets `tol` for every `A`, `Krylov.subspaceFloat_error_le`):
 `krylov.lyapunovCertificate` and `krylov.restartedBound` bound the growth of `e^{tA}` in a Lyapunov weight `P`
 (symmetric, e.g. the solution of `A*P + PA = -I`, from anywhere: it is checked, not trusted), for a stable
 non-normal `A` whose Gershgorin bound `μ_A` is large; `L` is a factor of `P - aI` (a Cholesky factor of `P`
-shifted by `a`, `0 < a`). They evaluate, in this order and at every dtype (an accepted weight has
+shifted by `a`, `0 < a`). `growth` is a `σ ≥ 0` for a matrix that is not stable: `P`
+solves `(A - σI)*P + P(A - σI) = -I`, which has a solution for every `σ` above the real parts of the
+eigenvalues. With `σ = 1/T` over a horizon `T`, the errors of an undamped oscillator or an integrator
+grow by at most `√(b/a) e`, a power of `T`, and not by `e^{μ_A T}`. They evaluate, in this order and at every dtype (an accepted weight has
 `a' x*x ≤ x*Px ≤ b x*x` and `x*PAx ≤ μ x*Px`, so `‖e^{tA}‖₂ ≤ √(b/a') e^{μt}`,
 `Krylov.lyapunovCertificateFloat_norm_exp_le`):
 
 1. `LL↓ = matMulDown(Lᵀ, L)`, `LL↑ = matMulUp(Lᵀ, L)` (`dotDown`/`dotUp`, summed from the last entry); `C_E,ij = maximum(|subDown(subDown(P_ij, d), LL↑_ij)|, |subUp(subUp(P_ij, d), LL↓_ij)|)`, `d = a` on the diagonal and `0` off it.
 2. `ρ_E = quadBoundUp C_E`; `lower = subDown(a, ρ_E)`; `upper = quadBoundUp P`.
-3. `PA↓ = matMulDown(P, A)`, `PA↑ = matMulUp(P, A)`; `C_W,ij = maximum(|addDown(addDown(PA↓_ij, PA↓_ji), d)|, |addUp(addUp(PA↑_ij, PA↑_ji), d)|)`, `d = 1` on the diagonal and `0` off it.
-4. `ρ_W = quadBoundUp C_W`; `gap = subDown(1, ρ_W)`; `rate = neg(divDown(gap, addUp(upper, upper)))`.
+3. `PA↓ = matMulDown(P, A)`, `PA↑ = matMulUp(P, A)`; `lo = addDown(addDown(PA↓_ij, PA↓_ji), d)`, `hi = addUp(addUp(PA↑_ij, PA↑_ji), d)`, `d = 1` on the diagonal and `0` off it; `C_W,ij = maximum(|subDown(subDown(lo, mulUp(σ, P_ij)), mulUp(σ, P_ij))|, |subUp(subUp(hi, mulDown(σ, P_ij)), mulDown(σ, P_ij))|)` (`lo` and `hi` themselves for `σ = 0`).
+4. `ρ_W = quadBoundUp C_W`; `gap = subDown(1, ρ_W)`; `rate = addUp(σ, neg(divDown(gap, addUp(upper, upper))))`.
 5. `ok` holds when `P_ij ≤ P_ji` and `P_ji ≤ P_ij` for all `i, j` (`le`), and `ltStrict(0, lower)`, `ltStrict(0, gap)`, `ltStrict(0, upper)`. Cost: the two products, `O(n³)` once per system (`PA` in `O(n nnz(A))` for a sparse `A`, `L*L` needs the dense factor); the rest `O(n²)`.
 6. `restartedBound`: `root = sqrtUp(p, upper)`, `β_0 = 0`, `β_{j+1} = addUp(mulUp(expUp(q, mulUp(rate, Δt_j)), β_j), mulUp(root, ε_j))`, `bound = mulUp(β_N, sqrtUp(p, divUp(1, lower)))`: the 2-norm error of `N` restarted windows of lengths `Δt_j` and local 2-norm errors `ε_j` (`Krylov.restartedErrorBoundFloat_sound`). `windowsOk` holds when `ok`, `q ≥ 1` and, for every `j < N`, `le(0, Δt_j)` and `le(mulUp(rate, Δt_j), nsmulDown(2^{q-1}, 1))`; the bound is a certificate only then.
 
-`krylov.windowBound` is the error at every time of the next restart window, in the same weight (`Krylov.windowErrorBoundFloat_sound`, from `Krylov.restarted_error_le_weighted_inside`), and the carry CORA.cpp's `KrylovWindows` reports. Its fields are those of `restartedBound` with `dt` the lengths of the `N` finished windows, `eps` the `N + 1` local 2-norm errors (the last one that of the window in question) and `g` the Gershgorin carry of the same window, `e^{Δt μ_A} E_prev + ε_N` as CORA.cpp forms it (the oracle takes it as given). Steps 1-5 are those of `lyapunovCertificate`, then:
+`krylov.windowBound` is the error at every time of the next restart window, in the same weight (`Krylov.windowErrorBoundFloat_sound`, from `Krylov.restarted_error_le_weighted_inside`), and the carry CORA.cpp's `KrylovWindows` reports. Its fields are those of `restartedBound` and `length`, the length of the window in question (`0` if absent, which is enough for a nonpositive rate). `dt` holds the lengths of the `N` finished windows, `eps` the `N + 1` local 2-norm errors (the last one that of this window) and `g` the Gershgorin carry of the same window, `e^{Δt μ_A} E_prev + ε_N` as CORA.cpp forms it (the oracle takes it as given). Steps 1-5 are those of `lyapunovCertificate`, then:
 
 6. `β_0 = 0`, `β_{j+1} = addUp(mulUp(expUp(q, mulUp(rate, Δt_j)), β_j), mulUp(root, ε_j))`, `root = sqrtUp(p, upper)`, as in `restartedBound`, for `j < N`.
-7. `bound = mulUp(addUp(β_N, mulUp(root, ε_N)), sqrtUp(p, divUp(1, lower)))`: the decay of `β_N` inside the window is not counted (`e^{μ s} ≤ 1` for `μ ≤ 0`), the local error enters once through `√b`, and `1/√a` is applied last.
+7. `g_N = expUp(q, mulUp(maximum(0, rate), length))`, `1` for a nonpositive rate; `bound = mulUp(addUp(mulUp(g_N, β_N), mulUp(root, ε_N)), sqrtUp(p, divUp(1, lower)))`: a decay of `β_N` inside the window is not counted, the local error enters once through `√b`, and `1/√a` is applied last.
 8. `carry = minimum(g, bound)` (`Krylov.carryMinFloat_sound`: both are bounds of the same error, so is the smaller). In CORA.cpp the choice is `if (!(error <= inside)) error = inside`, which differs from `minimum` only for a NaN `g`.
-9. `windowsOk` holds when `restartedBound`'s does and `le(rate, 0)`; `bound` and `carry` are certificates only then, and `carry` only if `g` bounds the error too. The local error of the window is within `ε_N = errorBoundFloat(T)` at every time of the window, with no further hypothesis (`Krylov.windowErrorBoundFloat_sound_of_errorBoundFloat`, from `Krylov.error_le_errorBoundFloat`, which bounds the error at every `s ≤ t`).
+9. `windowsOk` holds when `restartedBound`'s does, `le(0, length)` and `le(mulUp(maximum(0, rate), length), nsmulDown(2^{q-1}, 1))`; `bound` and `carry` are certificates only then, and `carry` only if `g` bounds the error too (fixtures 14020-14055). The local error of the window is within `ε_N = errorBoundFloat(T)` at every time of the window, with no further hypothesis (`Krylov.windowErrorBoundFloat_sound_of_errorBoundFloat`, from `Krylov.error_le_errorBoundFloat`, which bounds the error at every `s ≤ t`).
 
 CORA's test is `ν h_{k+1,k} Π_{j<k} h_{j+1,j} t^k/k! ≤ tol` (its `k!` is infinite from `k = 171`): the
 decay product above is the same quantity, and the bound equals it plus `ρ` and the residuals' share
@@ -788,7 +803,7 @@ tree depth, and is high at the sound dtypes.
 | `nonlinearSys.reachPolyAdaptive` | `n`, `m`, `f`, `p`, `R0` (a polynomial zonotope), `U`, `maxSteps`, `sets`, the options below and `dHused`, `thirdOrderEmpty`, `maxDepGenOrder`, `maxPolyZonoRatio` | `FloatHessModel.reachPolyAdaptiveFloat`, CORA's `poly-adaptive` repaired; `steps`, `t`, the last `timePoint`, every `timeInterval` when `sets` is true |
 | `nonlinearSys.linReachPolyAdaptive` | as `reachPolyAdaptive` with the state `R` (polynomial zonotope), `i`, `t`, `timeStep`, `finitehorizon`, `varphi`, `errAdmHorizon`, `errAdmDeltatopt`, `orders`, `minorder`, `zeroWidthDim`, `steps` | `FloatHessModel.linReachPolyAdaptiveFloat`, one step with its tuning; the state after it, sets unreduced |
 | `nonlinearSys.linReachPolyAdaptivePass` | `n`, `m`, `f`, `p`, `U`, `R` (polynomial zonotope), `timeStep`, `taylorTerms`, `zonotopeOrder`, `errorAdm`, `redFactor`, `enlarge`, `fuel` | `FloatHessModel.linReachPolyAdaptivePassFloat`, one pass of the error loop; `timeInterval`, `timePoint`, `A`, `xs`, `trueError`, `abstrerr`, `Gzero` |
-| `nonlinearSys.linReachPoly` | `n`, `m`, `f`, `p`, `U`, `R` (polynomial zonotope, with `id`), `timeStep`, `taylorTerms`, `zonotopeOrder`, `abstrerr`, `enlarge`, `fuel`, `maxError`, `reduce` | `FloatHessModel.linReachPolyLoopFloat`, one step of `lin` from a polynomial zonotope; at `reduce: true` the sets `post` leaves, reduced to `zonotopeOrder` (`linReachPolyFloat`); `timeInterval`, `timePoint` (with `id`), `abstrerr` |
+| `nonlinearSys.linReachPoly` | `n`, `m`, `f`, `p`, `U`, `R` (polynomial zonotope, with `id`), `timeStep`, `taylorTerms`, `zonotopeOrder`, `abstrerr`, `enlarge`, `fuel`, `maxError`, `reduce`, `tensorOrder` (2, the default, or 3 with `errorOrder` and `intermediateOrder`) | `FloatHessModel.linReachPolyLoopFloat`, one step of `lin` from a polynomial zonotope; at `reduce: true` the sets `post` leaves, reduced to `zonotopeOrder` (`linReachPolyFloat`); `timeInterval`, `timePoint` (with `id`), `abstrerr` |
 | `nonlinearSys.abstrErrAdaptive` | `n`, `m`, `f`, `p`, `U`, `xs`, `Rmax`, `tensorOrder`, `redFactor` | `FloatHessModel.abstrErrAdaptiveFloat`, the Hessian over the box of `Rmax` joined with `xs`; `VerrorDyn`, `trueError` |
 | `nonlinearSys.ordersAdaptive` | `n`, `m`, `f`, `p`, `U`, `A`, `xs`, `zeroWidthDim`, `Gzero` | `NonlinearSys.adaptiveOrdersFloat`; `orders` |
 | `nonlinearSys.polyWindow` | `n`, `A`, `timeStep`, `taylorTerms`, `redFactor`, `p`, `V` (zonotope), `X0` (polynomial zonotope), `Vs` (polynomial zonotope, optional) | `LinearSys.polyWindowFloat` of `ẋ = Ax + u`, `u ∈ V` (CORA.cpp's `priv_poly_window`), and `polyPointFloat` with `Vs`; `timeInterval`, `diff`, `timePoint`; `timeStep` must be positive |
@@ -832,6 +847,7 @@ input solutions of `oneStepClosedFormFloat`). Its evaluation order, one named st
 3. each pass of the loop applies `applied = enlarge · abstrerr` as `Verror` in `V = Vbase ⊞ Verror`, and the
    Hessian is read over `X = [min, max](interval(zonotope(Rti + xs)), xs)` with `zonotope(·) =
    PolyZonotope.zonotopeFold`, CORA's order (a constant column whole into the centre, an even one halved);
+   at `tensorOrder: 3` the error is `FloatHessModel.abstrErrLinFloat 3` instead, below;
 4. accept, fail and `maxError` as above; the sets are the step with `V = Vbase ⊞ VerrorDyn`, shifted back by `xs`;
 5. at `reduce: true` both sets go through `PolyZonotope.reduceCora` at order `zonotopeOrder` (`post`).
 The identifiers of `Rti` are those of `R`, then the new factor, then those of `R` shifted above it; those of
@@ -839,6 +855,16 @@ The identifiers of `Rti` are those of `R`, then the new factor, then those of `R
 and `linReachPolyFloat_outer` are the soundness theorems, under `Encloses` alone, as `linReachLoopFloat_outer`; the
 enclosure keeps the factors (`encloseShared_outer`, second conjunct). `check_sound.py` integrates the system from points of `R` by RK4
 in 60 digits and checks both hulls (`check_pz_lin_reach`).
+
+At `tensorOrder: 3` `VerrorDyn` is, with `Z0 = zonotope(Rmax)` in absolute coordinates and `X`, `U'` its box and that of
+`U` joined with `xs`, `us`:
+1. `Rred = reduce(Z0 + (-xs), errorOrder)` (Girard) and `Z = Rred x (U - us)` (`Zonotope.cartProd`);
+2. `H` the midpoint of the Hessian enclosure at `(xs, us)`; `errorSec = quadMapTriFiltered(H / 2, Z)`;
+3. `rest` the box of `0.5 dz' |H(X x U') - H| dz` with the slope terms of `A`, `B`, as at tensor order 2 with the
+   Hessian enclosure shifted by `-H`;
+4. `VerrorDyn = reduce(errorSec + rest, intermediateOrder)` (Girard).
+The third-order term is thus bounded by the Hessian's variation, factor `1/2`, and not by CORA's third derivatives,
+factor `1/6`: up to three times wider in this term alone, and no third derivative is evaluated.
 
 The adaptive options are `tStart`, `tFinal`, `taylorTerms`, `zonotopeOrder`, `redFactor`,
 `decrFactor`, `zetaphi` (three entries), `zetaK`, `initFactor`, `enlarge`, `horizonTol`, `zeroTol`,
@@ -1151,7 +1177,10 @@ The polynomial-zonotope conversions of CORA.cpp's PR #594 (`conPolyZono` of a po
 `taylm.fromPolyZonotope`, `taylm.polyZonotope`, `taylm.conPolyZono`, `conPolyZono.ofPolyZonotope`,
 `conPolyZono.rescale`). A `half` of a subnormal is NaN at `nearest` (`Binary64.half`), where
 CORA.cpp's `0.5 x` is the subnormal: `split` of a box of subnormal width differs there, so
-`rescaleCora` and `polyZonotopeCora` multiply or divide instead. Not served, with the reason in
+`rescaleCora` and `polyZonotopeCora` multiply or divide instead. The linear combination of two
+zonotopes, `center` of a box and the proven linear reach take `halfUp` and `halfDown` instead
+(`Global/Float/HalfRounded.lean`): `half` where that is a number, else the product with `1/2` rounded
+outward. At `nearest` that is CORA.cpp's `0.5 x` for every `x` (fixtures 14000-14015). Not served, with the reason in
 `references/coverage/contSet/polyZonotope.md` and `conPolyZono.md`: `containsPointSet` (the
 containment test `contains(..., 'exact')` of every reduced zonotope), `addedTermsHessian` (CORA.cpp's
 symbolic `Expr` derivatives, evaluated in their own order), `polytope` and `ellipsoid` of both classes
@@ -1529,7 +1558,7 @@ and step 5 is `Zonotope.ofIndep` of it summed in. So `GI' = [GI scaled by diag(l
 `D` has one column per neuron, also where the radius is zero, where CORA drops the column.
 The next linear layer then maps the generators and not a box. A zonotope has no error box: `errorForm` on `Z` is an error.
 
-`neurNetContrSys.` (`Ops/NeurNetContrSysOps.lean`), `reach` at every dtype, `verify` at `nearest` only:
+`neurNetContrSys.` (`Ops/NeurNetContrSysOps.lean`), `reach`, `reachPoly` and `reachSwitched` at every dtype, `verify` at `nearest` only:
 
 | op | fields | float definition |
 |---|---|---|
@@ -1553,6 +1582,44 @@ step and in `stepPoint` at its end. The layers are `linear`, `relu`, `leakyRelu`
 and `tanh`; other kinds are refused. Fixtures 12900–12904 (guaranteed), 3580–3589, 12515 and 12950–12954 (`nearest`).
 
 The joint set holding `[x; N(x)]` is proved of the layers the op serves (`NeurNetContrSys.joint_mem`: the linear and the activation layers keep the generators of their argument in front, `Layer.Tracks`); `reachClosedLoopFloat_outer` holds for `NeurNetContrSys.joint`, the joint set this op uses (the state set's zero generators dropped by `compactZeros`, the image's past the state set's by `compactZerosFrom`).
+
+| op | fields | float definition |
+|---|---|---|
+| `neurNetContrSys.reachPoly` | `n`, `m`, `mExt`, `f`, `p`, `layers`, `poly_method`, `regression_error`, `U`, `taylorTerms`, `zonotopeOrder`, `enlarge`, `fuel` as for `reach`; `X0` (polynomial zonotope), `timeSteps` (column: the step sizes of one period), `periods`, `tensorOrder`, `errorOrder`, `intermediateOrder` as for `nonlinearSys.linReachPoly` | `NeurNetContrSys.reachPolyTreesFloat`; `timeInterval`, `timePoint`: the plant's polynomial zonotopes over and at the end of every step of every period, without identifiers |
+
+`reachPoly` is the loop on polynomial zonotopes. The sampling time is the sum of `timeSteps`, exactly: the last step may be shorter. Per period:
+
+1. The network on `X`: each layer as `neuralNetwork.evaluate` with `errorForm: "GI"`, after each layer the all-zero
+   independent generators beyond `X`'s dropped (`PolyZonotope.dropZeroIndepFrom`).
+2. The joint set `[X.c; Y.c]`, `[X.G; Y.G]`, `[X.GI 0; Y.GI]` over `X`'s exponents (`PolyZonotope.appendImage`), then
+   `construct` in `hashedColumnOrder` and all all-zero independent generators dropped (`nonzeroIndepGens`).
+3. One `nonlinearSys.linReachPoly` at `reduce: true` per entry of `timeSteps`, on the plant extended by the network's
+   output (derivative zero); the first starts from error 0, the others from the error of the step before.
+4. Every set projected to the first `n` coordinates, then `construct` and `nonzeroIndepGens`. The next period starts from
+   the projected last end set.
+
+The soundness theorem is `NeurNetContrSys.reachPolyTreesFloat_outer`, for the same runs as `reachTreesFloat_outer`: each is
+in `timeInterval` over every step and in `timePoint` at its end. `check_sound.py` integrates runs from points of `X0`.
+Fixtures 13800-13803 (guaranteed) and 13820-13824 (`nearest`); 13804, 13805, 13825 and 13826 are
+`nonlinearSys.linReachPoly` at tensor order 3.
+
+| op | fields | float definition |
+|---|---|---|
+| `neurNetContrSys.reachSwitched` | `n`, `nets` (an array of `layers`, one network per advisory), `poly_method`, `regression_error`, `A`, `d`, `b` (the step `x+ = A x + a d + b`), `act` (column: the actuation `a` of each advisory), `comply` (per advisory `null`, or `{lo, hi}` with either left out), `watch` (coordinate the bounds are for, from 0), `X0` (polynomial zonotope), `advisory` (at the start, from 0), `steps` | `SwitchedNetLoop.reachPolyFloat`; `timePoint`, the polynomial zonotopes after every step, and `advisories` |
+
+`reachSwitched` is the loop of ARCH-COMP's VCAS. Per step, from the set `R` at the advisory `i`:
+
+1. The scores `Y = interval(zonotopeFold(nets[i](R)))`, the network as in step 1 of `reachPoly`. The next advisory `j` is the
+   first with `ltStrict(sup Y_k, inf Y_j)` for every `k != j`; without one the op answers an error.
+2. The actuation, `[lo, hi]` the coordinate `watch` of `interval(zonotopeFold(R))`: `0` if `j = i` and all of it complies
+   (`le`); if `j = i` and some of it may (no bound `ltStrict` beyond it), the segment with center `half(act_j)` and generator
+   `half(|act_j|)`; else `act_j`.
+3. `R+ = A R + ((d a) + b)`: `W = d a + b` first (`Zonotope.mtimes`, `plus`), then `PolyZonotope.mtimes` and `plus` of `W` as
+   independent generators. Nothing is reduced and no zero generator is dropped.
+
+The soundness theorem is `SwitchedNetLoop.reachPolyFloat_outer`: a run whose next advisory always has a largest score, whichever
+rule breaks a tie, takes the returned advisories and is in the returned sets. `check_sound.py` steps runs from points of `X0`
+under the exact networks. Fixtures 13806, 13807 (guaranteed), 13827 and 13828 (`nearest`).
 
 The relaxations, with `f` the activation, `l`, `u` the box, `sig(x) = 1 - 1/(1 + exp x)` (lower) and `1/(1 + exp(-x))` (upper):
 
@@ -1677,7 +1744,7 @@ Rows of the further classes not served, by reason:
 * `linearSys`: `reachBackward`, `reachInner`, `verify` (`LinearSys.verifyFloat` takes the reachable-set
   function and the distance routines as arguments), `initReach_adaptive`, `trajectoryError` and
   `linearSysDT`. `nonlinearSys`: the inner algorithms, and tensor order 3 of `reach`.
-  `neurNetContrSys.reach`: polynomial zonotopes and `alg: poly` (no float step of the plant on them).
+  `neurNetContrSys`: `alg: poly` (no float step of the plant).
 * Hybrid automata: the `flow` basis, a list of several bases (a zonoBundle start of the next stay) and `hybridAutomaton.reach` with another guard intersection than `zonoGirard`
   or another basis than `box` and `pca`.
   `linParamSys`: `initReach` and `post` of CORA (mapping matrices), a matrix-zonotope `A` after the first window. They take witnesses or tuning records, or return a real-valued

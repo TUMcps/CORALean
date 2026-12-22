@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErr
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrLin
+public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrLinFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrLoop
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrPolySearch
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrSolInf

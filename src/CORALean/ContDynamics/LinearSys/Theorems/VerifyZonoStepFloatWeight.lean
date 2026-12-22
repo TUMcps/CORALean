@@ -22,6 +22,7 @@ holds, for the carried zonotope (`x = 1`) and for `Φ` (`x = a` of the scaled in
 * `P` – float weight
 * `L` – float factor of `P - aI`
 * `a₀` – float shift
+* `σ` – float growth
 * `s` – positive float scales
 * `Δt` – float step length
 * `loc` – the step's local errors in the scales
@@ -137,8 +138,8 @@ set_option maxHeartbeats 1000000 in -- the weighted state is unfolded with its `
 /-- With an accepted weight of `A`: the weighted state keeps all but `h`, `φ`, `β`, `ψ`; its bounds
 are nonnegative; a carried error `e^{AΔt} ε + δ` of the zonotope (`ν(ε) ≤ β x`, `|δᵢ| ≤ loc₁ x
 sᵢ`) within the Gershgorin `h₁ x sᵢ` is within `β' x` and `h' x sᵢ`, and the same for `Φ`. -/
-theorem LinearSys.verifyZonoStepFloat_weight (A P L : Mat 𝕋 n n) (a₀ : 𝕋)
-    {c : Krylov.LyapunovCertificateFloat 𝕋} (hc : c = Krylov.lyapunovCertificateFloat A P L a₀)
+theorem LinearSys.verifyZonoStepFloat_weight (A P L : Mat 𝕋 n n) (a₀ σ : 𝕋)
+    {c : Krylov.LyapunovCertificateFloat 𝕋} (hc : c = Krylov.lyapunovCertificateFloat A P L a₀ σ)
     (hok : c.ok = true) {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i)) {Δt : 𝕋} (hΔt : 0 ≤ toReal Δt)
     (hcap : le (mulUp c.rate Δt) ((fun x => addDown x x)^[29] FloatOps.one) = true)
     (loc : 𝕋 × 𝕋) (st st₁ : LinearSys.VerifyZonoState 𝕋 n m)
@@ -160,7 +161,7 @@ theorem LinearSys.verifyZonoStepFloat_weight (A P L : Mat 𝕋 n n) (a₀ : 𝕋
       ν (E *ᵥ ε + δ) ≤ toReal st'.ψ * x ∧
         ∀ i, |(E *ᵥ ε + δ) i| ≤ toReal st'.φ * x * toReal (s i)) := by -- --- PROOF ---
   intro st' ν E
-  obtain ⟨hS, ha0, hb0, ha, hb, hPA⟩ := Krylov.lyapunovCertificateFloat_sound A P L a₀ (hc ▸ hok)
+  obtain ⟨hS, ha0, hb0, ha, hb, hPA⟩ := Krylov.lyapunovCertificateFloat_sound A P L a₀ σ (hc ▸ hok)
   rw [← hc] at ha0 hb0 ha hb hPA
   set Pr := toRealMat P with hPr
   set a := toReal c.lower with hadef

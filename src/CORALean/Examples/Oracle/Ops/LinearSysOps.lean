@@ -50,9 +50,9 @@ A system is `{"A","B","c","C","D","k","E","F"}` (`ẋ = Ax + Bu + c + Ew`, `y = 
 Fv`), `A` square and the rest optional: `B`, `E` no columns, `C` the identity, `c`, `k` zero.
 Sets are zonotopes `{"c","G","E"}`, `timeStep`, `taylorTerms`, `zonotopeOrder` CORA's names.
 `reach` takes `linAlg` `standard` or `wrapping-free`; with `U` or `c` it runs the input variant;
-`verifyKrylovPass`, `reachKrylovSound` take CORA.cpp's tuning and a certificate `P`, `L`, `a` of
-`A'`; `verifyZonotope…`, `reachAdaptiveSound`, `reachStandardSound` one of `A`. Not served:
-`reachBackward`, `verify`, `initReach_adaptive`, `trajectoryError`, `linearSysDT`, `nonlinearSys`.
+`verifyKrylovPass`, `reachKrylovSound` take CORA.cpp's tuning. A certificate is `P`, `L`, `a` and
+`growth`, of `A'` for `verifyKrylovPass` and of `A` for the other ops.
+Not served: `reachBackward`, `verify`, `initReach_adaptive`, `trajectoryError`, `linearSysDT`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -440,15 +440,22 @@ private def aux_verifyGrid (dops : DtypeOps 𝕋) (j : Json) :
     let budget ← aux_scalar dops jg "budget"
     pure { Δt := Δt, full := full, budget := budget }
 
-/-- The optional Lyapunov certificate `P`, `L` (both n×n) and `a` of a verify request. -/
+/-- The optional field `growth` of a Lyapunov certificate, `0` (a stable matrix) if absent. -/
+private def aux_growth (dops : DtypeOps 𝕋) (req : Json) : Except String 𝕋 :=
+  match fieldOpt req "growth" with
+  | none => pure Float.FloatOps.zero
+  | some _ => aux_scalar dops req "growth"
+
+/-- The optional Lyapunov certificate `P`, `L` (both n×n), `a` and `growth` of a request. -/
 private def aux_verifyZonoCert (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
-    Except String (Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)) := do
+    Except String (Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) := do
   let square := fun (name : String) => do
     let ⟨r, M⟩ ← parseMatColsFixed dops.readExact n (← field req name)
     if h : r = n then pure (h ▸ M : Mat 𝕋 n n) else throw s!"`{name}` must be {n}×{n}"
   match fieldOpt req "P" with
   | none => pure none
-  | some _ => pure (some (← square "P", ← square "L", ← aux_scalar dops req "a"))
+  | some _ => pure (some (← square "P", ← square "L", ← aux_scalar dops req "a",
+    ← aux_growth dops req))
 
 /-- A set of the zonotope verification: the center, the generators and the radius of its box. -/
 private def aux_showVerifyZono (dops : DtypeOps 𝕋) {q : Nat} (Y : LinearSys.VerifyZono 𝕋 q) :
@@ -462,7 +469,7 @@ full, budget}` (CORA's tuning, not checked) with specs `{safe, A, b}` (`A y ≤ 
 (propagated) or the output set `{c, G, r}` and the flags; `steps` `null` with no enclosure. -/
 def handleLinearSysVerifyZonotopePass (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifyZonotopePass" req
-    ["A", "x0", "G0", "B", "uc", "GU", "C", "specs", "grid", "P", "L", "a"]
+    ["A", "x0", "G0", "B", "uc", "GU", "C", "specs", "grid", "P", "L", "a", "growth"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -492,7 +499,8 @@ witnesses `{spec, t, b, beta}` and `tFinal`, the fields otherwise as `linearSys.
 `verdict` `true` (verified), `false` (a witness holds) or `null` (undecided). -/
 def handleLinearSysVerifyZonotopeRun (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifyZonotopeRun" req
-    ["A", "x0", "G0", "B", "uc", "GU", "C", "specs", "passes", "witnesses", "tFinal", "P", "L", "a"]
+    ["A", "x0", "G0", "B", "uc", "GU", "C", "specs", "passes", "witnesses", "tFinal", "P", "L", "a",
+      "growth"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -543,8 +551,8 @@ private def aux_adaptiveSkip (req : Json) : Except String (List (ℕ × ℕ)) :=
 @[noinline, nospecialize]
 def handleLinearSysReachAdaptiveSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachAdaptiveSound" req
-    ["A", "x0", "G0", "B", "uc", "GU", "C", "P", "L", "a", "tFinal", "error", "levels", "skip",
-      "maxTrials"]
+    ["A", "x0", "G0", "B", "uc", "GU", "C", "P", "L", "a", "growth", "tFinal", "error", "levels",
+      "skip", "maxTrials"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -581,7 +589,8 @@ def handleLinearSysReachAdaptiveSound (dops : DtypeOps 𝕋) (req : Json) : Resp
 @[noinline, nospecialize]
 def handleLinearSysReachStandardSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachStandardSound" req
-    ["A", "x0", "G0", "B", "uc", "GU", "C", "P", "L", "a", "timeStep", "steps", "zonotopeOrder"]
+    ["A", "x0", "G0", "B", "uc", "GU", "C", "P", "L", "a", "growth", "timeStep", "steps",
+      "zonotopeOrder"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -606,12 +615,12 @@ def handleLinearSysReachStandardSound (dops : DtypeOps 𝕋) (req : Json) : Resp
   else throw s!"`A` must be square, got {dA.r}×{dA.c}"
 
 /-- `linearSys.verifyKrylovPass`: `LinearSys.verifyKrylovPassFloat` (input in the state space,
-directions `{w, plan, limit, strict, group}`, optional certificate `P`, `L`, `a` of `A'`); the
-verdict (`false`: undecided), per direction its windows' `{order, nu, err}` and bounds. -/
+directions `{w, plan, limit, strict, group}`, optional certificate of `A'`); the verdict (`false`:
+undecided), per direction its windows' `{order, nu, err}` and bounds. -/
 def handleLinearSysVerifyKrylovPass (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifyKrylovPass" req
     ["A", "x0", "G0", "uc", "GU", "dirs", "groups", "timeStep", "halvings", "steps", "eps", "p",
-      "q", "P", "L", "a"]
+      "q", "P", "L", "a", "growth"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -650,9 +659,10 @@ def handleLinearSysVerifyKrylovPass (dops : DtypeOps 𝕋) (req : Json) : Resp :
     let square := fun (name : String) => do
       let ⟨r, M⟩ ← parseMatColsFixed dops.readExact n (← field req name)
       if h : r = n then pure (h ▸ M : Mat 𝕋 n n) else throw s!"`{name}` must be {n}×{n}"
-    let cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋) ← match fieldOpt req "P" with
+    let cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋) ← match fieldOpt req "P" with
       | none => pure none
-      | some _ => pure (some (← square "P", ← square "L", ← aux_scalar dops req "a"))
+      | some _ => pure (some (← square "P", ← square "L", ← aux_scalar dops req "a",
+        ← aux_growth dops req))
     -- the options and the pass
     let p := match fieldOpt req "p" with | none => 20 | some j => (j.getNat?).toOption.getD 20
     let q := match fieldOpt req "q" with | none => 10 | some j => (j.getNat?).toOption.getD 10
@@ -851,8 +861,8 @@ private def aux_plan (j : Json) : Except String (List (ℕ × ℕ)) := do
 @[noinline, nospecialize]
 def handleLinearSysReachKrylovSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachKrylovSound" req
-    ["A", "B", "C", "x0", "G0", "uc", "GU", "plans", "P", "L", "a", "eps", "p", "q", "timeStep",
-      "steps", "zonotopeOrder"]
+    ["A", "B", "C", "x0", "G0", "uc", "GU", "plans", "P", "L", "a", "growth", "eps", "p", "q",
+      "timeStep", "steps", "zonotopeOrder"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -871,14 +881,15 @@ def handleLinearSysReachKrylovSound (dops : DtypeOps 𝕋) (req : Json) : Resp :
     let ⟨_, GU⟩ ← match fieldOpt req "GU" with
       | none => pure ⟨0, fun _ k => k.elim0⟩
       | some j => parseMatRowsFixed dops.readExact m j
-    -- the windows' plans and the certificate of `A'`, if given
+    -- the windows' plans and the certificate of `A`, if given
     let plans ← (← arrField req "plans").toList.mapM aux_plan
     let square := fun (name : String) => do
       let ⟨r, M⟩ ← parseMatColsFixed dops.readExact n (← field req name)
       if h : r = n then pure (h ▸ M : Mat 𝕋 n n) else throw s!"`{name}` must be {n}×{n}"
-    let cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋) ← match fieldOpt req "P" with
+    let cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋) ← match fieldOpt req "P" with
       | none => pure none
-      | some _ => pure (some (← square "P", ← square "L", ← aux_scalar dops req "a"))
+      | some _ => pure (some (← square "P", ← square "L", ← aux_scalar dops req "a",
+        ← aux_growth dops req))
     -- the options and the reach
     let p := match fieldOpt req "p" with | none => 20 | some j => (j.getNat?).toOption.getD 20
     let q := match fieldOpt req "q" with | none => 10 | some j => (j.getNat?).toOption.getD 10

@@ -70,10 +70,10 @@ difference. -/
 private theorem Zonotope.aux_linCombG_bracket (Z₁ Z₂ : Zonotope (Vec 𝕋 n))
     (i : Fin n) : -- --- CONCL ---
     ∀ j : Fin (Z₁.h + Z₂.h + 1),
-      toReal (Zonotope.linCombG addDown subDown Z₁ Z₂ i j)
+      toReal (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j)
           ≤ Zonotope.aux_linCombGReal Z₁ Z₂ i j
         ∧ Zonotope.aux_linCombGReal Z₁ Z₂ i j
-          ≤ toReal (Zonotope.linCombG addUp subUp Z₁ Z₂ i j) := by -- --- PROOF ---
+          ≤ toReal (Zonotope.linCombG halfUp addUp subUp Z₁ Z₂ i j) := by -- --- PROOF ---
   simp only [Zonotope.linCombG, Zonotope.aux_linCombGReal]
   refine Fin.addCases ?_ ?_
   · refine Fin.addCases ?_ ?_
@@ -85,20 +85,19 @@ private theorem Zonotope.aux_linCombG_bracket (Z₁ Z₂ : Zonotope (Vec 𝕋 n)
       exact Zonotope.pairDiff_bracket (fun j => Z₁.G j i) (fun j => Z₂.G j i) k
   · intro _
     simp only [Fin.append_right]
-    rw [toReal_half, toReal_half]
-    exact ⟨by have := subDown_le_sub (Z₁.c i) (Z₂.c i); linarith,
-           by have := sub_le_subUp (Z₁.c i) (Z₂.c i); linarith⟩
+    exact ⟨by linarith [subDown_le_sub (Z₁.c i) (Z₂.c i), halfDown_le (subDown (Z₁.c i) (Z₂.c i))],
+      by linarith [sub_le_subUp (Z₁.c i) (Z₂.c i), le_halfUp (subUp (Z₁.c i) (Z₂.c i))]⟩
 
 /-- What the stored generators are wrong by, entrywise, which is what
 `linCombGDiff` records. -/
 private theorem Zonotope.aux_linCombG_error (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) (i : Fin n)
     (j : Fin (Z₁.h + Z₂.h + 1)) : -- --- CONCL ---
     |Zonotope.aux_linCombGReal Z₁ Z₂ i j
-        - toReal (Zonotope.linCombG addDown subDown Z₁ Z₂ i j)|
+        - toReal (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j)|
       ≤ toReal (Zonotope.linCombGDiff Z₁ Z₂ i j) := by -- --- PROOF ---
   obtain ⟨hlo, hhi⟩ := Zonotope.aux_linCombG_bracket Z₁ Z₂ i j
-  have hgap := sub_le_subUp (Zonotope.linCombG addUp subUp Z₁ Z₂ i j)
-    (Zonotope.linCombG addDown subDown Z₁ Z₂ i j)
+  have hgap := sub_le_subUp (Zonotope.linCombG halfUp addUp subUp Z₁ Z₂ i j)
+    (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j)
   simp only [Zonotope.linCombGDiff]
   rw [abs_le]
   constructor <;> linarith
@@ -150,7 +149,7 @@ private theorem Zonotope.aux_linComb_nominal (Z₁ Z₂ : Zonotope (Vec 𝕋 n))
   -- the witness: the stored midpoint and generators at that coefficient
   refine ⟨fun i => toReal (Zonotope.midpoint Z₁.c Z₂.c i)
             + ∑ j : Fin (Z₁.h + Z₂.h + 1),
-                toReal (Zonotope.linCombG addDown subDown Z₁ Z₂ i j)
+                toReal (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j)
                   * Fin.append pc
                       (fun _ : Fin 1 => 2 * lam - 1) j,
           Zonotope.mem_nominalSet_iff.mpr ⟨_, hβ, fun _ => rfl⟩,
@@ -161,10 +160,10 @@ private theorem Zonotope.aux_linComb_nominal (Z₁ Z₂ : Zonotope (Vec 𝕋 n))
   funext i
   -- the stored generators and their shortfalls recombine into the exact ones
   have hsum : (∑ j : Fin (Z₁.h + Z₂.h + 1),
-        toReal (Zonotope.linCombG addDown subDown Z₁ Z₂ i j)
+        toReal (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j)
           * Fin.append pc (fun _ : Fin 1 => 2 * lam - 1) j)
       + (∑ j, (Zonotope.aux_linCombGReal Z₁ Z₂ i j
-            - toReal (Zonotope.linCombG addDown subDown Z₁ Z₂ i j))
+            - toReal (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j))
           * Fin.append pc (fun _ : Fin 1 => 2 * lam - 1) j)
       = ∑ j, Zonotope.aux_linCombGReal Z₁ Z₂ i j
           * Fin.append pc (fun _ : Fin 1 => 2 * lam - 1) j := by

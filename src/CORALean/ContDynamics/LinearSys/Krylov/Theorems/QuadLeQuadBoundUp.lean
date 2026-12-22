@@ -113,7 +113,7 @@ theorem Krylov.quad_le_quadBoundUp (M : Mat 𝕋 k k) (x : Vec ℝ k) : -- --- C
       |toRealMat M i j| + |toRealMat M j i|) / 2 ≤ toReal (Krylov.quadBoundUp M) := by
     refine le_trans ?_ (le_maximumOver _ i)
     refine le_trans ?_ (add_le_addUp _ _)
-    rw [toReal_half]
+    refine le_trans ?_ (add_le_add_right (le_halfUp _) _)
     -- the float sum covers the real one
     have hs : (∑ j, if j = i then 0 else |toRealMat M i j| + |toRealMat M j i|) ≤
         toReal (sumUp fun j => if j = i then (zero : 𝕋) else

@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.Float.HalfRounded
 public import CORALean.ContSet.PolyZonotope.Float.Operations.LinCombGI
 
 @[expose] public section
@@ -20,7 +21,7 @@ Split out of `LinComb.lean` (issue #62): read again by
 
 -- Authors:       Claude Opus 5
 -- Written:       06-September-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -39,8 +40,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 two directed roundings, which a coefficient in `[-1,1]` then spreads either
 way. -/
 def PolyZonotope.linCombGIDiff (pZ₁ pZ₂ : PolyZonotope (Vec 𝕋 n)) : Mat 𝕋 n (pZ₁.q + pZ₂.q) :=
-  fun i j => subUp (PolyZonotope.linCombGI addUp subUp pZ₁ pZ₂ i j)
-    (PolyZonotope.linCombGI addDown subDown pZ₁ pZ₂ i j)
+  fun i j => subUp (PolyZonotope.linCombGI halfUp addUp subUp pZ₁ pZ₂ i j)
+    (PolyZonotope.linCombGI halfDown addDown subDown pZ₁ pZ₂ i j)
 
 end CORALean.Float
 

@@ -153,6 +153,13 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapCoraOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.SplitLongestOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.NonzeroIndepGensOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ResolveFactorsOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.AppendImageMem
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsAtMtimes
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsAtPlusOfIndep
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.DropZeroIndepFromTracks
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemToSetIffContainsAt
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.TracksMtimesPlus
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.TracksTrans
 
 /-!
 # What `PolyZonotope` guarantees
