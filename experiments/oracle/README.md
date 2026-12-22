@@ -232,6 +232,7 @@ Zonotope ops (fields besides `Z`; result `Z` unless said):
 | `compact` | `method` (`zeros`), `tol` | `Zonotope.compactZeros` |
 | `constrSat` | `C`, `d` | `Zonotope.constrSat`; `value` |
 | `contains` | `Z2`, `tol` | `Zonotope.containsZonotope` at `Zonotope.rightInvCandidate`; `contains` |
+| `containsWitness` | `Z2`, `Gamma` (`Z.h x Z2.h`), `beta` (`Z.h`) | `Zonotope.containsZonotopeWitness` (`containsZonotopeWitness_sound`): `Z2.G = Z.G Gamma`, `Z2.c - Z.c = Z.G beta`, row sums of `[beta, Gamma]` at most 1 and nested error boxes, all decided exactly in Q, at every dtype; `contains`; fixtures 13500-13505 |
 | `isIntersecting` | `Z2`, `tol` | `IsDisjoint` (`isDisjointBoxBoxOuter`); `disjoint` |
 | `cubMap` | `T` (array of arrays of `n x n` matrices) | `Zonotope.cubMap` |
 | `quadMap` | `Q` | `Zonotope.quadMap` |
@@ -326,6 +327,7 @@ Tuning CORA has no argument for is a required field: `k`, `p` (Newton steps, tri
 | `reduce` | `order`, `method` (`girard`) | `ConZonotope.reduce` |
 | `split` | `dim`, `I` (optional box) | `ConZonotope.split`, or with `I` `ConZonotope.splitWith`: the box `I` (CORA's box of the set from linear programs, which the caller sends) cut by `Interval.splitAt`, the set intersected with each half; `cZ1`, `cZ2`. The halves cover the set when `I` holds it (`ConZonotope.splitWith_outer`) |
 | `rescale` | `xiL`, `xiU` (the factor ranges, `h` entries) | `ConZonotope.rescale` at the ranges, which CORA finds by linear programs or Gauss-Jordan elimination and the caller sends; `cZ` |
+| `rescaleIter` | `eps` | `ConZonotope.rescaleIterFloat`: factor bounds proven over the original constraints (multipliers of an elimination of `[Ae I]`, one pass), then `rescale`; `cZ`, or `empty` |
 | `dim` | | the dimension; `value` |
 | `supportFunc` | `dir`, `type` (`upper`) | `ConZonotope.boundDot`; `value` |
 | `vertices` | | `ConZonotope.vPolytopeBox`; `V`, `E` |
@@ -414,7 +416,7 @@ means alone, so the two neither agree nor nest.
 | `and` | `P2` (both forms) | `HPolytope.intersection`, `VPolytope.intersection` |
 | `cartProd` | `P2` | `HPolytope.cartProd` |
 | `compact` | `method` (`zeros`, `aligned`, `AtoAe`), `dom` (a box the rounding of the rows is paid over), `p` (Newton steps), `tol` | `HPolytope.compactZeros`, `.compactAlignedIneq`, `.compactAtoAe`; `redundant` needs a linear program |
-| `contains`, `isIntersecting` | `I` or `Z`, `tol` | `Contains`, `IsDisjoint` (`containsPolytopeInterval`, `...Zonotope`); `contains`, `disjoint` |
+| `contains`, `isIntersecting` | `I` or `Z` (`isIntersecting` also `zB`), `tol` | `Contains`, `IsDisjoint` (`containsPolytopeInterval`, `...Zonotope`, `isDisjointPolytopeZonoBundle`); `contains`, `disjoint` |
 | `isequal` | `P2`, `tol` | `HPolytope.isequal` (halfspace form only; `VPolytope` has no float `isequal`, a vertex operand is refused) |
 | `not` | `eps` | `HPolytope.not`; `P`, only for a polytope of one inequality and no equality (the other cases are an error) |
 | `normalizeConstraints` | `dom`, `type` (`b`) | `HPolytope.normalizeConstraints`; `P` |
@@ -1937,6 +1939,17 @@ CORA.cpp#602): `Float.LevelSet.intersectFloat`, the values of the level set's fu
 `f`, `grad`, `hess` at the box's center, `third_lo` and `third_hi` (the third derivatives over the
 box, row `k n + a`, column `b`). Reply: `empty`, `box` (with `lo`, `hi`), else `c`, `G`, `GI` (a row
 per generator) and `E` (an exponent vector per dependent generator). `nearest` only.
+
+## `levelSet.intersectSound` and `levelSet.tightenDomain`
+
+The proven forms of `LevelSet::intersect` and `LevelSet::tighten_domain`, served at every dtype,
+the level set given as trees (those of `nonlinearSys.reach`, without inputs). `tightenDomain`:
+`Float.LevelSet.tightenDomainFloat` (`tightenDomainFloat_outer`): `n`, `constraints`, `lo`, `hi`;
+reply `empty`, else `lo`, `hi`. `intersectSound`: `Float.LevelSet.intersectSoundFloat`
+(`intersectSoundFloat_outer`): `n`, the tree `f`, the polynomial zonotope `S`, `tol`; reply
+`empty`, `box` (with `lo`, `hi`), else `Z`. Both take `p`, `k` (elementary functions and `pi`,
+default 20 and 8) and `steps` (bisection of the roots, default 60). Fixtures 13506-13512, at
+`nearest` 13513-13515.
 
 ## `nonlinDASys.linError`
 

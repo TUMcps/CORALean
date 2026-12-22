@@ -93,6 +93,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.RightInvGain
 public import CORALean.ContSet.Zonotope.Float.Operations.RightInvQ
 public import CORALean.ContSet.Zonotope.Float.Operations.IsFullDimWith
 public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotope
+public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeWitness
 public import CORALean.ContSet.Zonotope.Float.Operations.Underapproximate
 public import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffAligned
 public import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffRep

@@ -10,6 +10,8 @@ public import CORALean.HybridDynamics.Operations.JumpIntersection
 public import CORALean.HybridDynamics.Operations.JumpIntersectionOfPoint
 public import CORALean.HybridDynamics.Operations.InputSet
 public import CORALean.HybridDynamics.Operations.InputSetFloat
+public import CORALean.HybridDynamics.Operations.LevelSetIntersectSound
+public import CORALean.HybridDynamics.Operations.LevelSetTightenDomain
 public import CORALean.HybridDynamics.Operations.TimeInterval
 public import CORALean.HybridDynamics.Operations.TimeIntervalInv
 public import CORALean.HybridDynamics.Operations.TimeIntervalSplit

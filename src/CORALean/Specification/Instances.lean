@@ -58,18 +58,17 @@ public import CORALean.Global.StepOf
 # What a specification set can be checked against, computed
 
 `Contains` and `IsDisjoint` at float representations, generic over the scalar (so ℝ among them): a
-box against anything boxable (`IntervalOuter`), and a halfspace polytope against a box or a
-zonotope, both answering a direction with no solver. Box against box, `contains` is exact and
-`isDisjoint` exact up to one margin. A polytope `contains` by bounding the set along every row,
-exact up to rounding; `isDisjoint` looks for one row the set lies strictly beyond, an equality row
-from either side, so is exact only for a halfspace or a hyperplane. Boxable sets and zonotope
-bundles are separated by their hulls (CORA's `'approx'` `isIntersecting_`). The box instance is
-generic over a family `S : ℕ → Type` that search cannot read off a lambda; fixing `S` makes it fire.
+box against anything boxable (`IntervalOuter`), a halfspace polytope against a box or a zonotope,
+both with no solver. Box against box, `contains` is exact and `isDisjoint` exact up to one margin. A
+polytope `contains` by bounding the set along every row; `isDisjoint` looks for one row the set lies
+strictly beyond, so is exact only for a halfspace or a hyperplane. Boxable sets and zonotope bundles
+are separated by their hulls, a bundle from a polytope row by row. The box instance is generic over
+a family `S`; fixing `S` makes search fire it.
 -/
 
 -- Authors:       Claude Opus 5.5, Claude Sonnet 5.5
 -- Written:       24-September-2026
--- Last update:   10-November-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -236,6 +235,21 @@ theorem step_disjointBundleBox_sound {zB : ZonoBundle (Vec 𝕋 n)} {B : Interva
     ((SetIntersection.toSet_subset_ofFn _ i).trans
       (Zonotope.interval_contains (zB.Z i)))
 
+/-- Some member of `zB` strictly beyond one row of `P`: CORA's `'approx'` test of a bundle, whose
+lowest value along a row is the largest of its members'. -/
+@[step_of isDisjointPolytopeZonoBundle]
+def step_disjointBundleRows (P : HPolytope 𝕋 (Vec 𝕋 n)) (zB : ZonoBundle (Vec 𝕋 n)) : Bool :=
+  (List.finRange zB.k).any fun i => step_disjointRows P (step_zonoBound (zB.Z i))
+
+@[step_of isDisjointPolytopeZonoBundle]
+theorem step_disjointBundleRows_sound {P : HPolytope 𝕋 (Vec 𝕋 n)} {zB : ZonoBundle (Vec 𝕋 n)}
+    (h : step_disjointBundleRows P zB = true) :
+    Disjoint zB.toSet P.toSet := by
+  simp only [step_disjointBundleRows, List.any_eq_true, List.mem_finRange, true_and] at h
+  obtain ⟨i, hi⟩ := h
+  exact (step_disjointRows_sound (step_zonoBound_le (zB.Z i)) hi).mono_left
+    (SetIntersection.toSet_subset_ofFn _ i)
+
 /-- Some member of `zB'` and some member of `zB` with disjoint hulls. -/
 @[step_of isDisjointZonoBundleZonoBundle]
 def step_disjointBundles (zB zB' : ZonoBundle (Vec 𝕋 n)) : Bool :=
@@ -324,6 +338,12 @@ instance isDisjointPolytopeInterval : IsDisjoint (HPolytope 𝕋 (Vec 𝕋 n)) (
 instance isDisjointPolytopeZonotope : IsDisjoint (HPolytope 𝕋 (Vec 𝕋 n)) (Zonotope (Vec 𝕋 n)) where
   isDisjoint P Z := step_disjointRows P (step_zonoBound Z)
   isDisjoint_sound _ Z := step_disjointRows_sound (step_zonoBound_le Z)
+
+/-- A bundle against a polytope, row by row (CORA's location test at a bundle). -/
+instance isDisjointPolytopeZonoBundle :
+    IsDisjoint (HPolytope 𝕋 (Vec 𝕋 n)) (ZonoBundle (Vec 𝕋 n)) where
+  isDisjoint P zB := step_disjointBundleRows P zB
+  isDisjoint_sound _ _ h := step_disjointBundleRows_sound h
 
 open scoped CORALean.Real in
 /-- The box's `Contains`/`IsDisjoint` at an exact real-layer family, `S` fixed rather than

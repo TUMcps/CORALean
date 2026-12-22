@@ -14,6 +14,7 @@ import CORALean.ContSet.Zonotope.Float.Operations.CartProd
 import CORALean.ContSet.Zonotope.Float.Operations.CompactZeros
 import CORALean.ContSet.Zonotope.Float.Operations.ConstrSat
 import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotope
+import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeWitness
 import CORALean.ContSet.Zonotope.Float.Operations.CubMap
 import CORALean.ContSet.Zonotope.Float.Operations.DominantDirections
 import CORALean.ContSet.Zonotope.Float.Operations.EncloseCut
@@ -60,8 +61,9 @@ import CORALean.Specification.Instances
 
 Thin adapters over the float definitions `references/coverage/contSet/zonotope.md` links. Operands
 are `Z`, `Z2` (`{"c","G","E"}`); a set result is `Z` (`I`, a box), anything else `value`; indices
-are 0-based; a field an op does not list is refused by name. `contains` and `isFullDim` use the
-library's own right inverse `Zonotope.rightInvCandidate`, as do `underapproximate` and `contains`.
+are 0-based; a field an op does not list is refused by name.
+`containsWitness` takes the witness `Gamma`, `beta`. `contains`, `isFullDim` and
+`underapproximate` use the library's own right inverse `Zonotope.rightInvCandidate`.
 `tensorMultiplication` and `tensorMultiplication_zono` read CORA's `options.list` as `perm`, `map`
 and `C`. `minkDiff` and `reduceUnderApprox` take the certificate as fields (README). Not served:
 `volume`, `rank` and `dH2box` (no float definition).
@@ -204,6 +206,18 @@ def handleZonoContains (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let tab := tableOf (Zonotope.rightInvCandidate fun i k => Z.G k i)
   let H : Mat 𝕋 Z.h _ := fun j i => tableGet FloatOps.zero tab j i
   pure [("contains", Json.bool (Zonotope.containsZonotope Z Z2 H))]
+
+/-- `zonotope.containsWitness`: `Z` certified to contain `Z2` by the witness `Gamma`, `beta`,
+decided exactly. -/
+def handleZonoContainsWitness (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "containsWitness" req ["Z", "Z2", "Gamma", "beta"]
+  let ⟨_, Z, Z2⟩ ← aux_pair dops req
+  let dm ← parseMatDyn dops.readExact (← field req "Gamma")
+  let β ← parseVecFixed dops.readExact Z.h (← field req "beta")
+  if h : dm.r = Z.h ∧ dm.c = Z2.h then
+    let Γ : Mat 𝕋 Z.h Z2.h := fun i j => dm.M (Fin.cast h.1.symm i) (Fin.cast h.2.symm j)
+    pure [("contains", Json.bool (Zonotope.containsZonotopeWitness Z Z2 Γ β))]
+  else throw s!"`Gamma` must be {Z.h}×{Z2.h}, got {dm.r}×{dm.c}"
 
 /-- `zonotope.isFullDim`: `Zonotope.isFullDim`, that is `Zonotope.isFullDimWith` at the library's
 right inverse `Zonotope.rightInvCandidate`, here tabulated once: the candidate is a function whose
@@ -673,7 +687,8 @@ def handleZonoProjectOnHyperplane (dops : DtypeOps 𝕋) (req : Json) : Resp := 
 
 /-- Every op of this file, without the `zonotope.` prefix. -/
 def zonotopeOpNames : List String :=
-  [ "abs", "and", "box", "cartProd", "center", "compact", "constrSat", "contains", "convHull",
+  [ "abs", "and", "box", "cartProd", "center", "compact", "constrSat", "contains",
+    "containsWitness", "convHull",
     "cubMap", "dominantDirections", "enclose", "encloseCut", "encloseMany", "enlarge",
     "boundaryPoint", "minus",
     "projectOnHyperplane", "enclosePoints", "exactPlus",
@@ -717,6 +732,7 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   -- the predicates
   | "constrSat" => some (handleZonoConstrSat dops req)
   | "contains" => some (handleZonoContains dops req)
+  | "containsWitness" => some (handleZonoContainsWitness dops req)
   | "cubMap" => some (handleZonoCubMap dops req)
   -- the ops with certificate arguments filled by the library
   | "dominantDirections" => some (handleZonoDominantDirections dops req)

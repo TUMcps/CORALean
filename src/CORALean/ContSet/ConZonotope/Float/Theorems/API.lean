@@ -8,6 +8,7 @@ public import CORALean.ContSet.ConZonotope.Float.Theorems.CartProdExact
 public import CORALean.ContSet.ConZonotope.Float.Theorems.CompactExact
 public import CORALean.ContSet.ConZonotope.Float.Theorems.ConIntersectOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.IntersectHPolytopeOuter
+public import CORALean.ContSet.ConZonotope.Float.Theorems.RescaleIterFloatOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.ToSetEqNominal
 public import CORALean.ContSet.ConZonotope.Float.Theorems.CutFloatOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.ContainsPointSound
