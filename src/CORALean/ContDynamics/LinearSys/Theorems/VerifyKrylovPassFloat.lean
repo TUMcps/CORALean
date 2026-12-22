@@ -27,7 +27,7 @@ all its rows `-a' y < -b`. Verified-only: a pass that does not hold decides noth
 * `uc` – float center of the input set
 * `GU` – float generators of the input set
 * `dirs` – the directions
-* `cert` – Lyapunov certificate `(P, L, a)` of `A'`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A'`, if any
 * `groups` – the number of groups
 * `Δt₀` – float step size of the windows
 * `h` – halvings of the step size
@@ -95,7 +95,8 @@ private theorem LinearSys.aux_half_iterate (x : 𝕋) (h : ℕ) :
 
 theorem LinearSys.verifyKrylovPassFloat_sound (sys : LinearSys 𝕋 n) (p q : ℕ) (hq : 1 ≤ q)
     (εb : 𝕋) {c : Vec 𝕋 n} {G : Mat 𝕋 n m} {uc : Vec 𝕋 n} {GU : Mat 𝕋 n p'}
-    {dirs : List (LinearSys.VerifyKrylovDirection 𝕋 n)} {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)}
+    {dirs : List (LinearSys.VerifyKrylovDirection 𝕋 n)}
+    {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)}
     {groups : ℕ} {Δt₀ : 𝕋} {h N : ℕ}
     (hP : LinearSys.verifyKrylovPassFloat p q εb sys.A c G uc GU dirs cert groups Δt₀ h N =
       true) : -- --- CONCL ---

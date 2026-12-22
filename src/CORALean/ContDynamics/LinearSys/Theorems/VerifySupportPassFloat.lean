@@ -778,7 +778,7 @@ private theorem LinearSys.aux_curvBound_of (sys : LinearSys 𝕋 n) {s c : Vec �
     (hv : ∀ i, |toReal (c i)| + ∑ j, |toReal (G i j)| ≤ toReal (v i)) {Δt : 𝕋}
     (hΔt : 0 < toReal Δt) {P₀ : ℕ} {F : Interval (Mat 𝕋 n n)}
     (hcor : MatExp.verifyCorrectionStateFloat sys.A s Δt = some (P₀, F)) : -- --- CONCL ---
-    let Fc : Mat 𝕋 n n := fun j k => addUp (F.inf j k) (half (subUp (F.sup j k) (F.inf j k)))
+    let Fc : Mat 𝕋 n n := fun j k => addUp (F.inf j k) (halfUp (subUp (F.sup j k) (F.inf j k)))
     let Fr : Mat 𝕋 n n := fun j k => maximum (subUp (F.sup j k) (Fc j k))
       (subUp (Fc j k) (F.inf j k))
     let Fm : Mat 𝕋 n n := fun j k => addUp (absolute (Fc j k)) (Fr j k)

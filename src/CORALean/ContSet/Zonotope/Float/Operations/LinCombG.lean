@@ -13,6 +13,7 @@ roundings, and `Theorems/LinCombOuter.lean` reads it directly, both outside
 this file.
 
 ## Inputs
+* `hf` – directed half
 * `add` – addition rounding
 * `sub` – subtraction rounding
 * `Z₁` – first zonotope
@@ -24,7 +25,7 @@ this file.
 
 -- Authors:       Claude Opus 5
 -- Written:       06-September-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -41,12 +42,12 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 
 /-- The whole generator matrix at one rounding: the two paired blocks and the
 generator spanning the half-difference of the centers. -/
-def Zonotope.linCombG (add sub : 𝕋 → 𝕋 → 𝕋) (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) :
+def Zonotope.linCombG (hf : 𝕋 → 𝕋) (add sub : 𝕋 → 𝕋 → 𝕋) (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) :
     Mat 𝕋 n (Z₁.h + Z₂.h + 1) :=
   fun i => Fin.append
-    (Fin.append (Zonotope.pairSum add (fun j => Z₁.G j i) (fun j => Z₂.G j i))
-      (Zonotope.pairDiff sub (fun j => Z₁.G j i) (fun j => Z₂.G j i)))
-    (fun _ : Fin 1 => half (sub (Z₁.c i) (Z₂.c i)))
+    (Fin.append (Zonotope.pairSum hf add (fun j => Z₁.G j i) (fun j => Z₂.G j i))
+      (Zonotope.pairDiff hf sub (fun j => Z₁.G j i) (fun j => Z₂.G j i)))
+    (fun _ : Fin 1 => hf (sub (Z₁.c i) (Z₂.c i)))
 
 end CORALean.Float
 

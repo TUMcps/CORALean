@@ -669,7 +669,7 @@ private theorem LinearSys.aux_vecMul_exp_transpose (A : Mat 𝕋 n n) (w : Vec �
 /-- The steps of one vector: `N` records, each holding its step. -/
 private theorem LinearSys.aux_vector (p q : ℕ) (hq : 1 ≤ q) (εb : 𝕋) (A : Mat 𝕋 n n)
     (C : Mat 𝕋 o n) (rows : Vec 𝕋 o) (hrows : ∀ r, ‖fun i => toReal (C r i)‖₂ ≤ toReal (rows r))
-    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)) {Δt : 𝕋} (hΔt : 0 < toReal Δt) (N : ℕ)
+    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) {Δt : 𝕋} (hΔt : 0 < toReal Δt) (N : ℕ)
     (v : Vec 𝕋 n) (plan : List (ℕ × ℕ)) : -- --- CONCL ---
     ∀ L, LinearSys.step_krylovVector p q εb A C rows cert Δt N v plan = some L → L.length = N ∧
       ∀ j (hj : j < L.length), LinearSys.aux_Holds C (toRealMat A) (toRealVec v) (toReal Δt) j
@@ -1038,9 +1038,9 @@ private theorem LinearSys.aux_sets (sys : LinearSys 𝕋 n) (B : Mat 𝕋 n m) (
     LinearSys.aux_Claim sys B C c G cU GU (toReal Δt) j
         (LinearSys.step_krylovSets cU ρU Δt ρ rc rg rb Ilo Ihi).1 ∧
       LinearSys.aux_loInv (toRealMat sys.A) C (LinearSys.aux_U B cU GU) (toReal Δt) (j + 1)
-        (LinearSys.step_krylovSets cU ρU Δt ρ rc rg rb Ilo Ihi).2.1 ∧
+        (LinearSys.step_krylovSets cU ρU Δt ρ rc rg rb Ilo Ihi).2.inf ∧
       LinearSys.aux_upInv (toRealMat sys.A) C (LinearSys.aux_U B cU GU) (toReal Δt) (j + 1)
-        (LinearSys.step_krylovSets cU ρU Δt ρ rc rg rb Ilo Ihi).2.2 := by -- --- PROOF ---
+        (LinearSys.step_krylovSets cU ρU Δt ρ rc rg rb Ilo Ihi).2.sup := by -- --- PROOF ---
   -- the integrand's box of the step, and the input's solution
   obtain ⟨Jlo, hJlo⟩ : ∃ J : Vec 𝕋 o, J = fun r => sumDown fun l =>
       subDown (Interval.mulLo ((LinearSys.step_krylovTerm (rb l)).inf r)
@@ -1084,10 +1084,11 @@ private theorem LinearSys.aux_sets (sys : LinearSys 𝕋 n) (B : Mat 𝕋 n m) (
           (Interval.zonotope tp)) ρ,
         Zonotope.reduceGirard (((LinearSys.step_krylovEnd rc rg (·.start)).linComb
           (LinearSys.step_krylovEnd rc rg (·.stop))).plus (Interval.zonotope ti)) ρ),
-        LinearSys.step_krylovTable fun r => addDown (Ilo r) (mulDown Δt (Jlo r)),
-        LinearSys.step_krylovTable fun r => addUp (Ihi r) (mulUp Δt (Jhi r))) := by
+        ⟨fun r => addDown (Ilo r) (mulDown Δt (Jlo r)),
+          fun r => addUp (Ihi r) (mulUp Δt (Jhi r))⟩) := by
     subst hJlo hJhi hκs hρs hρe htp hti
     simp only [LinearSys.step_krylovSets, Interval.materialise_eq]
+  rw [LinearSys.aux_table] at hlo' hhi'
   rw [hres]
   refine ⟨fun t h1 h2 β hβ y hy => ?_, hlo', hhi'⟩
   -- the outputs as the center's, the generators' by `β`, and the input's
@@ -1314,7 +1315,7 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) (B : Mat 𝕋 n m) (
 `u(t) ∈ ⟨c_U, G_U⟩`: over each step in its time-interval set, at its end in its time-point set. -/
 theorem LinearSys.reachKrylovSoundFloat_outer (sys : LinearSys 𝕋 n) (p q : ℕ) (εb : 𝕋)
     {B : Mat 𝕋 n m} {C : Mat 𝕋 o n} {c : Vec 𝕋 n} {G : Mat 𝕋 n h} {cU : Vec 𝕋 m}
-    {GU : Mat 𝕋 m u} {plans : List (List (ℕ × ℕ))} {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)}
+    {GU : Mat 𝕋 m u} {plans : List (List (ℕ × ℕ))} {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)}
     {Δt : 𝕋} {N ρ : ℕ} : -- --- CONCL ---
     ∀ out ∈ LinearSys.reachKrylovSoundFloat p q εb sys.A B C c G cU GU plans cert Δt N ρ,
       out.length = N ∧ ∀ j (hj : j < out.length) (t : ℝ), (j : ℝ) * toReal Δt ≤ t →

@@ -27,6 +27,7 @@ field is the trees' real value. `dynModelFloat_encloses` discharges the `Enclose
 * `abstrerr` – the error guess to start from
 * `maxError` – the largest error accepted, if any
 * `order` – the order of the generator columns
+* `tensor3` – the orders of the error at tensor order 3, if any
 
 ## Hypotheses
 * `hsys` – the system's field is the trees' value
@@ -35,9 +36,9 @@ field is the trees' real value. `dynModelFloat_encloses` discharges the `Enclose
 * every run over the step is in the time-interval set, and at its end in the end set
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -57,10 +58,10 @@ theorem NonlinearSys.dynModelFloat_linReachPolyFloat_outer {p : ℕ} {f : Fin n 
     (hsys : ∀ x u, sys.f x u = fun i => (f i).eval x u)
     {U : Zonotope (Vec 𝕋 m)} {options : LinearSys.ReachFloatOptions 𝕋} {enlarge : 𝕋} {fuel : ℕ}
     {R : PolyZonotope (Vec 𝕋 n)} {abstrerr : Vec 𝕋 n} {maxError : Option (Vec 𝕋 n)}
-    {order : ℕ → Array (Array ℕ) → Array ℕ} :
+    {order : ℕ → Array (Array ℕ) → Array ℕ} {tensor3 : Option (ℕ × ℕ)} :
     ∀ S Rτ Rt, (S, Rτ, Rt) ∈ (NonlinearSys.dynModelFloat p n m f).linReachPolyFloat U options
         enlarge fuel R abstrerr
-        maxError order →
+        maxError order tensor3 →
       0 < toReal options.Δt ∧ ∀ {x : ℝ → Vec ℝ n} {u : ℝ → Vec ℝ m} {y : ℝ → Vec ℝ sys.q},
         sys.IsTrajectory (S := ExactSet) (Set.Icc 0 (toReal options.Δt)) R.toSet U.toSet x u y →
         (∀ t ∈ Set.Icc 0 (toReal options.Δt), x t ∈ Rτ.1.toSet) ∧

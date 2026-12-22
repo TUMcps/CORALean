@@ -29,7 +29,7 @@ generators that it added.
 * `uc` – float center of the input set
 * `GU` – float generators of the input set
 * `C` – float output matrix
-* `cert` – Lyapunov certificate `(P, L, a)` of `A`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
 * `Δt` – float step size
 * `ρ` – order of the varying input's solution
 * `N` – number of steps
@@ -95,11 +95,11 @@ def LinearSys.step_standardLoopFloat (s : Vec 𝕋 n) (C : Mat 𝕋 q n)
 boxes, the enclosures of the step size once, then the steps. -/
 def LinearSys.reachStandardSoundFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
-    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)) (Δt : 𝕋) (ρ N : ℕ) :
+    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (Δt : 𝕋) (ρ N : ℕ) :
     Option (List (LinearSys.VerifyZono 𝕋 q × LinearSys.VerifyZono 𝕋 q)) :=
   -- 1. the scales, the weight, the input's boxes `[B u_c]` and `[B G_U]`
   let s := MatExp.balanceScalesFloat A
-  let wt := cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat A P L a
+  let wt := cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat A P L a σ
   let u₀ : Interval (Mat 𝕋 n 1) :=
     (⟨matMulDown Bm fun j _ => uc j, matMulUp Bm fun j _ => uc j⟩ : Interval _).materialiseMat
   let MU : Interval (Mat 𝕋 n p) := (⟨matMulDown Bm GU, matMulUp Bm GU⟩ : Interval _).materialiseMat

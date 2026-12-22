@@ -17,6 +17,7 @@ public import CORALean.ContDynamics.NeurNetContrSysDT.Theorems.SimulateMemSimula
 public import CORALean.ContDynamics.NeurNetContrSysDT.Theorems.SimulateIsTrajectory
 public import CORALean.ContDynamics.NeurNetContrSysDT.Theorems.IsTrajectoryLinear
 public import CORALean.ContDynamics.NeurNetContrSysDT.Theorems.IsTrajectoryOfMap
+public import CORALean.ContDynamics.NeurNetContrSysDT.Theorems.SwitchedReachPolyFloatOuter
 
 /-!
 # What a network in the loop guarantees
@@ -40,6 +41,6 @@ it, where an enclosure can only ever fail to prove safety.
 
 No `reach_outer_on`: there is no `IsTrajectoryOn` here to hand it a bounded run
 from, since a run is already a sequence stepping by `map` from its start
-(`TrajectoryLinear`) — nothing a horizon leaves unknown that `reach_outer`
-does not cover at every `k`. `ReachUnionOuter` is `Instances`' guarantee.
+(`TrajectoryLinear`), all covered by `reach_outer`. `ReachUnionOuter` is `Instances`' guarantee.
+`SwitchedReachPolyFloatOuter`: every run of the loop an advisory switches.
 -/

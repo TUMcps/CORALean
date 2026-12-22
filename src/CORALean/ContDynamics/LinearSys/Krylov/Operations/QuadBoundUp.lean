@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.Float.HalfRounded
 public import CORALean.Global.Float.FloatOps
 
 @[expose] public section
@@ -29,7 +30,7 @@ maximum over the rows is seeded at the last row.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       11-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -46,7 +47,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] {k : ℕ}
 
 /-- `max_i (M_{ii} + ½ Σ_{j≠i} (|M_{ij}| + |M_{ji}|))`, rounded up. -/
 def Krylov.quadBoundUp (M : Mat 𝕋 k k) : 𝕋 :=
-  maximumOver fun i => addUp (M i i) (half (sumUp fun j =>
+  maximumOver fun i => addUp (M i i) (halfUp (sumUp fun j =>
     if j = i then zero else addUp (absolute (M i j)) (absolute (M j i))))
 
 end CORALean.Float

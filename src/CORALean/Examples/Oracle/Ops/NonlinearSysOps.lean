@@ -204,6 +204,17 @@ private def aux_loopOptions (dops : DtypeOps 𝕋) (req : Json) (n : Nat) :
 /-- The fields the `errorBound: "loop"` form adds. -/
 private def aux_loopFields : List String := ["errorBound", "enlarge", "fuel", "maxError"]
 
+/-- The tensor order of the error in a polynomial `lin` step: none at `tensorOrder` 2 (the default),
+`errorOrder` and `intermediateOrder` at 3. -/
+def parseTensor3 (req : Json) : Except String (Option (ℕ × ℕ)) := do
+  match ← aux_natOr req "tensorOrder" 2 with
+  | 2 =>
+    if (fieldOpt req "errorOrder").isSome || (fieldOpt req "intermediateOrder").isSome then
+      throw "`errorOrder` and `intermediateOrder` are for `tensorOrder` 3"
+    pure none
+  | 3 => pure (some (← natField req "errorOrder", ← natField req "intermediateOrder"))
+  | k => throw s!"`tensorOrder` must be 2 or 3, not {k}"
+
 /-- `nonlinearSys.linReach`: one step of `FloatHessModel.linReachFloat` from `R`, or at
 `errorBound: "loop"` of `linReachLoopFloat` from the last step's `abstrerr`. -/
 def handleNonlinearLinReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -244,7 +255,8 @@ def handleNonlinearLinReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 CORA's, as the README of the oracle describes. -/
 def handleNonlinearLinReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "linReachPoly" req ["n", "m", "f", "p", "R", "U", "timeStep", "taylorTerms",
-    "zonotopeOrder", "abstrerr", "reduce", "enlarge", "fuel", "maxError"]
+    "zonotopeOrder", "abstrerr", "reduce", "enlarge", "fuel", "maxError", "tensorOrder",
+    "errorOrder", "intermediateOrder"]
   let ⟨n, m, fm, _, options⟩ ← aux_setup dops req
   let R ← parsePolyZonotopeFixed dops.readExact n (← field req "R")
   let ids ← parsePolyZonotopeIds R (← field req "R")
@@ -257,7 +269,8 @@ def handleNonlinearLinReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   -- the identifiers of the sets: the enclosure's new factor above `R`'s, then `[F] R`'s factors
   let top := ids.foldl max 0 + 1
   let idsTi := (ids.push top) ++ ids.map (top + ·)
-  match fm.linReachPolyFloat U options enlarge fuel R err maxError (hashedColumnOrder #[]) with
+  match fm.linReachPolyFloat U options enlarge fuel R err maxError (hashedColumnOrder #[])
+      (← parseTensor3 req) with
   | none => throw (aux_failMsg fm R.zonotopeFold.interval U
         "linReachPoly: the error loop or the step failed, or `maxError` was exceeded")
   | some (S, Ti, Tp) =>

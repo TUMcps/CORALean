@@ -28,6 +28,7 @@ and `1/√a` is below the root of `1/a` rounded up.
 * `P` – symmetric weight
 * `L` – factor of `P - aI`
 * `a` – shift
+* `σ` – growth
 * `Δt` – window lengths
 * `ε` – local 2-norm errors of the windows
 * `N` – number of windows
@@ -73,25 +74,25 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 /-- `‖v^{[N]} - w^{[N]}‖₂ ≤ restartedErrorBoundFloat` for an accepted weight. -/
-theorem Krylov.restartedErrorBoundFloat_sound (p q : ℕ) (A P L : Mat 𝕋 n n) (a : 𝕋)
+theorem Krylov.restartedErrorBoundFloat_sound (p q : ℕ) (A P L : Mat 𝕋 n n) (a σ : 𝕋)
     (Δt ε : ℕ → 𝕋) (N : ℕ)
-    (hok : Krylov.restartedErrorOkFloat q (Krylov.lyapunovCertificateFloat A P L a) Δt N = true)
+    (hok : Krylov.restartedErrorOkFloat q (Krylov.lyapunovCertificateFloat A P L a σ) Δt N = true)
     (v w : ℕ → Vec ℝ n) (S : ℕ → Vec ℝ n → Vec ℝ n)
     (hv : ∀ j < N, v (j + 1) = exp (toReal (Δt j) • toRealMat A) *ᵥ v j)
     (hw : ∀ j < N, w (j + 1) = S j (w j)) (h0 : v 0 = w 0)
     (hloc : ∀ j < N,
       ‖exp (toReal (Δt j) • toRealMat A) *ᵥ w j - S j (w j)‖₂ ≤ toReal (ε j)) : -- --- CONCL ---
     ‖v N - w N‖₂ ≤
-      toReal (Krylov.restartedErrorBoundFloat p q (Krylov.lyapunovCertificateFloat A P L a) Δt ε
+      toReal (Krylov.restartedErrorBoundFloat p q (Krylov.lyapunovCertificateFloat A P L a σ) Δt ε
         N) := by -- --- PROOF ---
-  set c := Krylov.lyapunovCertificateFloat A P L a with hc
+  set c := Krylov.lyapunovCertificateFloat A P L a σ with hc
   have hcok : c.ok = true := by
     unfold Krylov.restartedErrorOkFloat at hok
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
     exact hok.1.1
   have hε0 : ∀ j < N, 0 ≤ toReal (ε j) := fun j hj => (norm₂_nonneg _).trans (hloc j hj)
   obtain ⟨hΔt, hnn, hstep⟩ := Krylov.restartedBetaFloat_spec p q c Δt ε N _ rfl hok hε0
-  obtain ⟨hS, ha0, hb0, ha, hb, hPA⟩ := Krylov.lyapunovCertificateFloat_sound A P L a hcok
+  obtain ⟨hS, ha0, hb0, ha, hb, hPA⟩ := Krylov.lyapunovCertificateFloat_sound A P L a σ hcok
   set root := sqrtUp p c.upper with hroot
   set β : ℕ → ℝ := fun j => toReal (Krylov.restartedBetaFloat q root c.rate Δt ε j) with hβ
   -- the real theorem, then the final factor `1/√a`

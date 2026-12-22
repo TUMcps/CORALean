@@ -13,6 +13,7 @@ Split out of `LinComb.lean` (issue #62): read again by `linCombGIDiff` in this
 directory and by `Theorems/LinCombOuter.lean`, both outside this file.
 
 ## Inputs
+* `hf` – directed half
 * `add` – rounded addition
 * `sub` – rounded subtraction
 * `pZ₁` – first polynomial zonotope
@@ -24,7 +25,7 @@ directory and by `Theorems/LinCombOuter.lean`, both outside this file.
 
 -- Authors:       Claude Opus 5
 -- Written:       06-September-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -39,10 +40,10 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 
 /-- The independent block at one rounding: CORA's `zonotope/enclose` on the two
 independent blocks, which is the exact layer's pairing at a zero center. -/
-def PolyZonotope.linCombGI (add sub : 𝕋 → 𝕋 → 𝕋) (pZ₁ pZ₂ : PolyZonotope (Vec 𝕋 n)) :
+def PolyZonotope.linCombGI (hf : 𝕋 → 𝕋) (add sub : 𝕋 → 𝕋 → 𝕋) (pZ₁ pZ₂ : PolyZonotope (Vec 𝕋 n)) :
     Mat 𝕋 n (pZ₁.q + pZ₂.q) :=
-  fun i => Fin.append (Zonotope.pairSum add (fun j => pZ₁.GI j i) (fun j => pZ₂.GI j i))
-    (Zonotope.pairDiff sub (fun j => pZ₁.GI j i) (fun j => pZ₂.GI j i))
+  fun i => Fin.append (Zonotope.pairSum hf add (fun j => pZ₁.GI j i) (fun j => pZ₂.GI j i))
+    (Zonotope.pairDiff hf sub (fun j => pZ₁.GI j i) (fun j => pZ₂.GI j i))
 
 end CORALean.Float
 

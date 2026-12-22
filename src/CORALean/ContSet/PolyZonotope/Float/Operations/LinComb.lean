@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.Float.HalfRounded
 public import CORALean.ContSet.Interval.Float.Operations.Basic
 public import CORALean.ContSet.PolyZonotope.Float.Operations.HalfDiff
 public import CORALean.ContSet.PolyZonotope.Float.Operations.HalfDiffError
@@ -31,7 +32,7 @@ pairs, so `generatorError` charges its whole matrix; `Zonotope.pairSum`, `pairDi
 
 -- Authors:       Claude Opus 5
 -- Written:       02-September-2026
--- Last update:   06-September-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -57,7 +58,7 @@ def PolyZonotope.linComb (pZ₁ pZ₂ : PolyZonotope (Vec 𝕋 n)) : PolyZonotop
           (Fin.append (fun l i => half (pZ₁.G l i)) (fun l i => neg (half (pZ₂.G l i))))
           (fun _ : Fin 1 => PolyZonotope.halfDiff pZ₁.c pZ₂.c))
   E := Real.PolyZonotope.linCombE pZ₁.E pZ₂.E
-  GI := fun j i => PolyZonotope.linCombGI addDown subDown pZ₁ pZ₂ i j
+  GI := fun j i => PolyZonotope.linCombGI halfDown addDown subDown pZ₁ pZ₂ i j
   I_error := (pZ₁.I_error.linComb pZ₂.I_error).plus
     ((PolyZonotope.midpointResidual pZ₁.c pZ₂.c).plus
       ((PolyZonotope.halfDiffError pZ₁.c pZ₂.c).plus

@@ -7,6 +7,7 @@ public import CORALean.ContDynamics.LinearSys.Krylov.Operations.ErrorBoundFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.LyapunovCertificateFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.QuadBoundUp
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.ResidualNormFloat
+public import CORALean.ContDynamics.LinearSys.Krylov.Operations.StartNormFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.WindowErrorBoundFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.WindowErrorOkFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpBallFloat
@@ -25,8 +26,8 @@ CORA.cpp's `KrylovWindows` (`priv_krylov_windows.cpp`) for `z(t) = e^{tA'} w` on
 tuning (order `k` and steps `m` of `Δt₀` per window). A window restarts `Krylov.arnoldiFloat` of
 `A'` from the float start `x`; its local error is [1, Thm. 3] (`Krylov.errorBoundFloat`) at
 `L = m Δt₀`. The start's error `C` is carried by `g ≥ e^{L μ_A⁺}` (`g C + local`); with a
-certificate `(P, L, a)` of `A'` that passes `Krylov.windowErrorOkFloat`, the window's error is the
-smaller of that and the Lyapunov carry `Krylov.windowErrorBoundFloat` of the earlier windows'
+certificate `(P, L, a, σ)` of `A'` that passes `Krylov.windowErrorOkFloat`, the window's error is
+the smaller of that and the Lyapunov carry `Krylov.windowErrorBoundFloat` of the earlier windows'
 transition errors (`Krylov.carryMinFloat`). The next start is `ν V D̃ e₁` rounded up. The plan
 search and the certificate's solve are tuning and not checked.
 
@@ -38,7 +39,7 @@ search and the certificate's solve are tuning and not checked.
 * `w` – float direction
 * `Δt₀` – float step size of the windows
 * `plan` – order and steps of every window
-* `cert` – Lyapunov certificate `(P, L, a)` of `A'`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A'`, if any
 
 ## Output
 * the windows, or none (an order below 1, an inexact or too long window, no ball)
@@ -52,7 +53,7 @@ search and the certificate's solve are tuning and not checked.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       18-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -75,7 +76,7 @@ def LinearSys.step_verifyKrylovWindowFloat (p q : ℕ) (εb : 𝕋) (At : Mat �
     ℕ → ℕ → Option (LinearSys.VerifyKrylovWindow 𝕋 n × Vec 𝕋 n × 𝕋 × 𝕋 × 𝕋 × 𝕋)
   | 0, _ => none
   | k + 1, m =>
-  let ν := normUp p x                                                    -- ‖x‖₂
+  let ν := Krylov.startNormFloat p x                                     -- ‖x‖₂
   let st := Krylov.arnoldiFloat p εb At x ν (k + 1)                     -- V, H
   let μA := Krylov.quadBoundUp At                                        -- ≥ x'A'x / x'x
   let L := nsmulUp m Δt₀                                                 -- m Δt₀
@@ -138,10 +139,10 @@ def LinearSys.step_verifyKrylovWindowsLoopFloat (p q : ℕ) (εb : 𝕋) (At : M
 
 /-- The windows of `e^{tA'} w` on the plan, from `w` with no error. -/
 def LinearSys.verifyKrylovWindowsFloat (p q : ℕ) (εb : 𝕋) (A : Mat 𝕋 n n) (w : Vec 𝕋 n)
-    (Δt₀ : 𝕋) (plan : List (ℕ × ℕ)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)) :
+    (Δt₀ : 𝕋) (plan : List (ℕ × ℕ)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) :
     Option (List (LinearSys.VerifyKrylovWindow 𝕋 n)) :=
   let At : Mat 𝕋 n n := fun i j => A j i                                 -- A'
-  let c := cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat At P L a
+  let c := cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat At P L a σ
   LinearSys.step_verifyKrylovWindowsLoopFloat p q εb At Δt₀ c plan w zero [] []
 
 end CORALean

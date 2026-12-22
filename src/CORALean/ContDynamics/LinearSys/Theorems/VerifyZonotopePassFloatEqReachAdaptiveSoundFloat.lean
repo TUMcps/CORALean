@@ -24,7 +24,7 @@ adaptive reach has already made the pass: it checks its specifications on the se
 * `uc` – float center of the input set
 * `GU` – float generators of the input set
 * `C` – float output matrix
-* `cert` – Lyapunov certificate `(P, L, a)` of `A`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
 * `T` – horizon
 * `emax` – bound on the error of every set
 * `N` – finest level
@@ -167,7 +167,7 @@ private theorem LinearSys.aux_trials_eq {A : Mat 𝕋 n n} {s : Vec 𝕋 n} {u�
 
 theorem LinearSys.verifyZonotopePassFloat_eq_reachAdaptiveSoundFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n)
     (G : Mat 𝕋 n m) (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
-    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋)) (T emax : 𝕋) (N : ℕ) (skip : List (ℕ × ℕ))
+    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (T emax : 𝕋) (N : ℕ) (skip : List (ℕ × ℕ))
     (fuel : ℕ) (specs : List (LinearSys.VerifySpecSet 𝕋 q)) : -- --- CONCL ---
     ∀ steps ∈ LinearSys.reachAdaptiveSoundFloat A c G Bm uc GU C cert T emax N skip fuel,
       LinearSys.verifyZonotopePassFloat A c G Bm uc GU C specs cert

@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.Float.HalfRounded
 public import CORALean.ContSet.Interval.Float.Operations.Basic
 public import CORALean.ContSet.Zonotope.Float.Operations.Basic
 public import CORALean.ContSet.Zonotope.Float.Operations.LinCombGDiff
@@ -28,7 +29,7 @@ coefficient ranges over `[-1,1]`, so its shortfall pulls both ways and is charge
 
 -- Authors:       Claude Opus 5
 -- Written:       19-August-2026
--- Last update:   06-September-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -46,7 +47,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 def Zonotope.linComb (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) : Zonotope (Vec 𝕋 n) where
   h := Z₁.h + Z₂.h + 1
   c := Zonotope.midpoint Z₁.c Z₂.c
-  G := fun j i => Zonotope.linCombG addDown subDown Z₁ Z₂ i j
+  G := fun j i => Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j
   I_error := (Z₁.I_error.linComb Z₂.I_error).plus
         ((Zonotope.midpointResidual Z₁.c Z₂.c).plus
           (Zonotope.generatorError (Zonotope.linCombGDiff Z₁ Z₂)))

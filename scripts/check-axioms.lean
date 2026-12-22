@@ -56,9 +56,10 @@ its bench reaches it, whether or not the axiom itself is true. Twelve questions:
    proved to enclose the dynamics with no hypothesis (`dynModelFloat_encloses`, required to exist),
    and for each algorithm `X` on the model that it or its private helpers name (`FloatModel.X`,
    `FloatHessModel.X`, but for the domain check `domHull`) the theorem `dynModelFloat_X_outer`
-   exists. One entry is listed by hand: the closed loop with a network, `reachTreesFloat`, builds
-   its model from the plant's trees itself and must have `reachTreesFloat_outer`. The positive control is the set of handlers found: it must
-   not be empty, and each is shown.
+   exists. Two entries are listed by hand: the closed loops with a network,
+   `reachTreesFloat` and `reachPolyTreesFloat`, build their model from the plant's trees themselves
+   and must have their `…_outer`. The positive control is the set of handlers found: it must not be
+   empty, and each is shown.
 
 10. Does every oracle handler that runs CORA.cpp's simplex solver (`linprogFloat`, untrusted: it
    branches on rounded values) either keep to `nearest` or check the solver's answers? The sweep
@@ -341,10 +342,13 @@ run_cmd do
   unless env.contains gate do logError m!"{gate}: not found — renamed? update scripts/check-axioms.lean"
   -- the proved model, and the algorithms on a model that a handler names itself
   let model : Name := `CORALean.NonlinearSys.dynModelFloat
-  -- the closed loop builds its model itself, from the plant's trees, and has its own theorem
-  let loop : Name := `CORALean.NeurNetContrSys.reachTreesFloat
-  let loopThm : Name := `CORALean.NeurNetContrSys.reachTreesFloat_outer
-  for t in [model, `CORALean.NonlinearSys.dynModelFloat_encloses, loop, loopThm] do
+  -- the closed loops build their model themselves, from the plant's trees, each with its theorem
+  let loops : List (Name × Name) := [
+    (`CORALean.NeurNetContrSys.reachTreesFloat, `CORALean.NeurNetContrSys.reachTreesFloat_outer),
+    (`CORALean.NeurNetContrSys.reachPolyTreesFloat,
+      `CORALean.NeurNetContrSys.reachPolyTreesFloat_outer)]
+  for t in [model, `CORALean.NonlinearSys.dynModelFloat_encloses] ++
+      loops.flatMap fun l => [l.1, l.2] do
     unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
   let mut found : Array Name := #[]
   for (n, _) in env.constants.map₁.toList do
@@ -361,8 +365,9 @@ run_cmd do
         let missing := ops.filter fun o => !env.contains (thmOf o)
         if (closureWithPrivate env n).contains model && !ops.isEmpty && missing.isEmpty then
           logInfo m!"ok      {n} runs {ops} on `dynModelFloat`, each with its theorem"
-        else if ops.isEmpty && (closureWithPrivate env n).contains loop && env.contains loopThm then
-          logInfo m!"ok      {n} runs `{loop}` on the plant's trees: {loopThm}"
+        else if let some l := if ops.isEmpty then loops.find? fun l =>
+            (closureWithPrivate env n).contains l.1 && env.contains l.2 else none then
+          logInfo m!"ok      {n} runs `{l.1}` on the plant's trees: {l.2}"
         else logError m!"{n} builds on a hand-made model (its soundness rests on an `Encloses` \
           hypothesis nobody proves), or runs {missing} with no `dynModelFloat_…_outer`, and does \
           not call `DtypeOps.requireUnguaranteed`"

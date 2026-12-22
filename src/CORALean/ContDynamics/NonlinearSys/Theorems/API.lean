@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContDynamics.NonlinearSys.Theorems.AbstrErrAdaptiveFloatMem
+public import CORALean.ContDynamics.NonlinearSys.Theorems.AbstrErrLinFloatMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.AbstrErrLinCenterSubset
 public import CORALean.ContDynamics.NonlinearSys.Theorems.AbstrErrLoopFixed
 public import CORALean.ContDynamics.NonlinearSys.Theorems.AbstrErrMono

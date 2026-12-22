@@ -134,6 +134,7 @@ public import CORALean.NN.Layers.Theorems.LinearFoldedEncloses
 public import CORALean.NN.Layers.Theorems.AvgPoolStencilEncloses
 public import CORALean.NN.Layers.Theorems.BatchNormFoldEncloses
 public import CORALean.NN.Layers.Theorems.LipConstrLinearFoldEncloses
+public import CORALean.NN.Layers.Theorems.ActivationTracksPoly
 
 /-!
 # What the standard layers enclose, collected

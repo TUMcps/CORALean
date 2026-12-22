@@ -7,17 +7,15 @@ public import CORALean.ContDynamics.LinearSys.Krylov.Operations.RestartedErrorOk
 /-!
 # Whether the error bound inside a restart window is certified
 
-The bound of `Krylov.windowErrorBoundFloat` ([1, Sec. 7] inside a window) counts no decay of the
-accumulated error inside the window, which is a bound only for a weight whose rate is nonpositive.
-It is certified when `Krylov.restartedErrorOkFloat` holds for the finished windows and `rate ≤ 0`.
-(An accepted weight has a positive gap and upper bound, so its rate `-(gap/(2 upper))` is
-nonpositive at every machine; the test is made because rounding down is not shown to keep a
-quotient nonnegative.)
+The bound of `Krylov.windowErrorBoundFloat` ([1, Sec. 7] inside a window) grows the accumulated
+error by `e^{μ⁺Δt_N}`, `μ⁺ = max(0, rate)`. It is certified when `Krylov.restartedErrorOkFloat`
+holds for the finished windows, the window's length is nonnegative and `μ⁺Δt_N` is within the
+exponential's range; for a stable matrix (`rate ≤ 0`) that is `0`.
 
 ## Inputs
 * `q` – squarings of the exponential
 * `c` – Lyapunov weight
-* `Δt` – lengths of the finished windows
+* `Δt` – lengths of the windows, `Δt N` that of the window in question
 * `N` – number of finished windows
 
 ## Output
@@ -32,7 +30,7 @@ quotient nonnegative.)
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       12-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -47,10 +45,11 @@ variable {𝕋 : Type} [FloatOps 𝕋]
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- `Krylov.restartedErrorOkFloat` and `rate ≤ 0`. -/
+/-- `Krylov.restartedErrorOkFloat`, `Δt_N ≥ 0` and `μ⁺Δt_N` within `expUp`'s range. -/
 def Krylov.windowErrorOkFloat (q : ℕ) (c : Krylov.LyapunovCertificateFloat 𝕋) (Δt : ℕ → 𝕋)
     (N : ℕ) : Bool :=
-  Krylov.restartedErrorOkFloat q c Δt N && le c.rate zero
+  Krylov.restartedErrorOkFloat q c Δt N && le zero (Δt N) &&
+    le (mulUp (maximum zero c.rate) (Δt N)) (nsmulDown (2 ^ (q - 1)) one)
 
 end CORALean.Float
 

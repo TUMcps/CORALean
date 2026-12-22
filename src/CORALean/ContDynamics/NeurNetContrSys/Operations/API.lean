@@ -21,6 +21,9 @@ public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachUnion
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachUnionFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachWith
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifyFloat
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.ControlNetEnclosePoly
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachNonlinPolyFloat
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachPolyTreesFloat
 
 /-!
 # What `NeurNetContrSys` computes
@@ -34,10 +37,11 @@ and `Project`; `ReachFloat` is `Reach` at float zonotopes, on `AugmentFloat`.
 `ReachNonlinFloat` is the loop at a nonlinear plant (`AugmentNonlin`, `AppendU2X`): CORA's
 `linReach` loop in each period of the augmented plant, from the joint set of the state and the
 network's output, `ReachTreesFloat` it at a plant given by dynamics trees (`AugmentTree`) and a
-`ControlNet` (`ControlNetEnclose`). `ReachOrder`/`ReachUnion` are `Instances`' Taylor order and
-`SetUnion`. `Basic` holds the plant's input `[a; e]` (`input`, built by `joinInput`), the split of
-an input matrix (`leftCols`, `rightCols`) and the loop in which the network drives every input
-(`ofFull`).
+`ControlNet` (`ControlNetEnclose`); `ReachNonlinPolyFloat` and `ReachPolyTreesFloat` are the two on
+polynomial zonotopes (`ControlNetEnclosePoly`). `ReachOrder`/`ReachUnion` are
+`Instances`' Taylor order and `SetUnion`. `Basic` holds the plant's input `[a; e]` (`input`, built
+by `joinInput`), the split of an input matrix (`leftCols`, `rightCols`) and the loop in which the
+network drives every input (`ofFull`).
 
 ## References
 

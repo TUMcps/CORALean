@@ -21,7 +21,8 @@ the window, with no hypothesis on the times before `T`.
 * `P` – symmetric weight
 * `L` – factor of `P - aI`
 * `a` – shift
-* `Δt` – lengths of the finished windows
+* `σ` – growth
+* `Δt` – lengths of the windows
 * `ε` – local 2-norm errors of the windows
 * `N` – number of finished windows
 * `t` – length of window `N`
@@ -37,7 +38,8 @@ the window, with no hypothesis on the times before `T`.
 * `S` – approximate step maps
 
 ## Hypotheses
-* `hok` – the weight was accepted and the rate is nonpositive
+* `hok` – the weight was accepted and the windows are in range
+* `htN` – window `N` is no longer than `Δt N`
 * `hv` – exact iterates follow the exact steps
 * `hw` – approximate iterates follow the approximate steps
 * `h0` – both start at the same vector
@@ -63,7 +65,7 @@ the window, with no hypothesis on the times before `T`.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       12-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -83,10 +85,10 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 
 /-- With `ε_N` the Krylov bound at the window's end, the weighted bound holds throughout it. -/
 theorem Krylov.windowErrorBoundFloat_sound_of_errorBoundFloat (p q : ℕ) (A P L : Mat 𝕋 n n)
-    (a : 𝕋) (Δt ε : ℕ → 𝕋) (N : ℕ) (t : 𝕋) (c : Vec 𝕋 n) (ν : 𝕋) (V : ℕ → Vector 𝕋 n)
+    (a σ : 𝕋) (Δt ε : ℕ → 𝕋) (N : ℕ) (t : 𝕋) (c : Vec 𝕋 n) (ν : 𝕋) (V : ℕ → Vector 𝕋 n)
     (H : ℕ → ℕ → 𝕋) (m : ℕ) (μA : 𝕋) (r : ℕ → 𝕋)
-    (hok : Krylov.windowErrorOkFloat q (Krylov.lyapunovCertificateFloat A P L a) Δt N = true)
-    (v w : ℕ → Vec ℝ n) (S : ℕ → Vec ℝ n → Vec ℝ n)
+    (hok : Krylov.windowErrorOkFloat q (Krylov.lyapunovCertificateFloat A P L a σ) Δt N = true)
+    (htN : toReal t ≤ toReal (Δt N)) (v w : ℕ → Vec ℝ n) (S : ℕ → Vec ℝ n → Vec ℝ n)
     (hv : ∀ j < N, v (j + 1) = exp (toReal (Δt j) • toRealMat A) *ᵥ v j)
     (hw : ∀ j < N, w (j + 1) = S j (w j)) (h0 : v 0 = w 0)
     (hloc : ∀ j < N,
@@ -104,9 +106,9 @@ theorem Krylov.windowErrorBoundFloat_sound_of_errorBoundFloat (p q : ℕ) (A P L
     ∀ s, 0 ≤ s → s ≤ toReal t → ‖exp (s • toRealMat A) *ᵥ v N -
         toReal ν • ((Matrix.of fun (i : Fin n) (j : Fin (m + 1)) => toReal (V j)[i]) *ᵥ
           (exp (s • Matrix.of fun (i j : Fin (m + 1)) => toReal (H i j)) *ᵥ Pi.single 0 1))‖₂ ≤
-      toReal (Krylov.windowErrorBoundFloat p q (Krylov.lyapunovCertificateFloat A P L a) Δt ε
+      toReal (Krylov.windowErrorBoundFloat p q (Krylov.lyapunovCertificateFloat A P L a σ) Δt ε
         N) := by -- --- PROOF ---
-  refine Krylov.windowErrorBoundFloat_sound p q A P L a Δt ε N (toReal t) hok v w S
+  refine Krylov.windowErrorBoundFloat_sound p q A P L a σ Δt ε N (toReal t) hok htN v w S
     (fun s => toReal ν • ((Matrix.of fun (i : Fin n) (j : Fin (m + 1)) => toReal (V j)[i]) *ᵥ
       (exp (s • Matrix.of fun (i j : Fin (m + 1)) => toReal (H i j)) *ᵥ Pi.single 0 1)))
     hv hw h0 hloc ?_

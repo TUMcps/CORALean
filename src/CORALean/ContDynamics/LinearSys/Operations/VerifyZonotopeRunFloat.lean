@@ -26,7 +26,7 @@ it is undecided (`none`). A pass that is not computed removes nothing.
 * `GU` – float generators of the input set
 * `C` – float output matrix
 * `specs` – float safe and unsafe sets in the output space
-* `cert` – Lyapunov certificate `(P, L, a)` of `A`, if any
+* `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
 * `passes` – the grids of the passes, from CORA's tuning
 * `witnesses` – candidate falsifications: a specification's index, a time, `b` and `β`
 * `tFinal` – horizon
@@ -71,7 +71,7 @@ def LinearSys.step_verifyRunTimesFloat (S : LinearSys.VerifySpecSet 𝕋 q) :
 undecided. -/
 def LinearSys.verifyZonotopeRunFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
-    (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋))
+    (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋))
     (passes : List (List (LinearSys.VerifyGridStep 𝕋)))
     (witnesses : List (ℕ × 𝕋 × Vec 𝕋 m × Vec 𝕋 p)) (tFinal : 𝕋) : Option Bool :=
   let outs := passes.filterMap fun grid =>                               -- the computed passes

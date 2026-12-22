@@ -29,6 +29,9 @@ public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachWithTimePointO
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ToRealMatAugmentFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ToRealMatLeftCols
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ToRealMatRightCols
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ControlNetEnclosePolyTracks
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachNonlinPolyFloatOuter
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachPolyTreesFloatOuter
 
 /-!
 # What a sampled network in the loop guarantees
@@ -46,8 +49,8 @@ are the product and projection it runs with.
 At a nonlinear plant `AugmentNonlinFlow` reads a period as a run of the augmented system and
 `ReachNonlinFloatOuter` chains the periods with CORA's loop in each, the network's joint set held
 to the state and the controller's output by `JointMem` and `AppendU2XMem`. `ReachTreesFloatOuter`
-is it for the oracle's data, trees and layers, with nothing left to assume of the model
-(`AugmentTreeEval`) or of the network (`ControlNetEncloseTracks`).
+is it for the oracle's data, trees and layers, with nothing left to assume (`AugmentTreeEval`,
+`ControlNetEncloseTracks`); `…Poly…` are the same on polynomial zonotopes.
 
 `ReachSetExactOuter`/`ReachSetExactSubsetReach` restate `ReachOuter` on the reachable set
 rather than on one run — every run is in it, and it, in turn, is inside `reach`.

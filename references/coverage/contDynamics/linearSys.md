@@ -148,7 +148,10 @@ condition number paid once. The Krylov window bound itself keeps its 2-norm `μ`
 The float side, [`Krylov.lyapunovCertificateFloat`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Operations/LyapunovCertificateFloat.lean),
 checks a given float `P` and a factor `L` of `P - aI` (a Cholesky factor, from anywhere): the rounded
 products `L*L` and `PA` leave `P - aI - L*L` and `PA + (PA)* + I` small in Gershgorin's sense, which
-makes `P` symmetric with `x*Px ≥ (a - ρ)x*x`, bounded above by Gershgorin, with a rate
+makes `P` symmetric with `x*Px ≥ (a - ρ)x*x`, bounded above by Gershgorin, with a rate. A growth
+`σ` makes it the check of `A - σI` with the rate `σ` higher, which covers a matrix that is not
+stable: with `σ = 1/T` over a horizon `T`, an undamped oscillator or an integrator grows by a power
+of `T` in this bound, where `e^{μ_A T}` overflows
 ([`Krylov.lyapunovCertificateFloat_sound`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Theorems/LyapunovCertificateFloatSound.lean),
 [`Krylov.lyapunovCertificateFloat_norm_exp_le`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Theorems/LyapunovCertificateFloatNormExpLe.lean)).
 
@@ -158,12 +161,12 @@ Cost: `O(n³)` once per system for the two products (`PA` in `O(n nnz(A))` for a
 
 Inside a window the error is bounded at every time, not only at its end:
 [`Krylov.restarted_error_le_weighted_inside`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Theorems/RestartedErrorLeWeightedInside.lean)
-shows that for a nonpositive rate `μ` and a local error `ε_N` valid at every time `s ∈ [0, T]` of window
-`N`, `‖e^{sA} v^{[N]} - W(s)‖₂ ≤ (β_N + √b ε_N)/√a` (the decay of `β_N` inside the window is not
+shows that for a local error `ε_N` valid at every time `s ∈ [0, T]` of window `N` and `γ ≥ e^{μs}`,
+`‖e^{sA} v^{[N]} - W(s)‖₂ ≤ (γ β_N + √b ε_N)/√a` (`γ = 1` for a nonpositive rate `μ`, no decay
 counted). [`Krylov.windowErrorBoundFloat`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Operations/WindowErrorBoundFloat.lean) rounds it up
 ([`Krylov.windowErrorBoundFloat_sound`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Theorems/WindowErrorBoundFloatSound.lean), tested by
-[`Krylov.windowErrorOkFloat`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Operations/WindowErrorOkFloat.lean), which adds `rate ≤ 0` to the
-test of the finished windows). The smaller of this and the Gershgorin carry is a bound
+[`Krylov.windowErrorOkFloat`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Operations/WindowErrorOkFloat.lean), which adds the range of
+`e^{μ⁺T}` to the test of the finished windows). The smaller of this and the Gershgorin carry is a bound
 ([`Krylov.carryMinFloat_sound`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Theorems/CarryMinFloatSound.lean)); CORA.cpp's `KrylovWindows` reports it.
 The hypothesis is that the local error is within `ε_N` at every time of the window. For a Krylov step it is discharged:
 [`Krylov.error_le_errorBoundFloat`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Theorems/ErrorBoundFloatOuter.lean)
@@ -443,7 +446,7 @@ so a verification needs no second pass. The oracle serves it at every dtype
 (`linearSys.reachAdaptiveSound`).
 
 **`verify` — the zonotope variant, the weighted carry.** The scaled errors grow by the balanced
-norm of `e^{AΔt}` per step, which explodes for a non-normal `A`. An optional Lyapunov certificate
+norm of `e^{AΔt}` per step, which explodes for a non-normal or an undamped `A`. An optional Lyapunov certificate
 `P` of `A`, checked by `Krylov.lyapunovCertificateFloat`, carries the errors in the gauge
 `√(x'Px)` as well, and each step keeps the smaller of the two bounds. Without a certificate, or with
 a rejected one, the pass computes the same bits as before
@@ -474,7 +477,9 @@ RND04–06 call `reachSuppFuncsKrylov`, which CORA v2026.1.0 lacks.
 [`LinearSys.verifyKrylovWindowsFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/VerifyKrylovWindowsFloat.lean)
 builds CORA.cpp's restart windows of `e^{tA'} w` on a given plan (order, steps). Each window
 restarts Arnoldi from its float start and carries the start's error by `e^{L μ_A⁺}`; the next
-start adds the ball of `e^{LH}` and its rounding. With a certificate `(P, L, a)` of `A'`, the
+start adds the ball of `e^{LH}` and its rounding. A start whose squares underflow is scaled by its
+largest entry first
+([`Krylov.startNormFloat`](../../../src/CORALean/ContDynamics/LinearSys/Krylov/Operations/StartNormFloat.lean)). With a certificate `(P, L, a, σ)` of `A'`, the
 window's error is the smaller of that and the Lyapunov carry (`Krylov.windowErrorBoundFloat`)
 of the earlier windows' transition errors, as CORA.cpp's `carry_min`
 ([`LinearSys.verifyKrylovWindowsFloat_sound`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyKrylovWindowsFloat.lean)).

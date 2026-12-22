@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.Float.HalfRounded
 public import CORALean.ContSet.Interval.Float.Operations.Basic
 public import CORALean.ContSet.Zonotope.Float.Operations.Midpoint
 
@@ -21,7 +22,7 @@ and by `MidpointMemResidual.lean`, both outside this file.
 
 -- Authors:       Claude Opus 5
 -- Written:       06-September-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -38,8 +39,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 
 /-- Storing the lower of the two directed midpoints leaves this much to pay. -/
 def Zonotope.midpointResidual (a b : Vec 𝕋 n) : Interval (Vec 𝕋 n) :=
-  Interval.residual (fun i => half (addDown (a i) (b i)))
-    (fun i => half (addUp (a i) (b i))) (Zonotope.midpoint a b)
+  Interval.residual (fun i => halfDown (addDown (a i) (b i)))
+    (fun i => halfUp (addUp (a i) (b i))) (Zonotope.midpoint a b)
 
 end CORALean.Float
 

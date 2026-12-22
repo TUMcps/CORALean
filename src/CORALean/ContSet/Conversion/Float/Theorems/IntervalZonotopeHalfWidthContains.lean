@@ -52,7 +52,8 @@ theorem Interval.zonotopeHalfWidth_contains (I : Interval (Vec 𝕋 n)) : -- ---
   -- the center is above the midpoint, the radius above the half-width
   have hcU : ∀ i, toReal (I.inf i) + toReal (I.sup i) ≤ 2 * c i := fun i => by
     have := add_le_addUp (I.inf i) (I.sup i)
-    simp only [hc, Interval.center, toReal_half]
+    have := le_halfUp (addUp (I.inf i) (I.sup i))
+    simp only [hc, Interval.center]
     linarith
   have hrU : ∀ i, toReal (I.sup i) - toReal (I.inf i) ≤ 2 * r i := fun i => by
     have := sub_le_subUp (I.sup i) (I.inf i)

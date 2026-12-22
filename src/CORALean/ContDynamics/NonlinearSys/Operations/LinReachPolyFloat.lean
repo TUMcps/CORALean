@@ -23,14 +23,15 @@ reads.
 * `abstrerr` – the last step's abstraction error
 * `maxError` – largest admissible error, if any
 * `order` – the order of equal exponent columns (CORA's hash order)
+* `tensor3` – `errorOrder` and `intermediateOrder` of tensor order 3, none for tensor order 2
 
 ## Output
 * the sets of the step and its error, and the two reduced sets with their kept indices, or none
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       13-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -51,10 +52,10 @@ dependent generators it kept (the identifiers of the factors it still reads). -/
 def NonlinearSys.FloatHessModel.linReachPolyFloat (fm : NonlinearSys.FloatHessModel 𝕋 n m)
     (U : Zonotope (Vec 𝕋 m)) (options : LinearSys.ReachFloatOptions 𝕋) (enlarge : 𝕋) (fuel : ℕ)
     (R : PolyZonotope (Vec 𝕋 n)) (abstrerr : Vec 𝕋 n) (maxError : Option (Vec 𝕋 n) := none)
-    (order : ℕ → Array (Array ℕ) → Array ℕ) :
+    (order : ℕ → Array (Array ℕ) → Array ℕ) (tensor3 : Option (ℕ × ℕ) := none) :
     Option ((PolyZonotope (Vec 𝕋 n) × PolyZonotope (Vec 𝕋 n) × Vec 𝕋 n) ×
       (PolyZonotope (Vec 𝕋 n) × List ℕ) × (PolyZonotope (Vec 𝕋 n) × List ℕ)) := do
-  let S ← fm.linReachPolyLoopFloat U options enlarge fuel R abstrerr maxError order
+  let S ← fm.linReachPolyLoopFloat U options enlarge fuel R abstrerr maxError order tensor3
   pure (S, S.1.reduceCora options.ρ order, S.2.1.reduceCora options.ρ order)
 
 end CORALean

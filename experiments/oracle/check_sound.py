@@ -44,6 +44,9 @@ arithmetic -- never floats:
   `neuralNetwork.verifyCrownBab` (`SetBasedNet.verifyCrownBab_verified`) and
   `neuralNetwork.verifyReluBab` (`SetBasedNet.verifyReluBab_verified`). A layer's `source` and
   `residuals` are read as in `neuralNetwork.evaluateGraph` (`..._graph_verified`).
+* `krylov.lyapunovCertificate`, `.restartedBound`, `.windowBound`: an accepted weight has
+  `lower x'x <= x'Px <= upper x'x` and `x'PAx <= rate x'Px`, exactly, at the unit vectors, their
+  sums and differences and some mixtures (`check_certificate`).
 * `linearSys.reachKrylovSound`: runs from corners of the initial set under corner inputs, constant
   or switching, by the Taylor series in 60 digits, lie in the hulls of their steps' sets
   (`check_krylov_reach`).
@@ -118,7 +121,9 @@ arithmetic -- never floats:
   zonotope, one input switching in every window, for `linReachPolyAdaptivePass`,
   `linReachPolyAdaptive` and `reachPolyAdaptive`; the tree at a run's points also takes a
   division, `tan`, `atan`, `log` and `sqrt`, whose domain the oracle checks.
-* `neurNetContrSys.reach`: zero-order-hold runs under the exact network lie in the hulls of its
+* `neurNetContrSys.reachSwitched`: runs of the switched loop under the exact networks take its
+  advisories and lie in the hulls of its sets;
+* `neurNetContrSys.reach`, `reachPoly`: zero-order-hold runs under the exact network lie in the hulls of its
   sets (`check_closed_loop`); `nonlinearSys.polyWindow`: runs of the affine system lie in its window,
   move within `diff` and end in `timePoint` (`check_poly_window`).
 * `ellipsoid.supportFunc`: `value - d'q >= 0` and `(value - d'q)^2 >= d'Qd`, exactly (an input
@@ -2193,18 +2198,30 @@ def outside(y, H, slack):
     return None
 
 
-def check_closed_loop(req, resp, fails):
+def check_closed_loop(op, req, resp, fails):
     """`neurNetContrSys.reach`: zero-order-hold runs of the plant under the network from corners of
     `X0`, the external input constant or switching in the middle of every step, by RK4 in 60 digits
     at 8 steps per step, lie in the hull of `timePoint` at the end of every period, and with `sets`
-    in those of `timeInterval` and `stepPoint` over and at the end of every step."""
+    in those of `timeInterval` and `stepPoint` over and at the end of every step. For
+    `neurNetContrSys.reachPoly` the runs start at points of the polynomial zonotope `X0` and take
+    the step sizes `timeSteps`, `timePoint` being the sets at the ends of the steps."""
     import itertools
-    rid, n, m, e = req.get("id"), req["n"], req["m"], req.get("mExt", 0)
-    dt, step = parse_scalar(req["dt"]), parse_scalar(req["timeStep"])
-    per, periods = int(dt / step), len(resp["timePoint"])
-    ends = [pz_hull(Z) for Z in resp["timePoint"]]
+    rid, n, e = req.get("id"), req["n"], req.get("mExt", 0)
+    poly = op.endswith("Poly")
     over = [pz_hull(Z) for Z in resp["timeInterval"]] if "timeInterval" in resp else None
-    points = [pz_hull(Z) for Z in resp["stepPoint"]] if "stepPoint" in resp else None
+    if poly:
+        steps, periods = parse_vec(req["timeSteps"]), req["periods"]
+        points = [pz_hull(Z) for Z in resp["timePoint"]]
+        ends = points[len(steps) - 1::len(steps)]
+        if len(points) != len(over) or len(over) != periods * len(steps):
+            fails.append(f"id {rid}: closed loop: the number of sets is not that of the steps")
+            return
+    else:
+        dt, step = parse_scalar(req["dt"]), parse_scalar(req["timeStep"])
+        steps, periods = [step] * int(dt / step), len(resp["timePoint"])
+        ends = [pz_hull(Z) for Z in resp["timePoint"]]
+        points = [pz_hull(Z) for Z in resp["stepPoint"]] if "stepPoint" in resp else None
+    per = len(steps)
 
     def corners(Z, d):
         c = parse_vec(Z["c"])
@@ -2215,8 +2232,10 @@ def check_closed_loop(req, resp, fails):
 
     ext = [[dec(v) for v in u] for u in corners(req["U"], e)] if e and "U" in req \
         else [[Decimal(0)] * e]
-    hh, slack = dec(step) / 8, Decimal(10) ** -9
-    for x0 in corners(req["X0"], n):
+    slack = Decimal(10) ** -9
+    starts = list(itertools.islice(pz_points(req["X0"]), 0, None, 5)) if poly \
+        else corners(req["X0"], n)
+    for x0 in starts:
         for v in [(u, u) for u in ext] + ([(ext[1], ext[-1])] if len(ext) > 1 else []):
             x = [dec(t) for t in x0]
             for i in range(periods):
@@ -2226,6 +2245,7 @@ def check_closed_loop(req, resp, fails):
                     a = nn_apply(layer, a)
                 a = [t if isinstance(t, Decimal) else dec(t) for t in a]
                 for j in range(per):
+                    hh = dec(steps[j]) / 8
                     for k in range(8):
                         w = i * per + j
                         bad = outside(x, over[w], slack) if over else None
@@ -2241,6 +2261,42 @@ def check_closed_loop(req, resp, fails):
                         fails.append(f"id {rid}: closed loop: coordinate {bad} of a run at the end "
                                      f"of step {i * per + j} = {float(x[bad])} leaves the set")
                         return
+
+
+def check_switched_loop(req, resp, fails):
+    """`neurNetContrSys.reachSwitched`: runs from points of `X0`, the network of the current
+    advisory scoring the next one, take the returned `advisories` and lie in the hulls of
+    `timePoint`."""
+    import itertools
+    rid, n = req.get("id"), req["n"]
+    A, d, b = parse_mat(req["A"])[2], parse_vec(req["d"]), parse_vec(req["b"])
+    act, hulls = parse_vec(req["act"]), [pz_hull(Z) for Z in resp["timePoint"]]
+    if len(hulls) != req["steps"] or len(resp["advisories"]) != req["steps"]:
+        fails.append(f"id {rid}: switched loop: the number of sets is not that of the steps")
+        return
+
+    def complies(j, v):
+        c = req["comply"][j]
+        return c is not None and ("lo" not in c or parse_scalar(c["lo"]) <= v)             and ("hi" not in c or v <= parse_scalar(c["hi"]))
+
+    for x in itertools.islice(pz_points(req["X0"]), 0, None, 3):
+        i = req["advisory"]
+        for k, Z in enumerate(hulls):
+            y = list(x)
+            for layer in req["nets"][i]:
+                y = nn_apply(layer, y)
+            j = max(range(len(y)), key=lambda t: y[t])
+            if j != resp["advisories"][k]:
+                fails.append(f"id {rid}: switched loop: a run takes advisory {j} at step {k}")
+                return
+            a = F(0) if j == i and complies(j, x[req["watch"]]) else act[j]
+            x = [sum(A[r][c] * x[c] for c in range(n)) + d[r] * a + b[r] for r in range(n)]
+            i = j
+            bad = outside([dec(t) for t in x], Z, Decimal(10) ** -20)
+            if bad is not None:
+                fails.append(f"id {rid}: switched loop: coordinate {bad} after step {k} = "
+                             f"{float(x[bad])} leaves the set")
+                return
 
 
 def check_poly_window(req, resp, fails):
@@ -3151,6 +3207,29 @@ def check_linear_runs(name, req, dts, hulls, fails):
                     return
 
 
+def check_certificate(op, req, resp, fails):
+    """A weight that `Krylov.lyapunovCertificateFloat` accepts (`..._sound`): its three quadratic
+    inequalities at the unit vectors, their sums and differences and vectors of mixed sizes (a
+    refused weight has `ok` false and is not read)."""
+    n, _, A = parse_mat(req["A"])
+    P = parse_mat(req["P"])[2]
+    lo, up, rate = (parse_scalar(resp[k]) for k in ("lower", "upper", "rate"))
+    times = lambda M, x: [sum(a * b for a, b in zip(row, x)) for row in M]
+    dot = lambda x, y: sum(a * b for a, b in zip(x, y))
+    unit = [[F(int(i == j)) for i in range(n)] for j in range(n)]
+    points = unit + [[a + s * F(1, 2 ** k) * b for a, b in zip(unit[i], unit[j])]
+                     for i in range(n) for j in range(n) if i != j for s in (1, -1)
+                     for k in range(0, 12, 2)]
+    for x in points:
+        q = dot(x, times(P, x))
+        if not (lo * dot(x, x) <= q <= up * dot(x, x)):
+            fails.append(f"id {req.get('id')}: {op}: x'Px outside [lower, upper] x'x")
+            return
+        if dot(x, times(P, times(A, x))) > rate * q:
+            fails.append(f"id {req.get('id')}: {op}: x'PAx above rate x'Px")
+            return
+
+
 def check_krylov_reach(req, resp, fails):
     """`linearSys.reachKrylovSound` (`LinearSys.reachKrylovSoundFloat_outer`): the outputs of
     `linear_runs` lie in the hulls of their steps' sets (a necessary condition: the sets are outer
@@ -3291,12 +3370,17 @@ def main() -> int:
                         "nonlinearSys.reachAdaptive", "nonlinearSys.linReachPolyAdaptivePass",
                         "nonlinearSys.linReachPolyAdaptive", "nonlinearSys.reachPolyAdaptive"):
                 check_nonlinear_runs(req, resp, fails)
-            elif op == "neurNetContrSys.reach":
-                check_closed_loop(req, resp, fails)
+            elif op == "neurNetContrSys.reachSwitched":
+                check_switched_loop(req, resp, fails)
+            elif op in ("neurNetContrSys.reach", "neurNetContrSys.reachPoly"):
+                check_closed_loop(op, req, resp, fails)
             elif op == "nonlinearSys.polyWindow":
                 check_poly_window(req, resp, fails)
             elif op == "nonlinearSys.linReachPoly":
                 check_pz_lin_reach(req, resp, fails)
+            elif op in ("krylov.lyapunovCertificate", "krylov.restartedBound",
+                        "krylov.windowBound"):
+                check_certificate(op, req, resp, fails)
             elif op == "linearSys.reachKrylovSound":
                 check_krylov_reach(req, resp, fails)
             elif op == "linearSys.reachAdaptiveSound":
