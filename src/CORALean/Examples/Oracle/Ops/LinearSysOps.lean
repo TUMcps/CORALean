@@ -447,7 +447,7 @@ private def aux_growth (dops : DtypeOps 𝕋) (req : Json) : Except String 𝕋 
   | some _ => aux_scalar dops req "growth"
 
 /-- The optional Lyapunov certificate `P`, `L` (both n×n), `a` and `growth` of a request. -/
-private def aux_verifyZonoCert (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
+def parseLyapunovCert (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
     Except String (Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) := do
   let square := fun (name : String) => do
     let ⟨r, M⟩ ← parseMatColsFixed dops.readExact n (← field req name)
@@ -480,7 +480,7 @@ def handleLinearSysVerifyZonotopePass (dops : DtypeOps 𝕋) (req : Json) : Resp
     let C ← parseMatColsFixed dops.readExact n (← field req "C")
     let q := C.1
     -- the certificate, the specifications and the grid
-    let cert ← aux_verifyZonoCert dops n req
+    let cert ← parseLyapunovCert dops n req
     let specs ← aux_verifySpecs dops q (← field req "specs")
     let grid ← aux_verifyGrid dops (← field req "grid")
     -- the pass, then per step its output set and flags
@@ -510,7 +510,7 @@ def handleLinearSysVerifyZonotopeRun (dops : DtypeOps 𝕋) (req : Json) : Resp 
     let inp ← aux_verifyZonoInput dops n req
     let C ← parseMatColsFixed dops.readExact n (← field req "C")
     let q := C.1
-    let cert ← aux_verifyZonoCert dops n req
+    let cert ← parseLyapunovCert dops n req
     -- the specifications and the passes' grids
     let specs ← aux_verifySpecs dops q (← field req "specs")
     let jpasses ← match (← field req "passes").getArr? with
@@ -564,7 +564,7 @@ def handleLinearSysReachAdaptiveSound (dops : DtypeOps 𝕋) (req : Json) : Resp
     let ⟨_, C⟩ ← match fieldOpt req "C" with
       | none => pure ⟨n, aux_eye n⟩
       | some j => parseMatColsFixed dops.readExact n j
-    let cert ← aux_verifyZonoCert dops n req
+    let cert ← parseLyapunovCert dops n req
     -- the horizon, the error bound and the grid
     let T ← aux_scalar dops req "tFinal"
     let emax ← aux_scalar dops req "error"
@@ -602,7 +602,7 @@ def handleLinearSysReachStandardSound (dops : DtypeOps 𝕋) (req : Json) : Resp
     let ⟨_, C⟩ ← match fieldOpt req "C" with
       | none => pure ⟨n, aux_eye n⟩
       | some j => parseMatColsFixed dops.readExact n j
-    let cert ← aux_verifyZonoCert dops n req
+    let cert ← parseLyapunovCert dops n req
     -- the grid and the order
     let Δt ← aux_scalar dops req "timeStep"
     let N ← natField req "steps"

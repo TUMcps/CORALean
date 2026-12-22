@@ -63,6 +63,7 @@ public import CORALean.ContSet.HPolytope.Float.Operations.CompactAlignedIneq
 public import CORALean.ContSet.HPolytope.Float.Operations.PairsToEq
 public import CORALean.ContSet.HPolytope.Float.Operations.CompactAtoAe
 public import CORALean.ContSet.HPolytope.Float.Operations.ExcludesPoint
+public import CORALean.ContSet.HPolytope.Float.Operations.FirstEquality
 public import CORALean.ContSet.HPolytope.Float.Operations.Materialise
 
 /-!

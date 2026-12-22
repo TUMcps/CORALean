@@ -1,11 +1,13 @@
 import CORALean.ContDynamics.LinearSys.Operations.ReachFloatInput
 import CORALean.ContSet.ZonoBundle.Float.Instances
 import CORALean.Examples.Oracle.Ops.LinearSysOps
+import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.HybridDynamics.Operations.CalcBasisBox
 import CORALean.HybridDynamics.Operations.CalcBasisPcaFloat
 import CORALean.HybridDynamics.Operations.GuardGroups
 import CORALean.HybridDynamics.Operations.CheckFlowFloat
+import CORALean.HybridDynamics.Operations.ExprReachSoundFloat
 import CORALean.HybridDynamics.Operations.GuardIntersectNondetFloat
 import CORALean.HybridDynamics.Operations.GuardIntersectNondetHFloat
 import CORALean.HybridDynamics.Operations.GuardIntersectPolytopeFloat
@@ -16,6 +18,7 @@ import CORALean.HybridDynamics.Operations.JumpFloat
 import CORALean.HybridDynamics.Operations.LocationPotInt
 import CORALean.HybridDynamics.Operations.LocationReachFloat
 import CORALean.HybridDynamics.Operations.ReachQueueFloat
+import CORALean.HybridDynamics.Operations.ReachSoundFloat
 import CORALean.Specification.Instances
 
 /-!
@@ -34,9 +37,9 @@ needed by these steps. Indices are 0-based. A field an op does not list is refus
 * response fields or an error message
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       09-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -116,24 +119,29 @@ private def aux_showTime (q : ℚ) : Except String Json :=
     pure (Json.str (showExactDyadic ⟨q.num, -(Nat.log2 q.den : Int)⟩))
   else throw "reach: a time is not dyadic"
 
+/-- The transitions `guard`, `W`, `w`, `target` (reset `x ↦ W x + w`) of a location's object. -/
+private def aux_transitions (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
+    Except String (List (Transition (fun k => HPolytope 𝕋 (Vec 𝕋 k)) Nat 𝕋 n)) := do
+  let trs ← (← arrField j "transitions").mapM fun t => do
+    let guard ← parseHPolytopeFixed dops.readExact n (← field t "guard")
+    let ⟨r, W⟩ ← parseMatColsFixed dops.readExact n (← field t "W")
+    let w ← parseVecFixed dops.readExact r (← field t "w")
+    let target ← natField t "target"
+    if hr : r = n then
+      pure (⟨guard, hr ▸ W, hr ▸ w, target⟩ :
+        Transition (fun k => HPolytope 𝕋 (Vec 𝕋 k)) Nat 𝕋 n)
+    else throw s!"a reset `W` has {r} rows, expected {n}"
+  pure trs.toList
+
 /-- A location of the automaton: the flow and input sets of the request's object, its invariant,
-and its transitions `guard`, `W`, `w`, `target` (reset `x ↦ W x + w`). -/
+and its transitions. -/
 private def aux_hybridLocation (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
     Except String (Location 𝒵[𝕋] (fun k => HPolytope 𝕋 (Vec 𝕋 k)) Nat 𝕋 n) := do
   let ⟨n', ℓ'⟩ ← aux_flowLocation dops j
   if h : n' = n then
     let ℓ : Location 𝒵[𝕋] (fun k => HPolytope 𝕋 (Vec 𝕋 k)) Nat 𝕋 n := h ▸ ℓ'
     let inv ← parseHPolytopeFixed dops.readExact n (← field j "invariant")
-    let trs ← (← arrField j "transitions").mapM fun t => do
-      let guard ← parseHPolytopeFixed dops.readExact n (← field t "guard")
-      let ⟨r, W⟩ ← parseMatColsFixed dops.readExact n (← field t "W")
-      let w ← parseVecFixed dops.readExact r (← field t "w")
-      let target ← natField t "target"
-      if hr : r = n then
-        pure (⟨guard, hr ▸ W, hr ▸ w, target⟩ :
-          Transition (fun k => HPolytope 𝕋 (Vec 𝕋 k)) Nat 𝕋 n)
-      else throw s!"a reset `W` has {r} rows, expected {n}"
-    pure { ℓ with inv := inv, trans := trs.toList }
+    pure { ℓ with inv := inv, trans := ← aux_transitions dops n j }
   else throw s!"a location has {n'} states, expected {n}"
 
 
@@ -403,14 +411,158 @@ def handleHybridAutomatonReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
           ("tStart", Json.arr #[← aux_showTime b.tlo, ← aux_showTime b.thi])])
       pure [("branches", Json.arr out.toArray)]
 
+/-- A natural number of the request, or `d` when absent. -/
+private def aux_natOr (req : Json) (name : String) (d : Nat) : Except String Nat :=
+  match fieldOpt req name with
+  | some _ => natField req name
+  | none => pure d
+
+/-- The guard intersection of a `reachSound` request: `guardIntersect`, with `box` and `fmPasses`
+where a cut is boxed and `guardOrder` where the sets are reduced first. -/
+private def aux_guardMethod (req : Json) : Except String GuardMethod := do
+  match ← strField req "guardIntersect" with
+  | "zonoGirard" => pure .zonoGirard
+  | "nondetGuard" => pure (.nondet (← aux_boxMethod req))
+  | "conZonotope" => pure (.conZonotope (← natField req "guardOrder") (← aux_boxMethod req))
+  | s => throw s!"reachSound: `guardIntersect` is \"zonoGirard\", \"nondetGuard\" or \
+      \"conZonotope\", not \"{s}\""
+
+/-- The bases of a crossing in the order of `enclose`: `eye(n)` and the principal axes of the
+generators of all members, projected on a hyperplane guard; stored, since a basis is read often. -/
+private def aux_enclose (names : List String) (k n : Nat) (nv : Option (Vec 𝕋 n))
+    (Rs : List (ZonoBundle (Vec 𝕋 n))) : List (Mat 𝕋 n n) :=
+  let stored : List (Interval (Mat 𝕋 n n)) := names.map fun s =>
+    let B := if s = "pca" then
+        Location.calcBasisPcaFloat k (Rs.flatMap fun R => List.ofFn R.Z) nv
+      else Location.calcBasisBox 𝕋 n
+    (Interval.point B).materialiseMat
+  stored.map Interval.sup
+
+/-- The bases a `reachSound` request names in `enclose`, with `k` sweeps (default 8). -/
+private def aux_encloseBases (n : Nat) (req : Json) :
+    Except String (Option (Vec 𝕋 n) → List (ZonoBundle (Vec 𝕋 n)) → List (Mat 𝕋 n n)) := do
+  let names ← (← arrField req "enclose").toList.mapM fun e => match e.getStr? with
+    | .ok "box" => pure "box"
+    | .ok "pca" => pure "pca"
+    | _ => throw "reachSound: `enclose` lists \"box\" and \"pca\""
+  if names.isEmpty then throw "reachSound: `enclose` is empty"
+  let k ← aux_natOr req "k" 8
+  pure (aux_enclose names k n)
+
+/-- The branches of a sound reach: the location, the producing branch, the sets of the windows and
+the two ends of the times of every set. -/
+private def aux_showBranches (dops : DtypeOps 𝕋) {n : Nat}
+    (bs : List (HybridSoundBranch Nat (ZonoBundle (Vec 𝕋 n)) 𝕋)) : Resp :=
+  let time := fun t => Json.str (dops.showExact t)
+  let out := bs.map fun b => Json.mkObj [("loc", Lean.toJson b.loc),
+    ("parent", match b.parent with | some i => Lean.toJson i | none => Json.null),
+    ("sets", Json.arr (b.windows.toArray.map fun w => printZonoBundle dops.showExact w.set)),
+    ("times", Json.arr (b.windows.toArray.map fun w => Json.arr #[time w.tlo, time w.thi]))]
+  pure [("branches", Json.arr out.toArray)]
+
+/-- `hybridAutomaton.reachSound`: `HybridAutomaton.reachSoundFloat`, the reach over zonotope bundles
+that holds every run up to `tFinal`; a location may carry a certificate `P`, `L`, `a`, `growth`,
+which is checked. `branches`: per stay `loc`, `parent`, the `sets` and their `times`. -/
+def handleHybridAutomatonReachSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reachSound" req ["locations", "startLoc", "R0", "tStart", "tFinal", "zonotopeOrder",
+    "finalLoc", "guardIntersect", "enclose", "guardOrder", "box", "fmPasses", "checkFlow", "fuel",
+    "k"]
+  let checkFlow ← match fieldOpt req "checkFlow" with
+    | none => pure true
+    | some j => match j.getBool? with
+      | .ok b => pure b
+      | .error _ => throw "reachSound: `checkFlow` must be true or false"
+  -- every location with its own time step and Lyapunov certificate
+  let locs ← arrField req "locations"
+  let n ← match locs[0]? with
+    | some j => natField (← field j "A") "cols"
+    | none => throw "reachSound: no location"
+  let ls ← locs.mapM fun j => do
+    pure (← aux_hybridLocation dops n j, ← dops.readExact "timeStep" (← scalarField j "timeStep"),
+      ← parseLyapunovCert dops n j)
+  match ls.toList with
+  | [] => throw "reachSound: no location"
+  | (ℓ₀, Δ₀, _) :: _ =>
+    let HA : HybridAutomaton 𝒵[𝕋] (fun k => HPolytope 𝕋 (Vec 𝕋 k)) Nat 𝕋 n :=
+      ⟨fun i => (ls[i]?.map (·.1)).getD ℓ₀⟩
+    -- the options
+    let finalLoc ← aux_natOr req "finalLoc" ls.size
+    let basis ← aux_encloseBases n req
+    let options : HybridSoundOptions Nat 𝕋 n :=
+      { Δt := fun i => (ls[i]?.map (·.2.1)).getD Δ₀, cert := fun i => ls[i]?.bind (·.2.2),
+        ρ := ← natField req "zonotopeOrder",
+        tFinal := ← dops.readExact "tFinal" (← scalarField req "tFinal"),
+        final := fun i => i == finalLoc, method := ← aux_guardMethod req,
+        basis := fun _ => basis, checkFlow := checkFlow, fuel := ← aux_natOr req "fuel" 1000 }
+    let X₀ ← parseZonoBundleFixed dops.readExact n (← field req "R0")
+    let tStart ← dops.readExact "tStart" (← scalarField req "tStart")
+    match HA.reachSoundFloat options tStart (← natField req "startLoc") X₀ with
+    | none => throw "reachSound: a stay has no enclosure (step size, scaling), `zonoGirard` met a \
+        guard without an equality row, a set has no zonotope, or the queue did not empty in `fuel` \
+        passes"
+    | some bs => aux_showBranches dops bs
+
+/-- A location with a nonlinear flow: `m`, the trees `f`, the input set `U` (the origin when
+absent), the invariant and the transitions. -/
+private def aux_exprLocation (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
+    Except String (ExprLocation Nat 𝕋 n) := do
+  let m ← aux_natOr j "m" 0
+  let fs ← (← arrField j "f").mapM (parseDynExpr dops n m)
+  if h : fs.size = n then
+    let U ← match fieldOpt j "U" with
+      | some u => parseZonotopeFixed dops.readExact m u
+      | none => pure (Zonotope.origin m)
+    let inv ← parseHPolytopeFixed dops.readExact n (← field j "invariant")
+    let trans ← aux_transitions dops n j
+    pure ⟨m, fun i => fs[i.val]'(h ▸ i.isLt), U, inv, trans⟩
+  else throw s!"`f` has {fs.size} components, expected n = {n}"
+
+/-- `hybridAutomaton.reachSoundNonlinear`: `ExprAutomaton.reachSoundFloat`, the reach with nonlinear
+flows, by linearization with the error loop, that holds every run up to `tFinal`; `branches` as
+`reachSound`. -/
+def handleHybridAutomatonReachSoundNonlinear (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reachSoundNonlinear" req ["n", "locations", "startLoc", "R0", "tStart", "tFinal",
+    "taylorTerms", "zonotopeOrder", "p", "enlarge", "rounds", "finalLoc", "guardIntersect",
+    "enclose", "guardOrder", "box", "fmPasses", "fuel", "k"]
+  let n ← natField req "n"
+  -- every location with its own time step
+  let ls ← (← arrField req "locations").mapM fun j => do
+    pure (← aux_exprLocation dops n j, ← dops.readExact "timeStep" (← scalarField j "timeStep"))
+  match ls.toList with
+  | [] => throw "reachSoundNonlinear: no location"
+  | (ℓ₀, Δ₀) :: _ =>
+    let HA : ExprAutomaton Nat 𝕋 n := ⟨fun i => (ls[i]?.map (·.1)).getD ℓ₀⟩
+    -- the options, `enlarge` CORA's double 1.1 when absent
+    let finalLoc ← aux_natOr req "finalLoc" ls.size
+    let basis ← aux_encloseBases n req
+    let enlarge ← match fieldOpt req "enlarge" with
+      | some _ => do dops.readExact "enlarge" (← scalarField req "enlarge")
+      | none => dops.readExact "enlarge" (.dy ⟨2476979795053773, -51⟩)
+    let options : ExprSoundOptions Nat 𝕋 n :=
+      { Δt := fun i => (ls[i]?.map (·.2)).getD Δ₀, η := ← natField req "taylorTerms",
+        ρ := ← natField req "zonotopeOrder", enlarge := enlarge,
+        rounds := ← aux_natOr req "rounds" 10000, p := ← natField req "p",
+        tFinal := ← dops.readExact "tFinal" (← scalarField req "tFinal"),
+        final := fun i => i == finalLoc, method := ← aux_guardMethod req,
+        basis := fun _ => basis, fuel := ← aux_natOr req "fuel" 1000 }
+    let X₀ ← parseZonoBundleFixed dops.readExact n (← field req "R0")
+    let tStart ← dops.readExact "tStart" (← scalarField req "tStart")
+    match HA.reachSoundFloat options tStart (← natField req "startLoc") X₀ with
+    | none => throw "reachSoundNonlinear: a linearized step failed (its error loop, or a box left \
+        the domain of the flow), `zonoGirard` met a guard without an equality row, a set has no \
+        zonotope, or the queue did not empty in `fuel` passes"
+    | some bs => aux_showBranches dops bs
+
 /-- Every op of `hybridAutomaton.`. -/
-def hybridAutomatonOpNames : List String := [ "reach" ]
+def hybridAutomatonOpNames : List String := [ "reach", "reachSound", "reachSoundNonlinear" ]
 
 /-- `op` of `hybridAutomaton.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleHybridAutomatonOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "reach" => some (handleHybridAutomatonReach dops req)
+  | "reachSound" => some (handleHybridAutomatonReachSound dops req)
+  | "reachSoundNonlinear" => some (handleHybridAutomatonReachSoundNonlinear dops req)
   | _ => none
 
 end CORALean.Oracle

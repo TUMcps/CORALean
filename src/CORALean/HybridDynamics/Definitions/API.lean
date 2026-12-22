@@ -1,5 +1,7 @@
 module
 
+public import CORALean.HybridDynamics.Definitions.ExprAutomaton
+public import CORALean.HybridDynamics.Definitions.ExprSoundOptions
 public import CORALean.HybridDynamics.Definitions.Transition
 public import CORALean.HybridDynamics.Definitions.Location
 public import CORALean.HybridDynamics.Definitions.IsInvariant
@@ -17,7 +19,9 @@ public import CORALean.HybridDynamics.Definitions.NonlinearResetFloatModel
 public import CORALean.HybridDynamics.Definitions.NonlinHybridAutomaton
 public import CORALean.HybridDynamics.Definitions.ConstFlowHitSet
 public import CORALean.HybridDynamics.Definitions.CheckFlow
+public import CORALean.HybridDynamics.Definitions.FlowTube
 public import CORALean.HybridDynamics.Definitions.GuardIntersectZonoGirard
+public import CORALean.HybridDynamics.Definitions.GuardMethod
 public import CORALean.HybridDynamics.Definitions.HitSet
 public import CORALean.HybridDynamics.Definitions.SdcInput
 public import CORALean.HybridDynamics.Definitions.HitHessian
@@ -28,6 +32,10 @@ public import CORALean.HybridDynamics.Definitions.ResetTaylor
 public import CORALean.HybridDynamics.Definitions.IdentHA
 public import CORALean.HybridDynamics.Definitions.ResolveSource
 public import CORALean.HybridDynamics.Definitions.HitEnclosure
+public import CORALean.HybridDynamics.Definitions.HybridSoundOptions
+public import CORALean.HybridDynamics.Definitions.HybridSystem
+public import CORALean.HybridDynamics.Definitions.EnclosesStays
+public import CORALean.HybridDynamics.Definitions.SoundQueue
 
 /-!
 # What a hybrid automaton means

@@ -216,6 +216,8 @@ public import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovSoundFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachStandardSoundFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachAdaptiveSoundFloat
+public import CORALean.ContDynamics.LinearSys.Operations.StandardReduceFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoToZonotope
 
 /-!
 # What a continuous-time linear system computes

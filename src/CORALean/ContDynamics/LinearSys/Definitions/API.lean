@@ -85,6 +85,7 @@ public import CORALean.ContDynamics.LinearSys.Definitions.Basic
 public import CORALean.ContDynamics.LinearSys.Definitions.KrylovStepsInFloat
 public import CORALean.ContDynamics.LinearSys.Definitions.KrylovTrackStep
 public import CORALean.ContDynamics.LinearSys.Definitions.AdaptiveSoundStep
+public import CORALean.ContDynamics.LinearSys.Definitions.IsFlow
 
 /-!
 # What a continuous-time linear system means

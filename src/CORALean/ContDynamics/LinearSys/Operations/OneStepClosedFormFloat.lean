@@ -71,16 +71,17 @@ def LinearSys.oneStepClosedFormFloat (sys : LinearSys 𝕋 n) (X U : Zonotope (V
   let A := Interval.point sys.A                                           -- [A, A]
   let B := Interval.smul Δt Δt (Interval.point (Interval.magnitudeMat A)) -- [|A|Δt]
   let ηe ← MatExp.admissibleOrder (MatExp.normUpperBound B) η MatExp.expEnclosureFuel
-  let W := MatExp.expRemainderEntrywise sys.A Δt ηe ηe                    -- `E(Δt,ηe)`
+  let W := (Interval.point (MatExp.expRemainderEntrywise sys.A Δt ηe ηe)).materialiseMat.inf  -- `E`
   let s ← sys.halvingsFloat Δt                                            -- halvings of `AΔt`
-  let eAdt := sys.expSquaringFloat Δt Δt 16 s                             -- `[e^{AΔt}]`
-  let PU := sys.inputSolutionEntrywiseFloat Δt ηe W U                      -- time-varying input
-  let Pu := sys.inputSolutionEntrywiseFloat Δt ηe W (Zonotope.point u)     -- constant input
+  let eAdt := (sys.expSquaringFloat Δt Δt 16 s).materialiseMat            -- `[e^{AΔt}]`
+  -- the solutions of the time-varying and the constant input
+  let PU := (sys.inputSolutionEntrywiseFloat Δt ηe W U).materialise
+  let Pu := (sys.inputSolutionEntrywiseFloat Δt ηe W (Zonotope.point u)).materialise
   let C_input := Mtimes.mtimes (𝕄 := ℐ[𝕋])                                -- `[G] u`
     (ContSet := 𝒵[𝕋]) (MatExp.intervalConstCorrectionMatrixEntrywise A Δt ηe W)
     (Zonotope.point u)
-  let Htp := Mtimes.mtimes (𝕄 := ℐ[𝕋])                                    -- `[e^{AΔt}] X ⊕ Pu`
-    (ContSet := 𝒵[𝕋]) eAdt X ⊞ Pu
+  let Htp := (Mtimes.mtimes (𝕄 := ℐ[𝕋])                                   -- `[e^{AΔt}] X ⊕ Pu`
+    (ContSet := 𝒵[𝕋]) eAdt X ⊞ Pu).materialise
   let C_state := Mtimes.mtimes (𝕄 := ℐ[𝕋])                                -- `[F] X`
     (ContSet := 𝒵[𝕋]) (MatExp.intervalCorrectionMatrixEntrywise A Δt ηe W) X
   let Hti := LinComb.linComb X Htp ⊞ C_state                              -- `CH(X, Htp) ⊕ C_state`

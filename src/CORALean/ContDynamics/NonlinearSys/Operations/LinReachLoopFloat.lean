@@ -81,8 +81,9 @@ def NonlinearSys.FloatHessModel.step_abstrErrLoopLin (fm : NonlinearSys.FloatHes
       let Ub := U.interval                                          -- interval(params.U)
       let U' : Interval (Vec 𝕋 m) :=                                -- U's box, holding p.u too
         ⟨fun i => minimum (Ub.inf i) (U.c i), fun i => maximum (Ub.sup i) (U.c i)⟩
-      let VerrorDyn := (fm.hessRemainder A B xs U.c X U').zonotope  -- priv_abstrerr_lin
-      let trueError := VerrorDyn.interval.normMag                   -- abs(c) + sum(abs(G))
+      -- priv_abstrerr_lin, then abs(c) + sum(abs(G)), both stored
+      let VerrorDyn := (fm.hessRemainder A B xs U.c X U').zonotope.materialise
+      let trueError := (Interval.point VerrorDyn.interval.normMag).materialise.inf
       if (maxError.map fun mx => decide (∃ i, le (trueError i) (mx i) = false)).getD false
       then none                                                     -- perfInd > 1: CORA splits
       else if ∀ i, le (trueError i) (appliedError i) = true then some (Rmax, VerrorDyn, trueError)
@@ -100,13 +101,13 @@ def NonlinearSys.FloatHessModel.linReachLoopFloat (fm : NonlinearSys.FloatHessMo
     (step : NonlinearSys.LinearStep := .reachFloatInput) :
     Option (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n) × Vec 𝕋 n) := do
   let Δt := options.Δt                                              -- options.timeStep
-  let xs := (fm.linPointFloat Δt R U).1                             -- p.x
+  let xs := (Interval.point (fm.linPointFloat Δt R U).1).materialise.inf  -- p.x, stored
   let us := U.c                                                     -- p.u
-  let A := (fm.linearizeFloat xs us).1                              -- A
-  let B := (fm.linearizeFloat xs us).2                              -- B
+  let A := (Interval.point (fm.linearizeFloat xs us).1).materialiseMat.inf  -- A, stored
+  let B := (Interval.point (fm.linearizeFloat xs us).2).materialiseMat.inf  -- B, stored
   let f₀ := fm.f (Interval.point xs) (Interval.point us)            -- f0
-  let Vbase := f₀.zonotope ⊞                                        -- uTrans ⊕ B(U - p.u)
-    Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B (Recenter.recenter U)
+  let Vbase := (f₀.zonotope ⊞                                       -- uTrans ⊕ B(U - p.u)
+    Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B (Recenter.recenter U)).materialise
   let E ← fm.step_abstrErrLoopLin A B xs Vbase R U options enlarge maxError step fuel abstrerr
   let S ← NonlinearSys.oneStepFloat A xs (Vbase ⊞ E.2.1) R options step  -- Rti, Rtp with VerrorDyn
   pure (S.1, S.2, E.2.2)                                            -- Rtp.error = trueError

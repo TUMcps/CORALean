@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.Basic
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.BoundDotLPLe
+public import CORALean.ContSet.ZonoBundle.Float.Theorems.BoxMeetMem
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.CartProdExact
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.DisjointExactIntersection
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.DisjointExactSound
@@ -20,6 +21,7 @@ public import CORALean.ContSet.ZonoBundle.Float.Theorems.IntervalAllContainsInte
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.IntervalSupportFuncOuter
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.IsFullDimSound
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.IsequalSound
+public import CORALean.ContSet.ZonoBundle.Float.Theorems.OfListExact
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.OriginExact
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.ParallelotopeContains
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.ReduceOrder

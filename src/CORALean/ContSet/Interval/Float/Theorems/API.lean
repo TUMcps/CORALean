@@ -140,6 +140,7 @@ public import CORALean.ContSet.Interval.Float.Theorems.VecRepresentsaPointSound
 public import CORALean.ContSet.Interval.Float.Theorems.UnvecExact
 public import CORALean.ContSet.Interval.Float.Theorems.IntervalMatrixOuter
 public import CORALean.ContSet.Interval.Float.Theorems.ExactSquareOuter
+public import CORALean.ContSet.Interval.Float.Theorems.OrListOuter
 
 /-!
 # What `Interval` guarantees

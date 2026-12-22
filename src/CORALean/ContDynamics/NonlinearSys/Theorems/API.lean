@@ -93,6 +93,7 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachInnerCertOfAbs
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachInnerRtiSubsetReachSetExact
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachInnerSubsetReachSetExact
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachLoopFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachLoopFloatOuterOfLe
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachPolyAdaptiveFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachPolyAdaptivePassFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachPolyFloatOuter
@@ -109,6 +110,7 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.MinkowskiDiffConvexHul
 public import CORALean.ContDynamics.NonlinearSys.Theorems.MinkowskiDiffInputSolutionSubsetReachSetExact
 public import CORALean.ContDynamics.NonlinearSys.Theorems.NotMemMinkowskiDiffChordShear
 public import CORALean.ContDynamics.NonlinearSys.Theorems.OneStepFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.OneStepFloatOuterOfLe
 public import CORALean.ContDynamics.NonlinearSys.Theorems.OptDeltatDescent
 public import CORALean.ContDynamics.NonlinearSys.Theorems.OrderStepFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.PancakeIsTrajectory
