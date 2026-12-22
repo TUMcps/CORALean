@@ -9,6 +9,8 @@ public import CORALean.NN.Layers.Definitions.AvgPoolLayer
 public import CORALean.NN.Layers.Definitions.BatchNorm
 public import CORALean.NN.Layers.Definitions.BatchNormLayer
 public import CORALean.NN.Layers.Definitions.ConvLayer
+public import CORALean.NN.Layers.Definitions.Conv2d
+public import CORALean.NN.Layers.Definitions.Conv2dGeometry
 public import CORALean.NN.Layers.Definitions.Enclosure
 public import CORALean.NN.Layers.Definitions.EvalPoly
 public import CORALean.NN.Layers.Definitions.Basic

@@ -1,4 +1,5 @@
 import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
+import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytope
 import CORALean.ContSet.HPolytope.Real.Operations.RowLin
 import CORALean.ContSet.Interval.Float.Operations.Acos
 import CORALean.ContSet.Interval.Float.Operations.Acosh
@@ -29,6 +30,7 @@ import CORALean.ContSet.Interval.Float.Operations.MatMul
 import CORALean.ContSet.Interval.Float.Operations.MatPlus
 import CORALean.ContSet.Interval.Float.Operations.MatPow
 import CORALean.ContSet.Interval.Float.Operations.MinkDiff
+import CORALean.ContSet.Interval.Float.Operations.MinkDiffSupport
 import CORALean.ContSet.Interval.Float.Operations.Mrdivide
 import CORALean.ContSet.Interval.Float.Operations.MtimesIntervalMat
 import CORALean.ContSet.Interval.Float.Operations.Norm
@@ -278,6 +280,29 @@ def handleIntervalSetTest (op : String) (dops : DtypeOps 𝕋) (req : Json) : Re
     pure [(key, Json.bool (if op = "contains" then Contains.contains b.I J
       else IsDisjoint.isDisjoint b.I J))]
   | _, _ => throw s!"{op}: needs exactly one of `I2` (a box) and `Z` (a zonotope)"
+
+/-- `interval.minkDiff`: a box `I2`, or a zonotope `Z` through its support along the axes
+(`Interval.minkDiffSupport`). -/
+private def aux_minkDiff (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "minkDiff" req ["I", "I2", "Z"]
+  match fieldOpt req "Z", fieldOpt req "I2" with
+  | none, some _ => aux_binary "minkDiff" dops req fun I J => Interval.minkDiff I J
+  | some zj, none =>
+    let I ← parseBox dops.readExact (← field req "I")
+    let Z ← parseZonotopeFixed dops.readExact I.n zj
+    -- the row `±e_i`, and the bound of `±x_i` over the zonotope at it
+    let axis (i : Fin I.n) (v : 𝕋) : Vec 𝕋 I.n := fun j => if j = i then v else FloatOps.zero
+    let up (i : Fin I.n) : FloatBound 𝕋 Z.toSet (LinearMap.proj i) :=
+      Z.boundDot (axis i FloatOps.one) fun x => by
+        simp [axis, apply_ite (SoundFloatArithmetic.toReal (𝕋 := 𝕋)),
+          SoundFloatArithmetic.toReal_one, SoundFloatArithmetic.toReal_zero]
+    let down (i : Fin I.n) : FloatBound 𝕋 Z.toSet (-LinearMap.proj i) :=
+      Z.boundDot (axis i (FloatOps.neg FloatOps.one)) fun x => by
+        simp [axis, apply_ite (SoundFloatArithmetic.toReal (𝕋 := 𝕋)),
+          SoundFloatArithmetic.toReal_neg, SoundFloatArithmetic.toReal_one,
+          SoundFloatArithmetic.toReal_zero]
+    pure [aux_boxField dops "I" (I.I.minkDiffSupport up down)]
+  | _, _ => throw "minkDiff: needs exactly one of `I2` (a box) and `Z` (a zonotope)"
 
 /-- `interval.representsa`: `type` one of `emptySet`, `point`, `origin`. -/
 def handleIntervalRepresentsa (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -572,7 +597,7 @@ def handleIntervalOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "and" => some (aux_binary op dops req fun I J => Interval.intersection I J)
   | "or" => some (aux_binary op dops req fun I J => Interval.or I J)
   | "convHull" => some (aux_binary op dops req fun I J => Interval.convHull I J)
-  | "minkDiff" => some (aux_binary op dops req fun I J => Interval.minkDiff I J)
+  | "minkDiff" => some (aux_minkDiff dops req)
   | "min" => some (aux_binary op dops req fun I J => Interval.min I J)
   | "max" => some (aux_binary op dops req fun I J => Interval.max I J)
   | "enclose" => some (aux_binary op dops req fun I J => Interval.linComb I J)

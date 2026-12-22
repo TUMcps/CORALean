@@ -169,6 +169,7 @@ src/CORALean/ContSet/PolyZonotope/Real/Operations/IsFullDimCora.lean | IsFullDim
 src/CORALean/ContSet/PolyZonotope/Float/Operations/ReduceCora.lean | CORA's reduce(pZ, 'girard', o) on a polynomial zonotope, not a refutation: the name says whose algorithm it is, as the other CORA-named operations
 src/CORALean/ContSet/PolyZonotope/Float/Operations/QuadMapCora.lean | CORA's quadMap(pZ, Q) in CORA.cpp's order, not a refutation: the name says whose algorithm it is, as ReduceCora
 src/CORALean/ContSet/PolyZonotope/Float/Theorems/QuadMapCoraOuter.lean | the enclosure theorem of QuadMapCora, not a refutation
+src/CORALean/ContSet/Zonotope/Float/Theorems/ReduceCombastelCoraOuter.lean | the enclosure theorem of ReduceCombastelCora, not a refutation
 src/CORALean/ContSet/PolyZonotope/Float/Theorems/QuadMapCoraP.lean | the factor count of QuadMapCora, not a refutation
 src/CORALean/ContSet/ConPolyZono/Float/Operations/QuadMapCora.lean | CORA's quadMap(cPZ, Q) in CORA.cpp's order, not a refutation: the name says whose algorithm it is, as ReduceCora
 src/CORALean/ContSet/ConPolyZono/Float/Operations/RescaleCora.lean | CORA's rescale(cPZ) in CORA.cpp's order, not a refutation: the name says whose algorithm it is

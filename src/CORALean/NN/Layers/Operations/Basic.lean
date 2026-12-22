@@ -1,6 +1,7 @@
 module
 
 public import CORALean.Global.Float.FloatOps
+public import CORALean.NN.Layers.Definitions.Conv2dGeometry
 public import CORALean.NN.Layers.Definitions.Enclosure
 public import CORALean.NN.Layers.Definitions.Relaxation
 public import CORALean.NN.Layers.Definitions.ScaleRounding
@@ -326,6 +327,85 @@ def squareEnclosure : Enclosure 𝕋 where
 
 end
 
+
+section
+
+
+-- ===================================  `Conv2dGeometry.cg`  ==================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Input channels of one group. -/
+def Conv2dGeometry.cg (g : Conv2dGeometry) : ℕ := g.C / g.groups
+
+
+-- ===================================  `Conv2dGeometry.Ho`  ==================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Height of the output. -/
+def Conv2dGeometry.Ho (g : Conv2dGeometry) : ℕ :=
+  (g.H + g.pt + g.pb - (g.dh * (g.kh - 1) + 1)) / g.sh + 1
+
+
+-- ==================================  `Conv2dGeometry.inDim`  ================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Entries of the input. -/
+def Conv2dGeometry.inDim (g : Conv2dGeometry) : ℕ := g.C * g.H * g.Wd
+
+
+-- ==================================  `Conv2dGeometry.taps`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Entries of one output channel's kernel. -/
+def Conv2dGeometry.taps (g : Conv2dGeometry) : ℕ := g.cg * g.kh * g.kw
+
+
+-- ===================================  `Conv2dGeometry.Wo`  ==================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Width of the output. -/
+def Conv2dGeometry.Wo (g : Conv2dGeometry) : ℕ :=
+  (g.Wd + g.pl + g.pr - (g.dw * (g.kw - 1) + 1)) / g.sw + 1
+
+
+-- ==================================  `Conv2dGeometry.flip`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The convolution that runs the transpose of `g` at stride and dilation one: from `g`'s output
+image to its input image, at the pads `k - 1 - p`. -/
+def Conv2dGeometry.flip (g : Conv2dGeometry) : Conv2dGeometry := { g with
+    C := g.outC, H := g.Ho, Wd := g.Wo, outC := g.C, sh := 1, sw := 1, dh := 1, dw := 1, groups := 1
+    pt := g.kh - 1 - g.pt, pl := g.kw - 1 - g.pl, pb := g.kh - 1 - g.pb, pr := g.kw - 1 - g.pr }
+
+
+-- =================================  `Conv2dGeometry.outDim`  ================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Entries of the output. -/
+def Conv2dGeometry.outDim (g : Conv2dGeometry) : ℕ := g.outC * g.Ho * g.Wo
+
+end
 
 section
 

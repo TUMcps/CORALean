@@ -491,7 +491,8 @@ def check_interval_op(op, req, resp, fails):
         }[op]
         contained(exact, out(), op, req, fails)
     elif op == "minkDiff":
-        a, b = box("I"), box("I2")
+        # a zonotope subtrahend: the exact difference by its interval hull
+        a, b = box("I"), hull_of_zonotope_json(req["Z"]) if "Z" in req else box("I2")
         elo, ehi = zip2(lambda x, y: x - y, a[0], b[0]), zip2(lambda x, y: x - y, a[1], b[1])
         olo, ohi = out()
         for i in range(len(elo)):

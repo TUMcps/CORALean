@@ -14,8 +14,8 @@ Every result's `E` comes from the library's own sound float operation, reached t
 `{Z with E := Z.E ⊞ I}`, `⊞` `Interval`'s own sound `Plus` instance; since
 `toSet Z = nominal Z + Z.E` and `Z.E ⊞ I ⊇ Z.E + I` (`Interval.plus_outer`),
 `toSet Z + I ⊆ toSet {Z with E := Z.E ⊞ I}`, an informal claim. `reduce` calls
-`Zonotope.reduceGirard`/`.reduceCombastel`/`.reduceAdaptive` directly, each with its `_outer`;
-`combastelCora` is CORA.cpp's order (`Zonotope.reduceCombastelCora`), served at `nearest` only.
+`Zonotope.reduceGirard`, `.reduceCombastel`, `.reduceAdaptive`, `.reduceCombastelCora` (CORA.cpp's
+order) directly, each with its `_outer`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -85,10 +85,7 @@ def handleReduce (dops : DtypeOps 𝕋) (req : Json) : Except String (List (Stri
     | "girard" => pure (Zonotope.reduceGirard dz.Z (← natField req "order"))
     | "combastel" => pure (Zonotope.reduceCombastel dz.Z (← natField req "order"))
     -- CORA.cpp's `reduce_combastel` in its order, `p` the square root's precision
-    | "combastelCora" => do
-      if dops.guaranteed then
-        throw s!"reduce: `combastelCora` is not served at the guaranteed dtype `{dops.label}`: \
-          its box is not rounded up; use dtype `nearest` or `combastel`"
+    | "combastelCora" =>
       pure (Zonotope.reduceCombastelCora (← natField req "p") dz.Z (← natField req "order"))
     -- CORA's `reduce(Z,'adaptive',diagpercent)`, `p` the square root's precision
     | "adaptive" => pure (Zonotope.reduceAdaptive dz.Z

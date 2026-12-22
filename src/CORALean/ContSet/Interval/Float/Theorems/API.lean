@@ -56,6 +56,7 @@ public import CORALean.ContSet.Interval.Float.Theorems.MemPoint
 public import CORALean.ContSet.Interval.Float.Theorems.DiagonalMem
 public import CORALean.ContSet.Interval.Float.Theorems.MinExact
 public import CORALean.ContSet.Interval.Float.Theorems.MinkDiffInner
+public import CORALean.ContSet.Interval.Float.Theorems.MinkDiffSupportInner
 public import CORALean.ContSet.Interval.Float.Theorems.MinusOuter
 public import CORALean.ContSet.Interval.Float.Theorems.MrdivideOuter
 public import CORALean.ContSet.Interval.Float.Theorems.MtimesIntervalMatOuter

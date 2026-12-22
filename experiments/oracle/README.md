@@ -177,6 +177,7 @@ Interval ops (fields besides `I`; result `I` unless said):
 | `mrdivide` | `d` | `Interval.mrdivide` |
 | `plus` | `I2` | `Interval.plus` (vectors), `Interval.matPlus` (matrices) |
 | `minus`, `times`, `or`, `convHull`, `minkDiff`, `min`, `max` | `I2` | `Interval.minus`, `.times`, `.or`, `.convHull`, `.minkDiff`, `.min`, `.max` |
+| `minkDiff` | `Z` (a zonotope), the subtrahend | `Interval.minkDiffSupport` at `Zonotope.boundDot` along `±e_i`, inner (`minkDiffSupport_inner`); fixtures 12604, 12605 |
 | `and` | `I2` | `Interval.intersection` |
 | `enclose` | `I2` | `Interval.linComb` |
 | `le`, `lt`, `isequal` | `I2`, `tol` | `Interval.le`, `.lt`, `.isequal`; `value` |
@@ -1701,6 +1702,25 @@ Fixtures 12413 and 12414 are the box programs of a polygon and a polytope of a z
 facets are tilted by rounding: the solver's basis leaves out the facet that pays the residual, and
 the repair adds it (`step_repair`, one more row). Fixture 12415 is a cube whose face `x >= -0.6`
 tilts toward `y` and `z`: no single row repairs it, a row per column does (`step_extraRows`).
+
+A candidate that is a NaN, or the infinity of the other side, is rejected before the check in ℚ,
+which would read its bits as a finite number (`certifyExact_rounded`; fixtures 12606 and 12607: a
+cost whose exact value is `1 + 2^-1074`, and one of `2^1200`).
+
+`conZonotope.factorPrograms` takes `certify` too (`nearest` only). The programs are the factor
+polytope's, `A x = b` between `-1` and `1`. The reply has the same fields, each `null` where
+unproved:
+
+* `isEmpty` as of `polytope.programs`, from the program of the cost zero;
+* `factorRanges`, from the unit costs (`LinProg.certify_sound`);
+* per direction `range`, the two ends of `dᵀ(c + G x)`, from `LinProg.certifyAffine` at `d` and `-d`;
+* per direction `support`: `value` an upper bound of `dᵀ(c + G x)`, and `x` exactly feasible
+  factors. The point `c + G x` is not sent, being a rounded product.
+
+`certifyAffine` (`LinProg.certifyAffine_sound`) hands the solver `Gᵀd` summed in the scalar and
+takes `Gᵀd` and `dᵀc` exactly in the check, so a bound is rounded once, outward. `range` and
+`support` are `null` for factors proved not to exist. Fixtures 12600-12603 (`oracle-unsound`): a
+constrained set, one whose offset and cost round, an empty one, and one without constraints.
 
 `global.linprog` takes `n`, `Aineq`, `bineq`, `Aeq`, `beq`, `lb`, `ub` (scalars, the matrices
 row-major with `n` columns) and `costs`. The reply is `raised` (CORA.cpp's error or `null`) and

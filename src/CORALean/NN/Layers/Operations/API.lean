@@ -22,6 +22,7 @@ public import CORALean.NN.Layers.Operations.ConjSlopeGap
 public import CORALean.NN.Layers.Operations.ConjSlopeLow
 public import CORALean.NN.Layers.Operations.ConjTBound
 public import CORALean.NN.Layers.Operations.Conv
+public import CORALean.NN.Layers.Operations.Conv2d
 public import CORALean.NN.Layers.Operations.ConvTranspose
 public import CORALean.NN.Layers.Operations.CurvHi
 public import CORALean.NN.Layers.Operations.CurvLo
@@ -160,9 +161,9 @@ public import CORALean.NN.Layers.Operations.LipConstrLinearFold
 
 Each written once over the scalar, and each a `Layer` the network holds.
 
-**Linear in disguise.** `Linear`, and then `Conv` at a stencil (`TapEntry`, `TapMat`), `AvgPool`
-and `BatchNorm`: each is `Layer.linear` at a particular matrix, by definition, the matrix placed
-rather than summed so that nothing rounds. `LinearWithError` carries an error box.
+**Linear in disguise.** `Linear`, and then `Conv` at a stencil (`TapEntry`, `TapMat`), `Conv2d` at
+the stencil of a geometry, `AvgPool` and `BatchNorm`: each is `Layer.linear` at a particular
+matrix, placed rather than summed so that nothing rounds. `LinearWithError` carries an error box.
 
 **Relaxations.** `Activation` at a `Relaxation`, whose `RelaxationBox` is the one place it
 rounds and `RelaxationSlopeMat` the affine part. The constructors: `RelaxationOfMonotone` and
@@ -178,5 +179,5 @@ and `RelaxationOfAffineConj` transporting one through `t ↦ a f (b t) + c` (the
 `PolyRelaxationOfBracket`, is lifted by `PolyRelaxationPadTo`, and `SigmoidPoly` is the sigmoid's.
 
 **Neither.** `Reshape` relabels (`TransposeEquiv`), exactly. `MaxPool` encloses through
-`SelectMat` and a gap `MaxPoolGapUp`, its output depending on a window and not a coordinate.
+`SelectMat` and a gap `MaxPoolGapUp`, its output depending on a window.
 -/

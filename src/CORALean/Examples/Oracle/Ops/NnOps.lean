@@ -10,7 +10,7 @@ import CORALean.NN.Layers.Operations.TanhSingh
 import CORALean.NN.Layers.Operations.Tanh
 import CORALean.NN.Layers.Operations.LeakyRelu
 import CORALean.NN.Layers.Operations.Linear
-import CORALean.NN.Layers.Operations.Conv
+import CORALean.NN.Layers.Operations.Conv2d
 import CORALean.NN.Layers.Operations.ElementwiseAffine
 import CORALean.NN.Layers.Operations.BatchNorm
 import CORALean.NN.Layers.Operations.AvgPoolStencil
@@ -124,9 +124,9 @@ private def aux_nats (j : Json) (name : String) (len : ℕ) (dflt : List ℕ) :
       | .ok k => pure k
       | .error _ => throw s!"conv: `{name}` holds nonnegative integers"
 
-/-- The convolution `layer` (CORA.cpp's `Layer::conv2d`) on a set of dimension `n`: `Layer.linear`
-at the stencil matrix, `Layer.conv`'s `tapMat` with the taps on a pad dropped (they read zero), so
-every entry is a stored weight or zero. -/
+/-- The convolution `layer` (CORA.cpp's `Layer::conv2d`) on a set of dimension `n`:
+`Layer.conv2d` (`conv2d_encloses`; CORA.cpp's transposed convolution of stride one comes as this
+layer at `Conv2dGeometry.flip`, `conv2d_encloses_convTranspose`). -/
 private def aux_convLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)]
     [∀ n, Plus (S n) (Vec ℝ n)] [Mtimes (Mat 𝕋) S] [IntervalOuter S 𝕋] [OfInterval S 𝕋]
     [AddError S 𝕋] (layer : Json) (n : ℕ) (X : S n) : Except String (Σ m, S m) := do
@@ -156,22 +156,9 @@ private def aux_convLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, Cont
   let (Hp, Wp) := (H + pt + pb, Wd + pl + pr)
   let (eh, ew) := (dh * (kh - 1) + 1, dw * (kw - 1) + 1)
   if Hp < eh ∨ Wp < ew then throw "conv: the kernel is larger than the padded input"
-  let (Ho, Wo) := ((Hp - eh) / sh + 1, (Wp - ew) / sw + 1)
-  let m := co * Ho * Wo
-  let b ← parseVecFixed dops.readExact m (← field layer "b")
-  -- tap `l = (ci, ky, kx)` of output `j = (o, y, x)`: the input it reads, none on a pad
-  let tap : ℕ → ℕ → Option ℕ := fun j l =>
-    let (o, y, x) := (j / (Ho * Wo), j / Wo % Ho, j % Wo)
-    let (ci, ky, kx) := (l / (kh * kw), l / kw % kh, l % kw)
-    let (py, px) := (y * sh + ky * dh, x * sw + kx * dw)
-    if pt ≤ py ∧ py < pt + H ∧ pl ≤ px ∧ px < pl + Wd then
-      some (((o / (co / groups) * cg + ci) * H + (py - pt)) * Wd + (px - pl))
-    else none
-  -- the stencil: the weight of the first tap reading the input, else zero (`tapEntry`'s scan)
-  let W : Mat 𝕋 m n := fun j i =>
-    Fin.foldr k (fun l acc => if tap j.1 l.1 = some i.1 then
-      (if h : j.1 / (Ho * Wo) < co then K ⟨_, h⟩ l else FloatOps.zero) else acc) FloatOps.zero
-  pure ⟨m, (Layer.linear (S := S) W b).enclose X⟩
+  let g : Conv2dGeometry := { C, H, Wd, outC := co, kh, kw, sh, sw, dh, dw, pt, pl, pb, pr, groups }
+  let b ← parseVecFixed dops.readExact g.outDim (← field layer "b")
+  pure ⟨g.outDim, (Layer.conv2d (S := S) g K b).enclose X⟩
 
 /-- The vector `name` of `layer`: one entry, or `k` of them, as `k` entries. -/
 private def aux_perGroup (dops : DtypeOps 𝕋) (layer : Json) (name : String) (k : ℕ) :

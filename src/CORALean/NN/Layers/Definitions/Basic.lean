@@ -1,7 +1,9 @@
 module
 
 public import CORALean.Global.Tensor
+public import CORALean.NN.Layers.Definitions.Conv2dGeometry
 public import CORALean.NN.Layers.Layer
+public import Mathlib.Data.Real.Basic
 
 @[expose] public section
 
@@ -21,6 +23,19 @@ namespace CORALean
 open ContSetLike
 
 variable {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)] {n m : ℕ}
+
+
+-- =================================  `Conv2dGeometry.padded`  ================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The input at position `(py, px)` of the zero-padded channel `c`. -/
+noncomputable def Conv2dGeometry.padded (g : Conv2dGeometry) (x : ℕ → ℕ → ℕ → ℝ)
+    (c py px : ℕ) : ℝ :=
+  if g.pt ≤ py ∧ py < g.pt + g.H ∧ g.pl ≤ px ∧ px < g.pl + g.Wd then x c (py - g.pt) (px - g.pl)
+  else 0
 
 
 -- =====================================  `IdentityLayer`  ====================================== --
