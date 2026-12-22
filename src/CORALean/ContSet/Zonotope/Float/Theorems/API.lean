@@ -24,6 +24,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.ToSetPoint
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsPointSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsMatSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeSound
+public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeWitnessSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.Convex
 public import CORALean.ContSet.Zonotope.Float.Theorems.ConvexHullSubsetLinComb
 public import CORALean.ContSet.Zonotope.Float.Theorems.DeviationBound

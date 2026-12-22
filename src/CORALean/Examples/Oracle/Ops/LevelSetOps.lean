@@ -1,19 +1,20 @@
 import CORALean.ContSet.LevelSet.Float.Operations.IntersectFloat
+import CORALean.HybridDynamics.Operations.LevelSetIntersectSound
+import CORALean.HybridDynamics.Operations.LevelSetTightenDomain
+import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.ContSet.PolyZonotope.Float.Operations.Construct
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 
 /-!
-# `levelSet.intersect`: CORA.cpp's intersection of a level set and a polynomial zonotope
+# `levelSet.`: CORA.cpp's level set operations
 
-`LevelSet.intersectFloat`, CORA.cpp's `LevelSet::intersect` in its order at nearest, the values of
-the level set's function given: `n`, `point` (the set has no extent), `c0`, `gens` (its center and
-dependent generators, a row each), `g` (`f` at its point), `tol`; `lo`, `hi` (the box contracted to
-the level set, left out if empty), `f`, `grad`, `hess` at the box's center and `third_lo`,
-`third_hi` (the third derivatives over the box, row `k n + a`, column `b`). The reply: `empty`,
-`box` (then `lo`, `hi`), else the set `c`, `G`, `GI` (a row per generator) and `E` (an exponent
-vector per dependent generator) after CORA.cpp's constructor.
+`intersect` (`intersectFloat`, `nearest` only): the function's values given, `n`, `point`, `c0`,
+`gens`, `g`, `tol`, `lo`, `hi`, `f`, `grad`, `hess`, `third_lo`, `third_hi`. `intersectSound` and
+`tightenDomain` (`intersectSoundFloat`, `tightenDomainFloat`, every dtype): `f` or `constraints`
+as trees without inputs, with `S`, `tol` or `lo`, `hi`, tunings `p`, `k`, `steps`. The reply is
+`empty`, `box` (then `lo`, `hi`) or the set (the README has every field).
 
 ## Inputs
 * `dops` – dtype operations
@@ -101,14 +102,51 @@ def handleLevelSetIntersect (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       ("E", Json.arr (Array.ofFn fun l : Fin P.h =>
         Json.arr (Array.ofFn fun k : Fin P.p => Lean.toJson (P.E k l))))]
 
+/-- The tunings `p`, `k` of the elementary functions and the bisection `steps` of the roots. -/
+private def aux_tuning (req : Json) : Except String (Nat × Nat × Nat) := do
+  let p ← natOrDefault req "p" 20
+  let k ← natOrDefault req "k" 8
+  let steps ← natOrDefault req "steps" 60
+  pure (p, k, steps)
+
+/-- `levelSet.tightenDomain`: `LevelSet.tightenDomainFloat`. -/
+def handleLevelSetTighten (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "tightenDomain" req ["n", "constraints", "lo", "hi", "p", "k", "steps"]
+  let n ← natField req "n"
+  let fs ← (← arrField req "constraints").toList.mapM (parseDynExpr dops n 0)
+  let lo ← parseVecFixed dops.readExact n (← field req "lo")
+  let hi ← parseVecFixed dops.readExact n (← field req "hi")
+  let (p, k, steps) ← aux_tuning req
+  match LevelSet.tightenDomainFloat p k steps fs ⟨lo, hi⟩ with
+  | none => pure [("empty", Json.bool true)]
+  | some B => pure [("empty", Json.bool false), ("lo", printVec dops.showExact B.inf),
+      ("hi", printVec dops.showExact B.sup)]
+
+/-- `levelSet.intersectSound`: `LevelSet.intersectSoundFloat`. -/
+def handleLevelSetIntersectSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "intersectSound" req ["n", "f", "S", "tol", "p", "k", "steps"]
+  let n ← natField req "n"
+  let f ← parseDynExpr dops n 0 (← field req "f")
+  let S ← parsePolyZonotopeFixed dops.readExact n (← field req "S")
+  let tol ← aux_scalar dops req "tol"
+  let (p, k, steps) ← aux_tuning req
+  match LevelSet.intersectSoundFloat p k steps f tol (hashedColumnOrder #[]) S with
+  | none => pure [("empty", Json.bool true), ("box", Json.bool false)]
+  | some (.inl B) => pure [("empty", Json.bool false), ("box", Json.bool true),
+      ("lo", printVec dops.showExact B.inf), ("hi", printVec dops.showExact B.sup)]
+  | some (.inr P) => pure [("empty", Json.bool false), ("box", Json.bool false),
+      ("Z", printPolyZonotope dops.showExact P)]
+
 /-- Every op of `levelSet.`, without the prefix. -/
-def levelSetOpNames : List String := [ "intersect" ]
+def levelSetOpNames : List String := [ "intersect", "intersectSound", "tightenDomain" ]
 
 /-- `op` of `levelSet.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleLevelSetOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "intersect" => some (handleLevelSetIntersect dops req)
+  | "intersectSound" => some (handleLevelSetIntersectSound dops req)
+  | "tightenDomain" => some (handleLevelSetTighten dops req)
   | _ => none
 
 end CORALean.Oracle

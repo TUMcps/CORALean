@@ -185,7 +185,11 @@ intersects with `intervalTight k`, and `ConZonotope.box` selects among the three
 is CORA.cpp's `priv_ksi_iterative` in its order at nearest: Gauss-Jordan elimination of `[A b]`
 with full pivoting, then one pass of interval arithmetic over the rows (`conZonotope.ksiIterative`).
 The `'exact'` ranges (`priv_ksi_optimizer`) are the linear programs of `global.linprog`; either
-feeds `ConZonotope.rescale`. No soundness statement for the ranges.
+feeds `ConZonotope.rescale`. No soundness statement for these ranges.
+[`ConZonotope.rescaleIterFloat`](../../../src/CORALean/ContSet/ConZonotope/Float/Operations/RescaleIterFloat.lean)
+(`conZonotope.rescaleIter`) bounds the factors over the original constraints instead, so that
+[`ConZonotope.rescaleIterFloat_outer`](../../../src/CORALean/ContSet/ConZonotope/Float/Theorems/RescaleIterFloatOuter.lean)
+keeps every point.
 
 **`supportFunc_` — float layer.** route a — float: upper bound only, never the exact value: the
 exact simplex at ℚ on the floats' own values (`HPolytope.dualWeights`, via `ToRat`) proposes row

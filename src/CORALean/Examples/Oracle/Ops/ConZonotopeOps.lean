@@ -25,6 +25,7 @@ import CORALean.ContSet.ConZonotope.Float.Operations.Reduce
 import CORALean.ContSet.ConZonotope.Float.Operations.Reindex
 import CORALean.ContSet.ConZonotope.Float.Operations.RepresentsaEmptySet
 import CORALean.ContSet.ConZonotope.Float.Operations.Rescale
+import CORALean.ContSet.ConZonotope.Float.Operations.RescaleIterFloat
 import CORALean.ContSet.ConZonotope.Float.Operations.Split
 import CORALean.ContSet.ConZonotope.Float.Operations.SupportBound
 import CORALean.ContSet.Conversion.Float.Operations.Basic
@@ -213,6 +214,16 @@ def handleConZonoKsiIterative (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       ("lo", toJ lo), ("hi", toJ hi)]
   | none => pure [("empty", Json.bool true)]
 
+/-- `conZonotope.rescaleIter`: the set at proven ranges of its factors,
+`ConZonotope.rescaleIterFloat` at the machine epsilon `eps`, or `empty`. -/
+def handleConZonoRescaleIter (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "rescaleIter" req ["cZ", "eps"]
+  let d ← parseConZonotope dops.readExact (← field req "cZ")
+  let eps ← dops.readExact "eps" (← scalarField req "eps")
+  match ConZonotope.rescaleIterFloat d.cZ eps with
+  | some R => pure [("empty", Json.bool false), aux_set dops "cZ" R]
+  | none => pure [("empty", Json.bool true)]
+
 /-- `conZonotope.enclose`: CORA's `enclose(cZ, M, cZ2)`, `ContSet.enclose` at the float
 instances. -/
 def handleConZonoEnclose (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -359,7 +370,8 @@ def conZonotopeOpNames : List String :=
   [ "and", "cartProd", "compact", "conIntersect", "contains", "convHull", "cubMap", "dim",
     "dualBound", "empty", "enclose", "fourierMotzkinBounds", "intersectStrip", "isBounded",
     "isFullDim", "isIntersecting", "isequal", "ksiIterative", "lift", "mtimes", "origin", "plus",
-    "project", "quadMap", "reduce", "representsa", "rescale", "split", "supportFunc", "vertices",
+    "project", "quadMap", "reduce", "representsa", "rescale", "rescaleIter", "split",
+    "supportFunc", "vertices",
     "zonotope", "interval", "intervalCert", "intervalTight", "zonoBundle" ]
 
 /-- `op` of `conZonotope.`, run; `none` for a name this file does not serve. -/
@@ -425,6 +437,7 @@ def handleConZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
   | "reduce" => some (handleConZonoReduce dops req)
   | "rescale" => some (handleConZonoRescale dops req)
   | "ksiIterative" => some (handleConZonoKsiIterative dops req)
+  | "rescaleIter" => some (handleConZonoRescaleIter dops req)
   | "representsa" => some (do
       checkFields op req ["cZ", "type", "tol"]
       checkTol op req

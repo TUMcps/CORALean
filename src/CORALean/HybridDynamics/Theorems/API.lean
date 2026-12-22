@@ -28,6 +28,8 @@ public import CORALean.HybridDynamics.Theorems.JumpFloatOuterConZonotope
 public import CORALean.HybridDynamics.Theorems.JumpIntersectionOfPointOuter
 public import CORALean.HybridDynamics.Theorems.InputSetOuter
 public import CORALean.HybridDynamics.Theorems.InputSetFloatOuter
+public import CORALean.HybridDynamics.Theorems.LevelSetIntersectSoundFloatOuter
+public import CORALean.HybridDynamics.Theorems.LevelSetTightenDomainFloatOuter
 public import CORALean.HybridDynamics.Theorems.LinearEmbedding
 public import CORALean.HybridDynamics.Theorems.LocationReachFloatOuter
 public import CORALean.HybridDynamics.Theorems.LocationReachFloatOuterWindow

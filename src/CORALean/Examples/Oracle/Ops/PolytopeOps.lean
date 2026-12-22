@@ -99,17 +99,19 @@ private def aux_v (op : String) (dops : DtypeOps 𝕋) (req : Json) (name : Stri
       `{"{"}\"V\",\"E\"{"}"}`"
   parseVPolytope dops.readExact (← field req name)
 
-/-- The second operand of a test: a box `I` or a zonotope `Z`, one of the two. -/
+/-- The second operand of a test: a box `I`, a zonotope `Z` or a bundle `zB`. -/
 private inductive Probe (𝕋 : Type) (n : Nat) where
   | box : Interval (Vec 𝕋 n) → Probe 𝕋 n
   | zono : Zonotope (Vec 𝕋 n) → Probe 𝕋 n
+  | bundle : ZonoBundle (Vec 𝕋 n) → Probe 𝕋 n
 
 private def aux_probe (op : String) (dops : DtypeOps 𝕋) (req : Json) (n : Nat) :
     Except String (Probe 𝕋 n) :=
-  match fieldOpt req "I", fieldOpt req "Z" with
-  | some j, none => do pure (.box (← parseIntervalVecFixed dops.readExact n j))
-  | none, some j => do pure (.zono (← parseZonotopeFixed dops.readExact n j))
-  | _, _ => throw s!"{op}: give exactly one of `I` (a box) and `Z` (a zonotope)"
+  match fieldOpt req "I", fieldOpt req "Z", fieldOpt req "zB" with
+  | some j, none, none => do pure (.box (← parseIntervalVecFixed dops.readExact n j))
+  | none, some j, none => do pure (.zono (← parseZonotopeFixed dops.readExact n j))
+  | none, none, some j => do pure (.bundle (← parseZonoBundleFixed dops.readExact n j))
+  | _, _, _ => throw s!"{op}: give exactly one of `I` (a box), `Z` (a zonotope), `zB` (a bundle)"
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -122,15 +124,17 @@ def handlePolyContains (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   match ← aux_probe "contains" dops req d.n with
   | .box I => pure [("contains", Json.bool (Contains.contains d.P I))]
   | .zono Z => pure [("contains", Json.bool (Contains.contains d.P Z))]
+  | .bundle _ => throw "contains: a bundle is not taken"
 
 /-- `polytope.isIntersecting`: `disjoint = true` certifies `P` and `I` or `Z` share no point. -/
 def handlePolyIsIntersecting (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "isIntersecting" req ["P", "I", "Z", "tol", "type"]
+  checkFields "isIntersecting" req ["P", "I", "Z", "zB", "tol", "type"]
   checkTol "isIntersecting" req
   let d ← aux_h "isIntersecting" dops req "P"
   match ← aux_probe "isIntersecting" dops req d.n with
   | .box I => pure [("disjoint", Json.bool (IsDisjoint.isDisjoint d.P I))]
   | .zono Z => pure [("disjoint", Json.bool (IsDisjoint.isDisjoint d.P Z))]
+  | .bundle zB => pure [("disjoint", Json.bool (IsDisjoint.isDisjoint d.P zB))]
 
 /-- `polytope.and`: halfspace form, `HPolytope.intersection`; vertex form,
 `VPolytope.intersection`. -/
@@ -262,6 +266,7 @@ def handlePolyMinkDiff (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   | .zono Z =>
     pure [aux_hSet dops (d.P.minkDiffOf Z.toSet fun i =>
       Z.boundDot (c := Real.HPolytope.rowLin (toRealMat d.P.A) i) (d.P.A i) fun _ => rfl)]
+  | .bundle _ => throw "minkDiff: a bundle is not taken"
 
 /-- `polytope.minkDiffCora`: `P` minus a box `I`, each row lowered by CORA's support function of the
 box, `d' c + |d|' r` (`Interval.boundDotCora`), which is `polytope.minkDiff`'s at `nearest` up to
@@ -273,7 +278,7 @@ def handlePolyMinkDiffBoxRad (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   | .box I =>
     pure [aux_hSet dops (d.P.minkDiffOf I.toSet fun i =>
       I.boundDotCora (c := Real.HPolytope.rowLin (toRealMat d.P.A) i) (d.P.A i) fun _ => rfl)]
-  | .zono _ => throw "minkDiffCora: the subtrahend is a box `I`"
+  | .zono _ | .bundle _ => throw "minkDiffCora: the subtrahend is a box `I`"
 
 /-- Every op of this file, without the `polytope.` prefix. -/
 def polytopeOpNames : List String :=
