@@ -26,10 +26,10 @@ The output sets `C x(t)` of `ẋ = Ax + Bu`, `x(0) ∈ ⟨c, G⟩`, `u(t) ∈ �
 of `Δt`, [1, Alg. 2] in floats. The center, every generator and every column of `B` gets restart
 windows on `A` (`LinearSys.verifyKrylovWindowsFloat` of `A'`, [2, Thm. 3]); in a window
 `P = ν C V` is bracketed outward, `e^{τH} e₁` is iterated in the ball of `e^{HΔt}` and its
-curvature lies in the correction matrix. The end sets are `Zonotope.ofEntryBounds` of `P ŷ` plus
-the error box; the time-interval set is their `linComb` plus the curvature, the errors and the
+curvature lies in the correction matrix. The homogeneous ends are `Zonotope.ofEntryBounds` of
+`P ŷ`, over the step their `linComb`; each set gets one box of the errors, the curvature and the
 input, whose integrand is boxed per step by the columns' terms times `[c_U - ρ_U, c_U + ρ_U]`. At
-round-to-nearest every bracket closes and every error box is zero; plans and certificate are tuning.
+round-to-nearest every bracket closes, every rounding error is zero; plans, certificate: tuning.
 
 ## Inputs
 * `p` – Newton steps per norm
@@ -64,7 +64,7 @@ round-to-nearest every bracket closes and every error box is zero; plans and cer
 
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   21-December-2026
 -- Reviewed:      ---
 
 
@@ -208,17 +208,21 @@ def LinearSys.step_krylovTerm (R : LinearSys.KrylovTrackStep 𝕋 o) : Interval 
     fun r => addUp (addUp (maximum (addUp (R.start.sup r) (R.startErr r))
       (addUp (R.stop.sup r) (R.stopErr r))) (R.curv.sup r)) (R.err r)⟩
 
-/-- The homogeneous set at one end of the step: the zonotope of the boxes `end` of the center and
-the generators, plus the box of the iterates' errors `errOf`. -/
+/-- A radius `errOf` of the center's step plus those of the generators' steps, rounded up. -/
+@[step_of LinearSys.reachKrylovSoundFloat]
+def LinearSys.step_krylovErrSum (rc : LinearSys.KrylovTrackStep 𝕋 o)
+    (rg : Fin h → LinearSys.KrylovTrackStep 𝕋 o)
+    (errOf : LinearSys.KrylovTrackStep 𝕋 o → Vec 𝕋 o) : Vec 𝕋 o :=
+  LinearSys.step_krylovTable fun r => addUp (errOf rc r) (sumUp fun i => errOf (rg i) r)
+
+/-- The homogeneous set at one end of the step, without the iterates' errors: the zonotope of the
+boxes `box` of the center and the generators. -/
 @[step_of LinearSys.reachKrylovSoundFloat]
 def LinearSys.step_krylovEnd (rc : LinearSys.KrylovTrackStep 𝕋 o)
     (rg : Fin h → LinearSys.KrylovTrackStep 𝕋 o)
-    (box : LinearSys.KrylovTrackStep 𝕋 o → Interval (Vec 𝕋 o))
-    (errOf : LinearSys.KrylovTrackStep 𝕋 o → Vec 𝕋 o) : Zonotope (Vec 𝕋 o) :=
-  let ρe := LinearSys.step_krylovTable fun r => addUp (errOf rc r) (sumUp fun i => errOf (rg i) r)
-  (Zonotope.ofEntryBounds (box rc).inf (box rc).sup (fun r i => (box (rg i)).inf r)
-    (fun r i => (box (rg i)).sup r) ⟨fun _ => zero, fun _ => zero⟩).plus
-    (Interval.zonotope ⟨-ρe, ρe⟩)
+    (box : LinearSys.KrylovTrackStep 𝕋 o → Interval (Vec 𝕋 o)) : Zonotope (Vec 𝕋 o) :=
+  Zonotope.ofEntryBounds (box rc).inf (box rc).sup (fun r i => (box (rg i)).inf r)
+    (fun r i => (box (rg i)).sup r) ⟨fun _ => zero, fun _ => zero⟩
 
 /-- The sets of step `j` from its steps of the center `rc`, the generators `rg` and the columns
 `rb`, and the input's sums `[Ilo, Ihi]` of the steps before; the sums after it. -/
@@ -228,8 +232,8 @@ def LinearSys.step_krylovSets (cU ρU : Vec 𝕋 m) (Δt : 𝕋) (ρ : ℕ)
     (rb : Fin m → LinearSys.KrylovTrackStep 𝕋 o) (Ilo Ihi : Vec 𝕋 o) :
     (Zonotope (Vec 𝕋 o) × Zonotope (Vec 𝕋 o)) × Vec 𝕋 o × Vec 𝕋 o :=
   -- 1. the homogeneous sets at the start and at the end of the step
-  let Zs := LinearSys.step_krylovEnd rc rg (·.start) (·.startErr)
-  let Ze := LinearSys.step_krylovEnd rc rg (·.stop) (·.stopErr)
+  let Zs := LinearSys.step_krylovEnd rc rg (·.start)
+  let Ze := LinearSys.step_krylovEnd rc rg (·.stop)
   -- 2. the integrand of the input over the step, `u_l ∈ [c_U,l - ρ_U,l, c_U,l + ρ_U,l]`
   let T := fun l => LinearSys.step_krylovTerm (rb l)
   let J : Interval (Vec 𝕋 o) := (⟨fun r => sumDown fun l =>
@@ -240,15 +244,19 @@ def LinearSys.step_krylovSets (cU ρU : Vec 𝕋 m) (Δt : 𝕋) (ρ : ℕ)
   -- 3. the input's solution at a time of the step: the sums so far and the step up to it
   let U : Interval (Vec 𝕋 o) := ⟨fun r => addDown (Ilo r) (mulDown Δt (minimum (J.inf r) zero)),
     fun r => addUp (Ihi r) (mulUp Δt (maximum (J.sup r) zero))⟩
-  -- 4. the windows' errors, and the curvature (a generator's by `[-1, 1]`)
-  let κ := LinearSys.step_krylovTable fun r => addUp (rc.err r) (sumUp fun i => (rg i).err r)
+  -- 4. the radii of the windows' and the iterates' errors, the curvature (a generator's `[-1, 1]`)
+  let κ := LinearSys.step_krylovErrSum rc rg (·.err)
+  let ρs := LinearSys.step_krylovErrSum rc rg (·.startErr)
+  let ρe := LinearSys.step_krylovErrSum rc rg (·.stopErr)
   let K : Interval (Vec 𝕋 o) :=
     ⟨fun r => subDown (rc.curv.inf r) (sumUp fun i => LinearSys.step_krylovMagnitude (rg i).curv r),
       fun r => addUp (rc.curv.sup r) (sumUp fun i => LinearSys.step_krylovMagnitude (rg i).curv r)⟩
-  let tp : Interval (Vec 𝕋 o) := (⟨fun r => subDown (U.inf r) (κ r),
-    fun r => addUp (U.sup r) (κ r)⟩ : Interval _).materialise
-  let ti : Interval (Vec 𝕋 o) := ⟨fun r => addDown (tp.inf r) (K.inf r),
-    fun r => addUp (tp.sup r) (K.sup r)⟩
+  -- one box per set: the input, the errors (over the step the worse end's) and the curvature
+  let tp : Interval (Vec 𝕋 o) := ⟨fun r => subDown (U.inf r) (addUp (κ r) (ρe r)),
+    fun r => addUp (U.sup r) (addUp (κ r) (ρe r))⟩
+  let ti : Interval (Vec 𝕋 o) :=
+    ⟨fun r => addDown (subDown (U.inf r) (addUp (κ r) (maximum (ρs r) (ρe r)))) (K.inf r),
+      fun r => addUp (addUp (U.sup r) (addUp (κ r) (maximum (ρs r) (ρe r)))) (K.sup r)⟩
   -- 5. the sets at the end of and over the step, reduced; the input's sums with this step
   ((Zonotope.reduceGirard (Ze.plus (Interval.zonotope tp)) ρ,
       Zonotope.reduceGirard ((Zs.linComb Ze).plus (Interval.zonotope ti)) ρ),

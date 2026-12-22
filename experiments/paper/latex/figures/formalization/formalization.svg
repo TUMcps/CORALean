@@ -89,8 +89,8 @@
 <text x="195.1" y="299" text-anchor="middle" font-size="9" fill="#fff">1892</text>
 <rect x="240.2" y="288" width="168.1" height="14" fill="rgb(42,92,173)"/>
 <text x="324.3" y="299" text-anchor="middle" font-size="9" fill="#000">3525</text>
-<rect x="408.4" y="288" width="140.9" height="14" fill="rgb(84,69,158)"/>
-<text x="478.9" y="299" text-anchor="middle" font-size="9" fill="#000">2955</text>
+<rect x="408.4" y="288" width="141.0" height="14" fill="rgb(84,69,158)"/>
+<text x="478.8" y="299" text-anchor="middle" font-size="9" fill="#000">2956</text>
 <rect x="549.3" y="288" width="120.7" height="14" fill="rgb(126,47,142)"/>
 <text x="609.7" y="299" text-anchor="middle" font-size="9" fill="#000">2530</text>
 <rect x="150" y="288" width="520.0" height="14" fill="none" stroke="#000" stroke-width="0.8"/>
