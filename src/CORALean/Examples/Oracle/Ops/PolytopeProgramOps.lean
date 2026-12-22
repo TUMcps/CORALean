@@ -214,8 +214,8 @@ private def aux_showRows (dops : DtypeOps 𝕋) (A : Array (Array 𝕋)) (b : Ar
   [("A", Json.arr (A.map (showFloatScalars dops))), ("b", showFloatScalars dops b)]
 
 /-- `polytope.compactRows`: one of CORA.cpp's normalizations and first compactions of the rows
-(`HalfspaceCompact.lean`), `f` naming it, `tol` the closeness of `compactZeros` and
-`compactToEquality`. -/
+(`HalfspaceCompact.lean`), `f` naming it, `tol` the closeness of the offsets of `compactZeros`
+(`compactToEquality` takes exactly opposite rows only). -/
 def handlePolytopeCompactRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "compactRows" req ["P", "f", "tol"]
   if dops.guaranteed then
@@ -239,7 +239,7 @@ def handlePolytopeCompactRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   | "compactZeros" =>
     let (G, empty) := H.compactZerosFloat tol
     pure (rows G ++ [("empty", Json.bool empty)])
-  | "compactToEquality" => pure (rows (H.compactToEqualityFloat tol))
+  | "compactToEquality" => pure (rows H.compactToEqualityFloat)
   | f => throw s!"compactRows: unknown `f` `{f}`"
 
 /-- The ops of this file, without the `polytope.` prefix. -/

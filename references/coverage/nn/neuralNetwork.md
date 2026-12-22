@@ -193,6 +193,24 @@ choices for `num_init_gens` and `num_approx_err`: the gradient of the output int
 ([`ReluLayer.inputGenerators`](../../../src/CORALean/NN/Operations/ReluLayerInputGenerators.lean)) and the errors times the
 sensitivities ([`ReluLayer.slotWeights`](../../../src/CORALean/NN/Operations/ReluLayerSlotWeights.lean)).
 
+**`verify` — any splits, and the ReLU rows.** The splits of an open set come from a parameter of the
+run ([`SetBasedNet.SplitChoice`](../../../src/CORALean/NN/Definitions/SetBasedNetSplit.lean)): any linear forms over the factors
+of its output set with any cuts. Their pieces cover it, so CORA's scores (`exact_backprop`, the heuristics)
+and which neurons they pick need no proof. CORA's ReLU rows (`num_relu_constraints`,
+[`ReluLayer.reluRows`](../../../src/CORALean/NN/Operations/ReluLayerReluRows.lean)) hold at the weights of every input of
+the set, for any neurons
+([`ReluLayer.reluRows_encloseChain`](../../../src/CORALean/NN/Theorems/ReluLayerReluRowsEncloseChain.lean)).
+
+**`verify` — the order of Fourier-Motzkin.** A pass is a fold of a cut over the rows, and encloses for any cut
+that keeps the box's points in a row's halfspace, over the rows in any order
+([`ConZonotope.fourierMotzkinPass_outer`](../../../src/CORALean/ContSet/ConZonotope/Float/Theorems/FourierMotzkinPassOuter.lean)). So does
+[`ConZonotope.fourierMotzkinPasses_outer`](../../../src/CORALean/ContSet/ConZonotope/Float/Theorems/FourierMotzkinPassesOuter.lean) for
+the passes `verify` takes. CORA's order, a row's
+sum less its term, is such a cut
+([`Interval.contractHalfspaceRowSum_outer`](../../../src/CORALean/ContSet/Interval/Float/Theorems/ContractHalfspaceRowSumOuter.lean)), as is the sum of
+the other terms, and `verify` takes either
+([`SetBasedNet.VerifyOptions.cut_keepsHalfspace`](../../../src/CORALean/NN/Theorems/VerifyOptionsCutKeepsHalfspace.lean)).
+
 **`verify` — the bounding of the check.** `SetBasedNet.verify` takes the bounding of its check as a
 parameter ([`SetBasedNet.Bounding`](../../../src/CORALean/NN/Definitions/SetBasedNetBounding.lean)): any function whose
 excluded polytopes the network does not reach (`KeepsReached`) leaves `VERIFIED` sound. With the
@@ -233,6 +251,12 @@ property of the real network
 ([`SetBasedNet.verifyCrownBab_verified`](../../../src/CORALean/NN/Theorems/VerifyCrownBabVerified.lean)), and a point it
 reports is a counterexample of the float one
 ([`SetBasedNet.verifyCrownBab_falsified`](../../../src/CORALean/NN/Theorems/VerifyCrownBabFalsified.lean)).
+
+**`verify` — a search in float32, the bound in float64.** CORA.cpp takes the steps on the slopes and
+multipliers, and picks the neuron to split (`crown_bab_fsb`), by any means it likes; the run gets them as guides
+([`CrownBab.Guides`](../../../src/CORALean/NN/Definitions/CrownBabGuide.lean)). A node is bounded once at the clamped
+numbers ([`CrownNet.guidedBound_holds`](../../../src/CORALean/NN/Theorems/CrownNetGuidedBoundHolds.lean)), so the two
+theorems above and the one below hold for every guide: only the bounds in the run's own dtype decide.
 
 **`verify` — splits on the affine forms.** With `affine_bab` CORA.cpp first searches a polytope of one
 row on the root's affine forms: one slope per ReLU makes every neuron's input and the row affine in

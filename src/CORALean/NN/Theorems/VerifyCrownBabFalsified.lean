@@ -25,6 +25,7 @@ sound dtype: the search reports only what the check confirms (`CrownNet.crownBab
 * `b` – offsets of the rows
 * `pc` – the case of each polytope
 * `o` – the options
+* `guides` – where the numbers and the neurons split next come from
 * `f` – the point reported and its output
 
 ## Hypotheses
@@ -36,7 +37,7 @@ sound dtype: the search reports only what the check confirms (`CrownNet.crownBab
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -69,9 +70,10 @@ omit [SoundFloatArithmetic 𝕋] in
 affine forms reports none. -/
 private theorem CrownNet.aux_falsified {n k : ℕ} {C : Type} (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k)
     (b : Vec 𝕋 K) (x r : Vec 𝕋 n) (o : CrownBab.VerifyOptions 𝕋)
-    (check : List (Vector 𝕋 n) → Option C) {f : C}
-    (h : (F.step_polytope A b x r o check).1 = .falsified f) : -- --- CONCL ---
-    (F.crownBab A b x r o.toOptions check).verdict = .falsified f := by -- --- PROOF ---
+    (check : List (Vector 𝕋 n) → Option C) (guide : Option (CrownBab.Guide 𝕋))
+    (affine : Option (AffineGuide 𝕋)) (next : Option CrownBab.Branching) {f : C}
+    (h : (F.step_polytope A b x r o check guide affine next).1 = .falsified f) : -- --- CONCL ---
+    (F.crownBab A b x r o.toOptions check guide next).verdict = .falsified f := by -- --- PROOF ---
   unfold CrownNet.step_polytope at h
   split at h
   split at h
@@ -84,8 +86,9 @@ private theorem CrownNet.aux_falsified {n k : ℕ} {C : Type} (F : CrownNet 𝕋
 theorem SetBasedNet.verifyCrownBab_falsified (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
-    (o : CrownBab.VerifyOptions 𝕋) (f : Vec 𝕋 n × Vec 𝕋 (ReluLayer.outDim n L))
-    (hv : (SetBasedNet.verifyCrownBab n L gens Φ round32 lo hi A b pc o).1 =
+    (o : CrownBab.VerifyOptions 𝕋) (guides : CrownBab.Guides 𝕋)
+    (f : Vec 𝕋 n × Vec 𝕋 (ReluLayer.outDim n L))
+    (hv : (SetBasedNet.verifyCrownBab n L gens Φ round32 lo hi A b pc o guides).1 =
       .falsified f) : -- --- CONCL ---
     f.2 = Φ f.1 ∧ ∃ l u c, ((l, u), c) ∈ (lo.zip hi).zipIdx ∧
       (∀ i, toReal (round32 (l i)) ≤ toReal (f.1 i) ∧ toReal (f.1 i) ≤ toReal (round32 (u i))) ∧
@@ -95,8 +98,8 @@ theorem SetBasedNet.verifyCrownBab_falsified (n : ℕ) (L : List (ReluLayer 𝕋
   extract_lets boxes slots at hv
   obtain ⟨⟨⟨x, r⟩, c⟩, h⟩ := CrownBab.aux_first _ _ hv
   obtain ⟨p, hp⟩ := CrownBab.aux_first _ _ h
-  obtain ⟨pts, hpts⟩ := CrownNet.crownBab_falsified _ _ _ _ _ _ _
-    (CrownNet.aux_falsified _ _ _ _ _ _ _ hp)
+  obtain ⟨pts, hpts⟩ := CrownNet.crownBab_falsified _ _ _ _ _ _ _ _ _
+    (CrownNet.aux_falsified _ _ _ _ _ _ _ _ _ _ hp)
   exact SetBasedNet.checkPoints_confirmed Φ round32 lo hi A b pc _ _ f hpts
 
 end CORALean.Float

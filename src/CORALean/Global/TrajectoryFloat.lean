@@ -28,7 +28,7 @@ both by the host product: per entry the terms from the last to the first, `a b +
 
 -- Authors:       Claude Opus 5.5
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -36,7 +36,7 @@ both by the host product: per entry the terms from the last to the first, `a b +
 
 namespace CORALean
 
-open CORALean.Float FloatOps
+open CORALean.Float FloatOps SoundFloatArithmetic
 
 variable {𝕋 : Type} [FloatOps 𝕋]
 
@@ -299,6 +299,72 @@ def trajectoryConcatFloat (parts : Array (TrajectoryData 𝕋)) :
   let x ← step_join parts K TrajectoryData.x rows (fun l a => a.map (padMat l)) "x"
   let y ← step_join parts K TrajectoryData.y rows (fun l a => a.map (padMat l)) "y"
   trajectoryMakeFloat u x y longest.t (some longest.timeStep)
+
+/-! ## What the constructor and `from_points` guarantee -/
+
+omit [FloatOps 𝕋] in
+/-- `from_points` moves entries only: state `(m, 0, k)` is point `m` of time point `k`. -/
+theorem trajectoryFromPointsFloat_exact (points : Array (TrajMat 𝕋)) : -- --- CONCL ---
+    (trajectoryFromPointsFloat points).size = (points.getD 0 #[]).size ∧
+      ∀ m < (points.getD 0 #[]).size, ∀ k < points.size,
+        (((trajectoryFromPointsFloat points).getD m #[]).getD 0 #[]).getD k #[] =
+          (points.getD k #[]).getD m #[] := by -- --- PROOF ---
+  have hmap : ∀ {α β : Type} (f : α → β) (a : Array α) (i : ℕ) (d : α) (d' : β), i < a.size →
+      (a.map f).getD i d' = f (a.getD i d) := fun f a i d d' hi => by simp [Array.getD, hi]
+  refine ⟨by simp [trajectoryFromPointsFloat], fun m hm k hk => ?_⟩
+  unfold trajectoryFromPointsFloat
+  generalize (points.getD 0 #[]).size = M at hm ⊢
+  -- the states of trajectory `m`: one realization, its time points
+  rw [hmap _ (List.range M).toArray m 0 _ (by simpa using hm)]
+  have e : (List.range M).toArray.getD m 0 = m := by simp [Array.getD, hm]
+  rw [e]
+  change (points.map fun P => P.getD m #[]).getD k #[] = _
+  rw [hmap _ points k #[] _ hk]
+
+/-- An accepted trajectory keeps the arrays and time points given, and its time points are
+nonnegative and nondecreasing. -/
+theorem trajectoryMakeFloat_sound [SoundFloatArithmetic 𝕋] (u : Option (Array (TrajMat 𝕋)))
+    (x y : Option (Array (Array (TrajMat 𝕋)))) (t : Array 𝕋) (timeStep : Option 𝕋)
+    (T : TrajectoryData 𝕋)
+    (h : trajectoryMakeFloat u x y t timeStep = .ok T) : -- --- CONCL ---
+    (T.u = u ∧ T.x = x ∧ T.y = y ∧ (t.isEmpty = false → T.t = t)) ∧
+      (∀ i < T.t.size, 0 ≤ toReal (T.t.getD i zero)) ∧
+      ∀ i < T.t.size,
+        toReal (T.t.getD (i - 1) zero) ≤ toReal (T.t.getD i zero) := by -- --- PROOF ---
+  unfold trajectoryMakeFloat at h
+  dsimp only at h
+  -- the constructor's time points and its check of them
+  generalize ht : trajectoryTimesFloat t _ timeStep = times at h
+  cases hc : trajectoryCheckFloat x times timeStep with
+  | error e => simp [hc, bind, Except.bind] at h
+  | ok v =>
+    simp only [hc, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h
+    subst h
+    -- the last check: every time point nonnegative and not below its predecessor
+    have hall : (List.range times.size).all (fun i =>
+        le zero (times.getD i zero) && (i == 0 || le (times.getD (i - 1) zero)
+          (times.getD i zero))) = true := by
+      unfold trajectoryCheckFloat at hc
+      by_contra hn
+      rw [Bool.not_eq_true] at hn
+      simp only [bind, Except.bind, pure, Except.pure, throw, throwThe, MonadExceptOf.throw, hn,
+        Bool.not_false, if_true] at hc
+      revert hc
+      repeat' split
+      all_goals simp
+    rw [List.all_eq_true] at hall
+    have hi : ∀ i < times.size, le zero (times.getD i zero) = true ∧
+        (i = 0 ∨ le (times.getD (i - 1) zero) (times.getD i zero) = true) := fun i hi => by
+      simpa using hall i (List.mem_range.mpr hi)
+    refine ⟨⟨rfl, rfl, rfl, fun hne => ?_⟩, fun i h => ?_, fun i h => ?_⟩
+    · -- given time points are kept
+      change times = t
+      simp [← ht, trajectoryTimesFloat, hne]
+    · have := toReal_le_of_le (hi i h).1
+      rwa [toReal_zero] at this
+    · rcases (hi i h).2 with rfl | h'
+      · exact le_refl _
+      · exact toReal_le_of_le h'
 
 end CORALean
 

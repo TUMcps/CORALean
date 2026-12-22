@@ -1,7 +1,9 @@
 import CORALean.ContSet.ConZonotope.Float.Instances
 import CORALean.ContSet.ConZonotope.Float.Operations.CartProd
 import CORALean.ContSet.ConZonotope.Float.Operations.Compact
-import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinIter
+import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinPasses
+import CORALean.ContSet.Interval.Float.Operations.ContractHalfspaceRowSum
+import CORALean.ContSet.Interval.Float.Operations.ContractHalfspace
 import CORALean.ContSet.ConZonotope.Float.Operations.ConIntersect
 import CORALean.ContSet.ConZonotope.Float.Operations.CubMap
 import CORALean.ContSet.ConZonotope.Float.Operations.DualBound
@@ -268,16 +270,21 @@ def handleConZonoContains (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   pure [("contains", Json.bool (ConZonotope.containsPoint d.cZ H β p))]
 
 /-- `conZonotope.fourierMotzkinBounds`: one pass on `C x <= d` from the box `B`, or `k` passes
-from the unit box. The first step of CORA's `approximateBoundsWithGPU`; `I`. -/
+from the unit box, in the `order` `"coralean"` (default) or `"cora"` of a row's sums. The first
+step of CORA's `approximateBoundsWithGPU`; `I`. -/
 def handleConZonoFourierMotzkin (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "fourierMotzkinBounds" req ["C", "d", "B", "k"]
+  checkFields "fourierMotzkinBounds" req ["C", "d", "B", "k", "order"]
   let dm ← parseMatDyn dops.readExact (← field req "C")
   let d ← parseVecFixed dops.readExact dm.r (← field req "d")
+  let cut : ConZonotope.HalfspaceCut 𝕋 dm.c ← match fieldOpt req "order" with
+    | none | some (.str "coralean") => pure Interval.contractHalfspace
+    | some (.str "cora") => pure Interval.contractHalfspaceRowSum
+    | some _ => throw "fourierMotzkinBounds: `order` must be cora or coralean"
   let I ← match fieldOpt req "B", fieldOpt req "k" with
     | some bj, none =>
       let B ← parseIntervalVecFixed dops.readExact dm.c bj
-      pure (ConZonotope.fourierMotzkinBounds dm.M d B)
-    | none, some _ => pure (ConZonotope.fourierMotzkinIter dm.M d (← natField req "k"))
+      pure (ConZonotope.fourierMotzkinPass cut (List.finRange dm.r) dm.M d B)
+    | none, some _ => pure (ConZonotope.fourierMotzkinPasses cut dm.M d (← natField req "k"))
     | _, _ => throw "fourierMotzkinBounds: give exactly one of `B` (one pass) and `k` (passes)"
   pure [("I", printIntervalVec dops.showExact I)]
 

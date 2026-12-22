@@ -69,6 +69,18 @@ def EnclosesScalar (E : Interval 𝕋 → Interval 𝕋) (f : ℝ → ℝ) : Pro
   ∀ (I : Interval 𝕋) (x : ℝ), toReal I.inf ≤ x → x ≤ toReal I.sup →
     toReal (E I).inf ≤ f x ∧ f x ≤ toReal (E I).sup
 
+
+-- =================================  `SetBasedNet.RowsHoldAt`  ================================= --
+-- Authors:       Claude Opus 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether the rows `a β ≤ e` over the first `m` factors of a zonotope, each its coefficients (zero
+beyond its size) and its offset, hold at the weights `β`. -/
+def SetBasedNet.RowsHoldAt (rows : List (Array 𝕋 × 𝕋)) (m : ℕ) (β : ℕ → ℝ) : Prop :=
+  ∀ R ∈ rows, ∑ g ∈ Finset.range m, toReal (R.1.getD g zero) * β g ≤ toReal R.2
+
 end CORALean.Float
 
 

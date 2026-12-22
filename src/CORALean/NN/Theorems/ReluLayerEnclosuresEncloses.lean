@@ -2,6 +2,7 @@ module
 
 public import CORALean.NN.Operations.ReluLayerEnclosures
 public import CORALean.NN.Theorems.ReluLayerEncloseChainEnclosesSharing
+public import CORALean.NN.Theorems.ReluLayerReluRowsEncloseChain
 
 @[expose] public section
 
@@ -15,17 +16,20 @@ public import CORALean.NN.Theorems.ReluLayerEncloseChainEnclosesSharing
 * `slots` – the neurons whose errors get a generator there
 * `openGens` – the input dimensions with a generator in an open box
 * `openSlots` – the neurons there
+* `openNeurons` – the neurons with ReLU rows there
+* `splits` – the splits of an open box
 
 ## Hypotheses
 * none
 
 ## Conclusion
-* every zonotope of the run encloses the real network, sharing the input's weights
+* every zonotope of the run encloses the real network, sharing the input's weights, and the rows
+  hold at these
 -/
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -40,10 +44,15 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 theorem ReluLayer.enclosures_encloses (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (slots : List (GraphSlots 𝕋)) (openGens : Vector 𝕋 n → Vector 𝕋 n → List (Fin n))
-    (openSlots : Vector 𝕋 n → List (GraphSlots 𝕋)) :
-    (ReluLayer.enclosures n L gens slots openGens openSlots).Encloses (ReluLayer.chainReal n L) :=
+    (openSlots : Vector 𝕋 n → List (GraphSlots 𝕋))
+    (openNeurons : ℕ → ℕ → Vector 𝕋 n → Zonotope (Vec 𝕋 n) → List (ℕ × ℕ))
+    (splits : SetBasedNet.SplitChoice 𝕋 n (ReluLayer.outDim n L)) :
+    (ReluLayer.enclosures n L gens slots openGens openSlots openNeurons splits).Encloses
+      (ReluLayer.chainReal n L) :=
   ⟨ReluLayer.encloseChain_enclosesSharing n L slots [],
-    fun x => ReluLayer.encloseChain_enclosesSharing n L (openSlots x) []⟩
+    fun i j x X β z hβ hz =>
+      ReluLayer.reluRows_encloseChain n L (openSlots x) (openNeurons i j x X) X β z hβ
+        hz⟩
 
 end CORALean.Float
 

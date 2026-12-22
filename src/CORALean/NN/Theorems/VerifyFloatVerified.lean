@@ -127,13 +127,13 @@ private theorem SetBasedNet.aux_batch {E : SetBasedNet.Enclosures 𝕋 n k}
     {b : Fin P → Vec 𝕋 K} {o : SetBasedNet.VerifyOptions 𝕋}
     (hB : bounding.KeepsReached f A b pc o.margin)
     (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
-    (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ))
-    (hfound : (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o batch).1 = none)
-    (hkids : ∀ B ∈ (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o batch).2.1,
+    (it : ℕ) (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ))
+    (hfound : (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o it batch).1 = none)
+    (hkids : ∀ B ∈ (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o it batch).2.1,
       SetBasedNet.aux_Safe f A b pc o.margin B) : -- --- CONCL ---
     ∀ B ∈ batch, SetBasedNet.aux_Safe f A b pc o.margin B := by -- --- PROOF ---
   obtain ⟨R, hR⟩ : ∃ R, R =
-      SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o batch :=
+      SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o it batch :=
     ⟨_, rfl⟩
   rw [← hR] at hfound hkids
   unfold SetBasedNet.step_batch at hR
@@ -156,15 +156,28 @@ private theorem SetBasedNet.aux_batch {E : SetBasedNet.Enclosures 𝕋 n k}
   simp only [not_exists, not_lt] at hcon
   let gens := E.openGens B.1 B.2.1
   obtain ⟨β, hβ, hX⟩ := Zonotope.containsAt_ofRadii gens B.1 B.2.1 hz
-  obtain ⟨hh, γ, hγ, hγβ, hY⟩ := hE.2 B.1 _ β z hβ hX
-  have hY' : ((E.openEnclose B.1 (Zonotope.ofRadii gens B.1 B.2.1)).materialise).ContainsAt
-      (fun g => γ g.1) (f z) := by rw [Zonotope.materialise_eq]; exact hY
   obtain ⟨⟨lower, e⟩, hmem, hkeep⟩ := SetBasedNet.aux_zipMem _ hall hB'
   have hopen := hkeep z hz p hpc hcon
+  -- its position `j` among the open boxes
+  have hin := List.mem_map_of_mem (f := fun x : (Vector 𝕋 n × Vector 𝕋 n × ℕ) × Array 𝕋 ×
+      List Bool => (x.1.1, x.1.2.1, x.1.2.2, (E.openEnclose x.1.1 (Zonotope.ofRadii
+        (E.openGens x.1.1 x.1.2.1) x.1.1 x.1.2.1)).materialise, x.2.2))
+    (List.mem_filter (p := fun x => x.2.2.any (!·)).mpr ⟨hmem, List.any_eq_true.mpr
+      ⟨false, SetBasedNet.aux_memFalse hopen, rfl⟩⟩)
+  obtain ⟨j, hj⟩ := List.getElem?_of_mem hin
+  obtain ⟨hh, γ, hγ, hγβ, hY, hrows⟩ := hE.2 it j B.1 _ β z hβ hX
+  have hY' : ((E.openEnclose B.1 (Zonotope.ofRadii gens B.1 B.2.1)).materialise).ContainsAt
+      (fun g => γ g.1) (f z) := by rw [Zonotope.materialise_eq]; exact hY
   -- so a child holds it
-  obtain ⟨xc, rc, hchild, hcov⟩ := SetBasedNet.verify_children_cover o (hE.2 B.1) A b gens B.1
-    B.2.1 B.2.2 ((E.openEnclose B.1 (Zonotope.ofRadii gens B.1 B.2.1)).materialise) _ hβ hX
-    (by rw [Zonotope.materialise_eq]; exact hh) hγ hγβ hY' hopen hcon
+  have hE' : SetBasedNet.EnclosesSharing (E.openEnclose B.1) f := fun X β z hβ hz =>
+    let ⟨h₁, β', h₂, h₃, h₄, _⟩ := hE.2 it j B.1 X β z hβ hz
+    ⟨h₁, β', h₂, h₃, h₄⟩
+  obtain ⟨xc, rc, hchild, hcov⟩ := SetBasedNet.verify_children_cover o hE' A b gens
+    (E.splits it j gens B.1 B.2.1 (E.openEnclose B.1 (Zonotope.ofRadii gens B.1 B.2.1)).materialise)
+    (E.openRows it j B.1 (Zonotope.ofRadii gens B.1 B.2.1)) B.1 B.2.1 B.2.2
+    ((E.openEnclose B.1 (Zonotope.ofRadii gens B.1 B.2.1)).materialise) _ hβ hX
+    (by rw [Zonotope.materialise_eq]; exact hh) hγ hγβ hY'
+    (by rw [Zonotope.materialise_eq]; exact hrows) hopen hcon
   -- which the batch hands on, since it confirms nothing
   split at hR
   · rw [hR] at hfound
@@ -174,8 +187,7 @@ private theorem SetBasedNet.aux_batch {E : SetBasedNet.Enclosures 𝕋 n k}
     exact absurd hfound (by simp)
   rw [hR] at hkids
   obtain ⟨i, hi⟩ := hkids (xc, rc, B.2.2) (List.mem_filterMap.mpr ⟨some (xc, rc, B.2.2),
-    List.mem_flatMap.mpr ⟨_, List.mem_map_of_mem (List.mem_filter.mpr ⟨hmem,
-      List.any_eq_true.mpr ⟨false, SetBasedNet.aux_memFalse hopen, rfl⟩⟩), hchild⟩, rfl⟩)
+    List.mem_flatMap.mpr ⟨(_, j), List.mem_zipIdx_iff_getElem?.mpr hj, hchild⟩, rfl⟩)
     z hcov p hpc
   linarith [hcon i]
 
@@ -210,7 +222,7 @@ private theorem SetBasedNet.aux_branch {E : SetBasedNet.Enclosures 𝕋 n k}
       generalize B0 :: Q0 = Q at hv ⊢
       generalize (if o.halfHalf = true then _ else List.range (min o.batch Q.length)) = idx at hv
       generalize hR : SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o
-        (List.filterMap (fun x => Q[x]?) idx) = R at hv
+        run.iterations (List.filterMap (fun x => Q[x]?) idx) = R at hv
       split at hv
       · rw [hrun] at hv
         exact absurd hv (by simp)
@@ -223,7 +235,7 @@ private theorem SetBasedNet.aux_branch {E : SetBasedNet.Enclosures 𝕋 n k}
           (List.filter (fun x => decide (x ∉ idx)) (List.range Q.length)),
           SetBasedNet.aux_Safe f A b pc o.margin B := fun B hB =>
         hsafe B (by split_ifs <;> exact List.mem_append.mpr (by simp only [hB, true_or, or_true]))
-      have hbatch := SetBasedNet.aux_batch hE hB Φ round32 lo hi _ (hR ▸ hfound)
+      have hbatch := SetBasedNet.aux_batch hE hB Φ round32 lo hi _ _ (hR ▸ hfound)
         (hR ▸ hkids)
       intro B hB
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hB

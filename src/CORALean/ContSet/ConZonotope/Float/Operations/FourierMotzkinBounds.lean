@@ -1,9 +1,7 @@
 module
 
 public import CORALean.ContSet.ConZonotope.Float.ConZonotope
-public import CORALean.ContSet.Interval.Float.Operations.Basic
-public import CORALean.ContSet.Interval.Float.Operations.ContractHalfspace
-public import CORALean.ContSet.Interval.Float.Operations.Materialise
+public import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinPass
 
 @[expose] public section
 
@@ -48,12 +46,10 @@ variable {𝕋 : Type} [FloatOps 𝕋] {p q : ℕ}
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- [1, Prop. 3]: the intersection of the row-wise contractions of the initial box `B`, the running
-box stored after each row so that no read replays the rows before it. -/
+/-- [1, Prop. 3]: the pass over all rows with the cut `Interval.contractHalfspace`. -/
 def ConZonotope.fourierMotzkinBounds (C : Mat 𝕋 p q) (d : Vec 𝕋 p) (B : Interval (Vec 𝕋 q)) :
     Interval (Vec 𝕋 q) :=
-  (List.finRange p).foldl
-    (fun J i => (J.intersection (B.contractHalfspace (C i) (d i))).materialise) B.materialise
+  ConZonotope.fourierMotzkinPass Interval.contractHalfspace (List.finRange p) C d B
 
 end CORALean.Float
 

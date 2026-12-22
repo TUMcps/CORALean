@@ -22,6 +22,7 @@ public import CORALean.ContSet.Interval.Float.Theorems.BoundaryRatioBounds
 public import CORALean.ContSet.Interval.Float.Theorems.CenterGe
 public import CORALean.ContSet.Interval.Float.Theorems.CenterLoLe
 public import CORALean.ContSet.Interval.Float.Theorems.ContractHalfspaceOuter
+public import CORALean.ContSet.Interval.Float.Theorems.ContractHalfspaceRowSumOuter
 public import CORALean.ContSet.Interval.Float.Theorems.CosOuter
 public import CORALean.ContSet.Interval.Float.Theorems.CoshOuter
 public import CORALean.ContSet.Interval.Float.Theorems.DiagExact

@@ -2,7 +2,7 @@ module
 
 public import CORALean.NN.Operations.CrownNetCrownBab
 public import CORALean.NN.Theorems.CrownNetMeetsSplit
-public import CORALean.NN.Theorems.CrownNetNodeBoundHolds
+public import CORALean.NN.Theorems.CrownNetGuidedBoundHolds
 public import CORALean.NN.Theorems.CrownNetRootNodeMeets
 
 @[expose] public section
@@ -22,6 +22,8 @@ lies in a node that some row verified. Which neuron is split, the ascent and the
 * `r` – the box's radius
 * `o` – the options
 * `check` – the check of candidate counterexamples
+* `guide` – where the slopes and multipliers come from
+* `next` – the neurons split next
 * `x` – a point of the box
 * `y` – its output
 
@@ -36,7 +38,7 @@ lies in a node that some row verified. Which neuron is split, the ascent and the
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -80,10 +82,11 @@ private theorem CrownBab.aux_closed {margin : 𝕋} {N : CrownBab.Node 𝕋 n K}
 stack whose best bounds hold. -/
 private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b : Vec 𝕋 K)
     (x₀ r : Vec 𝕋 n) (o : CrownBab.Options 𝕋) (check : List (Vector 𝕋 n) → Option C)
+    (guide : Option (CrownBab.Guide 𝕋)) (next : Option CrownBab.Branching)
     {x : Vec ℝ n} {y : Vec ℝ k} (hx : ∀ j, |x j - toReal (x₀ j)| ≤ toReal (r j))
     (h : F.Traces x y) (fuel : ℕ) (stack : List (List (CrownBab.Node 𝕋 n K))) (m c : ℕ)
     (margin : Option 𝕋)
-    (hv : (F.step_search A b x₀ r o check fuel stack m c margin).1 = .verified)
+    (hv : (F.step_search A b x₀ r o check guide next fuel stack m c margin).1 = .verified)
     {N : CrownBab.Node 𝕋 n K} (hN : N ∈ stack.flatten) (hin : F.Meets N.signs x)
     (hb : ∀ i, toReal (N.best.get i) ≤
       ∑ j, toReal (A i j) * y j - toReal (b i)) : -- --- CONCL ---
@@ -120,7 +123,8 @@ private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
           · exact List.mem_append_right _ hN
       -- a node of the stack that goes on, by induction
       have hrest : ∀ st, (∀ N ∈ rest.flatten, N ∈ st.flatten) →
-          ∀ m c margin, (F.step_search A b x₀ r o check fuel st m c margin).1 = .verified →
+          ∀ m c margin,
+          (F.step_search A b x₀ r o check guide next fuel st m c margin).1 = .verified →
           N ∈ rest.flatten → ∃ i, toReal o.margin < ∑ j, toReal (A i j) * y j - toReal (b i) :=
         fun st hst m c margin hv hN => ih st m c margin hv (hst N hN) hin hb
       -- a parent: the child that holds the input is verified or open
@@ -143,7 +147,7 @@ private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
         have hbs : (N.step_child s).best = N.best := by simp [CrownBab.Node.step_child, hnx]
         -- its bounds, the better of its own and the parent's
         obtain ⟨M, hM, ⟨hMs, hMb⟩, hrow⟩ :=
-          CrownBab.aux_mem (F.nodeBound_holds A b x₀ r o hx h o.steps _) hmem
+          CrownBab.aux_mem (F.guidedBound_holds A b x₀ r o hx h o.steps guide _ _) hmem
         rw [← hMs] at hs
         let M' : CrownBab.Node 𝕋 n K :=
           { M with best := Vector.ofFn fun i => maximum (M.rows.get i).best (M.best.get i) }
@@ -154,8 +158,11 @@ private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
           exact max_le (hrow hs i) (by rw [hMb, hbs]; exact hb i)
         by_cases hc : M'.closed o.margin = true
         · exact Or.inl (CrownBab.aux_closed hb' hc)
-        · exact Or.inr ⟨_, List.mem_map_of_mem (List.mem_filter.mpr ⟨hM', by simpa using hc⟩),
-            hs, hb'⟩
+        · -- its number in the batch
+          obtain ⟨j, hj⟩ := List.getElem?_of_mem hM'
+          refine Or.inr ⟨_, List.mem_map_of_mem (a := (M', j)) (List.mem_filter.mpr
+            ⟨List.mem_zipIdx_iff_getElem?.mpr hj, by simpa using hc⟩), ?_⟩
+          cases next <;> exact ⟨hs, hb'⟩
       split at hv
       · -- no child is open
         rename_i hopen
@@ -182,14 +189,15 @@ private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
 
 theorem CrownNet.crownBab_verified (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b : Vec 𝕋 K)
     (x₀ r : Vec 𝕋 n) (o : CrownBab.Options 𝕋) (check : List (Vector 𝕋 n) → Option C)
-    (hv : (F.crownBab A b x₀ r o check).verdict = .verified) {x : Vec ℝ n} {y : Vec ℝ k}
+    (guide : Option (CrownBab.Guide 𝕋)) (next : Option CrownBab.Branching)
+    (hv : (F.crownBab A b x₀ r o check guide next).verdict = .verified) {x : Vec ℝ n} {y : Vec ℝ k}
     (hx : ∀ j, |x j - toReal (x₀ j)| ≤ toReal (r j)) (h : F.Traces x y) : -- --- CONCL ---
     ∃ i, toReal o.margin < ∑ j, toReal (A i j) * y j - toReal (b i) := by -- --- PROOF ---
   unfold CrownNet.crownBab at hv
   extract_lets start roots best at hv
   -- the root's bounds hold, and the root holds the input
   obtain ⟨R, hR, hs, hb⟩ := CrownBab.aux_mem
-    (F.nodeBound_holds A b x₀ r o hx h o.rootSteps [start]) (List.mem_singleton.mpr rfl)
+    (F.guidedBound_holds A b x₀ r o hx h o.rootSteps guide 0 [start]) (List.mem_singleton.mpr rfl)
   have hmem : R.own ∈ roots := List.mem_map_of_mem hR
   have hin : F.Meets R.signs x := by
     rw [hs.1]
@@ -204,8 +212,9 @@ theorem CrownNet.crownBab_verified (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b
     exact CrownBab.aux_closed hbest (List.all_eq_true.mp hall _ hmem)
   · split at hv
     · simp at hv
-    · refine CrownNet.aux_search F A b x₀ r o check hx h o.batches _ _ _ _ hv
-        (N := F.step_choose R.own) ?_ hin hbest
+    · refine CrownNet.aux_search F A b x₀ r o check guide next hx h o.batches _ _ _ _ hv
+        (N := F.step_next next 0 R.own) ?_ (by cases next <;> exact hin)
+        (by cases next <;> exact hbest)
       simpa using ⟨_, hmem, rfl⟩
 
 end CORALean.Float
