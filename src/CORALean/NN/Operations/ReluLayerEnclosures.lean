@@ -1,7 +1,8 @@
 module
 
-public import CORALean.NN.Operations.ReluLayerEncloseChain
+public import CORALean.NN.Operations.ReluLayerHeldChain
 public import CORALean.NN.Operations.ReluLayerReluRows
+public import CORALean.NN.Operations.ReluLayerSideRow
 public import CORALean.NN.Definitions.SetBasedNetEnclosures
 
 @[expose] public section
@@ -10,8 +11,9 @@ public import CORALean.NN.Definitions.SetBasedNetEnclosures
 # The enclosures of a ReLU chain in a run
 
 `ReluLayer.encloseChain` with a generator for some input dimensions and some neurons' errors, in the
-check and, by the box, for open sets, whose factors get the ReLU rows of some neurons. Any choice
-encloses (`ReluLayer.enclosures_encloses`).
+check and, by the box, for open sets, whose factors get the ReLU rows of some neurons, on the chain
+with the neurons held whose sides a box remembers (`ReluLayer.hold`). Any choice encloses
+(`ReluLayer.enclosures_encloses`).
 
 ## Inputs
 * `n` – the inputs
@@ -49,10 +51,12 @@ def ReluLayer.enclosures (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin
     (splits : SetBasedNet.SplitChoice 𝕋 n (ReluLayer.outDim n L)) :
     SetBasedNet.Enclosures 𝕋 n (ReluLayer.outDim n L) where
   gens := gens
-  enclose := ReluLayer.encloseChain n L slots []
+  enclose := fun σ => ReluLayer.heldChain n L σ slots []
   openGens := openGens
-  openEnclose := fun x => ReluLayer.encloseChain n L (openSlots x) []
-  openRows := fun i j x Z => ReluLayer.reluRows n L (openSlots x) (openNeurons i j x Z) Z
+  openEnclose := fun x σ => ReluLayer.heldChain n L σ (openSlots x) []
+  openRows := fun i j x σ Z =>
+    ReluLayer.reluRows n (ReluLayer.hold L σ) (openSlots x) (openNeurons i j x Z) Z
+  sideRow := fun x σ Z => ReluLayer.sideRow n (ReluLayer.hold L σ) (openSlots x) Z
   splits := splits
 
 end CORALean.Float

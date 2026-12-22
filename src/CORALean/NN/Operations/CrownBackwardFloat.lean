@@ -23,9 +23,9 @@ slack are `+0`, the row and the constant CORA.cpp's bit for bit. Every row is st
 * the row on the inputs, its gap, the constant and the slack
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       23-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -53,7 +53,7 @@ def CrownNet.backward : {n k : ℕ} → CrownNet 𝕋 n k → Vec 𝕋 k → Cro
     let g := Vector.ofFn fun j => addUp (dotUp ρ.gap fun i => absolute (W i j)) (e j)
     let s := addUp ρ.slack (dotUp ρ.gap fun i => absolute (b i))
     ⟨fun j => μ.get j, fun j => g.get j, c, s⟩
-  | _, _, .act l u sl bl su bu rest, Λ =>
+  | _, _, .act _ l u sl bl su bu rest, Λ =>
     let ρ := rest.backward Λ
     let p : Vec 𝕋 _ := fun i => maximum (ρ.row i) zero
     let q : Vec 𝕋 _ := fun i => minimum (ρ.row i) zero

@@ -77,7 +77,7 @@ def ReluLayer.reluRows (n : ℕ) (L : List (ReluLayer 𝕋)) (s : List (GraphSlo
         -- the rows of this layer's neurons, then those of the layers after it
         let V := ({ L with relu := false } : ReluLayer 𝕋).encloseLayer .all #[] X
         (neurons.flatMap fun (l, i) => if h : l = 0 ∧ i < L.m then
-            ReluLayer.step_neuronRows V Y ⟨i, h.2⟩ else []) ++
+            if L.pass ⟨i, h.2⟩ then [] else ReluLayer.step_neuronRows V Y ⟨i, h.2⟩ else []) ++
           ReluLayer.reluRows L.m rest s.tail
             (neurons.filterMap fun (l, i) => if l = 0 then none else some (l - 1, i)) Y
       else ReluLayer.reluRows L.m rest s neurons Y

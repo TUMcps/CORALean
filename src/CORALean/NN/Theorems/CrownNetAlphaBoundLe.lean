@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Theorems.CrownNetMeetsNil
 public import CORALean.NN.Operations.CrownNetAlphaBound
 public import CORALean.NN.Theorems.CrownNetWithNodeBackwardBoundLe
 
@@ -31,7 +32,7 @@ Each step's bound is `CrownNet.withNode_backwardBound_le` without splits, and so
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -44,18 +45,6 @@ open FloatOps SoundFloatArithmetic
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n k : ℕ}
 
 
--- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
-/-- Every input lies in the node without splits. -/
-private theorem CrownNet.aux_noSplit {n k : ℕ} (F : CrownNet 𝕋 n k) (x : Vec ℝ n) : -- --- CONCL ---
-    F.Meets [] x := by -- --- PROOF ---
-  induction F with
-  | nil => trivial
-  | linear W b rest ih => exact ih _
-  | split m rest ih => exact ih _
-  | act l u sl bl su bu rest ih => exact ⟨fun i => ⟨by simp, by simp⟩, ih _⟩
-
-
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem CrownNet.alphaBound_le (F : CrownNet 𝕋 n k) (Λ : Vec 𝕋 k) (x₀ r : Vec 𝕋 n)
@@ -63,7 +52,7 @@ theorem CrownNet.alphaBound_le (F : CrownNet 𝕋 n k) (Λ : Vec 𝕋 k) (x₀ r
     (hx : ∀ j, |x j - toReal (x₀ j)| ≤ toReal (r j)) (h : F.Traces x y) : -- --- CONCL ---
     toReal (F.alphaBound Λ x₀ r o steps step) ≤ ∑ i, toReal (Λ i) * y i := by -- --- PROOF ---
   have key : ∀ α, toReal ((F.withNode [] α []).backwardBound Λ x₀ r) ≤ ∑ i, toReal (Λ i) * y i :=
-    fun α => CrownNet.withNode_backwardBound_le F [] α [] Λ x₀ r hx h (CrownNet.aux_noSplit F x)
+    fun α => CrownNet.withNode_backwardBound_le F [] α [] Λ x₀ r hx h (F.meets_nil x)
   -- the maximum over the steps
   have hfold : ∀ (l : List (List (Array 𝕋))) (m : 𝕋), toReal m ≤ ∑ i, toReal (Λ i) * y i →
       toReal (l.foldl (fun best α => maximum best ((F.withNode [] α []).backwardBound Λ x₀ r)) m) ≤

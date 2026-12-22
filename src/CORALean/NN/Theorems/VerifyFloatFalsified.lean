@@ -36,9 +36,9 @@ caller passes. Its `VERIFIED` is `SetBasedNet.verify_verified`'s.
 * a reported `(x, y)` has `y = Φ x`, `x` in a case's box and `y` in a polytope of that case
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -73,7 +73,7 @@ private theorem SetBasedNet.aux_batch (E : SetBasedNet.Enclosures 𝕋 n k)
     (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋) (it : ℕ)
-    (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ)) (f : Vec 𝕋 n × Vec 𝕋 k)
+    (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side)) (f : Vec 𝕋 n × Vec 𝕋 k)
     (h : (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o it batch).1 =
       some f) : -- --- CONCL ---
     SetBasedNet.aux_Conf Φ round32 lo hi A b pc f := by -- --- PROOF ---
@@ -97,7 +97,8 @@ private theorem SetBasedNet.aux_branch (E : SetBasedNet.Enclosures 𝕋 n k)
     (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋) (fuel : ℕ) : -- --- CONCL ---
-    ∀ (Q : List (Vector 𝕋 n × Vector 𝕋 n × ℕ)) (run : SetBasedNet.VerifyRun 𝕋 n k),
+    ∀ (Q : List (Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side))
+      (run : SetBasedNet.VerifyRun 𝕋 n k),
       SetBasedNet.aux_Good Φ round32 lo hi A b pc run →
       SetBasedNet.aux_Good Φ round32 lo hi A b pc
         (SetBasedNet.step_branch E bounding Φ round32 lo hi A b pc o run fuel

@@ -34,7 +34,7 @@ Whatever neurons get a generator (`Zonotope.containsAt_ofRadii`).
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -86,6 +86,7 @@ theorem GraphSlots.errors_containsAt (slots : GraphSlots 𝕋) (I : Interval (Ve
   | all => exact Zonotope.mem_toSet_iff_containsAt.mp (Interval.zonotope_contains I hx)
   | largest count weight => exact ⟨_, (key _).choose_spec.2⟩
   | nonzero => exact ⟨_, (key _).choose_spec.2⟩
+  | leaving pass s => exact ⟨_, (key _).choose_spec.2⟩
 
 end CORALean.Float
 

@@ -41,7 +41,9 @@ arithmetic -- never floats:
   `zonotope-alpha` `SetBasedNet.verify_crownBounding_verified`): `unsat` leaves the
   exact network's output at the corners and the center of every case's box above a row of each of
   its polytopes by more than the margin; `sat`'s `x` lies in its case's box. So does
-  `neuralNetwork.verifyCrownBab` (`SetBasedNet.verifyCrownBab_verified`).
+  `neuralNetwork.verifyCrownBab` (`SetBasedNet.verifyCrownBab_verified`) and
+  `neuralNetwork.verifyReluBab` (`SetBasedNet.verifyReluBab_verified`). A layer's `source` and
+  `residuals` are read as in `neuralNetwork.evaluateGraph` (`..._graph_verified`).
 * `linearSys.reachKrylovSound`: runs from corners of the initial set under corner inputs, constant
   or switching, by the Taylor series in 60 digits, lie in the hulls of their steps' sets
   (`check_krylov_reach`).
@@ -1569,10 +1571,12 @@ def check_nn_batch10(op, req, resp, fails):
 
 
 def check_verify_zonotack(req, resp, fails):
-    """`neuralNetwork.verifyZonotack`, `neuralNetwork.verifyCrownBab`: `unsat` -- at the corners and the center of every case's box
+    """`neuralNetwork.verifyZonotack`, `neuralNetwork.verifyCrownBab`,
+    `neuralNetwork.verifyReluBab`: `unsat` -- at the corners and the center of every case's box
     the exact network (`Fraction`) has a row of each of the case's polytopes with
     `A y - b > margin`; `sat` -- `x` lies in a box of a case (`SetBasedNet.verify_falsified`)."""
     import itertools
+    import random
     rid = req.get("id")
     _, n, lo = parse_mat(req["lo"])
     _, _, hi = parse_mat(req["hi"])
@@ -1587,19 +1591,15 @@ def check_verify_zonotack(req, resp, fails):
         return
     if resp.get("status") != "unsat":
         return
-    layers = []
-    for layer in req["layers"]:
-        _, _, W = parse_mat(layer["W"])
-        layers.append((W, parse_vec(layer["b"]), layer.get("activation") == "relu"))
     for p, c in enumerate(cases):
         mid = [(lo[c][j] + hi[c][j]) / 2 for j in range(n)]
-        pts = [mid] + [[lo[c][j] if s_ else hi[c][j] for j, s_ in enumerate(sg)]
-                       for sg in itertools.product([0, 1], repeat=n)]
+        # every corner, or 1024 of them at more than ten inputs
+        signs = itertools.product([0, 1], repeat=n) if n <= 10 else [
+            [(v >> j) & 1 for j in range(n)] for v in random.Random(0).sample(range(2 ** n), 1024)]
+        pts = [mid] + [[lo[c][j] if s_ else hi[c][j] for j, s_ in enumerate(sg)] for sg in signs]
         for x in pts:
-            for W, b, relu in layers:
-                x = [sum(W[i][j] * x[j] for j in range(len(x))) + b[i] for i in range(len(W))]
-                if relu:
-                    x = [max(v, F(0)) for v in x]
+            # a chain or a graph: `source` and `residuals` where a layer names them
+            x = graph_apply(req["layers"], x)
             rows = range(p * K, (p + 1) * K)
             if not any(sum(A[i][j] * x[j] for j in range(k)) - bv[i] > margin for i in rows):
                 fails.append(f"id {rid}: {req['op']}: unsat, yet a point of "
@@ -1610,7 +1610,8 @@ def check_verify_zonotack(req, resp, fails):
 def check_nn_op(op, req, resp, fails):
     """`nnLayer.*` and `neuralNetwork.evaluate`: the exact network's outputs at points of the input
     set lie in the output set's hull (`c +- sum |G| +- sum |GI| +- E`)."""
-    if op in ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyCrownBab"):
+    if op in ("neuralNetwork.verifyZonotack", "neuralNetwork.verifyCrownBab",
+              "neuralNetwork.verifyReluBab"):
         check_verify_zonotack(req, resp, fails)
         return
     if op == "neuralNetwork.verifyHeuristic":

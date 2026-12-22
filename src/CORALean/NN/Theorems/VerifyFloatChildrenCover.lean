@@ -19,21 +19,24 @@ open. The rows of `p` hold at `f z`'s output weights, raised by the error box an
 `A_k G_y`; one combination of pieces (`step_digits`) holds `z`'s weights; each pass keeps `z`
 (`fourierMotzkinPasses_outer`), the rescaling's rounding in the error radii and the offsets.
 
-The splits are any linear forms over the factors with any cuts: a form's value is at most the cut
-above the first piece where that is so, and above the cut below it. No score is read.
+A form's value is at most the cut above the first piece where that is so, and above the cut below
+it; `z` is on one side of a split neuron, whose row holds and which the child remembers.
 
 ## Inputs
 * `o` – the options
 * `enclose` – the network's output zonotope of an input zonotope
 * `f` – the real network
+* `H` – which inputs are on a side of a neuron
 * `A` – rows of the unsafe polytopes
 * `b` – offsets of the rows
 * `gens` – the input dimensions with a generator
 * `splits` – the splits, of any kind
 * `rows` – further rows over the factors
+* `sideRow` – the row of a side of a neuron
 * `x` – the center of the set
 * `r` – its radii
 * `c` – its case
+* `σ` – the sides it remembers
 * `Y` – the set's output zonotope
 * `excl` – the polytopes the check excluded
 * `z` – an input of the set
@@ -42,7 +45,9 @@ above the first piece where that is so, and above the cut below it. No score is 
 * `p` – a polytope of case `c`
 
 ## Hypotheses
-* `hE` – `enclose` encloses `f`, sharing the input's weights
+* `hE` – `enclose` encloses `f` on the sides it is given, sharing the input's weights
+* `hσ` – `z` is on the sides of the set
+* `hH` – `z` is on one side of every neuron
 * `hβ` – `β` lies in `[-1, 1]`
 * `hz` – `z` is the point of the set at `β`
 * `hnY` – `Y` has the input factors first
@@ -50,11 +55,12 @@ above the first piece where that is so, and above the cut below it. No score is 
 * `hγβ` – `γ` extends `β`
 * `hY` – `f z` is `Y`'s point at `γ`
 * `hrows` – the further rows hold at `γ`
+* `hside` – so does the row of each side of a split neuron that `z` is on
 * `hp` – the check left `p` open
 * `hbad` – `f z` lies in `p`, up to the margin
 
 ## Conclusion
-* a child `(xc, rc, c)` of the set holds `z`
+* a child `(xc, rc, c, σ')` of the set holds `z`, and `z` is on its sides
 
 ## References
 
@@ -63,7 +69,7 @@ above the first piece where that is so, and above the cut below it. No score is 
       Representations, 2026.](../../../../references/2026/koller-iclr-latent-space.md)
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       21-December-2026
 -- Last update:   22-December-2026
 -- Reviewed:      ---
@@ -649,45 +655,68 @@ private theorem SetBasedNet.aux_emptyRow (N : ℕ) (β : ℕ → ℝ) :
     ∑ g ∈ Finset.range N, toReal ((#[] : Array 𝕋).getD g zero) * β g = 0 :=
   Finset.sum_eq_zero fun g _ => by simp [Array.getD_eq_getD_getElem?, toReal_zero]
 
-/-- The rows of the pieces that `choose` picks hold at `β` when each split's form lies in its
-piece. -/
+/-- The row negated is the negative of the row's value. -/
+private theorem SetBasedNet.aux_negRow (row : Array 𝕋) (N : ℕ) (β : ℕ → ℝ) : -- --- CONCL ---
+    ∑ g ∈ Finset.range N, toReal ((row.map neg).getD g zero) * β g =
+      -∑ g ∈ Finset.range N, toReal (row.getD g zero) * β g := by -- --- PROOF ---
+  rw [← Finset.sum_neg_distrib]
+  refine Finset.sum_congr rfl fun g _ => ?_
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map]
+  rcases row[g]? with _ | v
+  · simp [toReal_zero]
+  · simp [toReal_neg]
+
+/-- A list zipped with its image. -/
+private theorem SetBasedNet.aux_zipMap {α β : Type} (l : List α) (f : α → β) :
+    l.zip (l.map f) = l.map fun a => (a, f a) := by
+  induction l <;> simp_all
+
+/-- The rows of the pieces that `choose` picks hold at `β` when each form lies in its piece and the
+rows of each neuron's side do. -/
 private theorem SetBasedNet.aux_pieces (m N : ℕ) (splits : List (SetBasedNet.Split 𝕋))
-    (choose : SetBasedNet.Split 𝕋 → ℕ) (β : ℕ → ℝ)
-    (hlow : ∀ S ∈ splits, choose S ≠ 0 → toReal (S.cuts.getD (choose S - 1) zero) ≤
-      ∑ g ∈ Finset.range N, toReal (S.row.getD g zero) * β g)
-    (hup : ∀ S ∈ splits, choose S + 1 ≠ m →
-      ∑ g ∈ Finset.range N, toReal (S.row.getD g zero) * β g ≤
-        toReal (S.cuts.getD (choose S) zero)) : -- --- CONCL ---
-    SetBasedNet.RowsHoldAt (SetBasedNet.step_pieceRows m splits (splits.map choose)) N
+    (sideRow : SetBasedNet.Side → Array 𝕋 × 𝕋) (choose : SetBasedNet.Split 𝕋 → ℕ) (β : ℕ → ℝ)
+    (hlow : ∀ row cuts, choose (.form row cuts) ≠ 0 →
+      toReal (cuts.getD (choose (.form row cuts) - 1) zero) ≤
+        ∑ g ∈ Finset.range N, toReal (row.getD g zero) * β g)
+    (hup : ∀ row cuts, choose (.form row cuts) + 1 ≠ m →
+      ∑ g ∈ Finset.range N, toReal (row.getD g zero) * β g ≤
+        toReal (cuts.getD (choose (.form row cuts)) zero))
+    (hge : ∀ l i, .neuron l i ∈ splits → choose (.neuron l i) ≠ 0 →
+      SetBasedNet.RowsHoldAt [sideRow (l, i, true)] N β)
+    (hle : ∀ l i, .neuron l i ∈ splits → choose (.neuron l i) = 0 ∧ m ≠ 1 →
+      SetBasedNet.RowsHoldAt [sideRow (l, i, false)] N β) : -- --- CONCL ---
+    SetBasedNet.RowsHoldAt (SetBasedNet.step_pieceRows m
+      (splits.map fun S => (S, SetBasedNet.step_sides sideRow S)) (splits.map choose)) N
       β := by -- --- PROOF ---
-  -- the splits zipped with their pieces
-  have hz : ∀ l : List (SetBasedNet.Split 𝕋),
-      l.zip (l.map choose) = l.map fun S => (S, choose S) := by
-    intro l; induction l <;> simp_all
   intro R hR
   unfold SetBasedNet.step_pieceRows at hR
-  rw [hz] at hR
-  obtain ⟨⟨S, i⟩, hSi, hR⟩ := List.mem_flatMap.mp hR
-  obtain ⟨S', hS, heq⟩ := List.mem_map.mp hSi
-  simp only [Prod.mk.injEq] at heq
-  obtain ⟨rfl, rfl⟩ := heq
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
-  rcases hR with rfl | rfl
-  · -- the lower row, or none
-    split_ifs with h0
-    · rw [SetBasedNet.aux_emptyRow, toReal_zero]
-    · have hneg : ∀ g, toReal ((S'.row.map neg).getD g zero) = -toReal (S'.row.getD g zero) := by
-        intro g
-        simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map]
-        rcases S'.row[g]? with _ | v
-        · simp [toReal_zero]
-        · simp [toReal_neg]
-      simp only [hneg, neg_mul, Finset.sum_neg_distrib, toReal_neg]
-      exact neg_le_neg (hlow S' hS h0)
-  · -- the upper row, or none
-    split_ifs with h0
-    · rw [SetBasedNet.aux_emptyRow, toReal_zero]
-    · exact hup S' hS h0
+  rw [List.zip_map'] at hR
+  obtain ⟨T, hT, hR⟩ := List.mem_flatMap.mp hR
+  obtain ⟨S, hS, rfl⟩ := List.mem_map.mp hT
+  cases S with
+  | form row cuts =>
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
+    rcases hR with rfl | rfl
+    · -- the lower row, or none
+      split_ifs with h0
+      · rw [SetBasedNet.aux_emptyRow, toReal_zero]
+      · rw [SetBasedNet.aux_negRow, toReal_neg]
+        exact neg_le_neg (hlow row cuts h0)
+    · -- the upper row, or none
+      split_ifs with h0
+      · rw [SetBasedNet.aux_emptyRow, toReal_zero]
+      · exact hup row cuts h0
+  | neuron l i =>
+    simp only [SetBasedNet.step_sides, List.mem_cons, List.not_mem_nil, or_false] at hR
+    rcases hR with rfl | rfl
+    · -- the row of the side at least zero, or none
+      split_ifs with h0
+      · rw [SetBasedNet.aux_emptyRow, toReal_zero]
+      · exact hge l i hS h0 _ (List.mem_singleton_self _)
+    · -- of the side at most zero, or none
+      split_ifs with h0
+      · exact hle l i hS h0 _ (List.mem_singleton_self _)
+      · rw [SetBasedNet.aux_emptyRow, toReal_zero]
 
 /-- Rows as the arrays of their coefficients and offsets. -/
 private theorem SetBasedNet.aux_validOfHold {rows : List (Array 𝕋 × 𝕋)} {N : ℕ} {β : ℕ → ℝ}
@@ -747,8 +776,9 @@ private theorem SetBasedNet.aux_digits (m : ℕ) (t : List ℕ) (ht : ∀ a ∈ 
 /-- The passes of [1, Prop. 2] keep `z`: the child is not empty and its input set holds `z`. -/
 private theorem SetBasedNet.aux_refine (o : SetBasedNet.VerifyOptions 𝕋)
     {enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k)} {f : Vec ℝ n → Vec ℝ k}
-    (hE : SetBasedNet.EnclosesSharing enclose f) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K)
-    (members : List (Fin P)) {q : ℕ} {p : Fin P} (hp : p ∈ members) {z : Vec ℝ n}
+    {D : Vec ℝ n → Prop} (hE : SetBasedNet.EnclosesSharing D enclose f) (A : Fin P → Mat 𝕋 K k)
+    (b : Fin P → Vec 𝕋 K)
+    (members : List (Fin P)) {q : ℕ} {p : Fin P} (hp : p ∈ members) {z : Vec ℝ n} (hD : D z)
     (hrow : ∀ r, ∑ j, toReal (A p r j) * f z j - toReal (b p r) ≤
       toReal o.margin) : -- --- CONCL ---
     ∀ fuel it cx (Gx : Vector (Vector 𝕋 n) q) s C d (Y : Zonotope (Vec 𝕋 k)) (β γ : ℕ → ℝ),
@@ -796,7 +826,7 @@ private theorem SetBasedNet.aux_refine (o : SetBasedNet.VerifyOptions 𝕋)
           ∑ g : Fin q, toReal ((Gx'.get g).get i) * β' g) ≤ toReal (s'.get i)
       rw [toReal_neg']
       exact ⟨by linarith, by linarith⟩
-    obtain ⟨hh, β'', hβ'', hagree, hY'⟩ := hE _ β' z hcov'.1 hX
+    obtain ⟨hh, β'', hβ'', hagree, hY'⟩ := hE _ β' z hcov'.1 hX hD
     rw [Zonotope.materialise_eq]
     exact ih (it + 1) cx' Gx' s' C'' d'' _ β' β'' hcov'
       (SetBasedNet.aux_validExtend hV' hS' hh hagree) hh hβ'' hagree hY'
@@ -829,21 +859,26 @@ private theorem SetBasedNet.aux_radius {q : ℕ} {z : Vec ℝ n} {cx : Vector �
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SetBasedNet.verify_children_cover (o : SetBasedNet.VerifyOptions 𝕋)
-    {enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k)} {f : Vec ℝ n → Vec ℝ k}
-    (hE : SetBasedNet.EnclosesSharing enclose f) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K)
+    {enclose : List SetBasedNet.Side → Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k)}
+    {f : Vec ℝ n → Vec ℝ k} {H : SetBasedNet.Side → Vec ℝ n → Prop}
+    (hE : ∀ σ, SetBasedNet.EnclosesSharing (fun z => ∀ a ∈ σ, H a z) (enclose σ) f)
+    (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K)
     (gens : List (Fin n)) (splits : List (SetBasedNet.Split 𝕋)) (rows : List (Array 𝕋 × 𝕋))
-    (x r : Vector 𝕋 n) (c : ℕ) (Y : Zonotope (Vec 𝕋 k)) (excl : List Bool)
-    {z : Vec ℝ n}
+    (sideRow : SetBasedNet.Side → Array 𝕋 × 𝕋) (x r : Vector 𝕋 n) (c : ℕ)
+    (σ : List SetBasedNet.Side) (Y : Zonotope (Vec 𝕋 k)) (excl : List Bool)
+    {z : Vec ℝ n} (hσ : ∀ a ∈ σ, H a z) (hH : ∀ l i, H (l, i, false) z ∨ H (l, i, true) z)
     {β γ : ℕ → ℝ} (hβ : ∀ g, |β g| ≤ 1)
     (hz : (Zonotope.ofRadii gens x r).ContainsAt (fun g => β g.1) z) (hnY : gens.length ≤ Y.h)
     (hγ : ∀ g, |γ g| ≤ 1) (hγβ : ∀ g < gens.length, γ g = β g)
     (hY : Y.ContainsAt (fun g => γ g.1) (f z)) (hrows : SetBasedNet.RowsHoldAt rows Y.h γ)
+    (hside : ∀ l i, .neuron l i ∈ splits → ∀ s, H (l, i, s) z →
+      SetBasedNet.RowsHoldAt [sideRow (l, i, s)] Y.h γ)
     {p : Fin P} (hp : excl.getD p.val true = false)
     (hbad : ∀ i, ∑ j, toReal (A p i j) * f z j - toReal (b p i) ≤
       toReal o.margin) : -- --- CONCL ---
-    ∃ xc rc, some (xc, rc, c) ∈ SetBasedNet.step_children o enclose A b gens splits rows x r c Y
-        excl ∧
-      ∀ j, |z j - toReal (xc.get j)| ≤ toReal (rc.get j) := by -- --- PROOF ---
+    ∃ xc rc σ', some (xc, rc, c, σ') ∈ SetBasedNet.step_children o enclose A b gens splits rows
+        sideRow x r c σ Y excl ∧
+      (∀ j, |z j - toReal (xc.get j)| ≤ toReal (rc.get j)) ∧ ∀ a ∈ σ', H a z := by -- --- PROOF ---
   classical
   unfold SetBasedNet.step_children
   dsimp only
@@ -854,35 +889,71 @@ theorem SetBasedNet.verify_children_cover (o : SetBasedNet.VerifyOptions 𝕋)
     List.mem_filter.mpr ⟨List.mem_finRange p, by simpa [List.getD_eq_getElem?_getD] using hp⟩
   generalize List.filter (fun p : Fin P => !excl.getD p.val true) (List.finRange P) = members
     at hpm ⊢
-  -- each split's form in the first piece whose upper cut is above it
-  let form : SetBasedNet.Split 𝕋 → ℝ := fun S =>
-    ∑ g ∈ Finset.range Y.h, toReal (S.row.getD g zero) * γ g
-  have hex : ∀ S : SetBasedNet.Split 𝕋, ∃ i, i = m - 1 ∨ form S ≤ toReal (S.cuts.getD i zero) :=
-    fun _ => ⟨m - 1, Or.inl rfl⟩
-  let choose : SetBasedNet.Split 𝕋 → ℕ := fun S => Nat.find (hex S)
-  have hle : ∀ S, choose S ≤ m - 1 := fun S => Nat.find_min' _ (Or.inl rfl)
-  have hup : ∀ S ∈ splits, choose S + 1 ≠ m →
-      form S ≤ toReal (S.cuts.getD (choose S) zero) := fun S _ hne => by
-    rcases Nat.find_spec (hex S) with h | h
+  -- a form in the first piece whose upper cut is above it, a neuron on a side that holds
+  let form : Array 𝕋 → ℝ := fun row => ∑ g ∈ Finset.range Y.h, toReal (row.getD g zero) * γ g
+  have hex : ∀ (row : Array 𝕋) (cuts : List 𝕋), ∃ i, i = m - 1 ∨
+      form row ≤ toReal (cuts.getD i zero) := fun _ _ => ⟨m - 1, Or.inl rfl⟩
+  let choose : SetBasedNet.Split 𝕋 → ℕ := fun
+    | .form row cuts => Nat.find (hex row cuts)
+    | .neuron l i => if m ≠ 1 ∧ ¬H (l, i, false) z then 1 else 0
+  have hle : ∀ S, choose S ≤ m - 1 := fun
+    | .form row cuts => Nat.find_min' _ (Or.inl rfl)
+    | .neuron l i => by simp only [choose]; split_ifs <;> omega
+  have hup : ∀ row cuts, choose (.form row cuts) + 1 ≠ m →
+      form row ≤ toReal (cuts.getD (choose (.form row cuts)) zero) := fun row cuts hne => by
+    rcases Nat.find_spec (hex row cuts) with h | h
     · exact absurd (by simp only [choose]; omega) hne
     · exact h
   -- and above the cut below it, by the choice of the least
-  have hlow : ∀ S ∈ splits, choose S ≠ 0 →
-      toReal (S.cuts.getD (choose S - 1) zero) ≤ form S := fun S _ h0 => by
-    have := Nat.find_min (hex S) (m := choose S - 1) (by simp only [choose] at h0 ⊢; omega)
+  have hlow : ∀ row cuts, choose (.form row cuts) ≠ 0 →
+      toReal (cuts.getD (choose (.form row cuts) - 1) zero) ≤ form row := fun row cuts h0 => by
+    have := Nat.find_min (hex row cuts) (m := choose (.form row cuts) - 1)
+      (by simp only [choose] at h0 ⊢; omega)
     exact (not_le.mp (not_or.mp this).2).le
+  have hge0 : ∀ l i, choose (.neuron l i) ≠ 0 → H (l, i, true) z := fun l i h0 => by
+    simp only [choose] at h0
+    split_ifs at h0 with h
+    · exact (hH l i).resolve_left h.2
+    · exact absurd rfl h0
+  have hle0 : ∀ l i, choose (.neuron l i) = 0 ∧ m ≠ 1 → H (l, i, false) z := fun l i h0 => by
+    simp only [choose] at h0
+    by_contra h
+    rw [if_pos ⟨h0.2, h⟩] at h0
+    exact absurd h0.1 (by simp)
   -- that combination is one of the children
   obtain ⟨h, hh, hdig⟩ := SetBasedNet.aux_digits m (splits.map choose) fun a ha => by
     obtain ⟨S, -, rfl⟩ := List.mem_map.mp ha
     have := hle S
     omega
   rw [List.length_map] at hh hdig
-  have hval := SetBasedNet.aux_validOfHold (rows := SetBasedNet.step_pieceRows m splits
+  have hval := SetBasedNet.aux_validOfHold (rows := SetBasedNet.step_pieceRows m
+      (splits.map fun S => (S, SetBasedNet.step_sides sideRow S))
       (SetBasedNet.step_digits m splits.length h) ++ rows) (N := Y.h) (β := γ) fun R hR => by
     rcases List.mem_append.mp hR with hR | hR
     · rw [hdig] at hR
-      exact SetBasedNet.aux_pieces m Y.h splits choose γ hlow hup R hR
+      exact SetBasedNet.aux_pieces m Y.h splits sideRow choose γ hlow hup
+        (fun l i hS h0 => hside l i hS true (hge0 l i h0))
+        (fun l i hS h0 => hside l i hS false (hle0 l i h0)) R hR
     · exact hrows R hR
+  -- the sides it remembers hold
+  have hσ' : ∀ a ∈ σ ++ SetBasedNet.step_pieceSides m splits
+      (SetBasedNet.step_digits m splits.length h), H a z := fun a ha => by
+    rcases List.mem_append.mp ha with ha | ha
+    · exact hσ a ha
+    rw [hdig, SetBasedNet.step_pieceSides] at ha
+    obtain ⟨⟨S, j⟩, hSj, ha⟩ := List.mem_filterMap.mp ha
+    obtain ⟨rfl⟩ : j = choose S := by
+      rw [SetBasedNet.aux_zipMap] at hSj
+      obtain ⟨_, -, heq⟩ := List.mem_map.mp hSj
+      rw [Prod.mk.injEq] at heq
+      rw [← heq.1, heq.2]
+    cases S with
+    | form row cuts => simp at ha
+    | neuron l i =>
+      dsimp only at ha
+      split_ifs at ha with h0 h1
+      · cases ha; exact hge0 l i h0
+      · cases ha; exact hle0 l i ⟨not_not.mp h0, h1⟩
   -- the refinement keeps `z`
   set Gx0 : Vector (Vector 𝕋 n) (Zonotope.ofRadii gens x r).h :=
     Vector.ofFn fun g => Vector.ofFn ((Zonotope.ofRadii gens x r).G g) with hGx0
@@ -900,12 +971,18 @@ theorem SetBasedNet.verify_children_cover (o : SetBasedNet.VerifyOptions 𝕋)
     have h3 : (Zonotope.ofRadii gens x r).c j = x.get j := rfl
     rw [h3]
     constructor <;> linarith
-  obtain ⟨hemp, β', hcov⟩ := SetBasedNet.aux_refine o hE A b members hpm hbad o.refineIter 1 x _ _
+  obtain ⟨hemp, β', hcov⟩ := SetBasedNet.aux_refine o (hE _) A b members hpm hσ' hbad
+    o.refineIter 1 x _ _
     _ _ Y β γ hcov0 hval hnY hγ hγβ hY
-  rcases hR : SetBasedNet.step_refine o enclose A b members o.refineIter 1 x Gx0
+  -- the refined set, not empty
+  rcases hR : SetBasedNet.step_refine o (enclose (σ ++ SetBasedNet.step_pieceSides m splits
+    (SetBasedNet.step_digits m splits.length h))) A b members o.refineIter 1 x Gx0
     (Vector.ofFn (Zonotope.ofRadii gens x r).I_error.sup)
-    ((SetBasedNet.step_pieceRows m splits (SetBasedNet.step_digits m splits.length h) ++
-      rows).map (·.1)).toArray ((SetBasedNet.step_pieceRows m splits
+    ((SetBasedNet.step_pieceRows m
+      (splits.map fun S => (S, SetBasedNet.step_sides sideRow S))
+        (SetBasedNet.step_digits m splits.length h) ++
+      rows).map (·.1)).toArray ((SetBasedNet.step_pieceRows m
+      (splits.map fun S => (S, SetBasedNet.step_sides sideRow S))
         (SetBasedNet.step_digits m splits.length h) ++ rows).map (·.2)).toArray Y with
     ⟨cx, G, s, empty⟩
   rw [hR] at hemp hcov
@@ -921,8 +998,8 @@ theorem SetBasedNet.verify_children_cover (o : SetBasedNet.VerifyOptions 𝕋)
   have hLU : ∀ j, toReal (L.get j) ≤ z j ∧ z j ≤ toReal (U.get j) := fun j => by
     simp only [L, U, rad, SetBasedNet.aux_get_ofFn]
     exact hrad j
-  refine ⟨(SetBasedNet.centerBox L U).1, (SetBasedNet.centerBox L U).2,
-    List.mem_map.mpr ⟨h, List.mem_range.mpr hh, ?_⟩, fun j => ?_⟩
+  refine ⟨(SetBasedNet.centerBox L U).1, (SetBasedNet.centerBox L U).2, _,
+    List.mem_map.mpr ⟨h, List.mem_range.mpr hh, ?_⟩, fun j => ?_, hσ'⟩
   · simp only [hR]
     rw [if_neg]
     simp only [Bool.false_or, List.any_eq_true, List.mem_finRange, true_and, not_exists,

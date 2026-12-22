@@ -1,7 +1,7 @@
 module
 
 public import CORALean.NN.Definitions.CrownNetFloat
-public import CORALean.NN.Layers.Operations.CrownReluLines
+public import CORALean.NN.Layers.Operations.CrownNeuronLines
 public import Mathlib.Data.Sign.Defs
 
 @[expose] public section
@@ -29,7 +29,7 @@ is the plain backward pass at the slopes `α`.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -50,7 +50,7 @@ def CrownNet.withNode {n k : ℕ} (F : CrownNet 𝕋 n k) (σ : List (Array Sign
   | .nil => .nil
   | .linear W b rest => .linear W b (rest.withNode σ α β)
   | .split _ rest => rest.withNode σ α β
-  | .act l u _ _ _ _ rest =>
+  | .act p l u _ _ _ _ rest =>
     let s (i : Fin _) : SignType := (σ.headD #[]).getD i.val 0
     -- 1. the bounds cut at zero on the side of a split neuron
     let lo := Vector.ofFn fun i =>
@@ -59,8 +59,8 @@ def CrownNet.withNode {n k : ℕ} (F : CrownNet 𝕋 n k) (σ : List (Array Sign
       if s i = 1 then minimum (u i) (maximum (lo.get i) zero) else u i
     -- 2. CROWN's lines there
     let lines := Vector.ofFn fun i =>
-      crownReluLines (α.headD #[])[i.val]? (lo.get i) (up.get i)
-    let act := CrownNet.act (fun i => lo.get i) (fun i => up.get i) (fun i => (lines.get i).1)
+      crownNeuronLines (p i) (α.headD #[])[i.val]? (lo.get i) (up.get i)
+    let act := CrownNet.act p (fun i => lo.get i) (fun i => up.get i) (fun i => (lines.get i).1)
       (fun i => (lines.get i).2.1) (fun i => (lines.get i).2.2.1) (fun i => (lines.get i).2.2.2)
       (rest.withNode σ.tail α.tail β.tail)
     if σ.isEmpty then act else

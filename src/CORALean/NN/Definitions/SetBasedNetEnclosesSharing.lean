@@ -14,6 +14,7 @@ and `enclose X` has at least the generators of `X`. The refinement reads the fac
 set as those of the input.
 
 ## Inputs
+* `D` – the points it is asked at: those on the sides that an open box remembers, or all
 * `enclose` – the enclosure of an input set
 * `f` – the real network
 
@@ -27,9 +28,9 @@ set as those of the input.
       Representations, 2026.](../../../../references/2026/koller-iclr-latent-space.md)
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -42,10 +43,10 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n k : ℕ}
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-def SetBasedNet.EnclosesSharing (enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k))
-    (f : Vec ℝ n → Vec ℝ k) : Prop :=
+def SetBasedNet.EnclosesSharing (D : Vec ℝ n → Prop)
+    (enclose : Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 k)) (f : Vec ℝ n → Vec ℝ k) : Prop :=
   ∀ (X : Zonotope (Vec 𝕋 n)) (β : ℕ → ℝ) (z : Vec ℝ n), (∀ j, |β j| ≤ 1) →
-    X.ContainsAt (fun j => β j.1) z → X.h ≤ (enclose X).h ∧ ∃ β' : ℕ → ℝ, (∀ j, |β' j| ≤ 1) ∧
+    X.ContainsAt (fun j => β j.1) z → D z → X.h ≤ (enclose X).h ∧ ∃ β' : ℕ → ℝ, (∀ j, |β' j| ≤ 1) ∧
       (∀ j < X.h, β' j = β j) ∧ (enclose X).ContainsAt (fun j => β' j.1) (f z)
 
 end CORALean.Float

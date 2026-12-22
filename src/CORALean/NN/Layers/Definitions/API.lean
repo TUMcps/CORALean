@@ -29,6 +29,7 @@ public import CORALean.NN.Layers.Definitions.PolySampling
 public import CORALean.NN.Layers.Definitions.RegionPoly
 public import CORALean.NN.Layers.Definitions.Relaxation
 public import CORALean.NN.Layers.Definitions.Relu
+public import CORALean.NN.Layers.Definitions.ReluUnless
 public import CORALean.NN.Layers.Definitions.ReluLayer
 public import CORALean.NN.Layers.Definitions.ScaleRounding
 public import CORALean.NN.Layers.Definitions.Sigmoid

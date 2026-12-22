@@ -1,5 +1,6 @@
 import CORALean.NN.Operations.VerifyFloat
 import CORALean.NN.Operations.VerifyCrownBab
+import CORALean.NN.Operations.VerifyReluBab
 import CORALean.NN.Operations.VerifyHeuristicFloat
 import CORALean.NN.Operations.VerifyPgdFloat
 import CORALean.NN.Operations.ReluLayerEnclosures
@@ -9,20 +10,22 @@ import CORALean.NN.Operations.ReluLayerListedSplits
 import CORALean.NN.Operations.SetBasedNetScoreSplits
 import CORALean.NN.Operations.SetBasedNetZonotopeBounding
 import CORALean.NN.Operations.SetBasedNetCrownBounding
+import CORALean.NN.Operations.ReluGraphLayers
+import CORALean.Examples.Oracle.Ops.GraphSource
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 
 /-!
 # The set-based verification of a ReLU chain: CORA.cpp's verify at round-to-nearest
 
-`neuralNetwork.verifyZonotack` runs `Float.SetBasedNet.verify` on a chain of CORA.cpp's layers
-`{W, b, activation}` (`relu` or `identity`), enclosed by `ReluLayer.enclosures`, points rounded to
-binary32. The boxes `lo`, `hi` are rows (one per case), the polytopes `K` rows each of `A`, `b` with
-their `cases`; the splits a score's or the caller's (`split_choices`), the ReLU rows the caller's
-(`relu_row_choices`); the bounding `SetBasedNet.zonotopeBounding` or `crownBounding`. At a
-guaranteed dtype `unsat` is `SetBasedNet.verify_encloseChain_verified`'s or
-`verify_crownBounding_verified`'s (`step_requireProvedVerify`). `neuralNetwork.verifyHeuristic` is
-`Float.SetBasedNet.computeHeuristic` (`candidate` false: CORA's `-inf`).
+`neuralNetwork.verifyZonotack` is `Float.SetBasedNet.verify` on CORA.cpp's layers `{W, b,
+activation}` (`relu` or `identity`), a chain or, where one names its `source` or `residuals`, the
+graph's `ReluGraph.layers`. The boxes `lo`, `hi` are rows (one per case), the polytopes `K` rows
+each of `A`, `b` with their `cases`; the splits a score's or `split_choices`. At a sound dtype
+`unsat` is `verify_encloseChain_verified`'s or `verify_crownBounding_verified`'s, on a graph their
+`..._graph_verified` (`step_requireProvedVerify`). `neuralNetwork.verifyCrownBab` is
+`SetBasedNet.verifyCrownBab`, `neuralNetwork.verifyReluBab` `SetBasedNet.verifyReluBab`,
+`neuralNetwork.verifyHeuristic` `SetBasedNet.computeHeuristic`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -32,7 +35,7 @@ guaranteed dtype `unsat` is `SetBasedNet.verify_encloseChain_verified`'s or
 * the verdict (`status`, with `x`, `y` for `sat`), the batches and the counts; the scores
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       03-December-2026
 -- Last update:   22-December-2026
 -- Reviewed:      ---
@@ -78,7 +81,42 @@ private def aux_layers (dops : DtypeOps 𝕋) :
       | "identity" => pure false
       | a => throw s!"verifyZonotack: a layer's `activation` must be relu or identity, not `{a}`"
     let (tail, k) ← aux_layers dops m rest
-    pure (⟨m, n, W, b, relu⟩ :: tail, k)
+    pure ({ m, c := n, W, b, relu } :: tail, k)
+
+/-- The layers from the `k`-th on, after the outputs `Γ`, as a graph: `source` and `residuals`
+as in `evaluateGraph`. -/
+private def aux_graph (dops : DtypeOps 𝕋) (op : String) :
+    (Γ : List ℕ) → ℕ → List Json → Except String (Σ k, ReluGraph 𝕋 Γ k)
+  | [], _, _ => throw s!"{op}: no input"
+  | m :: _, _, [] => pure ⟨m, .done⟩
+  | Γ, k, layer :: rest => do
+    checkFields "layer" layer ["W", "b", "activation", "source", "residuals"]
+    let src ← graphSource op Γ k layer
+    let ⟨m, W⟩ ← parseMatColsFixed dops.readExact (Γ.get src) (← field layer "W")
+    let b ← parseVecFixed dops.readExact m (← field layer "b")
+    let rs ← graphResiduals op Γ k m layer dops
+    let relu ← match ← strField layer "activation" with
+      | "relu" => pure true
+      | "identity" => pure false
+      | a => throw s!"{op}: a layer's `activation` must be relu or identity, not `{a}`"
+    let ⟨k', tail⟩ ← aux_graph dops op (m :: Γ) (k + 1) rest
+    pure ⟨k', .layer ⟨src, W, b, rs, relu⟩ tail⟩
+
+/-- The list of layers of a request with `n` inputs: the layers as they are, or, where one has a
+`source` or `residuals`, those of the graph (`ReluGraph.layers`). -/
+private def aux_network (dops : DtypeOps 𝕋) (op : String) (n : ℕ) (layers : List Json) :
+    Except String (List (Float.ReluLayer 𝕋)) := do
+  if layers.any fun l => (fieldOpt l "source").isSome || (fieldOpt l "residuals").isSome then
+    return (← aux_graph dops op [n] 0 layers).2.layers
+  pure (← aux_layers dops n layers).1
+
+/-- The entries that a layer carries on: its own neurons come after them, so neuron `i` of the
+request is entry `aux_carried L + i`. -/
+private def aux_carried (L : Float.ReluLayer 𝕋) : ℕ := (List.finRange L.m).countP L.pass
+
+/-- `aux_carried` per ReLU layer. -/
+private def aux_offsets (layers : List (Float.ReluLayer 𝕋)) : Array ℕ :=
+  ((layers.filter (·.relu)).map aux_carried).toArray
 
 /-- The chain at a point of dimension `d`: `W x + b`, then `max(x, 0)` after a ReLU. -/
 private def aux_point : List (Float.ReluLayer 𝕋) → (Σ d, Vector 𝕋 d) → Option (Σ d, Vector 𝕋 d)
@@ -88,7 +126,8 @@ private def aux_point : List (Float.ReluLayer 𝕋) → (Σ d, Vector 𝕋 d) �
       let x' : Vector 𝕋 L.c := h ▸ x
       aux_point rest ⟨L.m, Vector.ofFn fun i =>
         let z := FloatOps.addUp (dotUp (L.W i) fun j => x'.get j) (L.b i)
-        if L.relu then (if FloatOps.ltStrict FloatOps.zero z then z else FloatOps.zero) else z⟩
+        if L.relu && !L.pass i then
+          (if FloatOps.ltStrict FloatOps.zero z then z else FloatOps.zero) else z⟩
     else none
 
 /-- `x` rounded to binary32, to nearest with ties to even, through its exact value. -/
@@ -139,7 +178,7 @@ private def aux_problem (dops : DtypeOps 𝕋) (op : String) (req : Json) :
       FloatOps.le (v j) (round32 (v j))) then
     throw s!"{op}: the boxes must hold binary32 values"
   -- the chain
-  let (layers, _) ← aux_layers dops n (← arrField req "layers").toList
+  let layers ← aux_network dops op n (← arrField req "layers").toList
   let k := Float.ReluLayer.outDim n layers
   -- the polytopes, `K` rows each
   let K ← natField req "K"
@@ -227,25 +266,28 @@ private def aux_slots {n : ℕ} (req : Json) (layers : List (Float.ReluLayer �
   if (fieldOpt req "num_approx_err").isNone then return ([], fun _ => [])
   let m ← natField req "num_approx_err"
   -- CORA.cpp reads the sensitivities only where they order something
-  let limited := fewer || relus.any fun L => m < L.m
-  let orders := sens && limited && relus.any fun L => 0 < m && m < L.m
+  let limited := fewer || relus.any fun L => m < L.m - aux_carried L
+  let orders := sens && limited && relus.any fun L => 0 < m && m < L.m - aux_carried L
   pure (relus.map fun _ => .largest m #[], fun x => if orders then
     (Float.ReluLayer.slotWeights n layers x).map fun w => .largest m w
     else relus.map fun _ => .largest m #[])
 
 /-- The lists of naturals that the request's `name` gives per batch and open box, `none` if absent:
-input factors `[g]` and neurons `[l, i]`. -/
-private def aux_choices (req : Json) (name : String) :
+input factors `[g]` and neurons `[l, i]`, these as entries (`aux_offsets`). -/
+private def aux_choices (req : Json) (name : String) (offsets : Array ℕ) :
     Except String (Option (Array (Array (List (List ℕ))))) := do
   let some j := fieldOpt req name | return none
   let list (j : Json) := match j.getArr? with
     | .ok a => pure a
     | .error _ => throw s!"verifyZonotack: `{name}` must be a list per batch, open box and choice"
   let choices ← (← list j).mapM fun batch => do (← list batch).mapM fun box => do
-    (← list box).toList.mapM fun choice => do (← list choice).toList.mapM fun v =>
-      match v.getNat? with
-      | .ok k => pure k
-      | .error _ => throw s!"verifyZonotack: `{name}` holds natural numbers"
+    (← list box).toList.mapM fun choice => do
+      let ks ← (← list choice).toList.mapM fun v => match v.getNat? with
+        | .ok k => pure k
+        | .error _ => throw s!"verifyZonotack: `{name}` holds natural numbers"
+      pure (match ks with
+        | [l, i] => [l, offsets.getD l 0 + i]
+        | ks => ks)
   pure (some choices)
 
 /-- A list of scalars of the request: a column vector, empty for none. -/
@@ -318,7 +360,7 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     "heuristic_gradient", "num_relu_constraints", "relu_constraints_all", "bounding_method",
     "backward_bound", "alpha_method", "alpha_iterations", "alpha_step_size", "alpha_patience",
     "beta1_pow", "beta2_pow", "adam_floor", "num_init_gens", "num_approx_err", "approx_error_order",
-    "fourier_motzkin_order", "split_choices", "relu_row_choices"]
+    "fourier_motzkin_order", "split_choices", "relu_row_choices", "remember_point_splits_only"]
   let ⟨n, layers, lo, hi, Kr, _, A, b, pc⟩ ← aux_problem dops op req
   let o ← aux_options dops req
   step_requireProvedVerify dops s!"neuralNetwork.{op}" o.margin
@@ -331,13 +373,17 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   if gens.length < n && !o.gradient then
     throw s!"{op}: a limited `num_init_gens` needs the `input_split_heuristic` zono-norm-gradient"
   -- the splits, a score's or the caller's, and the neurons with ReLU rows
-  let listed ← aux_choices req "split_choices"
+  let listed ← aux_choices req "split_choices" (aux_offsets layers)
   if listed.any fun l => 2 < o.pieces && l.any (·.any (·.any (·.length == 2))) then
     throw s!"{op}: a split neuron needs `num_splits` 2"
+  -- which split neurons the children remember: none if absent
+  let pointOnly : Option Bool ← match fieldOpt req "remember_point_splits_only" with
+    | none => pure none
+    | some _ => some <$> aux_bool req "remember_point_splits_only" true
   let splits : SetBasedNet.SplitChoice 𝕋 n (Float.ReluLayer.outDim n layers) := match listed with
-    | some l => Float.ReluLayer.listedSplits layers openSlots o.pieces l
+    | some l => Float.ReluLayer.listedSplits layers openSlots o.pieces pointOnly l
     | none => SetBasedNet.scoreSplits o
-  let rowChoices ← aux_choices req "relu_row_choices"
+  let rowChoices ← aux_choices req "relu_row_choices" (aux_offsets layers)
   let openNeurons : ℕ → ℕ → Vector 𝕋 n → Zonotope (Vec 𝕋 n) → List (ℕ × ℕ) := fun i j _ _ =>
     (((rowChoices.getD #[]).getD i #[]).getD j []).filterMap fun
       | [l, k] => some (l, k)
@@ -357,8 +403,8 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   -- CORA's ReLU rows (all ReLU neurons for inf), built for the listed neurons
   let reluAll ← aux_bool req "relu_constraints_all" false
   let reluCount ← aux_nat req "num_relu_constraints" 0
-  let reluRows := if reluAll then (layers.filter (·.relu)).foldr (fun L acc => L.m + acc) 0
-    else reluCount
+  let reluRows := if reluAll then
+    (layers.filter (·.relu)).foldr (fun L acc => L.m - aux_carried L + acc) 0 else reluCount
   if reluRows > 0 ∧ run.refinedChildren > 0 ∧ rowChoices.isNone then
     throw s!"{op}: the run refines with {reluRows} ReLU rows, but `relu_row_choices` is missing"
   let status := if run.falsified.isSome then "sat" else if run.verified then "unsat" else "unknown"
@@ -390,13 +436,16 @@ private def aux_affineOptions (dops : DtypeOps 𝕋) (req : Json) :
 
 /-- The guides of the request (CORA.cpp's steps in float32 and look-ahead): objects of a `case`, a
 `polytope` (none: all open rows' roots), `nodes` and `next`, as the oracle's README lists them. -/
-private def aux_guides (dops : DtypeOps 𝕋) (req : Json) : Except String (CrownBab.Guides 𝕋) := do
+private def aux_guides (dops : DtypeOps 𝕋) (req : Json) (offsets : Array ℕ) :
+    Except String (CrownBab.Guides 𝕋) := do
   if (fieldOpt req "guides").isNone then return {}
   let vec (j : Json) : Except String (Array 𝕋) := do
     let ⟨_, v⟩ ← parseVecDyn dops.readExact j
     pure (Array.ofFn v)
+  -- the numbers of a ReLU layer's neurons, zero at the entries before them
   let vecs (j : Json) (name : String) : Except String (List (Array 𝕋)) := do
-    (← arrField j name).toList.mapM vec
+    (← arrField j name).toList.zipIdx.mapM fun (v, l) => do
+      pure (Array.replicate (offsets.getD l 0) FloatOps.zero ++ (← vec v))
   -- the guides by case and polytope
   let mut roots : List (ℕ × CrownBab.Guide 𝕋) := []
   let mut search : List ((ℕ × ℕ) × CrownBab.Guide 𝕋) := []
@@ -408,7 +457,7 @@ private def aux_guides (dops : DtypeOps 𝕋) (req : Json) : Except String (Crow
     if (fieldOpt g "next").isSome then
       -- the neurons split next, a pair of a ReLU layer and a neuron, or none
       let picks ← (← arrField g "next").mapM fun j => match fromJson? (α := Array ℕ) j with
-        | .ok #[l, i] => pure (some (l, i))
+        | .ok #[l, i] => pure (some (l, offsets.getD l 0 + i))
         | .ok #[] => pure none
         | _ => throw "verifyCrownBab: `next` holds pairs of a ReLU layer and a neuron, or none"
       next := ((c, ← natField g "polytope"), fun m => picks.getD m none) :: next
@@ -441,10 +490,13 @@ def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     "crown_bab_steps", "crown_bab_root_steps", "crown_bab_alpha_step", "crown_bab_beta_step",
     "crown_bab_batch", "crown_bab_witnesses", "relu_bab_init_gens", "relu_bab_crown_rounds",
     "relu_bab_crown_iterations",
-    "relu_bab_crown_step", "max_candidates", "frontier", "batches", "beta1_pow", "beta2_pow",
+    "relu_bab_crown_step", "relu_bab_crown_windows", "max_candidates",
+    "frontier", "batches", "beta1_pow", "beta2_pow",
     "adam_floor", "affine_bab", "affine_bab_slopes", "affine_bab_polyak", "affine_bab_batch",
     "affine_target", "frontier_bytes", "machine_eps", "empty_side", "tiny", "guides"]
   let ⟨n, layers, lo, hi, _, _, A, b, pc⟩ ← aux_problem dops op req
+  -- a pass on a neuron's window leaves out exact zeros: its bound is that of the whole pass here
+  let _ ← aux_bool req "relu_bab_crown_windows" false
   -- the options: CROWN's bounds of the layers' inputs, and the search
   let rounds ← aux_nat req "relu_bab_crown_rounds" 1
   if 1 < rounds then throw s!"{op}: `relu_bab_crown_rounds` must be 0 or 1"
@@ -472,7 +524,8 @@ def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   step_requireProvedVerify dops s!"neuralNetwork.{op}" o.margin
   let gens ← aux_gens req "relu_bab_init_gens" n
   let (verdict, counts) := SetBasedNet.verifyCrownBab n layers gens (aux_function n layers)
-    (aux_round32 dops) lo hi A b pc o (← aux_guides dops req)
+    (aux_round32 dops) lo hi A b pc o
+    (← aux_guides dops req (aux_offsets layers))
   -- the verdict and the counts
   let found : List (String × Json) := match verdict with
     | .verified => [("status", Json.str "unsat")]
@@ -486,6 +539,81 @@ def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       ("affine_nodes", Lean.toJson counts.affineNodes)] else []) ++ match counts.root with
       | some m => [("root_margin", Json.str (dops.showExact m))]
       | none => [])
+
+/-- The guides of the request (CORA.cpp's steps in float32): objects of a `case`, a `polytope`, the
+`order` of the splits, the `slopes` of their chords and `nodes`, as the oracle's README lists
+them. -/
+private def aux_reluGuides (dops : DtypeOps 𝕋) (req : Json) (offsets : Array ℕ) :
+    Except String (ℕ → ℕ → ReluBab.Guide 𝕋) := do
+  let op := "verifyReluBab"
+  let vec (j : Json) : Except String (Array 𝕋) := do
+    let ⟨_, v⟩ ← parseVecDyn dops.readExact j
+    pure (Array.ofFn v)
+  -- one guide per case and polytope
+  let mut guides : List ((ℕ × ℕ) × ReluBab.Guide 𝕋) := []
+  if (fieldOpt req "guides").isSome then
+    for g in ← arrField req "guides" do
+      -- a neuron comes after the entries that its layer carries
+      let picks ← (← arrField g "order").mapM fun j => match fromJson? (α := Array ℕ) j with
+        | .ok #[l, i] => pure (l, offsets.getD l 0 + i)
+        | _ => throw s!"{op}: `order` holds pairs of a ReLU layer and a neuron"
+      let slopes ← vec (← field g "slopes")
+      if slopes.size ≠ picks.size then throw s!"{op}: `slopes` needs a slope per pair of `order`"
+      -- a node: the sides of its splits, and per row three multipliers per neuron
+      let mut nodes : Std.HashMap (List Bool) (Array (Array 𝕋)) := {}
+      for N in ← arrField g "nodes" do
+        let path ← (← arrField N "path").toList.mapM fun j => match j with
+          | .bool s => pure s
+          | _ => throw s!"{op}: `path` holds a side per split, true: at least zero"
+        nodes := nodes.insert path (← (← arrField N "rows").mapM vec)
+      let table := nodes
+      let entry (v : Array 𝕋) (i : ℕ) : 𝕋 := v.getD i FloatOps.zero
+      let guide : ReluBab.Guide 𝕋 := {
+        order := List.zipWith (fun (l, i) s => (l, i, s)) picks.toList slopes.toList
+        node := fun path => (table.get? path).map fun rows i j =>
+          let v := rows.getD i #[]
+          (entry v (3 * j), entry v (3 * j + 1), entry v (3 * j + 2)) }
+      guides := ((← natField g "case", ← natField g "polytope"), guide) :: guides
+  let found := guides
+  -- without a guide the polytope stays open
+  pure fun c p => (found.lookup (c, p)).getD ⟨[], fun _ => none⟩
+
+/-- `neuralNetwork.verifyReluBab`: `Float.SetBasedNet.verifyReluBab` on the chain, the property and
+the guides of the request; `status`, the counts, and every node's best bound. -/
+@[noinline, nospecialize]
+def verifyReluBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  let op := "verifyReluBab"
+  checkFields op req ["layers", "lo", "hi", "A", "b", "K", "cases", "verified_margin",
+    "backward_bound", "relu_bab_faces", "relu_bab_init_gens", "relu_bab_crown_rounds",
+    "relu_bab_crown_iterations", "relu_bab_crown_step", "relu_bab_crown_windows",
+    "beta1_pow", "beta2_pow", "adam_floor", "guides"]
+  let ⟨n, layers, lo, hi, _, _, A, b, pc⟩ ← aux_problem dops op req
+  -- a pass on a neuron's window leaves out exact zeros, as at `verifyCrownBab`
+  let _ ← aux_bool req "relu_bab_crown_windows" false
+  -- the options: CROWN's bounds of the layers' inputs and of the rows, and the search
+  let rounds ← aux_nat req "relu_bab_crown_rounds" 1
+  if 1 < rounds then throw s!"{op}: `relu_bab_crown_rounds` must be 0 or 1"
+  let o : ReluBab.Options 𝕋 := {
+    bounds := rounds = 1
+    boundSteps := ← aux_nat req "relu_bab_crown_iterations" 20
+    boundStep := ← aux_scalar dops req "relu_bab_crown_step"
+    beta1Pow := ← aux_list dops req "beta1_pow", beta2Pow := ← aux_list dops req "beta2_pow"
+    adamFloor := ← aux_scalar dops req "adam_floor"
+    backward := ← aux_bool req "backward_bound" false
+    margin := ← aux_scalar dops req "verified_margin"
+    faces := ← aux_nat req "relu_bab_faces" 64 }
+  if o.beta1Pow.length < o.boundSteps ∨ o.beta2Pow.length < o.boundSteps then
+    throw s!"{op}: `beta1_pow` and `beta2_pow` need a power per step, {o.boundSteps}"
+  step_requireProvedVerify dops s!"neuralNetwork.{op}" o.margin
+  let gens ← aux_gens req "relu_bab_init_gens" n
+  let (verified, counts) := SetBasedNet.verifyReluBab n layers gens lo hi A b pc o
+    (← aux_reluGuides dops req (aux_offsets layers))
+  -- the verdict, the counts and the bounds
+  let bounds := counts.bounds.toArray
+  pure [("status", Json.str (if verified then "unsat" else "unknown")),
+    ("open_polytopes", Lean.toJson counts.opened), ("nodes", Lean.toJson counts.nodes),
+    ("verified_nodes", Lean.toJson counts.verified),
+    ("bounds", printVec dops.showExact (n := bounds.size) fun i => bounds[i])]
 
 /-- `neuralNetwork.verifyHeuristic`: the scores of the heuristic `name` on the bounds `l`, `u`, the
 errors `er`, the sensitivities `sens` and the gradients `grad` (absent: zero), with the ids split
@@ -524,6 +652,8 @@ def verifyPgdOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   -- the network: its function (the confirm check's), and its layers as rows for the gradient
   let Φ := aux_function n layers
   let round32 := aux_round32 dops
+  if layers.any fun L => 0 < aux_carried L then
+    throw s!"{op}: the gradient is of a chain of layers, without `source` or `residuals`"
   let rows := layers.map fun L =>
     (Array.ofFn fun i : Fin L.m => Array.ofFn fun j : Fin L.c => L.W i j,
       Array.ofFn fun i : Fin L.m => L.b i, L.relu)

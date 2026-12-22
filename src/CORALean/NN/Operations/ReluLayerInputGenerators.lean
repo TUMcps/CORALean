@@ -28,7 +28,7 @@ through the layers by its center and radius. Only a choice: no enclosure rests o
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -63,11 +63,12 @@ def ReluLayer.step_ends (smoothing : 𝕋) (n : ℕ) :
         dotUp (fun j => absolute (L.W i j)) fun j => rad.get (Fin.cast h j)
       let l : Vector 𝕋 L.m := Vector.ofFn fun i => subUp (c.get i) (s.get i)
       let u : Vector 𝕋 L.m := Vector.ofFn fun i => addUp (c.get i) (s.get i)
-      let act (v : Vector 𝕋 L.m) := if L.relu then v.map (maximum · zero) else v
+      let act (v : Vector 𝕋 L.m) := if L.relu then
+        Vector.ofFn fun i => if L.pass i then v.get i else maximum (v.get i) zero else v
       let (gl, gu) := ReluLayer.step_ends smoothing L.m rest (act l) (act u)
       -- 2. back through the ReLU's derivative at the ends, and the map
       let on (v g : Vector 𝕋 L.m) : Vector 𝕋 L.m := Vector.ofFn fun i =>
-        if L.relu && !ltStrict zero (v.get i) then zero else g.get i
+        if L.relu && !L.pass i && !ltStrict zero (v.get i) then zero else g.get i
       let gl := on l gl
       let gu := on u gu
       let gm : Vector 𝕋 n := Vector.ofFn fun j => half (dotUp

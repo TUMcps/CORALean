@@ -5,6 +5,7 @@ public import CORALean.NN.Operations.CrownNetCrownBab
 public import CORALean.NN.Operations.CrownNetTighten
 public import CORALean.NN.Operations.CrownNetEnclose
 public import CORALean.NN.Operations.ReluLayerRecord
+public import CORALean.NN.Operations.SetBasedNetCrossingSlots
 public import CORALean.NN.Operations.SetBasedNetExcluded
 public import CORALean.NN.Operations.SetBasedNetRowLowerBounds
 public import CORALean.NN.Operations.SetBasedNetCenterBox
@@ -70,25 +71,6 @@ def CrownBab.step_all {α C : Type} (f : α → CrownBab.Verdict C × CrownBab.C
         SetBasedNet.least (s.root.toList ++ t.root.toList),
         s.affineVerified + t.affineVerified, s.affineNodes + t.affineNodes⟩)
     | r => r
-
-/-- The crossing neurons of every ReLU layer. -/
-@[step_of SetBasedNet.verifyCrownBab]
-def CrownBab.step_count {n k : ℕ} : CrownNet 𝕋 n k → List ℕ
-  | .nil => []
-  | .linear _ _ rest => CrownBab.step_count rest
-  | .split _ rest => CrownBab.step_count rest
-  | .act l u _ _ _ _ rest =>
-    (List.finRange _).countP (fun i => ltStrict (l i) zero && ltStrict zero (u i)) ::
-      CrownBab.step_count rest
-
-/-- The generators of the layers' errors: as many as neurons cross at the set `Z`, counted twice as
-CORA.cpp does, the second time with the first counts. -/
-@[step_of SetBasedNet.verifyCrownBab]
-def CrownBab.step_slots (n : ℕ) (L : List (ReluLayer 𝕋)) (Z : Zonotope (Vec 𝕋 n)) :
-    List (GraphSlots 𝕋) :=
-  let slots (F : CrownNet 𝕋 n (ReluLayer.outDim n L)) := (CrownBab.step_count F).map fun m =>
-    GraphSlots.largest m #[]
-  slots (ReluLayer.record n L (slots (ReluLayer.record n L [] Z)) Z)
 
 /-- The polytopes of `opens` that no row's bound at the root of the search excludes, all rows
 bounded at once. -/
@@ -168,7 +150,7 @@ def SetBasedNet.verifyCrownBab (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : Lis
     (SetBasedNet.centerBox (Vector.ofFn l) (Vector.ofFn u), c)
   let slots := match boxes with
     | [] => []
-    | (B, _) :: _ => CrownBab.step_slots n L (Zonotope.ofRadii gens B.1 B.2)
+    | (B, _) :: _ => SetBasedNet.crossingSlots n L (Zonotope.ofRadii gens B.1 B.2)
   -- 2. box by box
   CrownBab.step_all (fun ((x, r), c) =>
     let check pts := SetBasedNet.checkPoints Φ round32 lo hi A b pc o.maxCandidates

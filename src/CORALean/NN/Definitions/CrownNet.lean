@@ -18,9 +18,9 @@ activation's input lies in its box, the lines hold on the box, and every such ro
 
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       23-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -37,14 +37,15 @@ most zero, entry by entry, at the values that pass. -/
 inductive CrownNet : ℕ → ℕ → Type where
   | nil {n : ℕ} : CrownNet n n
   | linear {n m k : ℕ} (W : Mat ℝ m n) (b : Vec ℝ m) (rest : CrownNet m k) : CrownNet n k
-  | act {n k : ℕ} (σ : ℝ → ℝ) (l u sl bl su bu : Vec ℝ n) (rest : CrownNet n k) : CrownNet n k
+  | act {n k : ℕ} (σ : Fin n → ℝ → ℝ) (l u sl bl su bu : Vec ℝ n)
+      (rest : CrownNet n k) : CrownNet n k
   | split {n k : ℕ} (m : Vec ℝ n) (rest : CrownNet n k) : CrownNet n k
 
 /-- The exact network: the maps and the activations composed. -/
 noncomputable def CrownNet.eval : {n k : ℕ} → CrownNet n k → Vec ℝ n → Vec ℝ k
   | _, _, .nil, x => x
   | _, _, .linear W b rest, x => rest.eval fun i => ∑ j, W i j * x j + b i
-  | _, _, .act σ _ _ _ _ _ _ rest, x => rest.eval fun i => σ (x i)
+  | _, _, .act σ _ _ _ _ _ _ rest, x => rest.eval fun i => σ i (x i)
   | _, _, .split _ rest, x => rest.eval x
 
 /-- At the input `x`: every activation's input lies in its box, its lines hold on the box, and
@@ -54,8 +55,8 @@ def CrownNet.Holds : {n k : ℕ} → CrownNet n k → Vec ℝ n → Prop
   | _, _, .linear W b rest, x => rest.Holds fun i => ∑ j, W i j * x j + b i
   | _, _, .act σ l u sl bl su bu rest, z =>
       (∀ i, l i ≤ z i ∧ z i ≤ u i) ∧
-      (∀ i t, l i ≤ t → t ≤ u i → sl i * t + bl i ≤ σ t ∧ σ t ≤ su i * t + bu i) ∧
-      rest.Holds fun i => σ (z i)
+      (∀ i t, l i ≤ t → t ≤ u i → sl i * t + bl i ≤ σ i t ∧ σ i t ≤ su i * t + bu i) ∧
+      rest.Holds fun i => σ i (z i)
   | _, _, .split m rest, x => (∀ i, m i * x i ≤ 0) ∧ rest.Holds x
 
 end CORALean.Real

@@ -56,9 +56,9 @@ such polytope `A_p y ≤ b_p`. `Φ` and `round32` only choose candidates and nee
       Representations, 2026.](../../../../references/2026/koller-iclr-latent-space.md)
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -92,7 +92,7 @@ theorem SetBasedNet.verify_encloseChain_verified (n : ℕ) (L : List (ReluLayer 
       ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j - toReal (b p i) := by -- --- PROOF ---
   exact SetBasedNet.verify_verified
     (ReluLayer.enclosures_encloses n L gens slots openGens openSlots openNeurons splits)
-    (SetBasedNet.zonotopeBounding_keepsReached _ A b pc o.margin) Φ round32 lo hi hv hl hu
+    (SetBasedNet.zonotopeBounding_keepsReached _ _ A b pc o.margin) Φ round32 lo hi hv hl hu
     hz hpc
 
 end CORALean.Float

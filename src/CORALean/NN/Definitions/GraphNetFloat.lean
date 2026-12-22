@@ -18,9 +18,9 @@ enclosing its function and the product's parameters as `productLine_encloses` as
 
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       23-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -65,8 +65,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 /-- The exact activation `a` is what the float one encloses. -/
 inductive GraphAct.Images : {m : ℕ} → GraphAct 𝕋 m → Real.GraphAct m → Prop where
   | identity {m : ℕ} : GraphAct.Images (GraphAct.identity (m := m)) Real.GraphAct.identity
-  | elementwise {m : ℕ} {R : Fin m → Relaxation 𝕋} {σ : ℝ → ℝ} (slots : GraphSlots 𝕋)
-      (h : ∀ i, (R i).Encloses σ) :
+  | elementwise {m : ℕ} {R : Fin m → Relaxation 𝕋} {σ : Fin m → ℝ → ℝ} (slots : GraphSlots 𝕋)
+      (h : ∀ i, (R i).Encloses (σ i)) :
       GraphAct.Images (GraphAct.elementwise (m := m) R slots) (Real.GraphAct.elementwise σ)
   | product {n p : ℕ} {τ w₂ : 𝕋} {w₁ : ℕ → 𝕋} (slots : GraphSlots 𝕋) (hτ : 0 < toReal τ)
       (hw₁ : ∀ q, 0 ≤ toReal (w₁ q)) (hw₂ : 0 ≤ toReal w₂) :

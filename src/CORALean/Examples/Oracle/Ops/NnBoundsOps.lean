@@ -33,9 +33,9 @@ its derivative's box `reluDerEnclosure`. `propagateBounds` is `IntervalChain.pro
 * the op's reply
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       24-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -66,7 +66,7 @@ private def aux_layers (dops : DtypeOps 𝕋) : ℕ → List Json → Except Str
     let ⟨m, W⟩ ← parseMatColsFixed dops.readExact n (← field layer "W")
     let b ← parseVecFixed dops.readExact m (← field layer "b")
     let relu ← aux_isRelu layer
-    pure (⟨m, n, W, b, relu⟩ :: (← aux_layers dops m rest))
+    pure ({ m, c := n, W, b, relu } :: (← aux_layers dops m rest))
 
 /-- The layers from the one reading `n` inputs on, as the interval chain `ofReluLayers` builds. -/
 private def aux_chain (dops : DtypeOps 𝕋) (n : ℕ) (layers : List Json) :
@@ -83,11 +83,11 @@ private def aux_segment (dops : DtypeOps 𝕋) :
     checkFields "layer" layer ["W", "b", "activation"]
     let ⟨m, W⟩ ← parseMatColsFixed dops.readExact n (← field layer "W")
     let b ← parseVecFixed dops.readExact m (← field layer "b")
-    if ← aux_isRelu layer then pure (some (j, [⟨m, n, W, b, false⟩]))
+    if ← aux_isRelu layer then pure (some (j, [{ m, c := n, W, b, relu := false }]))
     else
       match ← aux_segment dops m (j + 1) rest with
       | none => pure none
-      | some (j', tail) => pure (some (j', ⟨m, n, W, b, false⟩ :: tail))
+      | some (j', tail) => pure (some (j', { m, c := n, W, b, relu := false } :: tail))
 
 /-- The bounds `{l, u}` of a layer, if they are set (not `null`). -/
 private def aux_bounds? (dops : DtypeOps 𝕋) (n : ℕ) (j : Json) :

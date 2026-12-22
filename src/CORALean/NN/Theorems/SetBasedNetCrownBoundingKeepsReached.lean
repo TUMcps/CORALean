@@ -4,8 +4,8 @@ public import CORALean.NN.Operations.SetBasedNetCrownBounding
 public import CORALean.NN.Theorems.SetBasedNetExcludedEqFalse
 public import CORALean.NN.Theorems.SetBasedNetRowLowerBoundsLe
 public import CORALean.NN.Theorems.ZonotopeContainsAtOfRadii
-public import CORALean.NN.Theorems.ReluLayerEncloseChainEnclosesSharing
-public import CORALean.NN.Theorems.ReluLayerRecordTraces
+public import CORALean.NN.Theorems.ReluLayerHeldChainEnclosesSharing
+public import CORALean.NN.Theorems.ReluLayerHeldRecordTraces
 public import CORALean.NN.Theorems.CrownNetAlphaBoundLe
 
 @[expose] public section
@@ -39,7 +39,7 @@ ascent of the slopes and when it stops play no part.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -55,24 +55,28 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n k P K : �
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
 /-- Lower bounds that hold exclude no polytope that is reached. -/
-private theorem SetBasedNet.aux_excluded {f : Vec ℝ n → Vec ℝ k} {A : Fin P → Mat 𝕋 K k}
+private theorem SetBasedNet.aux_excluded {H : SetBasedNet.Side → Vec ℝ n → Prop}
+    {f : Vec ℝ n → Vec ℝ k} {A : Fin P → Mat 𝕋 K k}
     {b : Fin P → Vec 𝕋 K} {pc : Fin P → ℕ} {margin : 𝕋} {x r : Vector 𝕋 n} {c : ℕ}
-    {lower : Array 𝕋} (hS : SetBasedNet.RowsHold f A b (x, r, c, lower)) :
-    SetBasedNet.KeepsReached f A b pc margin x r c
+    {lower : Array 𝕋} {σ : List SetBasedNet.Side}
+    (hS : SetBasedNet.RowsHold H f A b (x, r, c, lower, σ)) :
+    SetBasedNet.KeepsReached H f A b pc margin x r c σ
       (SetBasedNet.excluded K margin pc lower c) :=
-  fun z hz p hpc hbad => SetBasedNet.excluded_eq_false margin pc _ hpc fun i =>
-    (hS z hz p i).trans (hbad i)
+  fun z hz hσ p hpc hbad => SetBasedNet.excluded_eq_false margin pc _ hpc fun i =>
+    (hS z hz hσ p i).trans (hbad i)
 
 /-- Two sound sets of exclusions together are sound. -/
-private theorem SetBasedNet.aux_or {f : Vec ℝ n → Vec ℝ k} {A : Fin P → Mat 𝕋 K k}
+private theorem SetBasedNet.aux_or {H : SetBasedNet.Side → Vec ℝ n → Prop}
+    {f : Vec ℝ n → Vec ℝ k} {A : Fin P → Mat 𝕋 K k}
     {b : Fin P → Vec 𝕋 K} {pc : Fin P → ℕ} {margin : 𝕋} {x r : Vector 𝕋 n} {c : ℕ}
-    {e e' : List Bool} (h : SetBasedNet.KeepsReached f A b pc margin x r c e)
-    (h' : SetBasedNet.KeepsReached f A b pc margin x r c e') : -- --- CONCL ---
-    SetBasedNet.KeepsReached f A b pc margin x r c
+    {σ : List SetBasedNet.Side} {e e' : List Bool}
+    (h : SetBasedNet.KeepsReached H f A b pc margin x r c σ e)
+    (h' : SetBasedNet.KeepsReached H f A b pc margin x r c σ e') : -- --- CONCL ---
+    SetBasedNet.KeepsReached H f A b pc margin x r c σ
       (List.zipWith (· || ·) e e') := by -- --- PROOF ---
-  intro z hz p hpc hbad
-  have h1 := h z hz p hpc hbad
-  have h2 := h' z hz p hpc hbad
+  intro z hz hσ p hpc hbad
+  have h1 := h z hz hσ p hpc hbad
+  have h2 := h' z hz hσ p hpc hbad
   rw [List.getD_eq_getElem?_getD] at h1 h2 ⊢
   rw [List.getElem?_zipWith]
   cases h3 : e[p.val]? <;> cases h4 : e'[p.val]? <;> simp_all
@@ -82,13 +86,15 @@ pass traces the real network. -/
 private theorem SetBasedNet.aux_record {n : ℕ} {L : List (ReluLayer 𝕋)} {gens : List (Fin n)}
     {slots : List (GraphSlots 𝕋)}
     (Λ : Vec 𝕋 (ReluLayer.outDim n L)) (o : SetBasedNet.AdamOptions 𝕋) (steps : ℕ) (step : 𝕋)
-    {x r : Vector 𝕋 n} {z : Vec ℝ n}
-    (hz : ∀ j, |z j - toReal (x.get j)| ≤ toReal (r.get j)) : -- --- CONCL ---
-    toReal ((ReluLayer.record n L slots (Zonotope.ofRadii gens x r)).alphaBound Λ
+    {x r : Vector 𝕋 n} {σ : List SetBasedNet.Side} {z : Vec ℝ n}
+    (hz : ∀ j, |z j - toReal (x.get j)| ≤ toReal (r.get j))
+    (hσ : ∀ a ∈ σ, ReluLayer.HoldsSide n L a z) : -- --- CONCL ---
+    toReal ((ReluLayer.heldRecord n L σ slots (Zonotope.ofRadii gens x r)).alphaBound Λ
       (fun j => x.get j) (fun j => r.get j) o steps step) ≤
         ∑ j, toReal (Λ j) * ReluLayer.chainReal n L z j := by -- --- PROOF ---
   obtain ⟨β, hβ, hX⟩ := Zonotope.containsAt_ofRadii gens x r hz
-  exact CrownNet.alphaBound_le _ Λ _ _ o steps step hz (ReluLayer.record_traces n L slots _ hβ hX)
+  exact CrownNet.alphaBound_le _ Λ _ _ o steps step hz
+    (ReluLayer.heldRecord_traces n L σ slots _ hβ hX hσ)
 
 omit [SoundFloatArithmetic 𝕋] in
 /-- Entry `p K + i` of the entries of the pairs `(p, i)` in order. -/
@@ -123,55 +129,60 @@ private theorem SetBasedNet.aux_pairs (G : Fin P → Fin K → 𝕋) (p : Fin P)
 private theorem SetBasedNet.aux_better {n : ℕ} {L : List (ReluLayer 𝕋)} {gens : List (Fin n)}
     {slots : List (GraphSlots 𝕋)}
     {A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)} {b : Fin P → Vec 𝕋 K}
-    {S : Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋}
-    (hS : SetBasedNet.RowsHold (ReluLayer.chainReal n L) A b S) (rows : Fin P → Bool)
+    {S : Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List SetBasedNet.Side}
+    (hS : SetBasedNet.RowsHold (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b S)
+    (rows : Fin P → Bool)
     {bound : CrownNet 𝕋 n (ReluLayer.outDim n L) → Vec 𝕋 (ReluLayer.outDim n L) → 𝕋}
     (hb : ∀ p i (z : Vec ℝ n), (∀ j, |z j - toReal (S.1.get j)| ≤ toReal (S.2.1.get j)) →
-      toReal (bound (ReluLayer.record n L slots (Zonotope.ofRadii gens S.1 S.2.1)) (A p i)) ≤
+      (∀ a ∈ S.2.2.2.2, ReluLayer.HoldsSide n L a z) → toReal (bound (ReluLayer.heldRecord n L
+        S.2.2.2.2 slots (Zonotope.ofRadii gens S.1 S.2.1)) (A p i)) ≤
         ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j) : -- --- CONCL ---
-    SetBasedNet.RowsHold (ReluLayer.chainReal n L) A b (S.1, S.2.1, S.2.2.1,
-      SetBasedNet.step_better n L gens slots A b S.1 S.2.1 rows bound
-        S.2.2.2) := by -- --- PROOF ---
-  intro z hz p i
+    SetBasedNet.RowsHold (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b
+      (S.1, S.2.1, S.2.2.1, SetBasedNet.step_better n L S.2.2.2.2 gens slots A b S.1 S.2.1 rows
+        bound S.2.2.2.1, S.2.2.2.2) := by -- --- PROOF ---
+  intro z hz hσ p i
   simp only [SetBasedNet.step_better]
   rw [SetBasedNet.aux_pairs]
-  have h1 := hS z hz p i
+  have h1 := hS z hz hσ p i
   split_ifs
   · rw [toReal_maximum]
-    exact max_le h1 (by linarith [subDown_le_sub (bound (ReluLayer.record n L slots
-      (Zonotope.ofRadii gens S.1 S.2.1)) (A p i)) (b p i), hb p i z hz])
+    exact max_le h1 (by linarith [subDown_le_sub (bound (ReluLayer.heldRecord n L S.2.2.2.2
+      slots (Zonotope.ofRadii gens S.1 S.2.1)) (A p i)) (b p i), hb p i z hz hσ])
   · exact h1
 
 /-- The exclusions after CROWN's slopes are sound. -/
 private theorem SetBasedNet.aux_crownSlopes {n : ℕ} {L : List (ReluLayer 𝕋)} {gens : List (Fin n)}
     {slots : List (GraphSlots 𝕋)}
     {A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)} {b : Fin P → Vec 𝕋 K} {pc : Fin P → ℕ}
-    {margin : 𝕋} {o : SetBasedNet.SlopeOptions 𝕋} {S : Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋}
-    (hS : SetBasedNet.RowsHold (ReluLayer.chainReal n L) A b S) {e : List Bool}
-    (he : SetBasedNet.KeepsReached (ReluLayer.chainReal n L) A b pc margin S.1 S.2.1 S.2.2.1
-      e) : -- --- CONCL ---
-    SetBasedNet.KeepsReached (ReluLayer.chainReal n L) A b pc margin S.1 S.2.1 S.2.2.1
-      (SetBasedNet.step_crownSlopes n L gens slots A b pc margin o S.1 S.2.1 S.2.2.1 S.2.2.2
-        e) := by -- --- PROOF ---
+    {margin : 𝕋} {o : SetBasedNet.SlopeOptions 𝕋}
+    {S : Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List SetBasedNet.Side}
+    (hS : SetBasedNet.RowsHold (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b S)
+    {e : List Bool}
+    (he : SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b pc
+      margin S.1 S.2.1 S.2.2.1 S.2.2.2.2 e) : -- --- CONCL ---
+    SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b pc margin
+      S.1 S.2.1 S.2.2.1 S.2.2.2.2 (SetBasedNet.step_crownSlopes n L S.2.2.2.2 gens slots A b pc
+        margin o S.1 S.2.1 S.2.2.1 S.2.2.2.1 e) := by -- --- PROOF ---
   unfold SetBasedNet.step_crownSlopes
   split_ifs
   · exact he
   · refine SetBasedNet.aux_or he (SetBasedNet.aux_excluded ?_)
-    exact SetBasedNet.aux_better hS _ fun p i z hz =>
-      SetBasedNet.aux_record _ o.toAdamOptions o.steps o.step hz
+    exact SetBasedNet.aux_better hS _ fun p i z hz hσ =>
+      SetBasedNet.aux_record _ o.toAdamOptions o.steps o.step hz hσ
 
 /-- What an enclosure at any slopes excludes is sound. -/
 private theorem SetBasedNet.aux_enclose {n : ℕ} {L : List (ReluLayer 𝕋)} {gens : List (Fin n)}
     {slots : List (GraphSlots 𝕋)}
     {A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)} {b : Fin P → Vec 𝕋 K} {pc : Fin P → ℕ}
-    {margin : 𝕋} (x r : Vector 𝕋 n) (c : ℕ) (α : List (Array 𝕋)) : -- --- CONCL ---
-    SetBasedNet.KeepsReached (ReluLayer.chainReal n L) A b pc margin x r c
-      (SetBasedNet.excluded K margin pc (SetBasedNet.rowLowerBounds A b
-        (ReluLayer.encloseChain n L slots α (Zonotope.ofRadii gens x r)).materialise)
+    {margin : 𝕋} (x r : Vector 𝕋 n) (c : ℕ) (σ : List SetBasedNet.Side)
+    (α : List (Array 𝕋)) : -- --- CONCL ---
+    SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b pc margin x r
+      c σ (SetBasedNet.excluded K margin pc (SetBasedNet.rowLowerBounds A b
+        (ReluLayer.heldChain n L σ slots α (Zonotope.ofRadii gens x r)).materialise)
         c) := by -- --- PROOF ---
-  refine SetBasedNet.aux_excluded fun z hz p i => ?_
+  refine SetBasedNet.aux_excluded fun z hz hσ p i => ?_
   obtain ⟨β, hβ, hX⟩ := Zonotope.containsAt_ofRadii gens x r hz
-  obtain ⟨-, γ, -, -, hY⟩ := ReluLayer.encloseChain_enclosesSharing n L slots α _ β z hβ hX
+  obtain ⟨-, γ, -, -, hY⟩ := ReluLayer.heldChain_enclosesSharing n L σ slots α _ β z hβ hX hσ
   exact SetBasedNet.rowLowerBounds_le A b _ p i (γ := fun g => γ g.1)
     (by rw [Zonotope.materialise_eq]; exact hY)
 
@@ -190,34 +201,36 @@ private theorem SetBasedNet.aux_zonotopeSlopes {n : ℕ} {L : List (ReluLayer �
     {gens : List (Fin n)} {slots : List (GraphSlots 𝕋)}
     {A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)} {b : Fin P → Vec 𝕋 K} {pc : Fin P → ℕ}
     {margin : 𝕋} {o : SetBasedNet.SlopeOptions 𝕋}
-    {sets : List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋)}
-    {boxes : List (Vector 𝕋 n × Vector 𝕋 n × ℕ × List Bool)}
+    {sets : List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List SetBasedNet.Side)}
+    {boxes : List (Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side × List Bool)}
     (h : List.Forall₂ (fun S T => T.1 = S.1 ∧ T.2.1 = S.2.1 ∧ T.2.2.1 = S.2.2.1 ∧
-      SetBasedNet.KeepsReached (ReluLayer.chainReal n L) A b pc margin S.1 S.2.1 S.2.2.1 T.2.2.2)
+      T.2.2.2.1 = S.2.2.2.2 ∧ SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L)
+        (ReluLayer.chainReal n L) A b pc margin S.1 S.2.1 S.2.2.1 S.2.2.2.2 T.2.2.2.2)
       sets boxes) : -- --- CONCL ---
-    List.Forall₂ (fun S e => SetBasedNet.KeepsReached (ReluLayer.chainReal n L) A b pc margin
-      S.1 S.2.1 S.2.2.1 e) sets
+    List.Forall₂ (fun S e => SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L)
+      (ReluLayer.chainReal n L) A b pc margin S.1 S.2.1 S.2.2.1 S.2.2.2.2 e) sets
       (SetBasedNet.step_zonotopeSlopes n L gens slots A b pc margin o boxes) := by -- --- PROOF ---
   -- the invariant of the steps: every box's exclusions so far are sound
-  let Inv := fun (S : Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋)
+  let Inv := fun (S : Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List SetBasedNet.Side)
       (T : List Bool × List (Array 𝕋 × Array 𝕋 × Array 𝕋) ×
         Zonotope (Vec 𝕋 (ReluLayer.outDim n L))) =>
-    SetBasedNet.KeepsReached (ReluLayer.chainReal n L) A b pc margin S.1 S.2.1 S.2.2.1 T.1
+    SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b pc margin S.1
+      S.2.1 S.2.2.1 S.2.2.2.2 T.1
   unfold SetBasedNet.step_zonotopeSlopes
   rw [List.forall₂_map_right_iff]
   refine List.foldlRecOn (motive := fun (s : List (List Bool × List (Array 𝕋 × Array 𝕋 × Array 𝕋) ×
     Zonotope (Vec 𝕋 (ReluLayer.outDim n L))) × ℕ) => List.Forall₂ Inv sets s.1) _ _ ?_ ?_
   · rw [List.forall₂_map_right_iff]
-    exact h.imp fun _ _ h => h.2.2.2
+    exact h.imp fun _ _ h => h.2.2.2.2
   · intro s hs t _
     dsimp only
     split
     · exact hs
-    · refine SetBasedNet.aux_zipWith h hs fun S T U ⟨h1, h2, h3, _⟩ hU => ?_
-      simp only [h1, h2, h3]
+    · refine SetBasedNet.aux_zipWith h hs fun S T U ⟨h1, h2, h3, h4, _⟩ hU => ?_
+      simp only [h1, h2, h3, h4]
       split_ifs
       · exact hU
-      · exact SetBasedNet.aux_or hU (SetBasedNet.aux_enclose _ _ _ _)
+      · exact SetBasedNet.aux_or hU (SetBasedNet.aux_enclose _ _ _ _ _)
 
 /-- A relation of the second list, read off the lists zipped. -/
 private theorem SetBasedNet.aux_zipRight {α β γ : Type} {R : α → β → Prop} {Q : α → γ → Prop}
@@ -249,22 +262,23 @@ theorem SetBasedNet.crownBounding_keepsReached (n : ℕ) (L : List (ReluLayer �
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (margin : 𝕋) (o : SetBasedNet.SlopeOptions 𝕋) : -- --- CONCL ---
     (SetBasedNet.crownBounding n L gens slots A b pc margin o).KeepsReached
-      (ReluLayer.chainReal n L) A b pc margin := by -- --- PROOF ---
+      (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b pc margin := by -- --- PROOF ---
   intro sets hS
   simp only [SetBasedNet.crownBounding]
   -- the boxes after CROWN's bound: their lower bounds hold still
   generalize hopen : (Vector.ofFn fun p : Fin P => _) = open'
   generalize hck : List.map _ sets = checked
-  have hchecked : List.Forall₂ (fun S (T : Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List Bool) =>
-      T.1 = S.1 ∧ T.2.1 = S.2.1 ∧ T.2.2.1 = S.2.2.1 ∧
-        SetBasedNet.KeepsReached (ReluLayer.chainReal n L) A b pc margin S.1 S.2.1 S.2.2.1
-          T.2.2.2.2) sets checked := by
+  have hchecked : List.Forall₂ (fun S (T : Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 ×
+      List SetBasedNet.Side × List Bool) => T.1 = S.1 ∧ T.2.1 = S.2.1 ∧ T.2.2.1 = S.2.2.1 ∧
+        T.2.2.2.2.1 = S.2.2.2.2 ∧ SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L)
+          (ReluLayer.chainReal n L) A b pc margin S.1 S.2.1 S.2.2.1 S.2.2.2.2 T.2.2.2.2.2)
+      sets checked := by
     rw [← hck, List.forall₂_map_right_iff, List.forall₂_same]
     intro S hmem
-    refine ⟨rfl, rfl, rfl, SetBasedNet.aux_excluded ?_⟩
+    refine ⟨rfl, rfl, rfl, rfl, SetBasedNet.aux_excluded ?_⟩
     split_ifs
-    · exact SetBasedNet.aux_better (hS S hmem) _ fun p i z hz =>
-        SetBasedNet.aux_record (A p i) o.toAdamOptions 0 o.step hz
+    · exact SetBasedNet.aux_better (hS S hmem) _ fun p i z hz hσ =>
+        SetBasedNet.aux_record (A p i) o.toAdamOptions 0 o.step hz hσ
     · exact hS S hmem
   -- what the slopes exclude after it is sound as well, box by box
   rw [List.forall₂_map_right_iff]
@@ -272,11 +286,11 @@ theorem SetBasedNet.crownBounding_keepsReached (n : ℕ) (L : List (ReluLayer �
   split_ifs
   · -- no slopes
     rw [List.forall₂_map_right_iff]
-    exact hchecked.imp fun _ _ h => h.2.2.2
+    exact hchecked.imp fun _ _ h => h.2.2.2.2
   · -- CROWN's slopes: the best of bounds that hold
     rw [List.forall₂_map_right_iff]
-    refine SetBasedNet.aux_zipSelf hchecked fun S T hmem ⟨h1, h2, h3, hk⟩ => ?_
-    simp only [h1, h2, h3]
+    refine SetBasedNet.aux_zipSelf hchecked fun S T hmem ⟨h1, h2, h3, h4, hk⟩ => ?_
+    simp only [h1, h2, h3, h4]
     exact SetBasedNet.aux_crownSlopes (hS S hmem) hk
   · -- the zonotope's slopes
     refine SetBasedNet.aux_zonotopeSlopes ?_

@@ -44,9 +44,9 @@ padding, residuals on the first generators); an activation extends `β` by its e
 * the exact network's output at `x` is in `F.evaluateGraph X` at weights extending `β`
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       23-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -216,7 +216,7 @@ private theorem GraphNet.aux_activate {m : ℕ} {a : GraphAct 𝕋 m} {r : Real.
   cases ha with
   | identity => exact ⟨β, hβ, fun _ _ => rfl, le_rfl, hz⟩
   | elementwise slots hR =>
-    rename_i σ R
+    rename_i R σ
     have hzI : z ∈ Z.interval.toSet :=
       Zonotope.interval_contains Z (Zonotope.mem_toSet_iff_containsAt.mpr ⟨_, hz⟩)
     let I := Z.interval
@@ -229,16 +229,18 @@ private theorem GraphNet.aux_activate {m : ℕ} {a : GraphAct 𝕋 m} {r : Real.
       rw [this, Matrix.mulVec_diagonal]
       rfl
     -- the errors, in the relaxation's box
-    have hw : (fun i => σ (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i) ∈
+    have hw : (fun i => σ i (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i) ∈
         (GraphNet.step_bands R I).toSet := by
       intro i
-      show toReal ((GraphNet.step_bands R I).inf i) ≤ σ (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i
-        ∧ σ (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i ≤ toReal ((GraphNet.step_bands R I).sup i)
+      show toReal ((GraphNet.step_bands R I).inf i) ≤
+          σ i (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i ∧
+        σ i (z i) - (toRealMat (diagonalBlock s) *ᵥ z) i ≤
+          toReal ((GraphNet.step_bands R I).sup i)
       rw [hD i]
       refine GraphNet.aux_mem_band ?_
       have := (hR i).sound (hzI i).1 (hzI i).2
-      rw [show σ (z i) - toReal (s i) * z i - toReal ((R i).offset (I.inf i) (I.sup i)) =
-        σ (z i) - (toReal ((R i).slope (I.inf i) (I.sup i)) * z i
+      rw [show σ i (z i) - toReal (s i) * z i - toReal ((R i).offset (I.inf i) (I.sup i)) =
+        σ i (z i) - (toReal ((R i).slope (I.inf i) (I.sup i)) * z i
           + toReal ((R i).offset (I.inf i) (I.sup i))) by simp only [s]; ring]
       exact this
     -- the errors at new weights after the slope map's, which keeps `β`

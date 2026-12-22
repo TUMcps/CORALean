@@ -13,7 +13,8 @@ The layers `{W, b, relu}`, each reading the outputs of the one before (`n` input
 `Float.IntervalChain`: `linear W b`, then for a ReLU its box image `[max(l, 0), max(u, 0)]` and
 its derivative's box `reluDerEnclosure` (`1` only above a certified positive lower bound, `0` only
 below a certified nonpositive upper bound). A layer whose columns do not match the outputs before
-ends the chain there; the oracle's parser never builds one.
+ends the chain there; the oracle's parser never builds one. It is about chains: a neuron carried on
+(`ReluLayer.pass`) is read as a ReLU.
 
 ## Inputs
 * `n` – the inputs

@@ -18,9 +18,9 @@ dimension and zeroes the second half.
 
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -38,10 +38,10 @@ structure GraphResidual (Γ : List ℕ) (m : ℕ) where
   src : Fin Γ.length
   R : Mat ℝ m (Γ.get src)
 
-/-- The activation of a layer: the identity, `σ` at every neuron, or the product of the halves. -/
+/-- The activation of a layer: the identity, `σ i` at neuron `i`, or the product of the halves. -/
 inductive GraphAct : ℕ → Type where
   | identity {m : ℕ} : GraphAct m
-  | elementwise {m : ℕ} (σ : ℝ → ℝ) : GraphAct m
+  | elementwise {m : ℕ} (σ : Fin m → ℝ → ℝ) : GraphAct m
   | product (n : ℕ) : GraphAct (n + n)
 
 /-- A layer with `m` outputs after the outputs `Γ`: the source `src` through `W`, the bias `b`,
@@ -61,7 +61,7 @@ inductive GraphNet : List ℕ → ℕ → Type where
 /-- The activation at the point `z`. -/
 noncomputable def GraphAct.apply : {m : ℕ} → GraphAct m → Vec ℝ m → Vec ℝ m
   | _, .identity, z => z
-  | _, .elementwise σ, z => fun i => σ (z i)
+  | _, .elementwise σ, z => fun i => σ i (z i)
   | _, .product n, z =>
       Fin.addCases (fun i => z (Fin.castAdd n i) * z (Fin.natAdd n i)) (fun _ => 0)
 

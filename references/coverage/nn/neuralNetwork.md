@@ -201,6 +201,15 @@ and which neurons they pick need no proof. CORA's ReLU rows (`num_relu_constrain
 the set, for any neurons
 ([`ReluLayer.reluRows_encloseChain`](../../../src/CORALean/NN/Theorems/ReluLayerReluRowsEncloseChain.lean)).
 
+**`verify` — remembered neuron splits.** A child of a split neuron may remember its side of zero, for all
+later enclosures and CROWN's bounds of the child (CORA's `aux_setLayerBoundsFromPreviousSplits`, CORA.cpp's
+`remember_point_splits_only`). The chain with the neurons held on their sides
+([`ReluLayer.hold`](../../../src/CORALean/NN/Operations/ReluLayerHold.lean)) is the network at each input on the sides
+([`ReluLayer.hold_chainReal`](../../../src/CORALean/NN/Theorems/ReluLayerHoldChainReal.lean)), and an input on a side meets
+its row, raised by the neuron's error
+([`ReluLayer.sideRow`](../../../src/CORALean/NN/Operations/ReluLayerSideRow.lean)). Each input of an open box lies in a child
+whose sides it is on, so the theorems on `verify` hold whichever splits are remembered.
+
 **`verify` — the order of Fourier-Motzkin.** A pass is a fold of a cut over the rows, and encloses for any cut
 that keeps the box's points in a row's halfspace, over the rows in any order
 ([`ConZonotope.fourierMotzkinPass_outer`](../../../src/CORALean/ContSet/ConZonotope/Float/Theorems/FourierMotzkinPassOuter.lean)). So does
@@ -251,6 +260,35 @@ property of the real network
 ([`SetBasedNet.verifyCrownBab_verified`](../../../src/CORALean/NN/Theorems/VerifyCrownBabVerified.lean)), and a point it
 reports is a counterexample of the float one
 ([`SetBasedNet.verifyCrownBab_falsified`](../../../src/CORALean/NN/Theorems/VerifyCrownBabFalsified.lean)).
+
+**`verify` — splits of ReLUs on a frozen zonotope.** CORA.cpp's `refinement_method` `"relu-bab"`, which
+CORA does not have, is
+[`SetBasedNet.verifyReluBab`](../../../src/CORALean/NN/Operations/VerifyReluBab.lean): the root's zonotope stays, and a node bounds
+the property over its factors. A split neuron adds the rows of its side of zero, an unsplit one the faces
+of its triangle ([`FrozenNet.reluBab`](../../../src/CORALean/NN/Operations/FrozenNetReluBab.lean)).
+
+**`verify` — the frozen zonotope is sound.** One choice of weights holds the output and the input and output of
+every crossing neuron ([`CrownNet.freeze_holds`](../../../src/CORALean/NN/Theorems/CrownNetFreezeHolds.lean)), and weak duality
+holds at any multipliers at least zero ([`weakDualBound_le`](../../../src/CORALean/NN/Theorems/WeakDualBoundLe.lean)). So a run that
+ends verified proves the property of the real network, whatever the order of the splits, the slopes and the
+multipliers ([`SetBasedNet.verifyReluBab_verified`](../../../src/CORALean/NN/Theorems/VerifyReluBabVerified.lean)).
+
+**`verify` — skip connections.** A network that is an acyclic graph with additions
+([`ReluGraph`](../../../src/CORALean/NN/Definitions/ReluGraph.lean)) is a list of layers that carry on the
+outputs still read, their ReLUs leaving these as they are
+([`ReluGraph.layers`](../../../src/CORALean/NN/Operations/ReluGraphLayers.lean)), with CORA.cpp's order of operations. The
+list has the graph's output at every input
+([`ReluGraph.layers_chainReal`](../../../src/CORALean/NN/Theorems/ReluGraphLayersChainReal.lean)), so each verdict above holds
+for the graph with no further hypothesis
+([`SetBasedNet.verify_encloseChain_graph_verified`](../../../src/CORALean/NN/Theorems/VerifyFloatEncloseChainGraphVerified.lean),
+[`SetBasedNet.verify_crownBounding_graph_verified`](../../../src/CORALean/NN/Theorems/VerifyFloatCrownBoundingGraphVerified.lean),
+[`SetBasedNet.verifyCrownBab_graph_verified`](../../../src/CORALean/NN/Theorems/VerifyCrownBabGraphVerified.lean),
+[`SetBasedNet.verifyReluBab_graph_verified`](../../../src/CORALean/NN/Theorems/VerifyReluBabGraphVerified.lean)).
+
+**`verify` — max pooling and windows.** A max pooling is such a graph, ReLUs of differences and additions
+([`Real.GraphNet.maxPool_eval`](../../../src/CORALean/NN/Theorems/GraphNetMaxPoolEval.lean)), and a convolution a matrix. CROWN's
+windows (`relu_bab_crown_windows`) leave out exact zeros of the pass on such matrices, so the bounds are the
+whole pass's, which the runs take. Sigmoid and tanh layers have no run here.
 
 **`verify` — a search in float32, the bound in float64.** CORA.cpp takes the steps on the slopes and
 multipliers, and picks the neuron to split (`crown_bab_fsb`), by any means it likes; the run gets them as guides

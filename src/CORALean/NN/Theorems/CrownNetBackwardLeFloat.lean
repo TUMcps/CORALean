@@ -33,9 +33,9 @@ gap received at `|σ t|`, which lies between the lines.
   `|x|`, is at most the row on the outputs at `N(x)`
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       23-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -147,14 +147,14 @@ theorem CrownNet.backward_le {F : CrownNet 𝕋 n k} {R : Real.CrownNet n k} (hF
         - toReal (addUp ρ.slack (dotUp ρ.gap fun i => absolute (b i)))
         - ∑ j, toReal (g j) * |x j| ≤ ∑ i, toReal (Λ i) * R.eval z i
     linarith
-  | @act n k l u sl bl su bu rest R σ hrest ih =>
+  | @act n k p' l u sl bl su bu rest R σ hrest ih =>
     set z := x with hzx
     obtain ⟨hbox, hlines, hv'⟩ := hv
     -- the layers after the activation, at its outputs `h`
     simp only [CrownNet.backward, aux_get_ofFn]
     obtain ⟨hg', hih⟩ := ih Λ _ hv'
     set ρ := rest.backward Λ with hρ
-    set h : Vec ℝ n := fun i => σ (z i) with hh
+    set h : Vec ℝ n := fun i => σ i (z i) with hh
     set p : Vec 𝕋 n := fun i => maximum (ρ.row i) zero with hp
     set q : Vec 𝕋 n := fun i => minimum (ρ.row i) zero with hq
     have hpR : ∀ i, toReal (p i) = max (toReal (ρ.row i)) 0 := fun i => by

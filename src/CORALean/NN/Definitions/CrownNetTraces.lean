@@ -1,16 +1,16 @@
 module
 
 public import CORALean.NN.Definitions.CrownNetFloat
-public import CORALean.NN.Layers.Definitions.Relu
+public import CORALean.NN.Layers.Definitions.ReluUnless
 
 @[expose] public section
 
 /-!
 # What a recorded ReLU chain says of an input
 
-`F.Traces x y`: read with exact ReLUs, the chain `F` maps `x` to `y`, and on the way the input of
-every ReLU lies in its recorded bounds. The recorded lines and rows play no part, so a chain traces
-the same inputs whatever slopes its lines take.
+`F.Traces x y`: read with exact ReLUs, the neurons carried on as they are, the chain `F` maps `x` to
+`y`, and on the way the input of every ReLU lies in its recorded bounds. The recorded lines and rows
+play no part, so a chain traces the same inputs whatever slopes its lines take.
 
 ## Inputs
 * none
@@ -21,7 +21,7 @@ the same inputs whatever slopes its lines take.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -41,8 +41,9 @@ def CrownNet.Traces : {n k : ℕ} → CrownNet 𝕋 n k → Vec ℝ n → Vec �
   | _, _, .nil, x, y => y = x
   | _, _, .linear W b rest, x, y =>
     rest.Traces (fun i => ∑ j, toReal (W i j) * x j + toReal (b i)) y
-  | _, _, .act l u _ _ _ _ rest, x, y =>
-    (∀ i, toReal (l i) ≤ x i ∧ x i ≤ toReal (u i)) ∧ rest.Traces (fun i => Real.relu (x i)) y
+  | _, _, .act p l u _ _ _ _ rest, x, y =>
+    (∀ i, toReal (l i) ≤ x i ∧ x i ≤ toReal (u i)) ∧
+      rest.Traces (fun i => Real.reluUnless (p i) (x i)) y
   | _, _, .split _ rest, x, y => rest.Traces x y
 
 end CORALean.Float

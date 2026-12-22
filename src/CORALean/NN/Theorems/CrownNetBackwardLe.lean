@@ -26,9 +26,9 @@ activation (the lines, on the box the input lies in).
 * the row on the inputs at `x`, plus the constant, is at most the row on the outputs at `N(x)`
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       23-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -57,7 +57,7 @@ theorem CrownNet.backward_le (net : CrownNet n k) (Λ : Vec ℝ k) (x : Vec ℝ 
     obtain ⟨hbox, hlines, hrest⟩ := hv
     -- the layers after the activation, at its outputs; the lines move the row down
     have h := ih Λ _ hrest
-    have hstep := crown_activation_step (rest.backward Λ).1 sl bl su bu x (fun i => σ (x i))
+    have hstep := crown_activation_step (rest.backward Λ).1 sl bl su bu x (fun i => σ i (x i))
       (fun i => (hlines i (x i) (hbox i).1 (hbox i).2).1)
       (fun i => (hlines i (x i) (hbox i).1 (hbox i).2).2)
     simp only [CrownNet.backward, CrownNet.eval]

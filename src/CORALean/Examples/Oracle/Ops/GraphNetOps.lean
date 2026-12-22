@@ -3,6 +3,7 @@ import CORALean.NN.Layers.Operations.ReluRelaxation
 import CORALean.NN.Layers.Operations.ReluSlope
 import CORALean.NN.Layers.Operations.SignRelaxation
 import CORALean.NN.Layers.Operations.SquareChordTangentRelaxation
+import CORALean.Examples.Oracle.Ops.GraphSource
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 
@@ -24,9 +25,9 @@ its `slots` (`all`, the default, or `none`: the errors as generators or in the e
 * the last output's zonotope, `Z`
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -47,35 +48,6 @@ private def aux_epsOf (dops : DtypeOps 𝕋) (N : ℕ) : 𝕋 :=
   match scalarField (Json.mkObj [("eps", Json.str s!"{N}*2^-52")]) "eps" with
   | .ok v => (dops.readExact "eps" v).toOption.getD FloatOps.zero
   | .error _ => FloatOps.zero
-
-/-- The place in `Γ` (the latest output first) of CORA.cpp's source `s` of layer `k`. -/
-private def aux_place (Γ : List ℕ) (k : ℕ) (s : Int) : Except String (Fin Γ.length) :=
-  let p := (k : Int) - 1 - s
-  if h : 0 ≤ p ∧ p.toNat < Γ.length then pure ⟨p.toNat, h.2⟩
-  else throw s!"evaluateGraph: layer {k} reads `source` {s}, which is not an earlier output"
-
-/-- The `source` of `j`, CORA.cpp's index, by default the layer before `k`. -/
-private def aux_source (j : Json) (k : ℕ) : Except String Int :=
-  match fieldOpt j "source" with
-  | none => pure ((k : Int) - 1)
-  | some v => match v.getInt? with
-    | .ok s => pure s
-    | .error _ => throw "evaluateGraph: `source` is an integer"
-
-/-- A residual of layer `k` with `m` outputs: its source, through `R` or the identity. -/
-private def aux_residual (dops : DtypeOps 𝕋) (Γ : List ℕ) (k m : ℕ) (j : Json) :
-    Except String (GraphResidual 𝕋 Γ m) := do
-  checkFields "evaluateGraph" j ["source", "R"]
-  let src ← aux_place Γ k (← aux_source j k)
-  match fieldOpt j "R" with
-  | some rj =>
-    let ⟨r, R⟩ ← parseMatColsFixed dops.readExact (Γ.get src) rj
-    if h : r = m then pure ⟨src, h ▸ R⟩
-    else throw s!"evaluateGraph: a residual of layer {k} maps to {r}, not {m}"
-  | none =>
-    if Γ.get src = m then
-      pure ⟨src, fun i l => if i.1 = l.1 then FloatOps.one else FloatOps.zero⟩
-    else throw s!"evaluateGraph: a residual of layer {k} without `R` needs {m} entries"
 
 /-- The activation of layer `k` with `m` outputs; `slots` all or none. -/
 private def aux_act (dops : DtypeOps 𝕋) (k m : ℕ) (j : Json) :
@@ -111,12 +83,10 @@ private def aux_build (dops : DtypeOps 𝕋) :
   | Γ, k, layer :: rest => do
     checkFields "evaluateGraph" layer
       ["W", "b", "source", "residuals", "activation", "slots", "p", "tiny"]
-    let src ← aux_place Γ k (← aux_source layer k)
+    let src ← graphSource "evaluateGraph" Γ k layer
     let ⟨m, W⟩ ← parseMatColsFixed dops.readExact (Γ.get src) (← field layer "W")
     let b ← parseVecFixed dops.readExact m (← field layer "b")
-    let rs ← match fieldOpt layer "residuals" with
-      | none => pure []
-      | some _ => (← arrField layer "residuals").toList.mapM (aux_residual dops Γ k m)
+    let rs ← graphResiduals "evaluateGraph" Γ k m layer dops
     -- the activation at its own width, the layer's data carried over
     let ⟨m', ⟨h⟩, act⟩ ← aux_act dops k m layer
     let L : GraphLayer 𝕋 Γ m' := ⟨src, h ▸ W, h ▸ b, h ▸ rs, act⟩

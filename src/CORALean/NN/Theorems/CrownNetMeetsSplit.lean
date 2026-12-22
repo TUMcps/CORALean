@@ -26,7 +26,7 @@ with the sign of its side set. The layer and the neuron may be any.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -66,7 +66,7 @@ theorem CrownNet.meets_split (F : CrownNet 𝕋 n k) (σ : List (Array SignType)
   | nil => exact Or.inl trivial
   | linear W b rest ih => exact ih σ j h
   | split m rest ih => exact ih σ j h
-  | act l u sl bl su bu rest ih =>
+  | act p l u sl bl su bu rest ih =>
     cases σ with
     | nil => exact Or.inl (by simpa using h)
     | cons a σ =>

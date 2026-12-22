@@ -3,7 +3,7 @@ module
 public import CORALean.NN.Operations.ReluLayerEncloseLayer
 public import CORALean.NN.Operations.ReluLayerOutDim
 public import CORALean.NN.Definitions.CrownNetFloat
-public import CORALean.NN.Layers.Operations.CrownReluLines
+public import CORALean.NN.Layers.Operations.CrownNeuronLines
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
 public import CORALean.ContSet.Interval.Float.Operations.Materialise
 
@@ -29,7 +29,7 @@ lines, with CROWN's lines there. The set goes on by the chords' lines, as in
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -58,9 +58,10 @@ def ReluLayer.record (n : ℕ) (L : List (ReluLayer 𝕋)) (s : List (GraphSlots
       -- the bounds of `W x + b` over the set
       let I :=
         (({ L with relu := false } : ReluLayer 𝕋).encloseLayer .all #[] X).interval.materialise
-      let lines := Vector.ofFn fun i : Fin L.m => crownReluLines none (I.inf i) (I.sup i)
+      let lines := Vector.ofFn fun i : Fin L.m =>
+        crownNeuronLines (L.pass i) none (I.inf i) (I.sup i)
       cast (by rw [ReluLayer.outDim, if_pos h, h]) (CrownNet.linear L.W L.b (if L.relu then
-        .act I.inf I.sup (fun i => (lines.get i).1) (fun i => (lines.get i).2.1)
+        .act L.pass I.inf I.sup (fun i => (lines.get i).1) (fun i => (lines.get i).2.1)
           (fun i => (lines.get i).2.2.1) (fun i => (lines.get i).2.2.2) next else next))
     else cast (by rw [ReluLayer.outDim, if_neg h]) (CrownNet.nil (𝕋 := 𝕋) (n := n))
 

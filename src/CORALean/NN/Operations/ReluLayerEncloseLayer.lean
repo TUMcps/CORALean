@@ -2,7 +2,8 @@ module
 
 public import CORALean.NN.Definitions.ReluLayerFloat
 public import CORALean.NN.Operations.EvaluateGraph
-public import CORALean.NN.Layers.Operations.ReluRelaxation
+public import CORALean.NN.Operations.GraphSlotsCarry
+public import CORALean.NN.Layers.Operations.ReluRelaxationUnless
 public import CORALean.NN.Layers.Operations.ReluSlope
 public import CORALean.Global.StepOf
 
@@ -28,7 +29,7 @@ Any slope is sound: `reluRelaxation` clamps it into `[0, 1]`.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -55,7 +56,8 @@ def ReluLayer.step_slope (a : Option 𝕋) (l u : 𝕋) : 𝕋 :=
 def ReluLayer.step_graphLayer (L : ReluLayer 𝕋) (s : GraphSlots 𝕋) (α : Array 𝕋) :
     GraphLayer 𝕋 [L.c] L.m :=
   ⟨⟨0, Nat.zero_lt_one⟩, L.W, L.b, [], if L.relu then
-    .elementwise (fun i => reluRelaxation (ReluLayer.step_slope α[i.val]?)) s else .identity⟩
+    .elementwise (fun i => reluRelaxationUnless (L.pass i) (ReluLayer.step_slope α[i.val]?))
+      (s.carry L.pass) else .identity⟩
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
