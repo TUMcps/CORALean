@@ -14,8 +14,8 @@ public import CORALean.Specification.Instances
 The jumps out of a location from the windows of its stay, CORA's `potInt`, `guardIntersect` and the
 resets. A window may meet a guard unless certainly disjoint from it; the hits of a guard are grouped
 into crossings of consecutive steps (`Location.guardGroups`). For a guard that is a bare hyperplane,
-`pin` may replace the sets of a crossing by one set at a time it certifies, else `keep` drops the
-sets that the flow certainly does not cross into the guard. The remaining sets are cut by the guard
+`keep` drops the sets that the flow certainly does not cross into the guard; if some remain, `pin`
+may replace the crossing by one set at a time it certifies. The remaining sets are cut by the guard
 (`Location.guardCutFloat`) in the bases of `basis`, and the cut is mapped by the reset. A crossing
 without a set or with a certainly empty cut gives no jump. Its times are the start of its first step
 and the latest end of its steps, or those of `pin`.
@@ -80,9 +80,11 @@ def Location.step_crossingSets
   let stop := wr.foldl (fun t w => maximum t w.stopUp) w₀.stopUp    -- the latest end
   match hyp with
   | none => (all, w₀.startDown, stop)
-  | some (nv, γ) => match pin nv γ P₀ w₀ wr with
-    | some (P, lo, hi) => ([P], lo, hi)
-    | none => (all.filter (keep nv γ), w₀.startDown, stop)
+  | some (nv, γ) => match all.filter (keep nv γ) with
+    | [] => ([], w₀.startDown, stop)                                -- no set crosses
+    | kept => match pin nv γ P₀ w₀ wr with
+      | some (P, lo, hi) => ([P], lo, hi)
+      | none => (kept, w₀.startDown, stop)
 
 /-- `W Z + w` for every member `Z`. -/
 @[step_of Location.guardCrossingsFloat]
