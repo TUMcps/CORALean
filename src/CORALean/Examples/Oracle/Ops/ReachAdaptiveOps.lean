@@ -118,9 +118,8 @@ private def aux_readTimes (dops : DtypeOps 𝕋) (j : Json) : Except String (Lis
 def handleReachAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachAdaptive" req
     ["A", "GU", "u", "C", "R0c", "R0G", "tFinal", "expm", "weights", "runs"]
-  if dops.guaranteed then
-    throw s!"reachAdaptive: not served at the guaranteed dtype `{dops.label}`: the algorithm \
-      branches on rounded values; use dtype `nearest`"
+  -- the exponentials are supplied and no theorem is about the sets
+  dops.requireUnguaranteed "reachAdaptive"
   -- the problem
   let A ← aux_readDense dops "A" (← field req "A")
   let C ← match ← field req "C" with

@@ -1,19 +1,16 @@
 module
 
 public import CORALean.ContDynamics.LinearSys.Definitions.IsVerifyZonoInvariant
+public import CORALean.ContDynamics.LinearSys.Definitions.IsVerifyZonoLevel
 public import CORALean.ContDynamics.LinearSys.Definitions.IsVerifyZonoWeighted
-public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopePassFloatWeight
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoStepFloatWeight
 public import CORALean.ContDynamics.LinearSys.Definitions.Basic
-public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopePassFloat
-public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpBallFloat
-public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.VerifyCorrectionInputFloat
-public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.VerifyCorrectionStateFloat
-public import CORALean.ContDynamics.LinearSys.Theorems.ExistsEqTaylorAddOfMemInputReach
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoStepFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.NormLeOfSumAbsLe
 public import CORALean.ContDynamics.LinearSys.Theorems.ExpIntegralAddMulVec
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachMono
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachSeparationEq
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyGirardReduceFloat
-public import CORALean.ContDynamics.LinearSys.Theorems.VerifyInputSolutionFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoGenSetAppend
 public import CORALean.ContSet.Interval.Float.Theorems.AbsLeMagnitude
 public import CORALean.ContSet.Interval.Float.Theorems.MatMulOuter
@@ -23,38 +20,41 @@ public import Mathlib.Data.List.Forall2
 @[expose] public section
 
 /-!
-# One step of `LinearSys.verifyZonotopePassFloat` keeps the enclosure
+# `LinearSys.verifyZonoStepFloat` keeps the enclosure
 
-From a state enclosing the system at `t` (`LinearSys.IsVerifyZonoInvariant`), a step gives one at
-`t + Δt`, and a full step an output set holding `C x(t + τ)`, `τ ∈ [0, Δt]`. The carried error is
+From a state enclosing the system at `t` (`LinearSys.IsVerifyZonoInvariant`) and enclosures of the
+step size (`LinearSys.IsVerifyZonoLevel`), a step gives a state enclosing it at `t + Δt`, and a full
+step output sets holding `C x(t + τ)`, `τ ∈ [0, Δt]`, and `C x(t + Δt)`. The carried error is
 `(e^{AΔt} − D) z + e^{AΔt} ε` and the widths; `P^V(t + Δt) = e^{tA} P^V(Δt) + P^V(t)`
 (`inputReach_separation_eq`), carried by `Φ` within `φ βU`. With `λ = τ/Δt`, `x(t + τ) =
-(1 − λ) z + λ (z' + R) + F_τ z + G_τ u₀ + ((1 − λ) I + F_τ) ε`, `F_τ ∈ F` and `R` the carried
-residual: CORA's `linComb` plus boxes; the input at `t + τ` lies in its set at `t + Δt`. With an
-accepted certificate the errors split as `e^{AΔt} ε + δ` (`LinearSys.aux_local`) and are carried in
-its weight too (`LinearSys.verifyZonotopePassFloat_weight`).
+(1 − λ) z + λ (z' + R) + F_τ z + G_τ u₀ + ((1 − λ) I + F_τ) ε`, `F_τ ∈ F`, `R` the carried residual:
+CORA's `linComb` plus boxes; the input at `t + τ` lies in its set at `t + Δt`. With an accepted
+certificate the errors are carried in its weight too (`LinearSys.verifyZonoStepFloat_weight`).
 
 ## Inputs
 * `sys` – linear system
 * `s` – positive float scales
-* `u₀` – float box of the constant input
-* `MU` – float box of the generators of the input
+* `u0r` – constant input
+* `Mr` – generators of the varying input
 * `C` – float output matrix
-* `specs` – float specifications
+* `full` – whether the sets are computed
+* `Lv` – enclosures of the step size
+* `c₀` – center of the initial set
+* `G₀` – generators of the initial set
+* `t` – time of the state
 * `st` – float state at `t`
 * `cert` – Lyapunov certificate `(P, L, a)` of `A`, if any
-* `g` – step of the grid
+* `budget` – budget of the reduction
 
 ## Hypotheses
 * `hs` – the scales are positive
-* `hu` – the constant input lies in its box
-* `hM` – the input's generators lie in their box
+* `hL` – the enclosures hold what the step needs
 * `hinv` – the state encloses the system at `t`
 * `hwt` – with an accepted certificate, its weighted bounds hold at `t`
 
 ## Conclusion
-* for a returned step, `Δt > 0`, its state encloses the system at `t + Δt` (in the weight too),
-  and its output set holds every output over the step
+* the returned state encloses the system at `t + Δt` (in the weight too), a full step has sets, and
+  they hold every output over the step and at its end
 -/
 
 -- Authors:       Claude Opus 5.5
@@ -72,12 +72,11 @@ open CORALean.Float FloatOps SoundFloatArithmetic Matrix NormedSpace
 attribute [local instance] Matrix.linftyOpNormedAddCommGroup Matrix.linftyOpNormedSpace
   Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] {n m p q : ℕ}
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m p q : ℕ}
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-omit [ToRat 𝕋] in
 /-- A left fold of upward additions is at least its seed plus the sum of the terms. -/
 private theorem LinearSys.aux_le_foldl {α : Type} (f : α → 𝕋) : -- --- CONCL ---
     ∀ (L : List α) (a : 𝕋),
@@ -92,7 +91,6 @@ private theorem LinearSys.aux_le_foldl {α : Type} (f : α → 𝕋) : -- --- CO
     have := ih (addUp a (f x))
     linarith [add_le_addUp a (f x)]
 
-omit [ToRat 𝕋] in
 /-- A point of a box is within the half-width of its midpoint. -/
 private theorem LinearSys.aux_mid {I : Interval (Vec 𝕋 n)} {x : Vec ℝ n} (hx : x ∈ I.toSet)
     (i : Fin n) : -- --- CONCL ---
@@ -108,7 +106,6 @@ private theorem LinearSys.aux_mid {I : Interval (Vec 𝕋 n)} {x : Vec ℝ n} (h
   · linarith [le_max_right (toReal (subUp (I.sup i) mid)) (toReal (subUp mid (I.inf i)))]
   · linarith [le_max_left (toReal (subUp (I.sup i) mid)) (toReal (subUp mid (I.inf i)))]
 
-omit [ToRat 𝕋] in
 /-- The real product `M x` is within the half-width of the midpoint of its box. -/
 private theorem LinearSys.aux_mulVec (M : Mat 𝕋 q n) (x : Vec 𝕋 n)
     (i : Fin q) : -- --- CONCL ---
@@ -127,7 +124,6 @@ private theorem LinearSys.aux_mulVec (M : Mat 𝕋 q n) (x : Vec 𝕋 n)
   rw [he] at h
   exact h
 
-omit [ToRat 𝕋] in
 /-- Generators each within a half-width of a float one span points within the sum of the
 half-widths of points the float ones span. -/
 private theorem LinearSys.aux_approx {L : List (Vec ℝ n)} {M : List (Vec 𝕋 n × Vec 𝕋 n)}
@@ -155,7 +151,7 @@ private theorem LinearSys.aux_approx {L : List (Vec ℝ n)} {M : List (Vec 𝕋 
     rw [heq]
     linarith [hzz i]
 
-omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] in
+omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] in
 /-- A linear map carries the span of generators into the span of their images. -/
 private theorem LinearSys.aux_genSet_mulVec (C : Mat ℝ q n) : -- --- CONCL ---
     ∀ (L : List (Vec ℝ n)) {y : Vec ℝ n}, y ∈ LinearSys.verifyZonoGenSet L →
@@ -168,7 +164,7 @@ private theorem LinearSys.aux_genSet_mulVec (C : Mat ℝ q n) : -- --- CONCL ---
     obtain ⟨β, hβ, z, hz, rfl⟩ := hy
     exact ⟨β, hβ, C *ᵥ z, ih hz, by rw [Matrix.mulVec_add, Matrix.mulVec_smul]⟩
 
-omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] in
+omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] in
 /-- A combination of generators with coefficients in `[-1, 1]` lies in their span. -/
 private theorem LinearSys.aux_sum_smul_mem_genSet {k : ℕ} (f : Fin k → Vec ℝ n)
     {α : Fin k → ℝ} (hα : ∀ j, |α j| ≤ 1) : -- --- CONCL ---
@@ -179,7 +175,6 @@ private theorem LinearSys.aux_sum_smul_mem_genSet {k : ℕ} (f : Fin k → Vec �
     rw [List.ofFn_succ, Fin.sum_univ_succ]
     exact ⟨α 0, hα 0, _, ih (fun j => f j.succ) (fun j => hα j.succ), rfl⟩
 
-omit [ToRat 𝕋] in
 /-- A zonotope from boxes holds the center, the spans and the box it is given. -/
 private theorem LinearSys.aux_ofBoxes {cen : Interval (Vec 𝕋 n)}
     {cols : List (Interval (Vec 𝕋 n))} {P : List (Vec 𝕋 n)} {rad : Vec 𝕋 n} {c : Vec ℝ n}
@@ -217,7 +212,6 @@ private theorem LinearSys.aux_ofBoxes {cen : Interval (Vec 𝕋 n)}
     simp only [toRealVec] at *
     linarith [hyy i, he i]
 
-omit [ToRat 𝕋] in
 /-- The image `C T` holds `C x` for every point `x` of `T`. -/
 private theorem LinearSys.aux_map (C : Mat 𝕋 q n) {T : LinearSys.VerifyZono 𝕋 n} {x : Vec ℝ n}
     (hx : x ∈ T.toSet) : -- --- CONCL ---
@@ -298,7 +292,7 @@ private theorem LinearSys.aux_map (C : Mat 𝕋 q n) {T : LinearSys.VerifyZono �
     rw [Matrix.mulVec_add, Matrix.mulVec_add]
     abel
 
-omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] in
+omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] in
 /-- A row sum of a matrix is at most its norm. -/
 private theorem LinearSys.aux_rowSum_le_norm (N : Mat ℝ n n) (i : Fin n) : -- --- CONCL ---
     ∑ k, |N i k| ≤ ‖N‖ := by -- --- PROOF ---
@@ -309,7 +303,7 @@ private theorem LinearSys.aux_rowSum_le_norm (N : Mat ℝ n n) (i : Fin n) : -- 
   rw [NNReal.coe_sum] at h'
   simpa [coe_nnnorm, Real.norm_eq_abs] using h'
 
-omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] in
+omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] in
 /-- `|xₖ| ≤ h sₖ` and `‖S⁻¹ M S‖ ≤ a` give `|(M x)ᵢ| ≤ a h sᵢ`. -/
 private theorem LinearSys.aux_scaled {s : Vec ℝ n} (hs : ∀ i, 0 < s i) {M : Mat ℝ n n} {a h : ℝ}
     (hM : ‖Real.MatExp.scaleConj s M‖ ≤ a) (hh : 0 ≤ h) {x : Vec ℝ n}
@@ -334,7 +328,6 @@ private theorem LinearSys.aux_scaled {s : Vec ℝ n} (hs : ∀ i, 0 < s i) {M : 
         have := le_trans hrow hM
         exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right this hh) hsi.le
 
-omit [ToRat 𝕋] in
 /-- The float scaled norm of `M` bounds the balanced norm of a matrix below `|M|`. -/
 private theorem LinearSys.aux_norm {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i)) (M : Mat 𝕋 n n)
     {X : Mat ℝ n n} (hX : ∀ j k, |X j k| ≤ |toReal (M j k)|) : -- --- CONCL ---
@@ -362,7 +355,6 @@ private theorem LinearSys.aux_norm {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i
   refine le_trans hrow (le_trans (le_maximumOver f j) ?_)
   unfold LinearSys.step_verifyScaledNormFloat; rw [toReal_maximum]; exact le_max_right _ _
 
-omit [ToRat 𝕋] in
 /-- `|xᵢ| ≤ vᵢ` gives `|xᵢ| ≤ ν sᵢ` for `ν = max(0, maxᵢ vᵢ/sᵢ)` rounded up. -/
 private theorem LinearSys.aux_scaledVec {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i)) (v : Vec 𝕋 n)
     {x : Vec ℝ n} (hx : ∀ i, |x i| ≤ toReal (v i)) (i : Fin n) : -- --- CONCL ---
@@ -375,126 +367,18 @@ private theorem LinearSys.aux_scaledVec {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal
   rw [div_le_iff₀ hsi] at h1
   exact le_trans (hx i) h1
 
-omit [ToRat 𝕋] in
 /-- The float scaled vector norm is nonnegative. -/
 private theorem LinearSys.aux_scaledVec_nonneg (s v : Vec 𝕋 n) :
     0 ≤ toReal (LinearSys.step_verifyScaledVecFloat s v) := by
   unfold LinearSys.step_verifyScaledVecFloat; rw [toReal_maximum, toReal_zero]
   exact le_max_left _ _
 
-omit [ToRat 𝕋] in
 /-- The float scaled norm is nonnegative. -/
 private theorem LinearSys.aux_norm_nonneg (s : Vec 𝕋 n) (M : Mat 𝕋 n n) :
     0 ≤ toReal (LinearSys.step_verifyScaledNormFloat s M) := by
   unfold LinearSys.step_verifyScaledNormFloat; rw [toReal_maximum, toReal_zero]
   exact le_max_left _ _
 
-/-- What the input's boxes enclose: `T`'s conclusion of `LinearSys.verifyInputSolutionFloat_mem`. -/
-private def LinearSys.aux_inputFacts (sys : LinearSys 𝕋 n) (Δt : 𝕋)
-    (I : LinearSys.VerifyInputSolution 𝕋 n p) (u0r : Mat ℝ n 1) (Mr : Mat ℝ n p) : Prop :=
-  Real.MatExp.expIntegral (toRealMat sys.A) (toReal Δt) * u0r ∈ I.w.toSet ∧
-  ∃ X : Fin I.V.length → Mat ℝ n p, (∀ i, X i ∈ (I.V[i.1]).toSet) ∧ (∑ i, X i) ∈ I.Vs.toSet ∧
-    (∀ l, ∑ c, |(Real.MatExp.expIntegral (toRealMat sys.A) (toReal Δt) * Mr) l c
-      - (∑ i, X i) l c| ≤ toReal (I.ρ l)) ∧
-    ∀ z ∈ sys.inputReach (S := ExactSet) ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) (toReal Δt),
-      ∃ b : Fin I.V.length → Fin p → ℝ, (∀ i c, |b i c| ≤ 1) ∧ ∃ y : Vec ℝ n,
-        (∀ l, |y l| ≤ toReal (I.ρ l)) ∧ z = (∑ i, X i *ᵥ b i) + y
-
-omit [ToRat 𝕋] in
-/-- A float that tests zero both ways reads as zero. -/
-private theorem LinearSys.aux_isZero {x : 𝕋} (h : (le x FloatOps.zero && le
-    FloatOps.zero x) = true) : -- --- CONCL ---
-    toReal x = 0 := by -- --- PROOF ---
-  obtain ⟨h1, h2⟩ := Bool.and_eq_true _ _ ▸ h
-  have a := toReal_le_of_le h1
-  have b := toReal_le_of_le h2
-  rw [toReal_zero] at a b
-  linarith
-
-omit [ToRat 𝕋] in
-/-- The boxes of a step enclose the input: the input solution's facts and `G u₀`. -/
-private theorem LinearSys.aux_inputBoxes_mem (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
-    (hs : ∀ i, 0 < toReal (s i)) {Δt : 𝕋} (hΔt : 0 < toReal Δt) {u₀ : Interval (Mat 𝕋 n 1)}
-    {MU : Interval (Mat 𝕋 n p)} {u0r : Mat ℝ n 1} (hu : u0r ∈ u₀.toSet) {Mr : Mat ℝ n p}
-    (hM : Mr ∈ MU.toSet) {I : LinearSys.VerifyInputSolution 𝕋 n p} {g : Interval (Mat 𝕋 n 1)}
-    (hbox : LinearSys.step_verifyZonoInputFloat sys.A s Δt u₀ MU = some (I, g)) : -- --- CONCL ---
-    LinearSys.aux_inputFacts sys Δt I u0r Mr ∧ ∀ τ : ℝ, 0 ≤ τ → τ ≤ toReal Δt →
-      (Real.MatExp.expIntegral (toRealMat sys.A) τ
-        - (τ / toReal Δt) • Real.MatExp.expIntegral (toRealMat sys.A) (toReal Δt)) * u0r
-        ∈ g.toSet := by -- --- PROOF ---
-  unfold LinearSys.step_verifyZonoInputFloat at hbox
-  dsimp only at hbox
-  split at hbox
-  rotate_left
-  · simp at hbox
-  rename_i I' g' hI hg
-  simp only [Option.some.injEq, Prod.mk.injEq] at hbox
-  obtain ⟨rfl, rfl⟩ := hbox
-  -- an input whose box tests zero is zero
-  have hu0 : (!(List.finRange n).all fun l => (le (u₀.inf l 0) FloatOps.zero
-      && le FloatOps.zero (u₀.inf l 0)) && (le (u₀.sup l 0) FloatOps.zero
-      && le FloatOps.zero (u₀.sup l 0))) = false → u0r = 0 := by
-    intro h
-    simp only [Bool.not_eq_false', List.all_eq_true, List.mem_finRange, forall_const,
-      Bool.and_eq_true] at h
-    funext l c
-    have hc : c = 0 := Subsingleton.elim _ _
-    subst hc
-    obtain ⟨h1, h2⟩ := Interval.mem_mat_iff.mp hu l 0
-    have a := LinearSys.aux_isZero (Bool.and_eq_true _ _ ▸ (h l).1)
-    have b := LinearSys.aux_isZero (Bool.and_eq_true _ _ ▸ (h l).2)
-    simp only [Matrix.zero_apply]
-    linarith
-  -- likewise the generators of the input
-  have hM0 : (!(List.finRange n).all fun l => (List.finRange p).all fun c =>
-      (le (MU.inf l c) FloatOps.zero && le FloatOps.zero (MU.inf l c))
-      && (le (MU.sup l c) FloatOps.zero && le FloatOps.zero (MU.sup l c))) = false → Mr = 0 := by
-    intro h
-    simp only [Bool.not_eq_false', List.all_eq_true, List.mem_finRange, forall_const,
-      Bool.and_eq_true] at h
-    funext l c
-    obtain ⟨h1, h2⟩ := Interval.mem_mat_iff.mp hM l c
-    have a := LinearSys.aux_isZero (Bool.and_eq_true _ _ ▸ (h l c).1)
-    have b := LinearSys.aux_isZero (Bool.and_eq_true _ _ ▸ (h l c).2)
-    simp only [Matrix.zero_apply]
-    linarith
-  -- the input's facts, or the zero input's
-  constructor
-  · split_ifs at hI with hhas
-    · exact LinearSys.verifyInputSolutionFloat_mem sys hs hΔt hu hM I' (Option.mem_def.mpr hI)
-    · simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hhas
-      have hu' := hu0 hhas.1
-      have hM' := hM0 hhas.2
-      simp only [Option.some.injEq] at hI
-      subst hI hu' hM'
-      refine ⟨Interval.mem_mat_iff.mpr fun l c => ?_, fun i => i.elim0, fun i => i.elim0,
-        Interval.mem_mat_iff.mpr fun l c => ?_, fun l => ?_, ?_⟩
-      · simp [Interval.point, toReal_zero]
-      · simp [Interval.point, toReal_zero]
-      · simp [toReal_zero]
-      -- the zero input contributes the remainder only
-      intro z hz
-      obtain ⟨b, -, y, hy, hzeq⟩ :=
-        sys.exists_eq_taylor_add_of_mem_inputReach (0 : Mat ℝ n p) hΔt 0 hz
-      refine ⟨fun i => i.elim0, fun i => i.elim0, y, fun l => ?_, ?_⟩
-      · have h := hy l
-        simp only [Matrix.zero_apply, abs_zero, Finset.sum_const_zero, mul_zero] at h
-        simp only [toReal_zero]; exact h
-      · rw [hzeq]; simp
-    -- `G u₀`, or nothing without a constant input
-  · intro τ hτ0 hτ1
-    split_ifs at hg with hhas
-    · obtain ⟨⟨η, Gm⟩, hGm, rfl⟩ := Option.map_eq_some_iff.mp hg
-      simp only [Interval.materialiseMat_eq]
-      exact Interval.matMul_outer _ _ (MatExp.expIntegralDiff_mem_verifyCorrectionInputFloat
-        sys.A hs hΔt (η, Gm) (Option.mem_def.mpr hGm) τ hτ0 hτ1) hu
-    · simp only [Bool.not_eq_true] at hhas
-      rw [hu0 hhas]
-      simp only [Option.some.injEq] at hg
-      subst hg
-      exact Interval.mem_mat_iff.mpr fun l c => by simp [Interval.point, toReal_zero]
-
-omit [ToRat 𝕋] in
 /-- The real product `M x` lies in the box of the product of the points, entry by entry. -/
 private theorem LinearSys.aux_mulVec_mem (M : Mat 𝕋 q n) (x : Vec 𝕋 n)
     (l : Fin q) : -- --- CONCL ---
@@ -513,7 +397,6 @@ private theorem LinearSys.aux_mulVec_mem (M : Mat 𝕋 q n) (x : Vec 𝕋 n)
   rw [he] at h
   exact h
 
-omit [ToRat 𝕋] in
 /-- The magnitude of the carried zonotope bounds its points. -/
 private theorem LinearSys.aux_mag (st : LinearSys.VerifyZonoState 𝕋 n m) {b : Fin m → ℝ}
     (hb : ∀ j, |b j| ≤ 1) (l : Fin n) : -- --- CONCL ---
@@ -532,7 +415,6 @@ private theorem LinearSys.aux_mag (st : LinearSys.VerifyZonoState 𝕋 n m) {b :
   simp only [Pi.add_apply, toRealVec] at *
   linarith
 
-omit [ToRat 𝕋] in
 /-- `‖S⁻¹ e^{AΔt} S‖ ≤ ‖S⁻¹ D S‖ + r` rounded up. -/
 private theorem LinearSys.aux_nE {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i)) {E : Mat ℝ n n}
     {D : Mat 𝕋 n n} {r : 𝕋}
@@ -546,7 +428,6 @@ private theorem LinearSys.aux_nE {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i))
   refine le_trans (norm_add_le _ _) (le_trans (add_le_add (LinearSys.aux_norm hs D
     fun j k => le_rfl) hD) (add_le_addUp _ _))
 
-omit [ToRat 𝕋] in
 set_option maxHeartbeats 1000000 in -- the carry is unfolded with its `let`s
 /-- The carried zonotope: its residual against `e^{AΔt} z + w` and the invariant's first two parts
 at `t + Δt`. -/
@@ -761,7 +642,6 @@ private theorem LinearSys.aux_carry {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s 
     rw [k4]
     linarith
 
-omit [ToRat 𝕋] in
 set_option maxHeartbeats 1000000 in -- the local errors are unfolded with their `let`s
 /-- The carried errors split as `e^{AΔt} ε + δ`: the zonotope's `δ = (e^{AΔt} − D) z + widths`
 within the first local error, `Φ`'s `Δ = (e^{AΔt} − D) Φ + width` within the second. -/
@@ -933,7 +813,6 @@ private theorem LinearSys.aux_local {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s 
       rw [hst'Φ, hm, Matrix.add_mulVec, Matrix.add_mulVec, ← Matrix.mulVec_mulVec,
         ← Matrix.mulVec_mulVec, add_assoc]
 
-omit [ToRat 𝕋] in
 /-- The orders carried by `Φ`: the first order's columns span the generators, within the first
 order's widths and the magnitudes of the later orders. -/
 private theorem LinearSys.aux_orders (Φ : Mat 𝕋 n n) : -- --- CONCL ---
@@ -1036,12 +915,14 @@ private theorem LinearSys.aux_orders (Φ : Mat 𝕋 n n) : -- --- CONCL ---
           FloatOps.zero)
       linarith
 
-omit [ToRat 𝕋] in
 /-- The varying input over the step: the invariant's third part at `t + Δt`. -/
 private theorem LinearSys.aux_inputStep (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
     (hs : ∀ i, 0 < toReal (s i)) {Δt : 𝕋} (hΔt : 0 < toReal Δt)
-    {I : LinearSys.VerifyInputSolution 𝕋 n p} {u0r : Mat ℝ n 1} {Mr : Mat ℝ n p}
-    (hfacts : LinearSys.aux_inputFacts sys Δt I u0r Mr) (budget : 𝕋)
+    {I : LinearSys.VerifyInputSolution 𝕋 n p} {Mr : Mat ℝ n p}
+    (hfacts : ∃ X : Fin I.V.length → Mat ℝ n p, (∀ i, X i ∈ (I.V[i.1]).toSet) ∧
+      ∀ z ∈ sys.inputReach (S := ExactSet) ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) (toReal Δt),
+        ∃ b : Fin I.V.length → Fin p → ℝ, (∀ i c, |b i c| ≤ 1) ∧ ∃ y : Vec ℝ n,
+          (∀ l, |y l| ≤ toReal (I.ρ l)) ∧ z = (∑ i, X i *ᵥ b i) + y) (budget : 𝕋)
     (st : LinearSys.VerifyZonoState 𝕋 n m) {t : ℝ} (ht : 0 ≤ t) (hφ : 0 ≤ toReal st.φ)
     (hρ : 0 ≤ toReal st.ρ)
     (hΦ : ∀ a : ℝ, 0 ≤ a → ∀ x : Vec ℝ n, (∀ k, |x k| ≤ a * toReal (s k)) → ∀ i,
@@ -1073,7 +954,7 @@ private theorem LinearSys.aux_inputStep (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n
     (isCompact_Icc.image (Matrix.mulVecLin Mr).continuous_of_finiteDimensional).isBounded
   rw [add_comm t, sys.inputReach_separation_eq hΔt.le ht hbdd] at hy
   obtain ⟨_, ⟨z, hz, rfl⟩, yo, hyo, rfl⟩ := hy
-  obtain ⟨-, X, hX, -, -, hzs⟩ := hfacts
+  obtain ⟨X, hX, hzs⟩ := hfacts
   obtain ⟨bb, hbb, yr, hyr, rfl⟩ := hzs z hz
   obtain ⟨gn, hgn, hgnb⟩ := LinearSys.aux_orders st.Φ I.V X hX bb hbb
   obtain ⟨yo', hyo', e1o, e2o, he1o, he2o, rfl⟩ := hP yo hyo
@@ -1167,7 +1048,7 @@ private theorem LinearSys.aux_inputStep (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n
       _ = y' + e' + (e2o + (exp (t • toRealMat sys.A) - toRealMat st.Φ) *ᵥ
             ((∑ i, X i *ᵥ bb i) + yr)) := by rw [heq']
 
-omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] in
+omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] in
 /-- Two lists of functions related entry by entry. -/
 private theorem LinearSys.aux_forall₂_ofFn {α β : Type} {R : α → β → Prop} : -- --- CONCL ---
     ∀ {k : ℕ} (f : Fin k → α) (g : Fin k → β), (∀ j, R (f j) (g j)) →
@@ -1180,7 +1061,6 @@ private theorem LinearSys.aux_forall₂_ofFn {α β : Type} {R : α → β → P
     rw [List.ofFn_succ, List.ofFn_succ]
     exact List.Forall₂.cons (h 0) (ih _ _ fun j => h j.succ)
 
-omit [ToRat 𝕋] in
 set_option maxHeartbeats 1000000 in -- the time-interval set is unfolded with its `let`s
 /-- The time-interval set holds every state over the step plus every input contribution. -/
 private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i))
@@ -1428,36 +1308,76 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
   exact LinearSys.aux_ofBoxes hĉm hL hy₁m hy₂ hebm
 
 
+/-- The zonotope at the end of the step holds every point of the state that encloses it. -/
+private theorem LinearSys.aux_stop {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i))
+    (st : LinearSys.VerifyZonoState 𝕋 n m) {b : Fin m → ℝ} (hb : ∀ j, |b j| ≤ 1)
+    {x y₁ e₁ e₂ : Vec ℝ n}
+    (hx : ∀ i, |(x - (toRealVec st.c + toRealMat st.G *ᵥ b)) i| ≤ toReal st.h * toReal (s i))
+    (hy₁ : y₁ ∈ LinearSys.verifyZonoGenSet (st.P.map toRealVec))
+    (he₁ : ∀ i, |e₁ i| ≤ toReal (st.b i))
+    (he₂ : ∀ i, |e₂ i| ≤ toReal st.ρ * toReal (s i)) : -- --- CONCL ---
+    x + (y₁ + e₁ + e₂) ∈ (LinearSys.step_verifyZonoStopFloat s st).toSet := by -- --- PROOF ---
+  -- the generators `G b` and `y₁`, then the box and the two errors
+  have hG : toRealMat st.G *ᵥ b ∈ LinearSys.verifyZonoGenSet
+      ((List.ofFn fun j : Fin m => fun l => st.G l j).map toRealVec) := by
+    rw [List.map_ofFn]
+    have h := LinearSys.aux_sum_smul_mem_genSet (fun j : Fin m => fun l => toReal (st.G l j)) hb
+    have heq : toRealMat st.G *ᵥ b = ∑ j, b j • (fun l => toReal (st.G l j)) := by
+      funext l
+      simp only [Matrix.mulVec, dotProduct, toRealMat, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+      exact Finset.sum_congr rfl fun j _ => mul_comm _ _
+    rw [heq]
+    exact h
+  refine ⟨toRealMat st.G *ᵥ b + y₁, ?_,
+    (x - (toRealVec st.c + toRealMat st.G *ᵥ b)) + e₁ + e₂, fun i => ?_, ?_⟩
+  · unfold LinearSys.step_verifyZonoStopFloat
+    rw [List.map_append]
+    exact LinearSys.add_mem_verifyZonoGenSet_append hG hy₁
+  · unfold LinearSys.step_verifyZonoStopFloat
+    simp only [Interval.materialise_eq, Interval.point, Pi.add_apply]
+    -- `b + s (h + ρ)`, every operation rounded up
+    have h1 := add_le_addUp (st.b i) (mulUp (s i) (addUp st.h st.ρ))
+    have h2 := mul_le_mulUp (s i) (addUp st.h st.ρ)
+    have h3 := mul_le_mul_of_nonneg_left (add_le_addUp st.h st.ρ) (hs i).le
+    have h4 := abs_add_le ((x - (toRealVec st.c + toRealMat st.G *ᵥ b)) i + e₁ i) (e₂ i)
+    have h5 := abs_add_le ((x - (toRealVec st.c + toRealMat st.G *ᵥ b)) i) (e₁ i)
+    nlinarith [hx i, he₁ i, he₂ i]
+  · unfold LinearSys.step_verifyZonoStopFloat
+    dsimp only
+    abel
+
+
 -- =======================================  MAIN THEOREM  ======================================= --
 
-omit [ToRat 𝕋] in
 set_option maxHeartbeats 1000000 in -- the step is unfolded match by match
-theorem LinearSys.verifyZonotopePassFloat_step (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
-    (hs : ∀ i, 0 < toReal (s i)) {u₀ : Interval (Mat 𝕋 n 1)} {MU : Interval (Mat 𝕋 n p)}
-    {u0r : Mat ℝ n 1} (hu : u0r ∈ u₀.toSet) {Mr : Mat ℝ n p} (hM : Mr ∈ MU.toSet)
-    (C : Mat 𝕋 q n) (specs : List (LinearSys.VerifySpecSet 𝕋 q)) {c₀ : Vec ℝ n} {G₀ : Mat ℝ n m}
+theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
+    (hs : ∀ i, 0 < toReal (s i)) {u0r : Mat ℝ n 1} {Mr : Mat ℝ n p} (C : Mat 𝕋 q n) {full : Bool}
+    {Lv : LinearSys.VerifyZonoLevel 𝕋 n p}
+    (hL : sys.IsVerifyZonoLevel (toRealVec s) u0r Mr full Lv) {c₀ : Vec ℝ n} {G₀ : Mat ℝ n m}
     {t : ℝ} {st : LinearSys.VerifyZonoState 𝕋 n m}
     (hinv : sys.IsVerifyZonoInvariant (toRealVec s) c₀ G₀ (fun l => u0r l 0)
       ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) t st)
     (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋))
     (hwt : sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ (fun l => u0r l 0) t st)
-    (g : LinearSys.VerifyGridStep 𝕋) : -- --- CONCL ---
-    ∀ r ∈ LinearSys.step_verifyZonoStepFloat sys.A s u₀ MU C specs
-      (cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat sys.A P L a) st g,
-    0 < toReal g.Δt ∧
+    (budget : 𝕋) : -- --- CONCL ---
+    ∀ r ∈ LinearSys.verifyZonoStepFloat s C
+      (cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat sys.A P L a) full budget Lv st,
     sys.IsVerifyZonoInvariant (toRealVec s) c₀ G₀ (fun l => u0r l 0)
-      ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) (t + toReal g.Δt) r.2 ∧
-    sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ (fun l => u0r l 0) (t + toReal g.Δt) r.2 ∧
-    ∀ Y fl, r.1 = some (Y, fl) → fl = specs.map (LinearSys.verifySpecHoldsFloat Y) ∧
-      ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) → ∀ τ : ℝ, 0 ≤ τ → τ ≤ toReal g.Δt →
+      ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) (t + toReal Lv.Δt) r.state ∧
+    sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ (fun l => u0r l 0) (t + toReal Lv.Δt)
+      r.state ∧ r.sets.isSome = full ∧
+    ∀ Z Y Ye, r.sets = some (Z, Y, Ye) → ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) →
+      ∀ τ : ℝ, 0 ≤ τ → τ ≤ toReal Lv.Δt →
       ∀ y ∈ sys.inputReach (S := ExactSet) ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) (t + τ),
-        toRealMat C *ᵥ (exp ((t + τ) • toRealMat sys.A) *ᵥ (c₀ + G₀ *ᵥ b)
-          + Real.MatExp.expIntegral (toRealMat sys.A) (t + τ) *ᵥ (fun l => u0r l 0) + y)
-          ∈ Y.toSet := by -- --- PROOF ---
-  rintro ⟨o, st'⟩ h
-  replace h : LinearSys.step_verifyZonoStepFloat sys.A s u₀ MU C specs
-    (cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat sys.A P L a) st g = some (o, st') :=
-    h
+        let x := exp ((t + τ) • toRealMat sys.A) *ᵥ (c₀ + G₀ *ᵥ b)
+          + Real.MatExp.expIntegral (toRealMat sys.A) (t + τ) *ᵥ (fun l => u0r l 0) + y
+        toRealMat C *ᵥ x ∈ Y.toSet ∧ (τ = toReal Lv.Δt → toRealMat C *ᵥ x ∈ Ye.toSet)
+    := by -- --- PROOF ---
+  intro r h
+  replace h : LinearSys.verifyZonoStepFloat s C
+    (cert.map fun (P, L, a) => Krylov.lyapunovCertificateFloat sys.A P L a) full budget Lv st
+      = some r := h
+  obtain ⟨hΔt, hD, ⟨hw₀, hfacts⟩, hgu, hFF⟩ := hL
   obtain ⟨ht, hh, hφ, hρ, hz, hΦ, hP⟩ := hinv
   set A := toRealMat sys.A with hA
   set u0v : Vec ℝ n := fun l => u0r l 0 with hu0v
@@ -1466,37 +1386,19 @@ theorem LinearSys.verifyZonotopePassFloat_step (sys : LinearSys 𝕋 n) {s : Vec
     (isCompact_Icc.image (Matrix.mulVecLin Mr).continuous_of_finiteDimensional).isBounded
   have hV0 : (0 : Vec ℝ n) ∈ V :=
     ⟨0, ⟨fun _ => by norm_num, fun _ => by norm_num⟩, Matrix.mulVec_zero _⟩
-  -- a positive step, the exponential's ball, the input's boxes
-  unfold LinearSys.step_verifyZonoStepFloat at h
-  have hpos : ltStrict (FloatOps.zero : 𝕋) g.Δt = true := by
-    by_contra hc
-    rw [if_pos (by simpa using hc)] at h
-    simp at h
-  rw [if_neg (by simpa using hpos)] at h
-  have hΔt : 0 < toReal g.Δt := by
-    have := toReal_lt_of_ltStrict hpos
-    rwa [toReal_zero] at this
-  split at h
-  · simp at h
-  rename_i D r hDr
-  have hD := MatExp.norm_scaleConj_exp_sub_le_expBallFloat sys.A hs hΔt.le (D, r)
-    (Option.mem_def.mpr hDr)
-  split at h
-  · simp at h
-  rename_i I gu hIg
+  unfold LinearSys.verifyZonoStepFloat at h
   dsimp only at h
-  obtain ⟨hfacts, hgu⟩ := LinearSys.aux_inputBoxes_mem sys hs hΔt hu hM hIg
   -- the carried zonotope and the varying input at `t + Δt`
-  set E := exp (toReal g.Δt • A) with hE
-  set wr : Vec ℝ n := Real.MatExp.expIntegral A (toReal g.Δt) *ᵥ u0v with hwr
-  have hw : ∀ l, toReal (I.w.inf l 0) ≤ wr l ∧ wr l ≤ toReal (I.w.sup l 0) :=
-    fun l => (Interval.mem_mat_iff.mp hfacts.1) l 0
+  set E := exp (toReal Lv.Δt • A) with hE
+  set wr : Vec ℝ n := Real.MatExp.expIntegral A (toReal Lv.Δt) *ᵥ u0v with hwr
+  have hw : ∀ l, toReal (Lv.I.w.inf l 0) ≤ wr l ∧ wr l ≤ toReal (Lv.I.w.sup l 0) :=
+    fun l => (Interval.mem_mat_iff.mp hw₀) l 0
   obtain ⟨hh', hφ', -, -, -, hres, hΦ'⟩ := LinearSys.aux_carry hs hD hw st hh hφ
   obtain ⟨hl10, hl20, hδz, hδΦ⟩ := LinearSys.aux_local hs hD hw st
-  obtain ⟨hρ', hP'⟩ := LinearSys.aux_inputStep sys hs hΔt hfacts g.budget st ht hφ hρ hΦ hP
+  obtain ⟨hρ', hP'⟩ := LinearSys.aux_inputStep sys hs hΔt hfacts budget st ht hφ hρ hΦ hP
   -- the state at `t + Δt`
-  set inp := LinearSys.step_verifyZonoInputStepFloat s I g.budget st with hinp
-  set stc := LinearSys.step_verifyZonoCarryFloat s D r I.w st with hstc
+  set inp := LinearSys.step_verifyZonoInputStepFloat s Lv.I budget st with hinp
+  set stc := LinearSys.step_verifyZonoCarryFloat s Lv.D Lv.r Lv.I.w st with hstc
   set st₁ : LinearSys.VerifyZonoState 𝕋 n m := { stc with P := inp.1, b := inp.2.1, ρ := inp.2.2 }
     with hst₁
   -- `x(t + τ) = e^{τA} x(t) + (∫₀^τ e^{σA} dσ) u₀`
@@ -1562,11 +1464,12 @@ theorem LinearSys.verifyZonotopePassFloat_step (sys : LinearSys 𝕋 n) {s : Vec
         -- the weighted bounds at `t`, then the step's weighted carry
         obtain ⟨hβ0, hψ0, hνz, hνΦ⟩ := hwt P L a₀ hPLa hcok
         obtain ⟨-, -, -, -, -, -, h2h, h2φ, h2β, h2ψ, hwz, hwΦ⟩ :=
-          LinearSys.verifyZonotopePassFloat_weight sys.A P L a₀ rfl hcok hs hΔt.le hcap
-            (LinearSys.step_verifyZonoLocalFloat s D r I.w st) st st₁ hβ0 hψ0 hl10 hl20 hh' hφ'
+          LinearSys.verifyZonoStepFloat_weight sys.A P L a₀ rfl hcok hs hΔt.le hcap
+            (LinearSys.step_verifyZonoLocalFloat s Lv.D Lv.r Lv.I.w st) st st₁ hβ0 hψ0 hl10 hl20
+            hh' hφ'
         set stW := LinearSys.step_verifyZonoWeightFloat
-          (Krylov.lyapunovCertificateFloat sys.A P L a₀) s g.Δt
-          (LinearSys.step_verifyZonoLocalFloat s D r I.w st) st st₁ with hstW
+          (Krylov.lyapunovCertificateFloat sys.A P L a₀) s Lv.Δt
+          (LinearSys.step_verifyZonoLocalFloat s Lv.D Lv.r Lv.I.w st) st st₁ with hstW
         -- the zonotope: `e^{AΔt} ε + δ`
         have hz₂ : ∀ b, (∀ j, |b j| ≤ 1) →
             let e := E *ᵥ (toRealVec st.c + toRealMat st.G *ᵥ b + err b) + wr
@@ -1608,26 +1511,26 @@ theorem LinearSys.verifyZonotopePassFloat_step (sys : LinearSys 𝕋 n) {s : Vec
       · simp at hW
   obtain ⟨hc₂, hG₂, hΦe₂, hP₂, hb₂, hρ₂, hh₂, hφ₂, hres₂, hΦ₂', hwt₂⟩ := hfacts₂
   -- the invariant at `t + Δt`: the carried zonotope, `e^{A(t + Δt)}`, the input
-  have hEt : E * exp (t • A) = exp ((t + toReal g.Δt) • A) := by
+  have hEt : E * exp (t • A) = exp ((t + toReal Lv.Δt) • A) := by
     rw [hE, ← Matrix.exp_add_of_commute _ _ (((Commute.refl A).smul_left _).smul_right t),
       ← add_smul, add_comm]
   -- `x(t + Δt)` from the carried point plus its error
   have hflowε : ∀ b, (∀ j, |b j| ≤ 1) →
-      exp ((t + toReal g.Δt) • A) *ᵥ (c₀ + G₀ *ᵥ b)
-        + Real.MatExp.expIntegral A (t + toReal g.Δt) *ᵥ u0v
+      exp ((t + toReal Lv.Δt) • A) *ᵥ (c₀ + G₀ *ᵥ b)
+        + Real.MatExp.expIntegral A (t + toReal Lv.Δt) *ᵥ u0v
         = E *ᵥ (toRealVec st.c + toRealMat st.G *ᵥ b + err b) + wr := by
     intro b _
     have hx : toRealVec st.c + toRealMat st.G *ᵥ b + err b
         = exp (t • A) *ᵥ (c₀ + G₀ *ᵥ b) + Real.MatExp.expIntegral A t *ᵥ u0v := by
       simp only [herr]; abel
     rw [hflow _ hΔt.le b, hx]
-  have hinv' : sys.IsVerifyZonoInvariant (toRealVec s) c₀ G₀ u0v V (t + toReal g.Δt) st₂ := by
+  have hinv' : sys.IsVerifyZonoInvariant (toRealVec s) c₀ G₀ u0v V (t + toReal Lv.Δt) st₂ := by
     refine ⟨by linarith, hh₂, hφ₂, by rw [hρ₂]; exact hρ', fun b hb i => ?_,
       fun a ha x hx i => ?_, by rw [hP₂, hb₂, hρ₂]; exact hP'⟩
     · rw [hflowε b hb]; exact hres₂ b hb i
     · rw [← hEt]; exact hΦ₂' a ha x hx i
   -- the weighted invariant at `t + Δt`
-  have hwt' : sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ u0v (t + toReal g.Δt) st₂ := by
+  have hwt' : sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ u0v (t + toReal Lv.Δt) st₂ := by
     intro P L a hc hok
     obtain ⟨hβ2, hψ2, hz2, hΦ2⟩ := hwt₂ P L a hc hok
     refine ⟨hβ2, hψ2, fun b hb => ?_, fun a' ha x hx => ?_⟩
@@ -1635,42 +1538,48 @@ theorem LinearSys.verifyZonotopePassFloat_step (sys : LinearSys 𝕋 n) {s : Vec
       rw [hflowε b hb]; exact hz2 b hb
     · show Real.sqrt _ ≤ _
       rw [← hEt]; exact hΦ2 a' ha x hx
+  -- the zonotope at the end of the step
+  have hstop : ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) →
+      ∀ y ∈ sys.inputReach (S := ExactSet) V (t + toReal Lv.Δt),
+        exp ((t + toReal Lv.Δt) • A) *ᵥ (c₀ + G₀ *ᵥ b)
+          + Real.MatExp.expIntegral A (t + toReal Lv.Δt) *ᵥ u0v + y
+          ∈ (LinearSys.step_verifyZonoStopFloat s st₂).toSet := by
+    intro b hb y hy
+    obtain ⟨-, -, -, -, hz', -, hPe⟩ := hinv'
+    obtain ⟨y₁, hy₁, e₁, e₂, he₁, he₂, rfl⟩ := hPe y hy
+    exact LinearSys.aux_stop hs st₂ hb (hz' b hb) hy₁ he₁ he₂
   -- a step only propagated has no output
-  by_cases hfull : g.full = true
+  by_cases hfull : full = true
   rotate_left
   · rw [if_pos (by simpa using hfull)] at h
-    simp only [Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    exact ⟨hΔt, hinv', hwt', fun Y fl hY => by simp at hY⟩
+    simp only [Option.some.injEq] at h
+    subst h
+    exact ⟨hinv', hwt', by simpa using hfull, fun Z Y Ye hY => by simp at hY⟩
   rw [if_neg (by simpa using hfull)] at h
-  split at h
-  · simp at h
-  rename_i Fp F hF
-  simp only [Option.some.injEq, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  refine ⟨hΔt, hinv', hwt', fun Y fl hY => ?_⟩
+  simp only [Option.some.injEq] at h
+  subst h
+  refine ⟨hinv', hwt', by simpa using hfull.symm, fun Z Y Ye hY => ?_⟩
   simp only [Option.some.injEq, Prod.mk.injEq] at hY
-  obtain ⟨rfl, rfl⟩ := hY
-  refine ⟨rfl, fun b hb τ hτ0 hτ1 y hy => ?_⟩
+  obtain ⟨-, rfl, rfl⟩ := hY
+  intro b hb τ hτ0 hτ1 y hy
+  refine ⟨?_, fun hτ => LinearSys.aux_map C (by subst hτ; exact hstop b hb y hy)⟩
   -- the varying input at `t + τ` lies in its set at `t + Δt`
   have hy' := sys.inputReach_mono (S := ExactSet) (U := V) hbdd hV0 (by linarith)
-    (by linarith : t + τ ≤ t + toReal g.Δt) hy
+    (by linarith : t + τ ≤ t + toReal Lv.Δt) hy
   obtain ⟨y₂, hy₂, e₁, e₂, he₁, he₂, rfl⟩ := hP' y hy'
   replace hy₂ : y₂ ∈ verifyZonoGenSet (List.map toRealVec st₂.P) := by rw [hP₂]; exact hy₂
   replace he₁ : ∀ i, |e₁ i| ≤ toReal (st₂.b i) := by rw [hb₂]; exact he₁
   replace he₂ : ∀ i, |e₂ i| ≤ toReal st₂.ρ * toReal (s i) := by rw [hρ₂]; exact he₂
   -- the decomposition of `x(t + τ)`
-  set lam := τ / toReal g.Δt with hlam
+  set lam := τ / toReal Lv.Δt with hlam
   have hlam0 : 0 ≤ lam := div_nonneg hτ0 hΔt.le
   have hlam1 : lam ≤ 1 := (div_le_one hΔt).mpr hτ1
   set Fτ := exp (τ • A) - 1 - lam • (E - 1) with hFτ
   -- `F_τ ∈ F` and `G_τ u₀ ∈ G u₀`, the correction matrices
-  have hFτm : Fτ ∈ F.toSet :=
-    MatExp.expDiff_mem_verifyCorrectionStateFloat sys.A hs hΔt (Fp, F) (Option.mem_def.mpr hF)
-      τ hτ0 hτ1
+  have hFτm : Fτ ∈ Lv.F.toSet := hFF hfull τ hτ0 hτ1
   set gτ : Vec ℝ n := (Real.MatExp.expIntegral A τ
-    - lam • Real.MatExp.expIntegral A (toReal g.Δt)) *ᵥ u0v with hgτ
-  have hgτm : ∀ l, toReal (gu.inf l 0) ≤ gτ l ∧ gτ l ≤ toReal (gu.sup l 0) :=
+    - lam • Real.MatExp.expIntegral A (toReal Lv.Δt)) *ᵥ u0v with hgτ
+  have hgτm : ∀ l, toReal (Lv.gu.inf l 0) ≤ gτ l ∧ gτ l ≤ toReal (Lv.gu.sup l 0) :=
     fun l => (Interval.mem_mat_iff.mp (hgu τ hτ0 hτ1)) l 0
   set z := toRealVec st.c + toRealMat st.G *ᵥ b with hzdef
   set z' := toRealVec st₂.c + toRealMat st₂.G *ᵥ b with hz'def

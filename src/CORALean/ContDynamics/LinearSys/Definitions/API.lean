@@ -77,10 +77,14 @@ public import CORALean.ContDynamics.LinearSys.Definitions.VerifyGridStep
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifySpecSet
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZono
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoGenSet
+public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoLevel
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoState
+public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoStep
+public import CORALean.ContDynamics.LinearSys.Definitions.IsVerifyZonoLevel
 public import CORALean.ContDynamics.LinearSys.Definitions.Basic
 public import CORALean.ContDynamics.LinearSys.Definitions.KrylovStepsInFloat
 public import CORALean.ContDynamics.LinearSys.Definitions.KrylovTrackStep
+public import CORALean.ContDynamics.LinearSys.Definitions.AdaptiveSoundStep
 
 /-!
 # What a continuous-time linear system means

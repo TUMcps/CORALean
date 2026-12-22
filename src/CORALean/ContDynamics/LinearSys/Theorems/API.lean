@@ -94,6 +94,7 @@ public import CORALean.ContDynamics.LinearSys.Theorems.GirardReachOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.HasDerivWithinAtExpNegMulVec
 public import CORALean.ContDynamics.LinearSys.Theorems.HausdorffDist2InputReachLe
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachImageAdd
+public import CORALean.ContDynamics.LinearSys.Theorems.InputReachInputBoxes
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachMemAddClosureConvexHull
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachSubsetClosureConvexHull
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachSubsetParticularSolutionOuterOfDominant
@@ -329,8 +330,11 @@ public import CORALean.ContDynamics.LinearSys.Theorems.VerifySpecHoldsFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoGenSetAppend
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoSupportUpFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopePassFloat
-public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopePassFloatStep
-public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopePassFloatWeight
+public import CORALean.ContDynamics.LinearSys.Theorems.IsVerifyZonoInit
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopePassFloatEqReachAdaptiveSoundFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoLevelFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoStepFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoStepFloatWeight
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopeWitnessFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopeRunFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.DotProductLeOfMemInputReach
@@ -338,6 +342,10 @@ public import CORALean.ContDynamics.LinearSys.Theorems.VerifyKrylovBoundsFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyKrylovWindowsFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyKrylovPassFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachKrylovSoundFloatOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.ReachStandardSoundFloatOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.ReachAdaptiveSoundFloatTrial
+public import CORALean.ContDynamics.LinearSys.Theorems.ReachAdaptiveSoundFloatTable
+public import CORALean.ContDynamics.LinearSys.Theorems.ReachAdaptiveSoundFloatOuter
 
 /-!
 # What `LinearSys` guarantees

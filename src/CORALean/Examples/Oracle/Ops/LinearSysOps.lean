@@ -26,6 +26,8 @@ import CORALean.ContDynamics.LinearSys.Operations.InputSolutionFloat
 import CORALean.ContDynamics.LinearSys.Operations.IsCanonicalFormFloat
 import CORALean.ContDynamics.LinearSys.Operations.OneStepFloat
 import CORALean.ContDynamics.LinearSys.Operations.OneStepClosedFormFloat
+import CORALean.ContDynamics.LinearSys.Operations.ReachAdaptiveSoundFloat
+import CORALean.ContDynamics.LinearSys.Operations.ReachStandardSoundFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovSoundFloat
@@ -48,9 +50,9 @@ A system is `{"A","B","c","C","D","k","E","F"}` (`ẋ = Ax + Bu + c + Ew`, `y = 
 Fv`), `A` square and the rest optional: `B`, `E` no columns, `C` the identity, `c`, `k` zero.
 Sets are zonotopes `{"c","G","E"}`, `timeStep`, `taylorTerms`, `zonotopeOrder` CORA's names.
 `reach` takes `linAlg` `standard` or `wrapping-free`; with `U` or `c` it runs the input variant;
-`verifyKrylovPass` and `reachKrylovSound` take CORA.cpp's tuning and a certificate `P`, `L`, `a`
-of `A'`, the `verifyZonotope` ops one of `A`. Not served: `reachBackward`, `reachInner`, `verify`,
-`initReach_adaptive`, `trajectoryError`, `linearSysDT`, `nonlinearSys`.
+`verifyKrylovPass`, `reachKrylovSound` take CORA.cpp's tuning and a certificate `P`, `L`, `a` of
+`A'`; `verifyZonotope…`, `reachAdaptiveSound`, `reachStandardSound` one of `A`. Not served:
+`reachBackward`, `verify`, `initReach_adaptive`, `trajectoryError`, `linearSysDT`, `nonlinearSys`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -60,9 +62,9 @@ of `A'`, the `verifyZonotope` ops one of `A`. Not served: `reachBackward`, `reac
 * the system, or an error message
 -/
 
--- Authors:       Claude Opus 5.5, Claude Sonnet 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       02-November-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -366,6 +368,18 @@ def handleLinearSysEnergyGrowth (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     pure [("P", P), ("kappa", κ)]
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
 
+/-- The optional input of a zonotope request: `B`, and the center `uc` and generators `GU` of its
+set. -/
+private def aux_verifyZonoInput (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
+    Except String (Σ q : Nat, Mat 𝕋 n q × Vec 𝕋 q × (Σ k : Nat, Mat 𝕋 q k)) := do
+  match fieldOpt req "B" with
+  | none => pure ⟨0, fun _ j => j.elim0, fun j => j.elim0, ⟨0, fun j => j.elim0⟩⟩
+  | some jB => do
+    let B ← parseMatRowsFixed dops.readExact n jB
+    let uc ← parseVecFixed dops.readExact B.1 (← field req "uc")
+    let GU ← parseMatRowsFixed dops.readExact B.1 (← field req "GU")
+    pure ⟨B.1, B.2, uc, GU⟩
+
 /-- `linearSys.verifySupportFunc`: `LinearSys.verifySupportFuncFloat` of `ẋ = Ax + Bu`,
 `u ∈ ⟨uc, GU⟩` (no input without `B`), from `⟨x0, G0⟩` against `(Cs C x)_q ≤ d_q`; the verdict,
 CORA's statistics, a falsification's step and row. -/
@@ -379,14 +393,7 @@ def handleLinearSysVerifySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp 
     -- the initial set, the input, the output matrix, the rows and their offsets
     let x0 ← parseVecFixed dops.readExact n (← field req "x0")
     let G0 ← parseMatRowsFixed dops.readExact n (← field req "G0")
-    let inp : Σ q : Nat, Mat 𝕋 n q × Vec 𝕋 q × (Σ k : Nat, Mat 𝕋 q k) ←
-      match fieldOpt req "B" with
-      | none => pure ⟨0, fun _ j => j.elim0, fun j => j.elim0, ⟨0, fun j => j.elim0⟩⟩
-      | some jB => do
-        let B ← parseMatRowsFixed dops.readExact n jB
-        let uc ← parseVecFixed dops.readExact B.1 (← field req "uc")
-        let GU ← parseMatRowsFixed dops.readExact B.1 (← field req "GU")
-        pure ⟨B.1, B.2, uc, GU⟩
+    let inp ← aux_verifyZonoInput dops n req
     let C ← parseMatColsFixed dops.readExact n (← field req "C")
     let Cs ← parseMatColsFixed dops.readExact C.1 (← field req "Cs")
     let d ← parseVecFixed dops.readExact Cs.1 (← field req "d")
@@ -443,6 +450,13 @@ private def aux_verifyZonoCert (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
   | none => pure none
   | some _ => pure (some (← square "P", ← square "L", ← aux_scalar dops req "a"))
 
+/-- A set of the zonotope verification: the center, the generators and the radius of its box. -/
+private def aux_showVerifyZono (dops : DtypeOps 𝕋) {q : Nat} (Y : LinearSys.VerifyZono 𝕋 q) :
+    Json :=
+  Json.mkObj [("c", printVec dops.showExact Y.c),
+    ("G", Json.arr (Y.G.map (printVec dops.showExact)).toArray),
+    ("r", printVec dops.showExact Y.r)]
+
 /-- `linearSys.verifyZonotopePass`: `LinearSys.verifyZonotopePassFloat` on the grid `{timeStep,
 full, budget}` (CORA's tuning, not checked) with specs `{safe, A, b}` (`A y ≤ b`); per step `null`
 (propagated) or the output set `{c, G, r}` and the flags; `steps` `null` with no enclosure. -/
@@ -455,14 +469,7 @@ def handleLinearSysVerifyZonotopePass (dops : DtypeOps 𝕋) (req : Json) : Resp
     let A : Mat 𝕋 n n := cast (congrArg (Mat 𝕋 dA.r) hA.symm) dA.M
     let x0 ← parseVecFixed dops.readExact n (← field req "x0")
     let G0 ← parseMatRowsFixed dops.readExact n (← field req "G0")
-    let inp : Σ q : Nat, Mat 𝕋 n q × Vec 𝕋 q × (Σ k : Nat, Mat 𝕋 q k) ←
-      match fieldOpt req "B" with
-      | none => pure ⟨0, fun _ j => j.elim0, fun j => j.elim0, ⟨0, fun j => j.elim0⟩⟩
-      | some jB => do
-        let B ← parseMatRowsFixed dops.readExact n jB
-        let uc ← parseVecFixed dops.readExact B.1 (← field req "uc")
-        let GU ← parseMatRowsFixed dops.readExact B.1 (← field req "GU")
-        pure ⟨B.1, B.2, uc, GU⟩
+    let inp ← aux_verifyZonoInput dops n req
     let C ← parseMatColsFixed dops.readExact n (← field req "C")
     let q := C.1
     -- the certificate, the specifications and the grid
@@ -472,15 +479,11 @@ def handleLinearSysVerifyZonotopePass (dops : DtypeOps 𝕋) (req : Json) : Resp
     -- the pass, then per step its output set and flags
     let res := LinearSys.verifyZonotopePassFloat A x0 G0.2 inp.2.1 inp.2.2.1 inp.2.2.2.2 C.2
       specs cert grid
-    let showSet : LinearSys.VerifyZono 𝕋 q → Json := fun Y =>
-      Json.mkObj [("c", printVec dops.showExact Y.c),
-        ("G", Json.arr (Y.G.map (printVec dops.showExact)).toArray),
-        ("r", printVec dops.showExact Y.r)]
     match res with
     | none => pure [("steps", Json.null)]
     | some outs => pure [("steps", Json.arr (outs.map fun o => match o with
         | none => Json.null
-        | some (Y, fl) => Json.mkObj [("set", showSet Y),
+        | some (Y, fl) => Json.mkObj [("set", aux_showVerifyZono dops Y),
             ("flags", Json.arr (fl.map Lean.toJson).toArray)]).toArray)]
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
 
@@ -496,14 +499,7 @@ def handleLinearSysVerifyZonotopeRun (dops : DtypeOps 𝕋) (req : Json) : Resp 
     let A : Mat 𝕋 n n := cast (congrArg (Mat 𝕋 dA.r) hA.symm) dA.M
     let x0 ← parseVecFixed dops.readExact n (← field req "x0")
     let G0 ← parseMatRowsFixed dops.readExact n (← field req "G0")
-    let inp : Σ q : Nat, Mat 𝕋 n q × Vec 𝕋 q × (Σ k : Nat, Mat 𝕋 q k) ←
-      match fieldOpt req "B" with
-      | none => pure ⟨0, fun _ j => j.elim0, fun j => j.elim0, ⟨0, fun j => j.elim0⟩⟩
-      | some jB => do
-        let B ← parseMatRowsFixed dops.readExact n jB
-        let uc ← parseVecFixed dops.readExact B.1 (← field req "uc")
-        let GU ← parseMatRowsFixed dops.readExact B.1 (← field req "GU")
-        pure ⟨B.1, B.2, uc, GU⟩
+    let inp ← aux_verifyZonoInput dops n req
     let C ← parseMatColsFixed dops.readExact n (← field req "C")
     let q := C.1
     let cert ← aux_verifyZonoCert dops n req
@@ -529,6 +525,85 @@ def handleLinearSysVerifyZonotopeRun (dops : DtypeOps 𝕋) (req : Json) : Resp 
       | some v => Lean.toJson v
       | none => Json.null)]
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
+
+/-- The skipped stretches of cells `[[a, b], …]` of the adaptive reach, none if absent. -/
+private def aux_adaptiveSkip (req : Json) : Except String (List (ℕ × ℕ)) := do
+  match fieldOpt req "skip" with
+  | none => pure []
+  | some j => match j.getArr? with
+    | .ok a => a.toList.mapM fun p => match p.getArr? with
+      | .ok #[a, b] => match a.getNat?, b.getNat? with
+        | .ok a, .ok b => pure (a, b)
+        | _, _ => throw "a stretch of `skip` must be two naturals"
+      | _ => throw "a stretch of `skip` must be `[from, to]`"
+    | .error _ => throw "`skip` must be an array"
+
+/-- `linearSys.reachAdaptiveSound`: `LinearSys.reachAdaptiveSoundFloat`, served at every dtype since
+`LinearSys.reachAdaptiveSoundFloat_outer` proves it an enclosure at every sound one. -/
+@[noinline, nospecialize]
+def handleLinearSysReachAdaptiveSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reachAdaptiveSound" req
+    ["A", "x0", "G0", "B", "uc", "GU", "C", "P", "L", "a", "tFinal", "error", "levels", "skip",
+      "maxTrials"]
+  let dA ← parseMatDyn dops.readExact (← field req "A")
+  if hA : dA.r = dA.c then
+    let n := dA.r
+    let A : Mat 𝕋 n n := cast (congrArg (Mat 𝕋 dA.r) hA.symm) dA.M
+    -- the sets, the output matrix and the certificate
+    let x0 ← parseVecFixed dops.readExact n (← field req "x0")
+    let ⟨_, G0⟩ ← parseMatRowsFixed dops.readExact n (← field req "G0")
+    let ⟨_, Bm, uc, ⟨_, GU⟩⟩ ← aux_verifyZonoInput dops n req
+    let ⟨_, C⟩ ← match fieldOpt req "C" with
+      | none => pure ⟨n, aux_eye n⟩
+      | some j => parseMatColsFixed dops.readExact n j
+    let cert ← aux_verifyZonoCert dops n req
+    -- the horizon, the error bound and the grid
+    let T ← aux_scalar dops req "tFinal"
+    let emax ← aux_scalar dops req "error"
+    let N ← natField req "levels"
+    let skip ← aux_adaptiveSkip req
+    let fuel ← natField req "maxTrials"
+    match LinearSys.reachAdaptiveSoundFloat A x0 G0 Bm uc GU C cert T emax N skip fuel with
+    | none => throw "reachAdaptiveSound: a step of the finest level exceeds `error` or has no \
+        enclosure, or `maxTrials` ran out"
+    | some steps => pure [("steps", Json.arr (steps.map fun r => Json.mkObj
+        [("start", Lean.toJson r.start), ("width", Lean.toJson r.width),
+         ("timeStep", Json.str (dops.showExact r.Δt)),
+         ("budget", Json.str (dops.showExact r.budget)),
+         ("error", Json.str (dops.showExact r.error)),
+         ("errorEnd", Json.str (dops.showExact r.errorEnd)),
+         ("timeInterval", (r.sets.map fun S => aux_showVerifyZono dops S.1).getD Json.null),
+         ("timePoint", (r.sets.map fun S => aux_showVerifyZono dops S.2).getD Json.null)]).toArray)]
+  else throw s!"`A` must be square, got {dA.r}×{dA.c}"
+
+/-- `linearSys.reachStandardSound`: `LinearSys.reachStandardSoundFloat`, served at every dtype since
+`LinearSys.reachStandardSoundFloat_outer` proves it an enclosure at every sound one. -/
+@[noinline, nospecialize]
+def handleLinearSysReachStandardSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reachStandardSound" req
+    ["A", "x0", "G0", "B", "uc", "GU", "C", "P", "L", "a", "timeStep", "steps", "zonotopeOrder"]
+  let dA ← parseMatDyn dops.readExact (← field req "A")
+  if hA : dA.r = dA.c then
+    let n := dA.r
+    let A : Mat 𝕋 n n := cast (congrArg (Mat 𝕋 dA.r) hA.symm) dA.M
+    -- the sets, the output matrix and the certificate
+    let x0 ← parseVecFixed dops.readExact n (← field req "x0")
+    let ⟨_, G0⟩ ← parseMatRowsFixed dops.readExact n (← field req "G0")
+    let ⟨_, Bm, uc, ⟨_, GU⟩⟩ ← aux_verifyZonoInput dops n req
+    let ⟨_, C⟩ ← match fieldOpt req "C" with
+      | none => pure ⟨n, aux_eye n⟩
+      | some j => parseMatColsFixed dops.readExact n j
+    let cert ← aux_verifyZonoCert dops n req
+    -- the grid and the order
+    let Δt ← aux_scalar dops req "timeStep"
+    let N ← natField req "steps"
+    let ρ ← natField req "zonotopeOrder"
+    match LinearSys.reachStandardSoundFloat A x0 G0 Bm uc GU C cert Δt ρ N with
+    | none => throw "reachStandardSound: `timeStep` is not positive or a step has no enclosure"
+    | some sets => pure [("steps", Json.arr (sets.map fun S => Json.mkObj
+        [("timeInterval", aux_showVerifyZono dops S.1),
+         ("timePoint", aux_showVerifyZono dops S.2)]).toArray)]
+  else throw s!"`A` must be square, got {dA.r}×{dA.c}"
 
 /-- `linearSys.verifyKrylovPass`: `LinearSys.verifyKrylovPassFloat` (input in the state space,
 directions `{w, plan, limit, strict, group}`, optional certificate `P`, `L`, `a` of `A'`); the
@@ -826,7 +901,8 @@ def linearSysOpNames : List String :=
   [ "reach", "canonicalForm", "isCanonicalForm", "outputSet", "taylorMatrices", "oneStep",
     "oneStepClosedForm", "verifyCorrection", "expBall", "energyGrowth", "verifySupportFunc",
     "verifyZonotopePass", "verifyZonotopeRun", "verifyKrylovPass", "linErrorBound", "reachAdaptive",
-    "standardSteps", "wrappingFreeSteps", "blockStep", "reachInner",
+    "reachAdaptiveSound", "reachStandardSound", "standardSteps", "wrappingFreeSteps",
+    "blockStep", "reachInner",
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
     "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov",
     "reachKrylovSound" ]
@@ -853,6 +929,8 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
   | "verifyKrylovPass" => some (handleLinearSysVerifyKrylovPass dops req)
   | "linErrorBound" => some (handleLinErrorBound dops req)
   | "reachAdaptive" => some (handleReachAdaptive dops req)
+  | "reachAdaptiveSound" => some (handleLinearSysReachAdaptiveSound dops req)
+  | "reachStandardSound" => some (handleLinearSysReachStandardSound dops req)
   -- the Krylov reaches: CORA.cpp's steps (`nearest`), the proved one (every dtype)
   | "reachKrylov" => some (handleLinearSysReachKrylov dops req)
   | "reachKrylovSound" => some (handleLinearSysReachKrylovSound dops req)

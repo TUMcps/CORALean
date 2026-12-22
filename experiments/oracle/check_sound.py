@@ -45,6 +45,9 @@ arithmetic -- never floats:
 * `linearSys.reachKrylovSound`: runs from corners of the initial set under corner inputs, constant
   or switching, by the Taylor series in 60 digits, lie in the hulls of their steps' sets
   (`check_krylov_reach`).
+* `linearSys.reachAdaptiveSound`: the steps cover the grid without a gap, their errors are within
+  the bound, and the same runs lie in the hulls of their steps' sets (`check_adaptive_reach`).
+* `linearSys.reachStandardSound`: the same runs over its fixed steps (`check_standard_reach`).
 * `neuralNetwork.verifyPgd`, `neurNetContrSys.verify`, `levelSet.intersect`, `nonlinearSys.polyWindow`,
   `linearSys.reachKrylov`, `nonlinDASys.linError`, `global.expr`, `global.trajectory`,
   `polytope.compactRows`, `polytope.hullPrograms`, `conZonotope.factorPrograms`,
@@ -2952,14 +2955,12 @@ def check_linprog_op(op, req, resp, fails):
 LINPROG_OPS = ("global.linprog", "polytope.programs", "polytope.boxPrograms")
 
 
-def check_krylov_reach(req, resp, fails):
-    """`linearSys.reachKrylovSound` (`LinearSys.reachKrylovSoundFloat_outer`): runs of
-    `x' = Ax + Bu` from corners of the initial set, under constant corner inputs and inputs that
-    switch corners every half step, by the Taylor series of `e^{tA}` and its integral in 60 digits
-    at a quarter of the step: every output `Cx` lies in the hull of `timeInterval` over its step
-    and of `timePoint` at the step's end (a necessary condition: the sets are outer enclosures)."""
+def linear_runs(req, dts):
+    """Runs of `x' = Ax + Bu`, `y = Cx` over steps of the sizes `dts` (exact), from corners of the
+    initial set `x0`, `G0` under constant corner inputs of `uc`, `GU` and inputs that switch
+    corners every half step, by the Taylor series of `e^{tA}` and its integral in 60 digits:
+    per run a generator of `(step, quarter, outputs)`, quarters 0 to 4."""
     import itertools
-    rid = req.get("id")
     n, _, A = parse_mat(req["A"])
     x0 = parse_vec(req["x0"])
     _, h, G0 = parse_mat(req["G0"])
@@ -2970,20 +2971,10 @@ def check_krylov_reach(req, resp, fails):
                                                     for i in range(n)]
     uc = parse_vec(req["uc"]) if "uc" in req else [F(0)] * m
     u, GU = (parse_mat(req["GU"])[1:]) if "GU" in req else (0, [[] for _ in range(m)])
-    dt, N = parse_scalar(req["timeStep"]), req["steps"]
-    steps = resp["steps"]
-    if len(steps) != N:
-        fails.append(f"id {rid}: reachKrylovSound: {len(steps)} steps, expected {N}")
-        return
-    hulls = [([dec(v) for v in hull_of_zonotope_json(s["timePoint"])[0]],
-              [dec(v) for v in hull_of_zonotope_json(s["timePoint"])[1]],
-              [dec(v) for v in hull_of_zonotope_json(s["timeInterval"])[0]],
-              [dec(v) for v in hull_of_zonotope_json(s["timeInterval"])[1]]) for s in steps]
     nz = [[(j, dec(A[i][j])) for j in range(n) if A[i][j] != 0] for i in range(n)]
     Cd = [[dec(v) for v in row] for row in C]
-    tau = dec(dt) / 4
 
-    def series(v, first):
+    def series(v, first, tau):
         """`Σ_k τ^(k+first) A^k v / (k+first)!`: `e^{τA} v` (first 0) or `∫_0^τ e^{sA} v ds` (1)."""
         term = [x * (tau if first else 1) for x in v]
         total = term[:]
@@ -2999,27 +2990,103 @@ def check_krylov_reach(req, resp, fails):
     inputs = [[dec(uc[l] + sum(GU[l][k] * (c[k] if k < len(c) else 0) for k in range(u)))
                for l in range(m)] for c in corners]
     schedules = [[w, w] for w in inputs] + ([[inputs[0], inputs[-1]]] if len(inputs) > 1 else [])
+
+    def run(y, sched):
+        for j, dt in enumerate(dts):
+            tau = dec(dt) / 4
+            for q in range(5):
+                yield j, q, [sum(Cd[r][i] * y[i] for i in range(n)) for r in range(len(Cd))]
+                if q == 4:
+                    break
+                w = sched[q // 2]
+                y = series(y, 0, tau)
+                if m:
+                    bu = [sum(dec(B[i][l]) * w[l] for l in range(m)) for i in range(n)]
+                    y = [a + b for a, b in zip(y, series(bu, 1, tau))]
+
+    return [run(x, sched) for x in starts for sched in (schedules if m else [[[], []]])]
+
+
+def check_linear_runs(name, req, dts, hulls, fails):
+    """Every output of `linear_runs` lies in the hulls `(point lo, hi, interval lo, hi)` of its step
+    (`None`: a step without sets): over the step in the interval's, at its end in the point's."""
     slack = Decimal(10) ** -40
-    for x in starts:
-        for sched in (schedules if m else [[[], []]]):
-            y = x[:]
-            for j in range(N):
-                lo_p, hi_p, lo_i, hi_i = hulls[j]
-                for q in range(5):
-                    out = [sum(Cd[r][i] * y[i] for i in range(n)) for r in range(len(Cd))]
-                    for r, v in enumerate(out):
-                        if v < lo_i[r] - slack or v > hi_i[r] + slack or (q == 4 and (
-                                v < lo_p[r] - slack or v > hi_p[r] + slack)):
-                            fails.append(f"id {rid}: reachKrylovSound: output {r} at step {j}, "
-                                         f"quarter {q} = {float(v)} leaves the sets")
-                            return
-                    if q == 4:
-                        break
-                    w = sched[q // 2]
-                    y = series(y, 0)
-                    if m:
-                        bu = [sum(dec(B[i][l]) * w[l] for l in range(m)) for i in range(n)]
-                        y = [a + b for a, b in zip(y, series(bu, 1))]
+    for run in linear_runs(req, dts):
+        for j, q, out in run:
+            if hulls[j] is None:
+                continue
+            lo_p, hi_p, lo_i, hi_i = hulls[j]
+            for r, v in enumerate(out):
+                if v < lo_i[r] - slack or v > hi_i[r] + slack or (q == 4 and (
+                        v < lo_p[r] - slack or v > hi_p[r] + slack)):
+                    fails.append(f"id {req.get('id')}: {name}: output {r} at step {j}, "
+                                 f"quarter {q} = {float(v)} leaves the sets")
+                    return
+
+
+def check_krylov_reach(req, resp, fails):
+    """`linearSys.reachKrylovSound` (`LinearSys.reachKrylovSoundFloat_outer`): the outputs of
+    `linear_runs` lie in the hulls of their steps' sets (a necessary condition: the sets are outer
+    enclosures)."""
+    dt, N = parse_scalar(req["timeStep"]), req["steps"]
+    steps = resp["steps"]
+    if len(steps) != N:
+        fails.append(f"id {req.get('id')}: reachKrylovSound: {len(steps)} steps, expected {N}")
+        return
+    hulls = [([dec(v) for v in hull_of_zonotope_json(s["timePoint"])[0]],
+              [dec(v) for v in hull_of_zonotope_json(s["timePoint"])[1]],
+              [dec(v) for v in hull_of_zonotope_json(s["timeInterval"])[0]],
+              [dec(v) for v in hull_of_zonotope_json(s["timeInterval"])[1]]) for s in steps]
+    check_linear_runs("reachKrylovSound", req, [dt] * N, hulls, fails)
+
+
+def verify_zono_hull(Z):
+    """The hull of a set `{c, G, r}` of the zonotope reach (`G` a list of generators): `(lo, hi)`."""
+    c, r = parse_vec(Z["c"]), parse_vec(Z["r"])
+    gens = [parse_vec(g) for g in Z["G"]]
+    rad = [r[i] + sum(abs(g[i]) for g in gens) for i in range(len(c))]
+    return [dec(a - b) for a, b in zip(c, rad)], [dec(a + b) for a, b in zip(c, rad)]
+
+
+def check_standard_reach(req, resp, fails):
+    """`linearSys.reachStandardSound` (`LinearSys.reachStandardSoundFloat_outer`): one pair of sets
+    per step, and the outputs of `linear_runs` lie in the hulls of their steps' sets."""
+    dt, N = parse_scalar(req["timeStep"]), req["steps"]
+    if len(resp["steps"]) != N:
+        fails.append(f"id {req.get('id')}: reachStandardSound: {len(resp['steps'])} steps, "
+                     f"expected {N}")
+        return
+    hulls = [verify_zono_hull(s["timePoint"]) + verify_zono_hull(s["timeInterval"])
+             for s in resp["steps"]]
+    check_linear_runs("reachStandardSound", req, [dt] * N, hulls, fails)
+
+
+def check_adaptive_reach(req, resp, fails):
+    """`linearSys.reachAdaptiveSound` (`LinearSys.reachAdaptiveSoundFloat_outer`): the steps cover
+    the cells `0` to `2^levels` without a gap, each of the size of its cells, with errors within
+    `error`; a step without sets lies in a stretch of `skip`; and the outputs of `linear_runs` lie
+    in the hulls of their steps' sets."""
+    tag = f"id {req.get('id')}: reachAdaptiveSound"
+    T, emax, cells = parse_scalar(req["tFinal"]), parse_scalar(req["error"]), 2 ** req["levels"]
+    at, dts, hulls = 0, [], []
+    for k, s in enumerate(resp["steps"]):
+        dt = parse_scalar(s["timeStep"])
+        if s["start"] != at or dt != T * s["width"] / cells:
+            fails.append(f"{tag}: step {k} does not continue the grid")
+            return
+        at += s["width"]
+        if max(parse_scalar(s["error"]), parse_scalar(s["errorEnd"])) > emax:
+            fails.append(f"{tag}: step {k} exceeds the error bound")
+        if s["timeInterval"] is None:
+            if not any(a <= s["start"] and at <= b for a, b in req.get("skip", [])):
+                fails.append(f"{tag}: step {k} has no sets and is not skipped")
+        dts.append(dt)
+        hulls.append(None if s["timeInterval"] is None else
+                     verify_zono_hull(s["timePoint"]) + verify_zono_hull(s["timeInterval"]))
+    if at != cells:
+        fails.append(f"{tag}: the steps end at cell {at} of {cells}")
+        return
+    check_linear_runs("reachAdaptiveSound", req, dts, hulls, fails)
 
 
 # The ops served at `nearest` only (requireUnguaranteed), with no soundness theorem: the sound
@@ -3100,6 +3167,10 @@ def main() -> int:
                 check_pz_lin_reach(req, resp, fails)
             elif op == "linearSys.reachKrylovSound":
                 check_krylov_reach(req, resp, fails)
+            elif op == "linearSys.reachAdaptiveSound":
+                check_adaptive_reach(req, resp, fails)
+            elif op == "linearSys.reachStandardSound":
+                check_standard_reach(req, resp, fails)
             elif op.startswith("interval."):
                 check_interval_op(op[len("interval."):], req, resp, fails)
             elif op.startswith("zonotope."):

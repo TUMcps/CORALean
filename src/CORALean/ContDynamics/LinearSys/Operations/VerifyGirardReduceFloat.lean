@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.LinearSys.Operations.Basic
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyBoxOutFloat
 public import CORALean.Global.StepOf
 
@@ -42,12 +43,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
 
-/-- Girard's metric `Σᵢ |gᵢ| - maxᵢ |gᵢ|`, the sum from the first entry. -/
-@[step_of LinearSys.verifyGirardReduceFloat]
-def LinearSys.step_verifyGirardFloat (g : Vec 𝕋 n) : 𝕋 :=
-  subUp ((List.finRange n).foldl (fun acc i => addUp acc (absolute (g i))) zero)
-    ((List.finRange n).foldl (fun acc i => maximum acc (absolute (g i))) zero)
-
 /-- `|g|` with its first largest entry set to `0`. -/
 @[step_of LinearSys.verifyGirardReduceFloat]
 def LinearSys.step_verifyGirardHatFloat (g : Vec 𝕋 n) : Vec 𝕋 n :=
@@ -77,9 +72,9 @@ metric into the box within the budget. -/
 def LinearSys.verifyGirardReduceFloat (P new : List (Vec 𝕋 n)) (b : Vec 𝕋 n) (budget : 𝕋) :
     List (Vec 𝕋 n) × Vec 𝕋 n :=
   let axis := LinearSys.verifyBoxOutFloat                              -- metric 0: into the box
-    (new.map fun g => (g, !le (LinearSys.step_verifyGirardFloat g) zero)) b
+    (new.map fun g => (g, !le (LinearSys.verifyGirardFloat g) zero)) b
   let P₁ := P ++ axis.1
-  let gir := P₁.map LinearSys.step_verifyGirardFloat
+  let gir := P₁.map LinearSys.verifyGirardFloat
   let order := (List.range P₁.length).mergeSort fun i j =>             -- by the metric, stable
     le (gir.getD i zero) (gir.getD j zero)
   let k := LinearSys.step_verifyGirardCountFloat budget
