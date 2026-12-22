@@ -14,6 +14,7 @@ import CORALean.ContSet.ConPolyZono.Float.Operations.Mtimes
 import CORALean.ContSet.ConPolyZono.Float.Operations.Origin
 import CORALean.ContSet.ConPolyZono.Float.Operations.Plus
 import CORALean.ContSet.ConPolyZono.Float.Operations.Project
+import CORALean.ContSet.ConPolyZono.Float.Operations.DropZeroGens
 import CORALean.ContSet.ConPolyZono.Float.Operations.QuadMapCora
 import CORALean.ContSet.ConPolyZono.Float.Operations.Reduce
 import CORALean.ContSet.ConPolyZono.Float.Operations.Reindex
@@ -149,24 +150,6 @@ private def aux_factor (req : Json) (d : DynConPolyZono 𝕋) : Except String (F
   | some r => if h : r < d.cPZ.p then pure ⟨r, h⟩ else throw "internal: identifiers and factors"
   | none => throw s!"{id} is not an identifier of the set"
 
-/-- The dependent and independent generators that are not zero, in their order, the exponents
-kept: CORA.cpp's constructor also drops a merged column that sums to zero. -/
-private def aux_nonzeroGens {n : Nat} (cPZ : ConPolyZono 𝕋 (Vec 𝕋 n)) :
-    ConPolyZono 𝕋 (Vec 𝕋 n) :=
-  let isZero : Vec 𝕋 n → Bool := fun g =>
-    (List.finRange n).all fun i =>
-      FloatOps.le (g i) FloatOps.zero && FloatOps.le FloatOps.zero (g i)
-  let ls : Array (Fin cPZ.h) := (Array.ofFn id).filter fun l => !isZero (cPZ.G l)
-  let ks : Array (Fin cPZ.qI) := (Array.ofFn id).filter fun j => !isZero (cPZ.GI j)
-  let g : Fin ls.size → Fin cPZ.h := fun t => (ls[t.val]'t.isLt)
-  let gi : Fin ks.size → Fin cPZ.qI := fun j => (ks[j.val]'j.isLt)
-  { cPZ with
-    h := ls.size
-    G := fun t => cPZ.G (g t)
-    E := fun k t => cPZ.E k (g t)
-    qI := ks.size
-    GI := fun j => cPZ.GI (gi j) }
-
 /-- Two halves as the response. -/
 private def aux_halves (dops : DtypeOps 𝕋) {n : Nat}
     (H : ConPolyZono 𝕋 (Vec 𝕋 n) × ConPolyZono 𝕋 (Vec 𝕋 n)) : List (String × Json) :=
@@ -246,10 +229,9 @@ def handleConPolyZonoOf (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp
     let d ← parseConZonotope dops.readExact (← field req "cZ")
     pure [aux_set dops "cPZ" (ConZonotope.conPolyZono d.cZ)]
 
-/-- `conPolyZono.quadMap` (nearest only): CORA.cpp's `quad_map`, `PolyZonotope.quadMapCora` of the
-polynomial part in CORA's column order, the constraints kept, the zero generators dropped. -/
+/-- `conPolyZono.quadMap`: CORA.cpp's `quad_map`, `ConPolyZono.quadMapCora` in CORA's column order
+(`quadMapCora_outer`), the zero generators dropped (`dropZeroGens_outer`). -/
 def handleConPolyZonoQuadMap (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  dops.requireUnguaranteed "conPolyZono.quadMap"
   checkFields "quadMap" req ["cPZ", "Q"]
   let d ← aux_parse dops (← field req "cPZ")
   -- one `n × n` matrix per output coordinate
@@ -258,7 +240,7 @@ def handleConPolyZonoQuadMap (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     if h : r = d.n then pure (h ▸ M) else throw s!"quadMap: expected {d.n}×{d.n} matrices"
   if qs.isEmpty then throw "quadMap: Q must hold at least one matrix"
   let R := ConPolyZono.quadMapCora (m := qs.size) (fun k => qs[k]) (hashedColumnOrder #[]) d.cPZ
-  pure [aux_set dops "cPZ" (aux_nonzeroGens R)]
+  pure [aux_set dops "cPZ" (ConPolyZono.dropZeroGens R)]
 
 /-- `conPolyZono.rescale` (nearest only): CORA.cpp's `rescale` at the contracted domain `D` its
 contractor found (`ConPolyZono.rescaleCora`), one interval per identifier; the reply carries the

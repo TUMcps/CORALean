@@ -9,6 +9,7 @@ import CORALean.ContSet.ZonoBundle.Float.Operations.CartProd
 import CORALean.ContSet.ZonoBundle.Float.Operations.Enlarge
 import CORALean.ContSet.ZonoBundle.Float.Operations.Intersection
 import CORALean.ContSet.ZonoBundle.Float.Operations.IntervalAll
+import CORALean.ContSet.ZonoBundle.Float.Operations.DisjointExact
 import CORALean.ContSet.ZonoBundle.Float.Operations.Isequal
 import CORALean.ContSet.ZonoBundle.Float.Operations.LinComb
 import CORALean.ContSet.ZonoBundle.Float.Operations.Mtimes
@@ -135,7 +136,8 @@ def handleBundleSplit (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 /-- Every op of this file, without the `zonoBundle.` prefix. -/
 def zonoBundleOpNames : List String :=
   [ "and", "cartProd", "conZonotope", "empty", "enclose", "enlarge", "interval", "isBounded",
-    "isIntersecting", "isequal", "lift", "mtimes", "origin", "plus", "project", "quadMap",
+    "isIntersecting", "isIntersectingExact", "isequal", "lift", "mtimes", "origin", "plus",
+    "project", "quadMap",
     "quadMapCora", "encloseCora", "reduce", "reduceCombined", "replace", "representsa", "shrink",
     "supportFunc", "zonotope",
     "convHull", "polytope", "split" ]
@@ -189,6 +191,12 @@ def handleZonoBundleOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Optio
       checkTol op req
       let ⟨_, a, b⟩ ← aux_pair dops req
       pure [("disjoint", Json.bool (IsDisjoint.isDisjoint a b))])
+  -- the exact test: `true` only if the members of both bundles are proved to share no point
+  | "isIntersectingExact" => some (do
+      checkFields op req ["zB", "zB2", "tol"]
+      checkTol op req
+      let ⟨_, a, b⟩ ← aux_pair dops req
+      pure [("disjoint", Json.bool (ZonoBundle.disjointExact (a.intersection b)))])
   -- the arms from `isequal` on
   | "isequal" => some (do
       checkFields op req ["zB", "zB2", "tol"]

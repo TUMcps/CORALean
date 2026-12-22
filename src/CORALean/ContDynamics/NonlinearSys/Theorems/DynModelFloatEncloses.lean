@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprDiffHasDerivAt
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEvalDiffDiffComm
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularAtContDiffAt
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularCheckSound
 public import CORALean.ContSet.Interval.Float.Theorems.Basic
@@ -39,7 +40,7 @@ hypothesis.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -106,12 +107,13 @@ private theorem aux_dom {p : ℕ} {f : Fin n → DynExpr 𝕋} {X : Interval (Ve
     (hD : (NonlinearSys.dynModelFloat p n m f).dom X U = true) : -- --- CONCL ---
     (∀ i, (f i).isRegularCheck p X U = true)
       ∧ (∀ i (a : Fin (n + m)), ((f i).diff n a).isRegularCheck p X U = true)
-      ∧ ∀ i (a b : Fin (n + m)),
-        (((f i).diff n a).diff n b).isRegularCheck p X U = true := by -- --- PROOF ---
+      ∧ ∀ i (a b : Fin (n + m)), (((f i).diff n ↑(min a b)).diff n
+        ↑(max a b)).isRegularCheck p X U = true := by -- --- PROOF ---
   simp only [NonlinearSys.dynModelFloat, Interval.materialise_eq, Bool.and_eq_true,
     Array.all_eq_true', Array.mem_ofFn, Array.mem_map, forall_exists_index,
     forall_apply_eq_imp_iff, and_imp] at hD
-  exact ⟨hD.1.1, hD.1.2, hD.2⟩
+  refine ⟨hD.1.1, hD.1.2, fun i a b => ?_⟩
+  simpa [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, (min a b).isLt] using hD.2 i a b
 
 /-- A tree's value at a point of a box it passes the check on lies between the ends of its
 range. -/
@@ -179,7 +181,19 @@ private theorem aux_hess_mem {p : ℕ} {f : Fin n → DynExpr 𝕋}
       ∈ ((NonlinearSys.dynModelFloat p n m f).hess X U i).toSet := by -- --- PROOF ---
   rintro ⟨a, b⟩
   set M := NonlinearSys.dynModelFloat p n m f with hM
-  set e := ((f i).diff n a).diff n b
+  -- the entry's tree, and the second derivative it stands for, by the symmetry of the Hessian
+  set e := ((f i).diff n ↑(min a b)).diff n ↑(max a b) with he
+  have hsymm : (((f i).diff n a).diff n b).eval x u = e.eval x u := by
+    rcases le_total a b with h | h
+    · rw [he, min_eq_left h, max_eq_right h]
+    · rw [he, min_eq_right h, max_eq_left h]
+      have hreg : ∀ {e : DynExpr 𝕋}, e.isRegularCheck p X U = true → e.IsRegularAt x u :=
+        fun h => (DynExpr.isRegularCheck_sound h).2 _ hx _ hu
+      exact DynExpr.eval_diff_diff_comm (hreg ((aux_dom hD).1 i))
+        fun v => hreg ((aux_dom hD).2.1 i v)
+  show toReal ((M.hess X U i).inf a b) ≤ (((f i).diff n a).diff n b).eval x u
+    ∧ (((f i).diff n a).diff n b).eval x u ≤ toReal ((M.hess X U i).sup a b)
+  rw [hsymm]
   show toReal ((M.hess X U i).inf a b) ≤ e.eval x u ∧ e.eval x u ≤ toReal ((M.hess X U i).sup a b)
   simpa [hM, e, NonlinearSys.dynModelFloat, Interval.materialise_eq, aux_getD_ofFn,
     Array.getD_eq_getD_getElem?] using

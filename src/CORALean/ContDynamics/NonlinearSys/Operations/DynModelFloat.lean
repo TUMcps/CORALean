@@ -13,13 +13,13 @@ public import CORALean.ContSet.Interval.Float.Operations.Materialise
 # The oracle's model of a field given as dynamics trees
 
 The `FloatHessModel` the oracle evaluates for the field `f` (`nonlinearSys.*`,
-`neurNetContrSys.reach`): each component's tree over the boxes for the field, its first
-derivatives (`DynExpr.diff`) for the Jacobian boxes and its second derivatives for the Hessian
-boxes, every tree by `DynExpr.encloseFloat`. The derivative trees are built once, as tables
-indexed by the variables, the inputs' columns after the `n` states'; an entry outside a table
-reads as `[0, 0]`. The model holds on a box (`dom`) where every one of these trees passes
-`DynExpr.isRegularCheck`, so the reach algorithms refuse a box on which the field, its Jacobian or
-its Hessian leaves the domain of a division, a `tan`, a `log`, a `sqrt` or a negative power.
+`neurNetContrSys.reach`): each component's tree over the boxes for the field, its first derivatives
+(`DynExpr.diff`) for the Jacobian boxes and its second derivatives for the Hessian boxes, every tree
+by `DynExpr.encloseFloat`. The entries `(a, b)` and `(b, a)` of a Hessian are one tree,
+differentiated by the lower variable first: that keeps the boxes narrow. Tables are indexed by the
+variables, inputs after states. The model holds on a box (`dom`) where every one of these trees
+passes `DynExpr.isRegularCheck`: it refuses a box on which the field, its Jacobian or its Hessian
+leaves the domain of a division, `tan`, `log`, `sqrt` or a negative power.
 
 ## Inputs
 * `p` – the tuning of the elementary functions
@@ -33,7 +33,7 @@ its Hessian leaves the domain of a division, a `tan`, a `log`, a `sqrt` or a neg
 
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026
--- Last update:   21-December-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -55,8 +55,10 @@ def NonlinearSys.dynModelFloat (p n m : Nat) (f : Fin n → DynExpr 𝕋) :
   -- 1. the derivative trees, built once, as tables indexed by the variables
   let d1 : Array (Array (DynExpr 𝕋)) :=
     Array.ofFn fun (i : Fin n) => Array.ofFn fun (a : Fin (n + m)) => (f i).diff n a
-  let d2 : Array (Array (Array (DynExpr 𝕋))) := d1.map fun row => row.map fun e =>
-    Array.ofFn fun (b : Fin (n + m)) => e.diff n b
+  -- the Hessian is symmetric (`eval_diff_diff_comm`): the lower variable differentiates first
+  let d2 : Array (Array (Array (DynExpr 𝕋))) := d1.map fun row =>
+    Array.ofFn fun (a : Fin (n + m)) => Array.ofFn fun (b : Fin (n + m)) =>
+      (row.getD ↑(min a b) .zero).diff n ↑(max a b)
   -- 2. the boxes of one row of trees over `X`, `U`, and an entry of a row of boxes
   let evalRow := fun (X : Interval (Vec 𝕋 n)) (U : Interval (Vec 𝕋 m)) (es : Array (DynExpr 𝕋)) =>
     es.map (DynExpr.encloseFloat p X U)

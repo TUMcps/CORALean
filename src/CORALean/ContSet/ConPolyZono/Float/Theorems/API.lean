@@ -12,6 +12,7 @@ public import CORALean.ContSet.ConPolyZono.Float.Theorems.CompactGensOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.CompactOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.ConvHullOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.DependentExact
+public import CORALean.ContSet.ConPolyZono.Float.Theorems.DropZeroGensOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.EmptyExact
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.ExactPlusOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.GetSubsetOuter
@@ -29,6 +30,7 @@ public import CORALean.ContSet.ConPolyZono.Float.Theorems.NominalSetDependent
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.OriginExact
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.PlusOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.ProjectOuter
+public import CORALean.ContSet.ConPolyZono.Float.Theorems.QuadMapCoraOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.QuadMapOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.ReduceByOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.ReduceGirardOrderLe

@@ -4,6 +4,8 @@ public import CORALean.ContSet.InflatedContSet.Theorems.IsCompact
 public import CORALean.ContSet.InflatedContSet.Theorems.MonoSubset
 public import CORALean.ContSet.Interval.Float.Theorems.Basic
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Compact
+public import CORALean.ContSet.PolyZonotope.Float.Operations.Construct
+public import CORALean.ContSet.PolyZonotope.Float.Operations.Pick
 public import CORALean.ContSet.PolyZonotope.Float.Operations.AbsorbRounding
 public import CORALean.ContSet.PolyZonotope.Float.Operations.LinComb
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Materialise
@@ -254,6 +256,30 @@ theorem PolyZonotope.nominal_p [SoundFloatArithmetic 𝕋] (pZ : PolyZonotope (V
 /-- The nominal PolyZonotope's field `q`, so proofs can see through the instance. -/
 theorem PolyZonotope.nominal_q [SoundFloatArithmetic 𝕋] (pZ : PolyZonotope (Vec 𝕋 n)) :
     (InflatedContSet.nominal pZ).q = pZ.q := rfl
+
+
+-- ==================================  `PolyZonotope.pick_p`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- `pick` keeps the factor count. -/
+theorem PolyZonotope.pick_p (pZ : PolyZonotope (Vec 𝕋 n)) (m : ℕ) (idx : Fin m → ℕ) :
+    (pZ.pick m idx).p = pZ.p := by
+  unfold PolyZonotope.pick; split_ifs <;> rfl
+
+
+-- ================================  `PolyZonotope.construct_p`  ================================ --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       22-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- `construct` keeps the factor count. -/
+theorem PolyZonotope.construct_p (pZ : PolyZonotope (Vec 𝕋 n))
+    (order : ℕ → Array (Array ℕ) → Array ℕ) : (pZ.construct order).p = pZ.p :=
+  (PolyZonotope.pick_p _ _ _).trans (PolyZonotope.pick_p _ _ _)
 
 
 -- ===========================  `PolyZonotope.reduceAdaptive_outer`  ============================ --

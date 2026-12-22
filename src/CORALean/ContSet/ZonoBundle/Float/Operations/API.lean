@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.ZonoBundle.Float.Operations.DisjointExact
 public import CORALean.ContSet.ZonoBundle.Float.Operations.Intersection
 public import CORALean.ContSet.ZonoBundle.Float.Operations.Plus
 public import CORALean.ContSet.ZonoBundle.Float.Operations.LinComb

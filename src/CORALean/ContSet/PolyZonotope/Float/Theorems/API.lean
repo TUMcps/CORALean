@@ -16,6 +16,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactCoraOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.ConstructFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsPointApproxSound
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsSetApproxSound
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ConvHullOuter
@@ -27,6 +28,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.EvalPolyOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ExactPlusOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.FiberDownLe
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.FiberEqZeroOfNotMem
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.FoldConstantsFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.GetSubsetCoefMem
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.GetSubsetGClose
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.GetSubsetOuter
@@ -64,11 +66,13 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.OuterApproxOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.PadBackExact
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.PartZonotopeNominal
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.PartZonotopeOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.PickFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.PlusOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.PointBoxOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.PolygonOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ProjectOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadDownLe
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapCoraFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapMixedOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.QuadMapCoraP
