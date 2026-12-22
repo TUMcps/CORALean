@@ -86,6 +86,14 @@ its bench reaches it, whether or not the axiom itself is true. Twelve questions:
    positive control: `handleLinearSysReachKrylov` and `handleLinearSysReachKrylovSound` must be
    among the handlers found.
 
+13. Does every oracle handler that runs a linear reach with supplied matrices rest on a proof? A
+   handler that reaches `LinearSys.reachAdaptiveTuningFloat`, `standardStepsFloat`,
+   `wrappingFreeStepsFloat` or `blockStepFloat` (exponentials and corrections supplied, no theorem)
+   must reach `DtypeOps.requireUnguaranteed`; one that reaches only
+   `LinearSys.reachAdaptiveSoundFloat` or `LinearSys.reachStandardSoundFloat` serves every dtype,
+   so `reachAdaptiveSoundFloat_outer` and `reachStandardSoundFloat_outer` must exist and avoid both
+   axioms. The positive control: the ops' handlers by name must be among the handlers found.
+
 Every failure is an error, so `lean` exits nonzero.
 -/
 
@@ -458,6 +466,44 @@ run_cmd do
     else logInfo m!"ok      {n} serves every dtype: {soundThm}"
   for n in [`CORALean.Oracle.handleLinearSysReachKrylov,
       `CORALean.Oracle.handleLinearSysReachKrylovSound] do
+    unless found.contains n do
+      logError m!"{n} is not among the handlers found — the check sees nothing: update \
+        scripts/check-axioms.lean"
+
+-- 13. the ops of the linear reach with supplied matrices: proved, or kept to `nearest`
+run_cmd do
+  let env ← getEnv
+  let unguarded : Name := `CORALean.Oracle.DtypeOps.requireUnguaranteed
+  let models : List Name := [`CORALean.LinearSys.reachAdaptiveTuningFloat,
+    `CORALean.LinearSys.standardStepsFloat, `CORALean.LinearSys.wrappingFreeStepsFloat,
+    `CORALean.LinearSys.blockStepFloat]
+  let sound : List (Name × Name) := [(`CORALean.LinearSys.reachAdaptiveSoundFloat,
+      `CORALean.LinearSys.reachAdaptiveSoundFloat_outer),
+    (`CORALean.LinearSys.reachStandardSoundFloat, `CORALean.LinearSys.reachStandardSoundFloat_outer)]
+  for t in unguarded :: models ++ sound.map Prod.fst ++ sound.map Prod.snd do
+    unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
+  for (_, t) in sound do
+    if env.contains t then
+      let axs ← collectAxioms t
+      if axs.contains unsoundAxiom || axs.contains flintAxiom then
+        logError m!"{t} depends on {unsoundAxiom} or {flintAxiom}"
+  let mut found : Array Name := #[]
+  for (n, _) in env.constants.map₁.toList do
+    unless (`CORALean.Oracle).isPrefixOf n && n.isStr && n.getString!.startsWith "handle" do continue
+    let cl := closureWithPrivate env n
+    let runsModel := models.any cl.contains
+    let runsSound := sound.filter fun p => cl.contains p.1
+    unless runsModel || !runsSound.isEmpty do continue
+    found := found.push n
+    if runsModel && !cl.contains unguarded then
+      logError m!"{n} runs a reach on supplied matrices (no theorem) and does not call \
+        `DtypeOps.requireUnguaranteed`"
+    else if runsModel then logInfo m!"ok      {n} runs supplied matrices behind the refusal"
+    else logInfo m!"ok      {n} serves every dtype: {runsSound.map Prod.snd}"
+  for n in [`CORALean.Oracle.handleReachAdaptive, `CORALean.Oracle.handleStandardSteps,
+      `CORALean.Oracle.handleWrappingFreeSteps, `CORALean.Oracle.handleBlockStep,
+      `CORALean.Oracle.handleLinearSysReachAdaptiveSound,
+      `CORALean.Oracle.handleLinearSysReachStandardSound] do
     unless found.contains n do
       logError m!"{n} is not among the handlers found — the check sees nothing: update \
         scripts/check-axioms.lean"

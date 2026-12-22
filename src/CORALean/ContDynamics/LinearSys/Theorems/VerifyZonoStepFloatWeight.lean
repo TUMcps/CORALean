@@ -1,6 +1,6 @@
 module
 
-public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopePassFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoStepFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.CarryMinFloatSound
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.LyapunovCertificateFloatSound
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.QuadExpLeWeighted
@@ -8,7 +8,7 @@ public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.QuadExpLeWeighted
 @[expose] public section
 
 /-!
-# The weighted carry of `LinearSys.verifyZonotopePassFloat` is sound
+# The weighted carry of `LinearSys.verifyZonoStepFloat` is sound
 
 With an accepted Lyapunov weight `P` of `A` (`Krylov.lyapunovCertificateFloat_sound`: `a x'x ≤
 x'Px ≤ b x'x`, `x'PAx ≤ μ x'Px`), the gauge `ν(x) = √(x'Px)` grows by at most `e^{μΔt}` under
@@ -137,7 +137,7 @@ set_option maxHeartbeats 1000000 in -- the weighted state is unfolded with its `
 /-- With an accepted weight of `A`: the weighted state keeps all but `h`, `φ`, `β`, `ψ`; its bounds
 are nonnegative; a carried error `e^{AΔt} ε + δ` of the zonotope (`ν(ε) ≤ β x`, `|δᵢ| ≤ loc₁ x
 sᵢ`) within the Gershgorin `h₁ x sᵢ` is within `β' x` and `h' x sᵢ`, and the same for `Φ`. -/
-theorem LinearSys.verifyZonotopePassFloat_weight (A P L : Mat 𝕋 n n) (a₀ : 𝕋)
+theorem LinearSys.verifyZonoStepFloat_weight (A P L : Mat 𝕋 n n) (a₀ : 𝕋)
     {c : Krylov.LyapunovCertificateFloat 𝕋} (hc : c = Krylov.lyapunovCertificateFloat A P L a₀)
     (hok : c.ok = true) {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i)) {Δt : 𝕋} (hΔt : 0 ≤ toReal Δt)
     (hcap : le (mulUp c.rate Δt) ((fun x => addDown x x)^[29] FloatOps.one) = true)

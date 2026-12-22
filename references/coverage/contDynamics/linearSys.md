@@ -399,7 +399,7 @@ the remainder that CORA drops. The time-interval set is CORA's `linComb` plus `F
 boxes. A flag `false` is undecided, never read as disjoint
 ([`LinearSys.verifyZonotopePassFloat_sound`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonotopePassFloat.lean),
 from the step
-[`LinearSys.verifyZonotopePassFloat_step`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonotopePassFloatStep.lean)).
+[`LinearSys.verifyZonoStepFloat_sound`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonoStepFloat.lean)).
 
 **`reach` — `adaptive`, the error bookkeeping.**
 [`LinearSys.linErrorBoundFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/LinErrorBoundFloat.lean)
@@ -416,12 +416,38 @@ Taylor cache, Gauss-Jordan inverse and Jacobi 2-norm. The oracle replays runs on
 save data (`linearSys.reachAdaptive`); `e^{AΔt}` and libm's weights of the correction matrices
 are inputs. Tuning only: no soundness statement.
 
+**`reach` — `standard`, a proved run with a fixed step.**
+[`LinearSys.reachStandardSoundFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/ReachStandardSoundFloat.lean)
+makes the proved step of the adaptive run at one step size and reduces the varying input's
+generators to the zonotope order. It carries the initial set and the input's solution separately and
+maps no set twice, so it takes the place of `standard` and `wrapping-free`. Its sets hold every
+output over each step and at its end
+([`LinearSys.reachStandardSoundFloat_outer`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/ReachStandardSoundFloatOuter.lean)).
+
+**`reach` — `adaptive`, a proved run.**
+[`LinearSys.reachAdaptiveSoundFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/ReachAdaptiveSoundFloat.lean)
+replaces the tuning run: it takes its steps `T / 2^i` from one dyadic grid and computes its own
+enclosures, one level at a time. Every step is the proved
+[`LinearSys.verifyZonoStepFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/VerifyZonoStepFloat.lean).
+The step size is halved until the error read off the set is within `emax`, and doubled where there
+is room. The steps cover `[0, T]`, and their sets hold every output over them and at their ends,
+whatever was chosen
+([`LinearSys.reachAdaptiveSoundFloat_outer`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/ReachAdaptiveSoundFloatOuter.lean)).
+
+**`reach` — `adaptive`, its error and `verify`.** The error is [1, Prop. 1-4 and 9] read off the
+computed set, output by output and then in the 2-norm. Every step keeps it within the bound; that
+it bounds the Hausdorff distance is the paper's argument, not a theorem about the floats. The run is
+`verifyZonotopePassFloat` on the grid it chose, float by float
+([`LinearSys.verifyZonotopePassFloat_eq_reachAdaptiveSoundFloat`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonotopePassFloatEqReachAdaptiveSoundFloat.lean)),
+so a verification needs no second pass. The oracle serves it at every dtype
+(`linearSys.reachAdaptiveSound`).
+
 **`verify` — the zonotope variant, the weighted carry.** The scaled errors grow by the balanced
 norm of `e^{AΔt}` per step, which explodes for a non-normal `A`. An optional Lyapunov certificate
 `P` of `A`, checked by `Krylov.lyapunovCertificateFloat`, carries the errors in the gauge
 `√(x'Px)` as well, and each step keeps the smaller of the two bounds. Without a certificate, or with
 a rejected one, the pass computes the same bits as before
-([`LinearSys.verifyZonotopePassFloat_weight`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonotopePassFloatWeight.lean)).
+([`LinearSys.verifyZonoStepFloat_weight`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonoStepFloatWeight.lean)).
 
 **`verify` — the zonotope variant, its checks.** A safe set holds where an upper bound of the
 support along each row is below the offset

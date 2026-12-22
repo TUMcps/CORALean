@@ -61,7 +61,7 @@ theorem LinearSys.mem_verifyGirardReduceFloat (P new : List (Vec 𝕋 n)) (b : V
   unfold LinearSys.verifyGirardReduceFloat
   dsimp only
   -- the axis-aligned new generators into the box
-  set La := new.map fun g => (g, !le (LinearSys.step_verifyGirardFloat g) zero) with hLa
+  set La := new.map fun g => (g, !le (LinearSys.verifyGirardFloat g) zero) with hLa
   have hLa1 : (La.map Prod.fst).map toRealVec = new.map toRealVec := by
     rw [hLa, List.map_map, List.map_map]; rfl
   obtain ⟨y₂', hy₂', e₁, he₁, h2⟩ :=
@@ -70,7 +70,7 @@ theorem LinearSys.mem_verifyGirardReduceFloat (P new : List (Vec 𝕋 n)) (b : V
   set P₁ := P ++ (LinearSys.verifyBoxOutFloat La b).1 with hP₁
   have hy : y₁ + y₂' ∈ LinearSys.verifyZonoGenSet (P₁.map toRealVec) := by
     rw [hP₁, List.map_append]; exact LinearSys.add_mem_verifyZonoGenSet_append h₁ hy₂'
-  set gir := P₁.map LinearSys.step_verifyGirardFloat
+  set gir := P₁.map LinearSys.verifyGirardFloat
   set order := (List.range P₁.length).mergeSort fun i j => le (gir.getD i zero) (gir.getD j zero)
   set out := order.take (LinearSys.step_verifyGirardCountFloat budget
     (order.filterMap fun i => P₁[i]?) (fun _ => zero) 0)

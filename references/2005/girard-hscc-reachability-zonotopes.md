@@ -78,5 +78,7 @@ is assumed an integer; `N = ⌈T/r⌉` covers `[0, T]` either way.
 
 These name the paper as a whole. A locator would put each in a row above.
 
+* [`ReachStandardSoundFloat.lean`](../../src/CORALean/ContDynamics/LinearSys/Operations/ReachStandardSoundFloat.lean) — the paper's iteration with a fixed step and an input, every step proved in floats, the initial set and the input's solution carried apart
+* [`ReachStandardSoundFloatOuter.lean`](../../src/CORALean/ContDynamics/LinearSys/Theorems/ReachStandardSoundFloatOuter.lean) — that its sets hold every output of the system
 * [`StandardStepsFloat.lean`](../../src/CORALean/ContDynamics/LinearSys/Operations/StandardStepsFloat.lean) — CORA.cpp's steps of `standard` with an input in its operation order, the paper's iteration `R_{k+1} = e^{AΔt} R_k ⊕ ...` with the order reduction; an implementation of the algorithm, not a numbered result
 * [`BlockStepFloat.lean`](../../src/CORALean/ContDynamics/LinearSys/Operations/BlockStepFloat.lean) — CORA.cpp's one step on one block in its operation order, the paper's iteration with the input solution kept in terms; an implementation of the algorithm, not a numbered result

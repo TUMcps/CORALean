@@ -490,6 +490,15 @@ where (27) prints the entrywise `E(Δt,η)ΔtU₀` — the same `E` vs `inputRem
 not against what line 16 builds. Shaped for `Thm. 1` (a separate package) as `Option`-valued steps
 with `ε^a_k`/`ε^r_k` named state fields, no soundness theorem attempted here.
 
+**`Alg. 2` — the proved float run.**
+[`ReachAdaptiveSoundFloat.lean`](../../src/CORALean/ContDynamics/LinearSys/Operations/ReachAdaptiveSoundFloat.lean)
+runs `Alg. 2`'s idea with other step sizes, `T / 2^i` on one dyadic grid, so that the times are exact
+and the enclosures of a step size are computed once. Its errors are `Prop. 1`-`4` and `Prop. 9` read
+off the computed set. They decide which step is taken and are not proved to be Hausdorff distances;
+the enclosure
+([`ReachAdaptiveSoundFloatOuter.lean`](../../src/CORALean/ContDynamics/LinearSys/Theorems/ReachAdaptiveSoundFloatOuter.lean))
+holds whatever they say.
+
 **`Alg. 2` — the float loop.** It asks nothing of the tuning, which re-checks (`Δt_k > 0`, `η_k`
 admissible). The departures from the printed algorithm: `P^u(t_k)` is a box and not a point. Lines
 27-28 take `C` from the float `curvatureEnclosure`, whose `G` is `intervalConstCorrectionMatrix`, an

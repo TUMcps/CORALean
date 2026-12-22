@@ -180,6 +180,7 @@ public import CORALean.ContDynamics.LinearSys.Operations.StandardStepsFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachInnerCora
 public import CORALean.ContDynamics.LinearSys.Operations.ReachInnerStatesCora
 public import CORALean.ContDynamics.LinearSys.Operations.WrappingFreeStepsFloat
+public import CORALean.ContDynamics.LinearSys.Operations.Basic
 public import CORALean.ContDynamics.LinearSys.Operations.BlockStepFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ExpmOneParamSeriesFloat
 public import CORALean.ContDynamics.LinearSys.Operations.MaxBackReachCZFloat
@@ -203,6 +204,8 @@ public import CORALean.ContDynamics.LinearSys.Operations.VerifyBoxOutFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyGirardReduceFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifySpecHoldsFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoSupportUpFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoLevelFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoStepFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopePassFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopeWitnessFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopeRunFloat
@@ -211,6 +214,8 @@ public import CORALean.ContDynamics.LinearSys.Operations.VerifyKrylovWindowsFloa
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyKrylovPassFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovSoundFloat
+public import CORALean.ContDynamics.LinearSys.Operations.ReachStandardSoundFloat
+public import CORALean.ContDynamics.LinearSys.Operations.ReachAdaptiveSoundFloat
 
 /-!
 # What a continuous-time linear system computes
