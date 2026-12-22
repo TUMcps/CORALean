@@ -18,7 +18,8 @@ public import CORALean.Global.StepOf
 Everything a step of size `Δt` of `LinearSys.verifyZonoStepFloat` needs besides the state:
 `MatExp.expBallFloat` for `e^{AΔt}`, `LinearSys.verifyInputSolutionFloat` for the input's solution,
 the correction matrices of the input and, for a full step, of the state. It depends on the system
-and on `Δt` alone, so steps of one size share it.
+and on `Δt` alone, so steps of one size share it. With `speed` it also holds the correction matrix
+`[G]` of the input, from which the step bounds the curvature by the speed `A x + u₀`.
 
 ## Inputs
 * `A` – float system matrix
@@ -27,6 +28,7 @@ and on `Δt` alone, so steps of one size share it.
 * `MU` – float box of the generators of the input
 * `Δt` – float step size
 * `full` – whether the sets over the step are needed (else the correction matrix `[F]` is `0`)
+* `speed` – whether a full step bounds the curvature from the speed `A x + u₀`
 
 ## Output
 * the enclosures; none if `Δt ≤ 0` or one of them is not computed
@@ -34,7 +36,7 @@ and on `Δt` alone, so steps of one size share it.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -72,9 +74,9 @@ def LinearSys.step_verifyZonoInputFloat (A : Mat 𝕋 n n) (s : Vec 𝕋 n) (Δt
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- The ball of `e^{AΔt}`, the input's boxes and, for a full step, `[F]`. -/
+/-- The ball of `e^{AΔt}`, the input's boxes and, for a full step, `[F]` and with `speed` `[G]`. -/
 def LinearSys.verifyZonoLevelFloat (A : Mat 𝕋 n n) (s : Vec 𝕋 n) (u₀ : Interval (Mat 𝕋 n 1))
-    (MU : Interval (Mat 𝕋 n p)) (Δt : 𝕋) (full : Bool) :
+    (MU : Interval (Mat 𝕋 n p)) (Δt : 𝕋) (full speed : Bool) :
     Option (LinearSys.VerifyZonoLevel 𝕋 n p) :=
   if !ltStrict zero Δt then none else
   match MatExp.expBallFloat A s Δt with                                  -- e^{AΔt} ∈ D ± r
@@ -86,7 +88,11 @@ def LinearSys.verifyZonoLevelFloat (A : Mat 𝕋 n n) (s : Vec 𝕋 n) (u₀ : I
   match (if full then (MatExp.verifyCorrectionStateFloat A s Δt).map Prod.snd  -- F
       else some (Interval.point fun _ _ => zero)) with
   | none => none
-  | some F => some ⟨Δt, D, r, I, gu, F⟩
+  | some F =>
+  if !(full && speed) then some ⟨Δt, D, r, I, gu, F, none⟩ else
+  match MatExp.verifyCorrectionInputFloat A s Δt with                    -- G, for the speed
+  | none => none
+  | some G => some ⟨Δt, D, r, I, gu, F, some ⟨A, u₀, G.2⟩⟩
 
 end CORALean
 

@@ -30,6 +30,7 @@ is undecided and refined, never read as disjoint. The grid is CORA's tuning, an 
 * `C` – float output matrix
 * `specs` – float specifications
 * `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
+* `speed` – whether the curvature of a step is bounded from the speed `A x + u`
 * `grid` – the steps
 
 ## Hypotheses
@@ -40,7 +41,7 @@ is undecided and refined, never read as disjoint. The grid is CORA's tuning, an 
   and every flag `true` proves its specification there
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       18-November-2026
 -- Last update:   22-December-2026
 -- Reviewed:      ---
@@ -77,7 +78,8 @@ private theorem LinearSys.aux_steps (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
     (hs : ∀ i, 0 < toReal (s i)) {u₀ : Interval (Mat 𝕋 n 1)} {MU : Interval (Mat 𝕋 n p)}
     {u0r : Mat ℝ n 1} (hu : u0r ∈ u₀.toSet) {Mr : Mat ℝ n p} (hM : Mr ∈ MU.toSet)
     (C : Mat 𝕋 q n) (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (c₀ : Vec ℝ n)
-    (G₀ : Mat ℝ n m) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) : -- --- CONCL ---
+    (G₀ : Mat ℝ n m) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋))
+    (speed : Bool) : -- --- CONCL ---
     ∀ (grid : List (LinearSys.VerifyGridStep 𝕋)) (st : LinearSys.VerifyZonoState 𝕋 n m)
       (acc : List (Option (LinearSys.VerifyZono 𝕋 q × List Bool))) (t : ℝ)
       (out : List (Option (LinearSys.VerifyZono 𝕋 q × List Bool))),
@@ -85,8 +87,8 @@ private theorem LinearSys.aux_steps (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
         ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) t st →
       sys.IsVerifyZonoWeighted cert (toRealVec s) c₀ G₀ (fun l => u0r l 0) t st →
       LinearSys.step_verifyZonoStepsFloat sys.A s u₀ MU C specs
-        (cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat sys.A P L a σ) st grid acc
-        = some out →
+        (cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat sys.A P L a σ) speed st grid
+        acc = some out →
       ∃ outs, out = acc.reverse ++ outs ∧ outs.length = grid.length ∧
         ∀ j g o, grid[j]? = some g → outs[j]? = some o →
           sys.aux_stepOk c₀ G₀ (fun l => u0r l 0) ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) C specs
@@ -113,7 +115,7 @@ private theorem LinearSys.aux_steps (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
     rename_i r hr
     simp only [Option.some.injEq, Prod.mk.injEq] at hstep
     obtain ⟨ho, rfl⟩ := hstep
-    obtain ⟨hLt, hL⟩ := LinearSys.verifyZonoLevelFloat_sound sys hs hu hM g.Δt g.full L hL
+    obtain ⟨hLt, hL⟩ := LinearSys.verifyZonoLevelFloat_sound sys hs hu hM g.Δt g.full speed L hL
     obtain ⟨hinv', hwt', -, hsets⟩ :=
       LinearSys.verifyZonoStepFloat_sound sys hs C hL hinv cert hwt g.budget r hr
     rw [hLt] at hinv' hwt' hsets
@@ -153,9 +155,9 @@ step is undecided and refined, never read as disjoint). The grid is CORA's tunin
 theorem LinearSys.verifyZonotopePassFloat_sound (sys : LinearSys 𝕋 n) (c : Vec 𝕋 n)
     (G : Mat 𝕋 n m) (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
     (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋))
-    (grid : List (LinearSys.VerifyGridStep 𝕋)) : -- --- CONCL ---
+    (speed : Bool) (grid : List (LinearSys.VerifyGridStep 𝕋)) : -- --- CONCL ---
     let U := (fun β => toRealMat Bm *ᵥ (toRealVec uc + toRealMat GU *ᵥ β)) '' Set.Icc (-1) 1
-    ∀ out ∈ LinearSys.verifyZonotopePassFloat sys.A c G Bm uc GU C specs cert grid,
+    ∀ out ∈ LinearSys.verifyZonotopePassFloat sys.A c G Bm uc GU C specs cert speed grid,
     out.length = grid.length ∧
     ∀ j g Y fl, grid[j]? = some g → out[j]? = some (some (Y, fl)) →
       let t₀ := ((grid.take j).map fun g => toReal g.Δt).sum
@@ -168,8 +170,8 @@ theorem LinearSys.verifyZonotopePassFloat_sound (sys : LinearSys 𝕋 n) (c : Ve
           (S.safe = false → ∃ ab ∈ S.rows, toReal ab.2 < toRealVec ab.1 ⬝ᵥ (toRealMat C *ᵥ x))
     := by -- --- PROOF ---
   intro U out h
-  replace h : LinearSys.verifyZonotopePassFloat sys.A c G Bm uc GU C specs cert grid = some out :=
-    h
+  replace h : LinearSys.verifyZonotopePassFloat sys.A c G Bm uc GU C specs cert speed grid
+    = some out := h
   -- the input in state space: `B u_c` and `B G_U`, each in its box
   obtain ⟨u0r, hu, Mr, hM, hsplit⟩ := sys.inputReach_inputBoxes Bm uc GU
   -- the pass: positive scales, then the steps from `t = 0`
@@ -186,7 +188,7 @@ theorem LinearSys.verifyZonotopePassFloat_sound (sys : LinearSys 𝕋 n) (c : Ve
     ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) cert
   -- every step of the grid as promised, from its start
   obtain ⟨outs, hout, hlen, hall⟩ := LinearSys.aux_steps sys hs hu hM C specs (toRealVec c)
-    (toRealMat G) cert grid _ [] 0 out hinv0 hwt0 h
+    (toRealMat G) cert speed grid _ [] 0 out hinv0 hwt0 h
   simp only [List.reverse_nil, List.nil_append] at hout
   subst hout
   refine ⟨hlen, fun j g Y fl hg ho => ?_⟩

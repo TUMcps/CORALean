@@ -17,7 +17,8 @@ in the scales `s`:
 * `∫₀^Δt e^{σA} dσ u₀ ∈ w`, and every point the varying input reaches within `Δt` is `Σᵢ Xᵢ bᵢ + y`
   with matrices `Xᵢ` of the boxes `Vᵢ`, coefficients in `[-1, 1]` and `|y_l| ≤ ρ_l`;
 * `(∫₀^τ - (τ/Δt) ∫₀^Δt) e^{σA} dσ u₀ ∈ gu` for every `τ ∈ [0, Δt]`;
-* for a full step, `e^{τA} - 1 - (τ/Δt) (e^{AΔt} - 1) ∈ F` for every `τ ∈ [0, Δt]`.
+* for a full step, `e^{τA} - 1 - (τ/Δt) (e^{AΔt} - 1) ∈ F` for every `τ ∈ [0, Δt]`;
+* `speed`, if any, holds `A`, `u₀` and `(∫₀^τ - (τ/Δt) ∫₀^Δt) e^{σA} dσ` for every such `τ`.
 
 ## Inputs
 * `sys` – linear system
@@ -33,7 +34,7 @@ in the scales `s`:
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -66,7 +67,9 @@ def LinearSys.IsVerifyZonoLevel (sys : LinearSys 𝕋 n) (s : Vec ℝ n) (u₀ :
   (∀ τ : ℝ, 0 ≤ τ → τ ≤ Δt →
     (Real.MatExp.expIntegral A τ - (τ / Δt) • Real.MatExp.expIntegral A Δt) * u₀ ∈ L.gu.toSet) ∧
   (full = true → ∀ τ : ℝ, 0 ≤ τ → τ ≤ Δt →
-    exp (τ • A) - 1 - (τ / Δt) • (exp (Δt • A) - 1) ∈ L.F.toSet)
+    exp (τ • A) - 1 - (τ / Δt) • (exp (Δt • A) - 1) ∈ L.F.toSet) ∧
+  ∀ S ∈ L.speed, toRealMat S.A = A ∧ u₀ ∈ S.u₀.toSet ∧ ∀ τ : ℝ, 0 ≤ τ → τ ≤ Δt →
+    Real.MatExp.expIntegral A τ - (τ / Δt) • Real.MatExp.expIntegral A Δt ∈ S.G.toSet
 
 end CORALean
 

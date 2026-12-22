@@ -27,6 +27,7 @@ every output there, whatever the order, the certificate and the rounding are.
 * `GU` – float generators of the input set
 * `C` – float output matrix
 * `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
+* `speed` – whether the curvature of a step is bounded from the speed `A x + u`
 * `Δt` – float step size
 * `ρ` – order of the varying input's solution
 * `N` – number of steps
@@ -47,7 +48,7 @@ every output there, whatever the order, the certificate and the rounding are.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -129,8 +130,9 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
 `u(t) ∈ ⟨u_c, G_U⟩`: over the step `j` in its first set, at the end of the step in its second. -/
 theorem LinearSys.reachStandardSoundFloat_outer (sys : LinearSys 𝕋 n) {c : Vec 𝕋 n}
     {G : Mat 𝕋 n m} {Bm : Mat 𝕋 n k} {uc : Vec 𝕋 k} {GU : Mat 𝕋 k p} {C : Mat 𝕋 q n}
-    {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)} {Δt : 𝕋} {ρ N : ℕ} : -- --- CONCL ---
-    ∀ sets ∈ LinearSys.reachStandardSoundFloat sys.A c G Bm uc GU C cert Δt ρ N,
+    {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)} {speed : Bool} {Δt : 𝕋}
+    {ρ N : ℕ} : -- --- CONCL ---
+    ∀ sets ∈ LinearSys.reachStandardSoundFloat sys.A c G Bm uc GU C cert speed Δt ρ N,
       sets.length = N ∧ ∀ (j : ℕ) (hj : j < sets.length), ∀ b : Fin m → ℝ, (∀ i, |b i| ≤ 1) →
         ∀ t ∈ Set.Icc (j * toReal Δt) ((j + 1) * toReal Δt), ∀ y ∈ sys.inputReach (S := ExactSet)
           ((fun β => toRealMat Bm *ᵥ (toRealVec uc + toRealMat GU *ᵥ β)) '' Set.Icc (-1) 1) t,
@@ -138,7 +140,8 @@ theorem LinearSys.reachStandardSoundFloat_outer (sys : LinearSys 𝕋 n) {c : Ve
           toRealMat C *ᵥ x ∈ sets[j].1.toSet ∧
             (t = (j + 1) * toReal Δt → toRealMat C *ᵥ x ∈ sets[j].2.toSet) := by -- --- PROOF ---
   intro sets h
-  replace h : LinearSys.reachStandardSoundFloat sys.A c G Bm uc GU C cert Δt ρ N = some sets := h
+  replace h : LinearSys.reachStandardSoundFloat sys.A c G Bm uc GU C cert speed Δt ρ N
+    = some sets := h
   -- the input in its boxes, positive scales, the enclosures of the step size
   obtain ⟨u0r, hu, Mr, hM, hsplit⟩ := sys.inputReach_inputBoxes Bm uc GU
   unfold LinearSys.reachStandardSoundFloat at h
@@ -155,7 +158,7 @@ theorem LinearSys.reachStandardSoundFloat_outer (sys : LinearSys 𝕋 n) {c : Ve
   split at h
   · simp at h
   rename_i L hLv
-  obtain ⟨hΔ, hL⟩ := LinearSys.verifyZonoLevelFloat_sound sys hs hu hM Δt true L hLv
+  obtain ⟨hΔ, hL⟩ := LinearSys.verifyZonoLevelFloat_sound sys hs hu hM Δt true speed L hLv
   -- the start encloses, so every step does
   obtain ⟨hinv0, hwt0⟩ := sys.isVerifyZono_init (toRealVec (MatExp.balanceScalesFloat sys.A)) c G
     (fun l => u0r l 0) ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) cert

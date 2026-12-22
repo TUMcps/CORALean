@@ -28,6 +28,7 @@ nothing), the two curvatures by the correction matrices' theorems.
 * `Mr` – generators of the input
 * `Δt` – float step size
 * `full` – whether the correction matrix of the state is computed
+* `speed` – whether the curvature is bounded from the speed
 
 ## Hypotheses
 * `hs` – the scales are positive
@@ -40,7 +41,7 @@ nothing), the two curvatures by the correction matrices' theorems.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -167,11 +168,11 @@ private theorem LinearSys.aux_inputBoxes_mem (sys : LinearSys 𝕋 n) {s : Vec �
 theorem LinearSys.verifyZonoLevelFloat_sound (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
     (hs : ∀ i, 0 < toReal (s i)) {u₀ : Interval (Mat 𝕋 n 1)} {MU : Interval (Mat 𝕋 n p)}
     {u0r : Mat ℝ n 1} (hu : u0r ∈ u₀.toSet) {Mr : Mat ℝ n p} (hM : Mr ∈ MU.toSet) (Δt : 𝕋)
-    (full : Bool) : -- --- CONCL ---
-    ∀ L ∈ LinearSys.verifyZonoLevelFloat sys.A s u₀ MU Δt full,
+    (full speed : Bool) : -- --- CONCL ---
+    ∀ L ∈ LinearSys.verifyZonoLevelFloat sys.A s u₀ MU Δt full speed,
       L.Δt = Δt ∧ sys.IsVerifyZonoLevel (toRealVec s) u0r Mr full L := by -- --- PROOF ---
   intro L h
-  replace h : LinearSys.verifyZonoLevelFloat sys.A s u₀ MU Δt full = some L := h
+  replace h : LinearSys.verifyZonoLevelFloat sys.A s u₀ MU Δt full speed = some L := h
   unfold LinearSys.verifyZonoLevelFloat at h
   -- a positive step size
   have hpos : ltStrict (FloatOps.zero : 𝕋) Δt = true := by
@@ -192,11 +193,25 @@ theorem LinearSys.verifyZonoLevelFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
   split at h
   · simp at h
   rename_i F hF
-  simp only [Option.some.injEq] at h
-  subst h
   obtain ⟨⟨hw, X, hX, -, -, hz⟩, hgu⟩ := LinearSys.aux_inputBoxes_mem sys hs hΔt hu hM hIg
+  -- the level is the parts, with the input's correction matrix where the speed is asked for
+  have hL : ∃ S : Option (LinearSys.VerifyZonoSpeed 𝕋 n), L = ⟨Δt, D, r, I, gu, F, S⟩ ∧
+      ∀ S' ∈ S, ∃ G ∈ MatExp.verifyCorrectionInputFloat sys.A s Δt, S' = ⟨sys.A, u₀, G.2⟩ := by
+    split_ifs at h with hsp
+    · exact ⟨none, (Option.some.inj h).symm, fun S' hS' => by simp at hS'⟩
+    split at h
+    · simp at h
+    rename_i G hG
+    exact ⟨_, (Option.some.inj h).symm, fun S' hS' => ⟨G, hG, (Option.some.inj hS').symm⟩⟩
+  obtain ⟨S, rfl, hS⟩ := hL
   refine ⟨rfl, hΔt, MatExp.norm_scaleConj_exp_sub_le_expBallFloat sys.A hs hΔt.le (D, r)
-    (Option.mem_def.mpr hDr), ⟨hw, X, hX, hz⟩, hgu, fun hfull τ hτ0 hτ1 => ?_⟩
+    (Option.mem_def.mpr hDr), ⟨hw, X, hX, hz⟩, hgu, fun hfull τ hτ0 hτ1 => ?_,
+    fun S' hS' => ?_⟩
+  rotate_left
+  -- the speed's parts: the system, the input's box and `[G]`
+  · obtain ⟨G, hG, rfl⟩ := hS S' hS'
+    exact ⟨rfl, hu, fun τ hτ0 hτ1 =>
+      MatExp.expIntegralDiff_mem_verifyCorrectionInputFloat sys.A hs hΔt G hG τ hτ0 hτ1⟩
   rw [if_pos hfull] at hF
   obtain ⟨⟨η, F'⟩, hF', rfl⟩ := Option.map_eq_some_iff.mp hF
   exact MatExp.expDiff_mem_verifyCorrectionStateFloat sys.A hs hΔt (η, F')

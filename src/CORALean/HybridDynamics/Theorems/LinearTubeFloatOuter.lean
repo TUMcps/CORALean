@@ -30,6 +30,7 @@ the invariant, since the flow is in that set from the start of the step on.
 * `sys` – linear system
 * `V` – float input set in the state space
 * `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
+* `speed` – whether the curvature of a step is bounded from the speed `A x + u`
 * `exit` – test after which the stay ends
 * `inv` – invariant
 * `Δt` – float step size
@@ -47,7 +48,7 @@ the invariant, since the flow is in that set from the start of the step on.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -217,11 +218,11 @@ private theorem aux_window (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n} (hs : ∀ i
 /-- The windows are a tube of the flows of `ẋ = A x + v`, `v ∈ V`, from the bundle `X₀`, up to the
 horizon `H`. -/
 theorem LinearSys.tubeFloat_outer (sys : LinearSys 𝕋 n) {V : Zonotope (Vec 𝕋 n)}
-    {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)}
+    {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)} {speed : Bool}
     {exit : ZonoBundle (Vec 𝕋 n) → Bool} {inv : Set (Vec ℝ n)}
     (hexit : ∀ R, exit R = true → Disjoint R.toSet inv) {Δt H : 𝕋} {ρ : ℕ}
     {X₀ : ZonoBundle (Vec 𝕋 n)} {fuel : ℕ} : -- --- CONCL ---
-    ∀ ws ∈ LinearSys.tubeFloat sys.A V cert exit Δt ρ H X₀ fuel,
+    ∀ ws ∈ LinearSys.tubeFloat sys.A V cert speed exit Δt ρ H X₀ fuel,
       IsFlowTube (sys.IsFlow V.toSet) inv (toReal H) X₀.toSet ws := by -- --- PROOF ---
   intro ws h
   rw [Option.mem_def, LinearSys.tubeFloat] at h
@@ -239,10 +240,11 @@ theorem LinearSys.tubeFloat_outer (sys : LinearSys 𝕋 n) {V : Zonotope (Vec �
   -- the enclosures of any step size
   have hlevel := fun (h' : 𝕋) L' (hL' : LinearSys.verifyZonoLevelFloat sys.A
       (MatExp.balanceScalesFloat sys.A) (Interval.point fun i _ => V.absorbRoundingIfAny.c i)
-      (Interval.point fun i j => V.absorbRoundingIfAny.G j i) h' true = some L') =>
+      (Interval.point fun i j => V.absorbRoundingIfAny.G j i) h' true speed = some L') =>
     LinearSys.verifyZonoLevelFloat_sound sys hs
       (u0r := fun i _ => toReal (V.absorbRoundingIfAny.c i)) (Interval.mem_point _)
-      (Mr := toRealMat fun i j => V.absorbRoundingIfAny.G j i) (Interval.mem_point _) h' true L' hL'
+      (Mr := toRealMat fun i j => V.absorbRoundingIfAny.G j i) (Interval.mem_point _) h' true speed
+      L' hL'
   obtain ⟨hLΔ, hLs⟩ := hlevel _ _ hL
   -- the states enclose the flows from every point of the start bundle
   refine flowTubeFloat_outer (inv := inv) (fun a rs => ∀ x₀ ∈ X₀.toSet, ∀ r ∈ rs, aux_encloses sys

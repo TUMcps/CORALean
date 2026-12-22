@@ -34,7 +34,7 @@ members certainly flows into the invariant.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -69,7 +69,7 @@ def Location.soundVisitFloat (ℓ : Location 𝒵[𝕋] (fun k => HPolytope 𝕋
       List (HybridEntry L (ZonoBundle (Vec 𝕋 n)) 𝕋)) :=
   let Δt := options.Δt l
   let V := ℓ.inputSetFloat                                          -- B U ⊕ c ⊕ E W
-  hybridVisitFloat (LinearSys.tubeFloat ℓ.dynamics.A V (options.cert l)
+  hybridVisitFloat (LinearSys.tubeFloat ℓ.dynamics.A V (options.cert l) options.speed
       (fun R => IsDisjoint.isDisjoint ℓ.inv R) Δt options.ρ)
     (Location.guardCrossingsFloat ℓ.trans options.final options.method (options.basis l)
       (fun nv γ => Location.pinCrossingFloat ℓ.dynamics.A V nv γ Δt)

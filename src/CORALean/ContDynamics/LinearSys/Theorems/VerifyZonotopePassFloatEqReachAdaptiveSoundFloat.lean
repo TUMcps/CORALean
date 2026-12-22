@@ -25,6 +25,7 @@ adaptive reach has already made the pass: it checks its specifications on the se
 * `GU` – float generators of the input set
 * `C` – float output matrix
 * `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
+* `speed` – whether the curvature of a step is bounded from the speed `A x + u`
 * `T` – horizon
 * `emax` – bound on the error of every set
 * `N` – finest level
@@ -41,7 +42,7 @@ adaptive reach has already made the pass: it checks its specifications on the se
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -56,13 +57,14 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n m k p q : ℕ}
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- The enclosures of a full step size are those of `Δt`, and without `[F]` those of a propagated
-step. -/
+/-- The enclosures of a full step size are those of `Δt`, and without `[F]` and `[G]` those
+of a propagated step. -/
 private theorem LinearSys.aux_level {A : Mat 𝕋 n n} {s : Vec 𝕋 n} {u₀ : Interval (Mat 𝕋 n 1)}
-    {MU : Interval (Mat 𝕋 n p)} {Δt : 𝕋} {L : LinearSys.VerifyZonoLevel 𝕋 n p}
-    (hL : LinearSys.verifyZonoLevelFloat A s u₀ MU Δt true = some L) : -- --- CONCL ---
-    L.Δt = Δt ∧ LinearSys.verifyZonoLevelFloat A s u₀ MU Δt false
-      = some { L with F := Interval.point fun _ _ => zero } := by -- --- PROOF ---
+    {MU : Interval (Mat 𝕋 n p)} {speed : Bool} {Δt : 𝕋}
+    {L : LinearSys.VerifyZonoLevel 𝕋 n p}
+    (hL : LinearSys.verifyZonoLevelFloat A s u₀ MU Δt true speed = some L) : -- --- CONCL ---
+    L.Δt = Δt ∧ LinearSys.verifyZonoLevelFloat A s u₀ MU Δt false speed
+      = some { L with F := Interval.point fun _ _ => zero, speed := none } := by -- --- PROOF ---
   unfold LinearSys.verifyZonoLevelFloat at hL ⊢
   by_cases hpos : (!ltStrict zero Δt) = true
   · rw [if_pos hpos] at hL; simp at hL
@@ -73,20 +75,24 @@ private theorem LinearSys.aux_level {A : Mat 𝕋 n n} {s : Vec 𝕋 n} {u₀ : 
   · simp at hL
   split at hL
   · simp at hL
-  simp only [Option.some.injEq] at hL
-  subst hL
+  split_ifs at hL
+  · rw [← Option.some.inj hL]
+    exact ⟨rfl, by simp⟩
+  split at hL
+  · simp at hL
+  rw [← Option.some.inj hL]
   exact ⟨rfl, by simp⟩
 
 /-- A step at the level computed in full is the grid's step, whether or not it is in full. -/
 private theorem LinearSys.aux_gridStep {A : Mat 𝕋 n n} {s : Vec 𝕋 n} {u₀ : Interval (Mat 𝕋 n 1)}
     {MU : Interval (Mat 𝕋 n p)} {C : Mat 𝕋 q n} (specs : List (LinearSys.VerifySpecSet 𝕋 q))
     {cert : Option (Krylov.LyapunovCertificateFloat 𝕋)} {st : LinearSys.VerifyZonoState 𝕋 n m}
-    {Δt budget : 𝕋} {full : Bool} {L : LinearSys.VerifyZonoLevel 𝕋 n p}
-    (hL : LinearSys.verifyZonoLevelFloat A s u₀ MU Δt true = some L)
+    {speed full : Bool} {Δt budget : 𝕋} {L : LinearSys.VerifyZonoLevel 𝕋 n p}
+    (hL : LinearSys.verifyZonoLevelFloat A s u₀ MU Δt true speed = some L)
     {r : LinearSys.VerifyZonoStep 𝕋 n m q}
     (hr : LinearSys.verifyZonoStepFloat s C cert full budget L st = some r) : -- --- CONCL ---
     r.sets.isSome = full ∧
-    LinearSys.step_verifyZonoGridStepFloat A s u₀ MU C specs cert st ⟨Δt, full, budget⟩
+    LinearSys.step_verifyZonoGridStepFloat A s u₀ MU C specs cert speed st ⟨Δt, full, budget⟩
       = some (r.sets.map fun S => (S.2.1, specs.map (LinearSys.verifySpecHoldsFloat S.2.1)),
         r.state) := by -- --- PROOF ---
   have hfull : r.sets.isSome = full := by
@@ -96,29 +102,31 @@ private theorem LinearSys.aux_gridStep {A : Mat 𝕋 n n} {s : Vec 𝕋 n} {u₀
     · simp at hr
     cases full <;> simp at hr <;> subst hr <;> rfl
   refine ⟨hfull, ?_⟩
-  -- the level with or without `[F]`, which a propagated step does not read
-  have hlev : ∃ F, LinearSys.verifyZonoLevelFloat A s u₀ MU Δt full = some { L with F := F } ∧
-      LinearSys.verifyZonoStepFloat s C cert full budget { L with F := F } st = some r := by
+  -- the level with or without `[F]` and `[G]`, which a propagated step does not read
+  have hlev : ∃ F S, LinearSys.verifyZonoLevelFloat A s u₀ MU Δt full speed
+        = some { L with F := F, speed := S } ∧
+      LinearSys.verifyZonoStepFloat s C cert full budget { L with F := F, speed := S } st
+        = some r := by
     cases full
-    · exact ⟨_, (LinearSys.aux_level hL).2, by rw [← hr]; rfl⟩
-    · exact ⟨L.F, hL, hr⟩
-  obtain ⟨F, h1, h2⟩ := hlev
+    · exact ⟨_, _, (LinearSys.aux_level hL).2, by rw [← hr]; rfl⟩
+    · exact ⟨L.F, L.speed, hL, hr⟩
+  obtain ⟨F, S, h1, h2⟩ := hlev
   unfold LinearSys.step_verifyZonoGridStepFloat
   simp only [h1, h2]
 
 /-- The trials, as the pass on the grid of the steps they add. -/
 private theorem LinearSys.aux_trials_eq {A : Mat 𝕋 n n} {s : Vec 𝕋 n} {u₀ : Interval (Mat 𝕋 n 1)}
     {MU : Interval (Mat 𝕋 n p)} {C : Mat 𝕋 q n} (specs : List (LinearSys.VerifySpecSet 𝕋 q))
-    {cert : Option (Krylov.LyapunovCertificateFloat 𝕋)} {emax red bmax T : 𝕋} {N : ℕ}
+    {cert : Option (Krylov.LyapunovCertificateFloat 𝕋)} {speed : Bool} {emax red bmax T : 𝕋} {N : ℕ}
     {skip : List (ℕ × ℕ)} {level : ℕ → Option (LinearSys.VerifyZonoLevel 𝕋 n p)}
     (hlev : ∀ i L, level i = some L →
-      LinearSys.verifyZonoLevelFloat A s u₀ MU (halfPow i T) true = some L) : -- --- CONCL ---
+      LinearSys.verifyZonoLevelFloat A s u₀ MU (halfPow i T) true speed = some L) : -- --- CONCL ---
     ∀ (fuel j i : ℕ) (share : 𝕋) (st : LinearSys.VerifyZonoState 𝕋 n m) (kept : 𝕋)
       (out steps : List (LinearSys.AdaptiveSoundStep 𝕋 q)),
       LinearSys.step_adaptiveTrials s C cert emax red bmax N skip level fuel j i share st kept out
         = some steps →
       ∃ new, steps = out.reverse ++ new ∧ ∀ acc,
-        LinearSys.step_verifyZonoStepsFloat A s u₀ MU C specs cert st
+        LinearSys.step_verifyZonoStepsFloat A s u₀ MU C specs cert speed st
           (new.map fun r => ⟨r.Δt, r.sets.isSome, r.budget⟩) acc
         = some (acc.reverse ++ new.map fun r => r.sets.map fun S =>
           (S.1, specs.map (LinearSys.verifySpecHoldsFloat S.1))) := by -- --- PROOF ---
@@ -167,15 +175,15 @@ private theorem LinearSys.aux_trials_eq {A : Mat 𝕋 n n} {s : Vec 𝕋 n} {u�
 
 theorem LinearSys.verifyZonotopePassFloat_eq_reachAdaptiveSoundFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n)
     (G : Mat 𝕋 n m) (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
-    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (T emax : 𝕋) (N : ℕ) (skip : List (ℕ × ℕ))
-    (fuel : ℕ) (specs : List (LinearSys.VerifySpecSet 𝕋 q)) : -- --- CONCL ---
-    ∀ steps ∈ LinearSys.reachAdaptiveSoundFloat A c G Bm uc GU C cert T emax N skip fuel,
-      LinearSys.verifyZonotopePassFloat A c G Bm uc GU C specs cert
+    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (speed : Bool) (T emax : 𝕋) (N : ℕ)
+    (skip : List (ℕ × ℕ)) (fuel : ℕ) (specs : List (LinearSys.VerifySpecSet 𝕋 q)) : -- --- CONCL ---
+    ∀ steps ∈ LinearSys.reachAdaptiveSoundFloat A c G Bm uc GU C cert speed T emax N skip fuel,
+      LinearSys.verifyZonotopePassFloat A c G Bm uc GU C specs cert speed
           (steps.map fun r => ⟨r.Δt, r.sets.isSome, r.budget⟩)
         = some (steps.map fun r => r.sets.map fun S =>
           (S.1, specs.map (LinearSys.verifySpecHoldsFloat S.1))) := by -- --- PROOF ---
   intro steps h
-  replace h : LinearSys.reachAdaptiveSoundFloat A c G Bm uc GU C cert T emax N skip fuel
+  replace h : LinearSys.reachAdaptiveSoundFloat A c G Bm uc GU C cert speed T emax N skip fuel
     = some steps := h
   unfold LinearSys.reachAdaptiveSoundFloat at h
   unfold LinearSys.verifyZonotopePassFloat

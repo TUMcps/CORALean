@@ -30,6 +30,7 @@ with a Lyapunov certificate `(P, L, a, σ)` of `A` the errors are also carried i
 * `C` – float output matrix
 * `specs` – float safe and unsafe sets in the output space
 * `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
+* `speed` – whether the curvature of a step is bounded from the speed `A x + u`
 * `grid` – the steps, from CORA's tuning
 
 ## Output
@@ -38,7 +39,7 @@ with a Lyapunov certificate `(P, L, a, σ)` of `A` the errors are also carried i
   are not computed, the scales are not positive or a step leaves the weight's range
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       18-November-2026
 -- Last update:   22-December-2026
 -- Reviewed:      ---
@@ -61,10 +62,10 @@ with the flags of the specifications. -/
 def LinearSys.step_verifyZonoGridStepFloat (A : Mat 𝕋 n n) (s : Vec 𝕋 n)
     (u₀ : Interval (Mat 𝕋 n 1)) (MU : Interval (Mat 𝕋 n p)) (C : Mat 𝕋 q n)
     (specs : List (LinearSys.VerifySpecSet 𝕋 q))
-    (cert : Option (Krylov.LyapunovCertificateFloat 𝕋))
+    (cert : Option (Krylov.LyapunovCertificateFloat 𝕋)) (speed : Bool)
     (st : LinearSys.VerifyZonoState 𝕋 n m) (g : LinearSys.VerifyGridStep 𝕋) :
     Option (Option (LinearSys.VerifyZono 𝕋 q × List Bool) × LinearSys.VerifyZonoState 𝕋 n m) :=
-  match LinearSys.verifyZonoLevelFloat A s u₀ MU g.Δt g.full with        -- its enclosures
+  match LinearSys.verifyZonoLevelFloat A s u₀ MU g.Δt g.full speed with        -- its enclosures
   | none => none
   | some L =>
   match LinearSys.verifyZonoStepFloat s C cert g.full g.budget L st with  -- the step
@@ -77,15 +78,16 @@ def LinearSys.step_verifyZonoGridStepFloat (A : Mat 𝕋 n n) (s : Vec 𝕋 n)
 def LinearSys.step_verifyZonoStepsFloat (A : Mat 𝕋 n n) (s : Vec 𝕋 n)
     (u₀ : Interval (Mat 𝕋 n 1)) (MU : Interval (Mat 𝕋 n p)) (C : Mat 𝕋 q n)
     (specs : List (LinearSys.VerifySpecSet 𝕋 q))
-    (cert : Option (Krylov.LyapunovCertificateFloat 𝕋)) :
+    (cert : Option (Krylov.LyapunovCertificateFloat 𝕋)) (speed : Bool) :
     LinearSys.VerifyZonoState 𝕋 n m → List (LinearSys.VerifyGridStep 𝕋) →
       List (Option (LinearSys.VerifyZono 𝕋 q × List Bool)) →
       Option (List (Option (LinearSys.VerifyZono 𝕋 q × List Bool)))
   | _, [], acc => some acc.reverse
   | st, g :: gs, acc =>
-    match LinearSys.step_verifyZonoGridStepFloat A s u₀ MU C specs cert st g with
+    match LinearSys.step_verifyZonoGridStepFloat A s u₀ MU C specs cert speed st g with
     | none => none
-    | some (o, st') => LinearSys.step_verifyZonoStepsFloat A s u₀ MU C specs cert st' gs (o :: acc)
+    | some (o, st') => LinearSys.step_verifyZonoStepsFloat A s u₀ MU C specs cert speed st' gs
+        (o :: acc)
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -95,7 +97,7 @@ def LinearSys.step_verifyZonoStepsFloat (A : Mat 𝕋 n n) (s : Vec 𝕋 n)
 def LinearSys.verifyZonotopePassFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
     (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋))
-    (grid : List (LinearSys.VerifyGridStep 𝕋)) :
+    (speed : Bool) (grid : List (LinearSys.VerifyGridStep 𝕋)) :
     Option (List (Option (LinearSys.VerifyZono 𝕋 q × List Bool))) :=
   let s := MatExp.balanceScalesFloat A                                   -- the scales
   let wt := cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat A P L a σ  -- `A`'s weight
@@ -103,7 +105,7 @@ def LinearSys.verifyZonotopePassFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : M
     (⟨matMulDown Bm fun j _ => uc j, matMulUp Bm fun j _ => uc j⟩ : Interval _).materialiseMat
   let MU : Interval (Mat 𝕋 n p) := (⟨matMulDown Bm GU, matMulUp Bm GU⟩ : Interval _).materialiseMat
   if !(List.finRange n).all fun i => ltStrict zero (s i) then none else
-  LinearSys.step_verifyZonoStepsFloat A s u₀ MU C specs wt
+  LinearSys.step_verifyZonoStepsFloat A s u₀ MU C specs wt speed
     ⟨c, G, zero, fun i j => if i = j then one else zero, zero, [], fun _ => zero, zero, zero,
       zero⟩ grid []
 

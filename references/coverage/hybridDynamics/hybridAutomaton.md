@@ -99,7 +99,8 @@ system ([`HybridSystem`](../../../src/CORALean/HybridDynamics/Definitions/Hybrid
 * the stay: [`LinearSys.tubeFloat`](../../../src/CORALean/HybridDynamics/Operations/LinearTubeFloat.lean),
   [`LinearSys.tubeFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/LinearTubeFloatOuter.lean), the steps of the certified `verify`
   (`LinearSys.verifyZonoStepFloat`) with CORA's reduction, their rounding error carried in the Lyapunov
-  weight of the location where one is given, a last shorter step where one is needed
+  weight of the location where one is given, the bend of the flow optionally bounded from its speed
+  (`contDynamics/linearSys.md`), a last shorter step where one is needed
   ([`flowTubeFloat`](../../../src/CORALean/HybridDynamics/Operations/FlowTubeFloat.lean), [`flowTubeFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/FlowTubeFloatOuter.lean));
 * the crossing time: [`Location.pinCrossingFloat`](../../../src/CORALean/HybridDynamics/Operations/PinCrossingFloat.lean),
   [`Location.pinCrossingFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/PinCrossingFloatOuter.lean), in place of the swap of

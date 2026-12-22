@@ -28,6 +28,7 @@ set at its end every output there. The errors, budgets and levels are read by no
 * `GU` – float generators of the input set
 * `C` – float output matrix
 * `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
+* `speed` – whether the curvature of a step is bounded from the speed `A x + u`
 * `T` – horizon
 * `emax` – bound on the error of every set
 * `N` – finest level
@@ -51,7 +52,7 @@ set at its end every output there. The errors, budgets and levels are read by no
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -135,7 +136,8 @@ private theorem LinearSys.aux_trials (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
     dsimp only at hst hstart hwidth hrΔ hsets
     subst hst
     have hLf : sys.IsVerifyZonoLevel (toRealVec s) u0r Mr full L :=
-      ⟨hLs.1, hLs.2.1, hLs.2.2.1, hLs.2.2.2.1, fun _ => hLs.2.2.2.2 rfl⟩
+      ⟨hLs.1, hLs.2.1, hLs.2.2.1, hLs.2.2.2.1, fun _ => hLs.2.2.2.2.1 rfl,
+        hLs.2.2.2.2.2⟩
     obtain ⟨hinv', hwt', hsome, hhold⟩ :=
       LinearSys.verifyZonoStepFloat_sound sys hs C hLf hinv cert hwt _ z hz
     -- its size is that of its cells
@@ -202,10 +204,11 @@ private theorem LinearSys.aux_trials (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
 set over the step, at the end of the step in the set there; only skipped steps have no sets. -/
 theorem LinearSys.reachAdaptiveSoundFloat_outer (sys : LinearSys 𝕋 n) {c : Vec 𝕋 n}
     {G : Mat 𝕋 n m} {Bm : Mat 𝕋 n k} {uc : Vec 𝕋 k} {GU : Mat 𝕋 k p} {C : Mat 𝕋 q n}
-    {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)} {T emax : 𝕋} {N : ℕ} {skip : List (ℕ × ℕ)}
+    {cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)} {speed : Bool} {T emax : 𝕋} {N : ℕ}
+    {skip : List (ℕ × ℕ)}
     {fuel : ℕ} : -- --- CONCL ---
     let time := fun j : ℕ => toReal T * j / 2 ^ N
-    ∀ steps ∈ LinearSys.reachAdaptiveSoundFloat sys.A c G Bm uc GU C cert T emax N skip fuel,
+    ∀ steps ∈ LinearSys.reachAdaptiveSoundFloat sys.A c G Bm uc GU C cert speed T emax N skip fuel,
       (∀ t ∈ Set.Icc 0 (toReal T), ∃ r ∈ steps,
         t ∈ Set.Icc (time r.start) (time (r.start + r.width))) ∧
       ∀ r ∈ steps, toReal r.Δt = time (r.start + r.width) - time r.start ∧
@@ -218,7 +221,7 @@ theorem LinearSys.reachAdaptiveSoundFloat_outer (sys : LinearSys 𝕋 n) {c : Ve
             toRealMat C *ᵥ x ∈ Y.toSet ∧
               (t = time (r.start + r.width) → toRealMat C *ᵥ x ∈ Ye.toSet) := by -- --- PROOF ---
   intro time steps h
-  replace h : LinearSys.reachAdaptiveSoundFloat sys.A c G Bm uc GU C cert T emax N skip fuel
+  replace h : LinearSys.reachAdaptiveSoundFloat sys.A c G Bm uc GU C cert speed T emax N skip fuel
     = some steps := h
   -- the input in its boxes, positive scales, the table of levels
   obtain ⟨u0r, hu, Mr, hM, hsplit⟩ := sys.inputReach_inputBoxes Bm uc GU
@@ -240,7 +243,7 @@ theorem LinearSys.reachAdaptiveSoundFloat_outer (sys : LinearSys 𝕋 n) {c : Ve
   obtain ⟨new, hnew, hcov, hok⟩ := LinearSys.aux_trials sys hs C (toRealVec c) (toRealMat G) cert
     (fun i L hL => by
       obtain ⟨hi, hL⟩ := LinearSys.adaptiveTable_eq_some hL
-      exact ⟨hi, LinearSys.verifyZonoLevelFloat_sound sys hs hu hM (halfPow i T) true L hL⟩)
+      exact ⟨hi, LinearSys.verifyZonoLevelFloat_sound sys hs hu hM (halfPow i T) true speed L hL⟩)
     fuel 0 _ _ _ _ [] steps (by rw [h0]; exact hinv0) (by rw [h0]; exact hwt0) h
   simp only [List.reverse_nil, List.nil_append] at hnew
   subst hnew

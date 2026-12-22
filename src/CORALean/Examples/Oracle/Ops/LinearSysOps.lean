@@ -457,6 +457,16 @@ def parseLyapunovCert (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
   | some _ => pure (some (← square "P", ← square "L", ← aux_scalar dops req "a",
     ← aux_growth dops req))
 
+/-- Whether a request bounds the curvature of its steps from the speed `A x + u`: `curvature` is
+`"speed"`, or `"matrix"`, which is meant when absent. -/
+def parseCurvatureSpeed (req : Json) : Except String Bool :=
+  match fieldOpt req "curvature" with
+  | none => pure false
+  | some j => match j.getStr? with
+    | .ok "matrix" => pure false
+    | .ok "speed" => pure true
+    | _ => throw "`curvature` must be \"matrix\" or \"speed\""
+
 /-- A set of the zonotope verification: the center, the generators and the radius of its box. -/
 private def aux_showVerifyZono (dops : DtypeOps 𝕋) {q : Nat} (Y : LinearSys.VerifyZono 𝕋 q) :
     Json :=
@@ -469,7 +479,8 @@ full, budget}` (CORA's tuning, not checked) with specs `{safe, A, b}` (`A y ≤ 
 (propagated) or the output set `{c, G, r}` and the flags; `steps` `null` with no enclosure. -/
 def handleLinearSysVerifyZonotopePass (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifyZonotopePass" req
-    ["A", "x0", "G0", "B", "uc", "GU", "C", "specs", "grid", "P", "L", "a", "growth"]
+    ["A", "x0", "G0", "B", "uc", "GU", "C", "specs", "grid", "P", "L", "a", "growth",
+      "curvature"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -485,7 +496,7 @@ def handleLinearSysVerifyZonotopePass (dops : DtypeOps 𝕋) (req : Json) : Resp
     let grid ← aux_verifyGrid dops (← field req "grid")
     -- the pass, then per step its output set and flags
     let res := LinearSys.verifyZonotopePassFloat A x0 G0.2 inp.2.1 inp.2.2.1 inp.2.2.2.2 C.2
-      specs cert grid
+      specs cert (← parseCurvatureSpeed req) grid
     match res with
     | none => pure [("steps", Json.null)]
     | some outs => pure [("steps", Json.arr (outs.map fun o => match o with
@@ -500,7 +511,7 @@ witnesses `{spec, t, b, beta}` and `tFinal`, the fields otherwise as `linearSys.
 def handleLinearSysVerifyZonotopeRun (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifyZonotopeRun" req
     ["A", "x0", "G0", "B", "uc", "GU", "C", "specs", "passes", "witnesses", "tFinal", "P", "L", "a",
-      "growth"]
+      "growth", "curvature"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -528,7 +539,7 @@ def handleLinearSysVerifyZonotopeRun (dops : DtypeOps 𝕋) (req : Json) : Resp 
       let β ← parseVecFixed dops.readExact inp.2.2.2.1 (← field jw "beta")
       pure (i, tw, b, β)
     let res := LinearSys.verifyZonotopeRunFloat A x0 G0.2 inp.2.1 inp.2.2.1 inp.2.2.2.2 C.2
-      specs cert passes witnesses (← aux_scalar dops req "tFinal")
+      specs cert (← parseCurvatureSpeed req) passes witnesses (← aux_scalar dops req "tFinal")
     pure [("verdict", match res with
       | some v => Lean.toJson v
       | none => Json.null)]
@@ -552,7 +563,7 @@ private def aux_adaptiveSkip (req : Json) : Except String (List (ℕ × ℕ)) :=
 def handleLinearSysReachAdaptiveSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachAdaptiveSound" req
     ["A", "x0", "G0", "B", "uc", "GU", "C", "P", "L", "a", "growth", "tFinal", "error", "levels",
-      "skip", "maxTrials"]
+      "skip", "maxTrials", "curvature"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -571,7 +582,8 @@ def handleLinearSysReachAdaptiveSound (dops : DtypeOps 𝕋) (req : Json) : Resp
     let N ← natField req "levels"
     let skip ← aux_adaptiveSkip req
     let fuel ← natField req "maxTrials"
-    match LinearSys.reachAdaptiveSoundFloat A x0 G0 Bm uc GU C cert T emax N skip fuel with
+    let speed ← parseCurvatureSpeed req
+    match LinearSys.reachAdaptiveSoundFloat A x0 G0 Bm uc GU C cert speed T emax N skip fuel with
     | none => throw "reachAdaptiveSound: a step of the finest level exceeds `error` or has no \
         enclosure, or `maxTrials` ran out"
     | some steps => pure [("steps", Json.arr (steps.map fun r => Json.mkObj
@@ -590,7 +602,7 @@ def handleLinearSysReachAdaptiveSound (dops : DtypeOps 𝕋) (req : Json) : Resp
 def handleLinearSysReachStandardSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachStandardSound" req
     ["A", "x0", "G0", "B", "uc", "GU", "C", "P", "L", "a", "growth", "timeStep", "steps",
-      "zonotopeOrder"]
+      "zonotopeOrder", "curvature"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -607,7 +619,8 @@ def handleLinearSysReachStandardSound (dops : DtypeOps 𝕋) (req : Json) : Resp
     let Δt ← aux_scalar dops req "timeStep"
     let N ← natField req "steps"
     let ρ ← natField req "zonotopeOrder"
-    match LinearSys.reachStandardSoundFloat A x0 G0 Bm uc GU C cert Δt ρ N with
+    let speed ← parseCurvatureSpeed req
+    match LinearSys.reachStandardSoundFloat A x0 G0 Bm uc GU C cert speed Δt ρ N with
     | none => throw "reachStandardSound: `timeStep` is not positive or a step has no enclosure"
     | some sets => pure [("steps", Json.arr (sets.map fun S => Json.mkObj
         [("timeInterval", aux_showVerifyZono dops S.1),

@@ -29,6 +29,7 @@ a step is made from the state at its start, so no set wraps. A horizon of `0` le
 * `A` – float system matrix
 * `V` – float input set in the state space
 * `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
+* `speed` – whether the curvature of a step is bounded from the speed `A x + u`
 * `exit` – test after which the stay ends
 * `Δt` – float step size
 * `ρ` – order of the varying input's solution
@@ -48,7 +49,7 @@ a step is made from the state at its start, so no set wraps. A horizon of `0` le
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -101,7 +102,7 @@ def LinearSys.step_tubeWindow (s : Vec 𝕋 n) (wt : Option (Krylov.LyapunovCert
 
 /-- The windows of the stay from `X₀` under `ẋ = A x + v`, `v ∈ V`, up to `H` or up to `exit`. -/
 def LinearSys.tubeFloat (A : Mat 𝕋 n n) (V : Zonotope (Vec 𝕋 n))
-    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋))
+    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (speed : Bool)
     (exit : ZonoBundle (Vec 𝕋 n) → Bool) (Δt : 𝕋) (ρ : ℕ) (H : 𝕋) (X₀ : ZonoBundle (Vec 𝕋 n))
     (fuel : ℕ) : Option (List (FlowWindow (ZonoBundle (Vec 𝕋 n)) 𝕋)) :=
   -- 1. the scales of `A` and its weight; the input as a center and generators
@@ -111,7 +112,7 @@ def LinearSys.tubeFloat (A : Mat 𝕋 n n) (V : Zonotope (Vec 𝕋 n))
   if !(List.finRange n).all fun i => ltStrict zero (s i) then none else
   -- 2. the enclosures of the step size
   let level := fun h : 𝕋 => LinearSys.verifyZonoLevelFloat A s (Interval.point fun i _ => V'.c i)
-    (Interval.point fun i j => V'.G j i) h true
+    (Interval.point fun i j => V'.G j i) h true speed
   match level Δt with
   | none => none
   | some L =>

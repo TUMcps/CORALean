@@ -36,7 +36,7 @@ leaves the invariant's side of the guard.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -134,8 +134,8 @@ theorem Location.soundVisitFloat_enclosesStays
     (Flow := fun l => (HA.loc l).dynamics.IsFlow (HA.loc l).inputSetFloat.toSet)
     (inv := fun l => (HA.loc l).inv.toSet)
     (tube := fun l => LinearSys.tubeFloat (HA.loc l).dynamics.A (HA.loc l).inputSetFloat
-      (options.cert l) (fun R => IsDisjoint.isDisjoint (HA.loc l).inv R) (options.Δt l)
-      options.ρ)
+      (options.cert l) options.speed (fun R => IsDisjoint.isDisjoint (HA.loc l).inv R)
+      (options.Δt l) options.ρ)
     (jumps := fun l => Location.guardCrossingsFloat (HA.loc l).trans options.final options.method
       (options.basis l)
       (fun nv γ => Location.pinCrossingFloat (HA.loc l).dynamics.A (HA.loc l).inputSetFloat nv γ
