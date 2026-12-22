@@ -466,7 +466,7 @@ which is checked. `branches`: per stay `loc`, `parent`, the `sets` and their `ti
 def handleHybridAutomatonReachSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachSound" req ["locations", "startLoc", "R0", "tStart", "tFinal", "zonotopeOrder",
     "finalLoc", "guardIntersect", "enclose", "guardOrder", "box", "fmPasses", "checkFlow", "fuel",
-    "k"]
+    "k", "curvature"]
   let checkFlow ← match fieldOpt req "checkFlow" with
     | none => pure true
     | some j => match j.getBool? with
@@ -490,6 +490,7 @@ def handleHybridAutomatonReachSound (dops : DtypeOps 𝕋) (req : Json) : Resp :
     let basis ← aux_encloseBases n req
     let options : HybridSoundOptions Nat 𝕋 n :=
       { Δt := fun i => (ls[i]?.map (·.2.1)).getD Δ₀, cert := fun i => ls[i]?.bind (·.2.2),
+        speed := ← parseCurvatureSpeed req,
         ρ := ← natField req "zonotopeOrder",
         tFinal := ← dops.readExact "tFinal" (← scalarField req "tFinal"),
         final := fun i => i == finalLoc, method := ← aux_guardMethod req,

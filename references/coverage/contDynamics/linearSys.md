@@ -452,6 +452,14 @@ norm of `e^{AΔt}` per step, which explodes for a non-normal or an undamped `A`.
 a rejected one, the pass computes the same bits as before
 ([`LinearSys.verifyZonoStepFloat_weight`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonoStepFloatWeight.lean)).
 
+**`verify`, `reach` — the curvature from the speed.** CORA bounds the bend of the flow over a step by
+`[F] ⟨c, G⟩ + [G] u`. Near an equilibrium the two terms cancel, but their boxes do not. Since `F_τ = G_τ A`,
+the bend is `G_τ (A z + u)`, a bound that shrinks with the speed. It is an option of
+[`LinearSys.verifyZonoStepFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/VerifyZonoStepFloat.lean)
+and so of every proved run above and of the hybrid reach; without it the bits are CORA's order as
+before. The same theorem proves both
+([`LinearSys.verifyZonoStepFloat_sound`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonoStepFloat.lean)).
+
 **`verify` — the zonotope variant, its checks.** A safe set holds where an upper bound of the
 support along each row is below the offset
 ([`LinearSys.dotProduct_le_verifyZonoSupportUpFloat`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonoSupportUpFloat.lean)).

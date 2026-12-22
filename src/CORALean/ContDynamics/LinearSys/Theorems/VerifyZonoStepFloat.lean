@@ -6,6 +6,7 @@ public import CORALean.ContDynamics.LinearSys.Definitions.IsVerifyZonoWeighted
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoStepFloatWeight
 public import CORALean.ContDynamics.LinearSys.Definitions.Basic
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoStepFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.MulExpIntegralEq
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.NormLeOfSumAbsLe
 public import CORALean.ContDynamics.LinearSys.Theorems.ExpIntegralAddMulVec
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachMono
@@ -25,11 +26,11 @@ public import Mathlib.Data.List.Forall2
 From a state enclosing the system at `t` (`LinearSys.IsVerifyZonoInvariant`) and enclosures of the
 step size (`LinearSys.IsVerifyZonoLevel`), a step gives a state enclosing it at `t + Δt`, and a full
 step output sets holding `C x(t + τ)`, `τ ∈ [0, Δt]`, and `C x(t + Δt)`. The carried error is
-`(e^{AΔt} − D) z + e^{AΔt} ε` and the widths; `P^V(t + Δt) = e^{tA} P^V(Δt) + P^V(t)`
-(`inputReach_separation_eq`), carried by `Φ` within `φ βU`. With `λ = τ/Δt`, `x(t + τ) =
-(1 − λ) z + λ (z' + R) + F_τ z + G_τ u₀ + ((1 − λ) I + F_τ) ε`, `F_τ ∈ F`, `R` the carried residual:
-CORA's `linComb` plus boxes; the input at `t + τ` lies in its set at `t + Δt`. With an accepted
-certificate the errors are carried in its weight too (`LinearSys.verifyZonoStepFloat_weight`).
+`(e^{AΔt} − D) z + e^{AΔt} ε` and the widths; `P^V(t + Δt) = e^{tA} P^V(Δt) + P^V(t)`, carried by
+`Φ` within `φ βU`. With `λ = τ/Δt`, `x(t + τ) = (1 − λ) z + λ (z' + R) + κ + ((1 − λ) I + F_τ) ε`,
+`R` the carried residual: CORA's `linComb` plus boxes. The curvature `κ` is `F_τ z + G_τ u₀` or, the
+same as `F_τ = G_τ A`, `G_τ (A z + u₀)`. The input at `t + τ` lies in its set at `t + Δt`. With an
+accepted certificate the errors are carried in its weight too.
 
 ## Inputs
 * `sys` – linear system
@@ -57,9 +58,9 @@ certificate the errors are carried in its weight too (`LinearSys.verifyZonoStepF
   they hold every output over the step and at its end
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       18-November-2026
--- Last update:   19-November-2026
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -1061,54 +1062,180 @@ private theorem LinearSys.aux_forall₂_ofFn {α β : Type} {R : α → β → P
     rw [List.ofFn_succ, List.ofFn_succ]
     exact List.Forall₂.cons (h 0) (ih _ _ fun j => h j.succ)
 
+/-- What the parts `K` hold of a curvature `κ` at the coefficients `b`: a value of the center's
+boxes, one of the generators' box times `b`, and a rest within the radius. -/
+private def LinearSys.aux_IsCurvature (K : LinearSys.VerifyZonoCurvature 𝕋 n m) (b : Fin m → ℝ)
+    (κ : Vec ℝ n) : Prop :=
+  ∃ (kc g : Vec ℝ n) (N : Mat ℝ n m) (kr : Vec ℝ n), κ = kc + g + N *ᵥ b + kr ∧
+    (∀ l, toReal (K.wc.inf l 0) ≤ kc l ∧ kc l ≤ toReal (K.wc.sup l 0)) ∧
+    (∀ l, toReal (K.gu.inf l 0) ≤ g l ∧ g l ≤ toReal (K.gu.sup l 0)) ∧
+    N ∈ K.WG.toSet ∧ ∀ l, |kr l| ≤ toReal (K.wr l)
+
+/-- A matrix of an interval matrix is within its radius of its center. -/
+private theorem LinearSys.aux_matMid {F : Interval (Mat 𝕋 n n)} {N : Mat ℝ n n}
+    (hN : N ∈ F.toSet) (j l : Fin n) : -- --- CONCL ---
+    |N j l - toReal ((LinearSys.step_verifyMatMidFloat F).1 j l)|
+      ≤ toReal ((LinearSys.step_verifyMatMidFloat F).2 j l) := by -- --- PROOF ---
+  obtain ⟨f1, f2⟩ := Interval.mem_mat_iff.mp hN j l
+  simp only [LinearSys.step_verifyMatMidFloat, Interval.materialiseMat_eq, Interval.point]
+  set mid := addUp (F.inf j l) (halfUp (subUp (F.sup j l) (F.inf j l)))
+  have a := sub_le_subUp (F.sup j l) mid
+  have b := sub_le_subUp mid (F.inf j l)
+  rw [toReal_maximum, abs_le]
+  constructor
+  · linarith [le_max_right (toReal (subUp (F.sup j l) mid)) (toReal (subUp mid (F.inf j l)))]
+  · linarith [le_max_left (toReal (subUp (F.sup j l) mid)) (toReal (subUp mid (F.inf j l)))]
+
+/-- `|N x| ≤ Y y` for `|N| ≤ Y`, `|x| ≤ y`, the product's row a rounded sum. -/
+private theorem LinearSys.aux_abs_mulVec {N : Mat ℝ n n} {Y : Vec 𝕋 n} {x : Vec ℝ n} {y : Vec 𝕋 n}
+    {l : Fin n} (hN : ∀ k, |N l k| ≤ toReal (Y k))
+    (hx : ∀ k, |x k| ≤ toReal (y k)) : -- --- CONCL ---
+    |(N *ᵥ x) l| ≤ toReal (sumUp fun k => mulUp (Y k) (y k)) := by -- --- PROOF ---
+  rw [show (N *ᵥ x) l = ∑ k, N l k * x k from rfl]
+  refine le_trans (Finset.abs_sum_le_sum_abs _ _) (le_trans (Finset.sum_le_sum fun k _ => ?_)
+    (sum_le_sumUp _))
+  rw [abs_mul]
+  exact le_trans (mul_le_mul (hN k) (hx k) (abs_nonneg _) (le_trans (abs_nonneg _) (hN k)))
+    (mul_le_mulUp _ _)
+
+/-- `Σⱼ N_lj bⱼ` within the row sums of the magnitudes that bound `N`. -/
+private theorem LinearSys.aux_abs_mulVec_unit {N : Mat ℝ n m} {Y : Fin m → 𝕋} {b : Fin m → ℝ}
+    {l : Fin n} (hN : ∀ j, |N l j| ≤ toReal (Y j)) (hb : ∀ j, |b j| ≤ 1) : -- --- CONCL ---
+    |(N *ᵥ b) l| ≤ toReal (sumUp Y) := by -- --- PROOF ---
+  rw [show (N *ᵥ b) l = ∑ j, N l j * b j from rfl]
+  refine le_trans (Finset.abs_sum_le_sum_abs _ _) (le_trans (Finset.sum_le_sum fun j _ => ?_)
+    (sum_le_sumUp _))
+  rw [abs_mul]
+  exact le_trans (mul_le_mul_of_nonneg_left (hb j) (abs_nonneg _)) (by rw [mul_one]; exact hN j)
+
+/-- The curvature from the state's matrices: `F_τ z = F_c c + (F_c G) b + (F_τ - F_c) z`. -/
+private theorem LinearSys.aux_curvature {F : Interval (Mat 𝕋 n n)} {gu : Interval (Mat 𝕋 n 1)}
+    (st : LinearSys.VerifyZonoState 𝕋 n m) {b : Fin m → ℝ} (hb : ∀ j, |b j| ≤ 1)
+    {Fτ : Mat ℝ n n} (hFτ : Fτ ∈ F.toSet) {gτ : Vec ℝ n}
+    (hgτ : ∀ l, toReal (gu.inf l 0) ≤ gτ l ∧ gτ l ≤ toReal (gu.sup l 0)) : -- --- CONCL ---
+    LinearSys.aux_IsCurvature (LinearSys.step_verifyCurvatureFloat F gu st) b
+      (Fτ *ᵥ (toRealVec st.c + toRealMat st.G *ᵥ b) + gτ) := by -- --- PROOF ---
+  set M := LinearSys.step_verifyMatMidFloat F with hM
+  set z := toRealVec st.c + toRealMat st.G *ᵥ b with hz
+  refine ⟨toRealMat M.1 *ᵥ toRealVec st.c, gτ, toRealMat M.1 * toRealMat st.G,
+    (Fτ - toRealMat M.1) *ᵥ z, ?_, fun l => LinearSys.aux_mulVec_mem M.1 st.c l, hgτ, ?_,
+    fun l => ?_⟩
+  · -- `F_τ z` about the center `F_c`
+    rw [Matrix.sub_mulVec, ← Matrix.mulVec_mulVec, hz, Matrix.mulVec_add (toRealMat M.1)]
+    abel
+  · simp only [LinearSys.step_verifyCurvatureFloat, Interval.materialiseMat_eq]
+    exact Interval.matMul_outer _ _ (Interval.mem_point M.1) (Interval.mem_point st.G)
+  · simp only [LinearSys.step_verifyCurvatureFloat, Interval.materialise_eq]
+    exact LinearSys.aux_abs_mulVec (fun k => LinearSys.aux_matMid hFτ l k)
+      (LinearSys.aux_mag st hb)
+
+/-- The curvature from the speed: `G_τ (A z + u)` with `A z + u = v + V b + δ`, `|δ| ≤ dev`. -/
+private theorem LinearSys.aux_speedCurvature {S : LinearSys.VerifyZonoSpeed 𝕋 n}
+    (st : LinearSys.VerifyZonoState 𝕋 n m) {b : Fin m → ℝ} (hb : ∀ j, |b j| ≤ 1)
+    {Gτ : Mat ℝ n n} (hGτ : Gτ ∈ S.G.toSet) {u : Mat ℝ n 1} (hu : u ∈ S.u₀.toSet) : -- --- CONCL ---
+    LinearSys.aux_IsCurvature (LinearSys.step_verifySpeedCurvatureFloat S st) b
+      (Gτ *ᵥ (toRealMat S.A *ᵥ (toRealVec st.c + toRealMat st.G *ᵥ b) + fun l => u l 0))
+    := by -- --- PROOF ---
+  unfold LinearSys.step_verifySpeedCurvatureFloat
+  dsimp only
+  set Ac := Interval.matMul (Interval.point S.A) (Interval.point fun l (_ : Fin 1) => st.c l)
+  set v := LinearSys.step_verifyMidFloat ⟨fun l => addDown (Ac.inf l 0) (S.u₀.inf l 0),
+    fun l => addUp (Ac.sup l 0) (S.u₀.sup l 0)⟩ with hv
+  set V := (Interval.matMul (Interval.point S.A) (Interval.point st.G)).materialiseMat with hV
+  set M := LinearSys.step_verifyMatMidFloat S.G
+  set st' : LinearSys.VerifyZonoState 𝕋 n m := { st with c := v.1, G := V.sup } with hst'
+  -- the speed about its float zonotope
+  set δ : Vec ℝ n := (toRealMat S.A *ᵥ toRealVec st.c + (fun l => u l 0) - toRealVec v.1)
+    + (toRealMat S.A * toRealMat st.G - toRealMat V.sup) *ᵥ b with hδ
+  have hsplit : toRealMat S.A *ᵥ (toRealVec st.c + toRealMat st.G *ᵥ b) + (fun l => u l 0)
+      = (toRealVec st'.c + toRealMat st'.G *ᵥ b) + δ := by
+    rw [hδ, Matrix.sub_mulVec, ← Matrix.mulVec_mulVec, Matrix.mulVec_add]
+    simp only [hst']
+    abel
+  -- `|δ|` within the center's half-width and the widths of `A G`
+  have hδb : ∀ l, |δ l| ≤ toReal ((Interval.point fun l => addUp (v.2 l)
+      (sumUp fun j => subUp (V.sup l j) (V.inf l j))).materialise.sup l) := by
+    intro l
+    have h1 : |(toRealMat S.A *ᵥ toRealVec st.c + fun l => u l 0) l - toReal (v.1 l)|
+        ≤ toReal (v.2 l) := by
+      refine LinearSys.aux_mid (Interval.mem_vec_iff.mpr fun i => ?_) l
+      obtain ⟨w1, w2⟩ := LinearSys.aux_mulVec_mem S.A st.c i
+      obtain ⟨g1, g2⟩ := Interval.mem_mat_iff.mp hu i 0
+      have a1 := addDown_le_add (Ac.inf i 0) (S.u₀.inf i 0)
+      have a2 := add_le_addUp (Ac.sup i 0) (S.u₀.sup i 0)
+      simp only [Pi.add_apply]
+      constructor <;> linarith
+    -- the generators
+    have h2 : |((toRealMat S.A * toRealMat st.G - toRealMat V.sup) *ᵥ b) l|
+        ≤ toReal (sumUp fun j => subUp (V.sup l j) (V.inf l j)) := by
+      refine LinearSys.aux_abs_mulVec_unit (fun j => ?_) hb
+      have hm : toRealMat S.A * toRealMat st.G ∈ V.toSet := by
+        rw [hV, Interval.materialiseMat_eq]
+        exact Interval.matMul_outer _ _ (Interval.mem_point S.A) (Interval.mem_point st.G)
+      obtain ⟨g1, g2⟩ := Interval.mem_mat_iff.mp hm l j
+      have a := sub_le_subUp (V.sup l j) (V.inf l j)
+      rw [Matrix.sub_apply, abs_le]
+      simp only [toRealMat] at g1 g2 ⊢
+      constructor <;> linarith
+    rw [Interval.materialise_eq]
+    refine le_trans ?_ (add_le_addUp _ _)
+    exact le_trans (abs_add_le _ _) (add_le_add h1 h2)
+  -- `G_τ` of the float speed by its matrices, `G_τ δ` in the radius
+  obtain ⟨kc, g, N, kr, he, hkc, hg, hN, hkr⟩ := LinearSys.aux_curvature
+    (gu := Interval.point fun _ _ => (zero : 𝕋)) st' hb hGτ (gτ := 0)
+    (fun l => by simp [Interval.point, toReal_zero])
+  refine ⟨kc, g, N, kr + Gτ *ᵥ δ, ?_, hkc, hg, hN, fun l => ?_⟩
+  · rw [hsplit, Matrix.mulVec_add, ← add_assoc, ← he, add_zero]
+  · simp only [Interval.materialise_eq]
+    refine le_trans (abs_add_le _ _) (le_trans (add_le_add (hkr l) ?_) (add_le_addUp _ _))
+    refine LinearSys.aux_abs_mulVec (fun k => ?_)
+      (by simpa only [Interval.materialise_eq] using hδb)
+    -- `|G_τ| ≤ |G_c| + G_r`
+    have h1 := LinearSys.aux_matMid hGτ l k
+    have h2 := abs_sub_abs_le_abs_sub (Gτ l k) (toReal (M.1 l k))
+    have h3 := add_le_addUp (absolute (M.1 l k)) (M.2 l k)
+    rw [toReal_absolute] at h3
+    linarith
+
+/-- `(∫₀^t e^{σA} dσ) A = A ∫₀^t e^{σA} dσ = e^{tA} - 1`. -/
+private theorem LinearSys.aux_expIntegral_mul (A : Mat ℝ n n) (t : ℝ) : -- --- CONCL ---
+    Real.MatExp.expIntegral A t * A = exp (t • A) - 1 := by -- --- PROOF ---
+  rw [← CORALean.Real.MatExp.mul_expIntegral, Real.MatExp.expIntegral]
+  rw [← (Real.MatExp.summable_expIntegral A t).tsum_mul_right,
+    ← (Real.MatExp.summable_expIntegral A t).tsum_mul_left]
+  refine tsum_congr fun i => ?_
+  rw [Matrix.smul_mul, Matrix.mul_smul, ← pow_succ, ← pow_succ']
+
 set_option maxHeartbeats 1000000 in -- the time-interval set is unfolded with its `let`s
 /-- The time-interval set holds every state over the step plus every input contribution. -/
 private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i))
-    {F : Interval (Mat 𝕋 n n)} {gu : Interval (Mat 𝕋 n 1)}
+    {F : Interval (Mat 𝕋 n n)} {K : LinearSys.VerifyZonoCurvature 𝕋 n m}
     (st st' : LinearSys.VerifyZonoState 𝕋 n m)
     (hh : 0 ≤ toReal st.h) (hh' : 0 ≤ toReal st'.h) {lam : ℝ} (hlam0 : 0 ≤ lam) (hlam1 : lam ≤ 1)
     {b : Fin m → ℝ} (hb : ∀ j, |b j| ≤ 1) {ε R : Vec ℝ n}
     (hε : ∀ k, |ε k| ≤ toReal st.h * toReal (s k))
     (hR : ∀ k, |R k| ≤ toReal st'.h * toReal (s k)) {Fτ : Mat ℝ n n} (hFτ : Fτ ∈ F.toSet)
-    {gτ : Vec ℝ n} (hgτ : ∀ l, toReal (gu.inf l 0) ≤ gτ l ∧ gτ l ≤ toReal (gu.sup l 0))
+    {κ : Vec ℝ n} (hκ : LinearSys.aux_IsCurvature K b κ)
     {y₂ e₁ e₂ : Vec ℝ n} (hy₂ : y₂ ∈ LinearSys.verifyZonoGenSet (st'.P.map toRealVec))
     (he₁ : ∀ i, |e₁ i| ≤ toReal (st'.b i))
     (he₂ : ∀ i, |e₂ i| ≤ toReal st'.ρ * toReal (s i)) : -- --- CONCL ---
     let z := toRealVec st.c + toRealMat st.G *ᵥ b
     let z' := toRealVec st'.c + toRealMat st'.G *ᵥ b
-    (1 - lam) • z + lam • (z' + R) + Fτ *ᵥ z + gτ
+    (1 - lam) • z + lam • (z' + R) + κ
         + ((1 - lam) • (1 : Mat ℝ n n) + Fτ) *ᵥ ε + (y₂ + e₁ + e₂)
-      ∈ (LinearSys.step_verifyZonoIntervalFloat s F gu st st').toSet := by -- --- PROOF ---
+      ∈ (LinearSys.step_verifyZonoIntervalFloat s F K st st').toSet := by -- --- PROOF ---
   intro z z'
   have hsr : ∀ i, 0 < toRealVec s i := hs
   unfold LinearSys.step_verifyZonoIntervalFloat
   dsimp only
-  set Fc := (Interval.point fun j l => addUp (F.inf j l)
-    (halfUp (subUp (F.sup j l) (F.inf j l)))).materialiseMat.sup with hFc
-  set Fr := (Interval.point fun j l => maximum (subUp (F.sup j l) (Fc j l))
-    (subUp (Fc j l) (F.inf j l))).materialiseMat.sup with hFr
-  set wc := Interval.matMul (Interval.point Fc) (Interval.point fun l (_ : Fin 1) => st.c l)
-  set WG := (Interval.matMul (Interval.point Fc) (Interval.point st.G)).materialiseMat with hWG
-  set v := LinearSys.step_verifyZonoMagFloat st with hv
+  obtain ⟨kc, gτ, N, kr, rfl, hkc, hgτ, hN, hkr⟩ := hκ
+  set Fc := (LinearSys.step_verifyMatMidFloat F).1
+  set Fr := (LinearSys.step_verifyMatMidFloat F).2
   set nF := LinearSys.step_verifyScaledNormFloat s fun j l => addUp (absolute (Fc j l)) (Fr j l)
   set γ := addUp FloatOps.one nF with hγ
   set e := addUp (addUp st'.h (mulUp γ st.h)) st'.ρ with he
   -- the entries of `F_τ` about `F`'s center
-  have hFm := Interval.mem_mat_iff.mp hFτ
-  have hFcr : ∀ j l, |Fτ j l - toReal (Fc j l)| ≤ toReal (Fr j l) := by
-    intro j l
-    obtain ⟨f1, f2⟩ := hFm j l
-    have hFrjl : toReal (Fr j l) = max (toReal (subUp (F.sup j l) (Fc j l)))
-        (toReal (subUp (Fc j l) (F.inf j l))) := by
-      rw [hFr, Interval.materialiseMat_eq]; exact toReal_maximum _ _
-    have a := sub_le_subUp (F.sup j l) (Fc j l)
-    have b := sub_le_subUp (Fc j l) (F.inf j l)
-    rw [hFrjl, abs_le]
-    constructor
-    · linarith [le_max_right (toReal (subUp (F.sup j l) (Fc j l)))
-        (toReal (subUp (Fc j l) (F.inf j l)))]
-    · linarith [le_max_left (toReal (subUp (F.sup j l) (Fc j l)))
-        (toReal (subUp (Fc j l) (F.inf j l)))]
+  have hFcr : ∀ j l, |Fτ j l - toReal (Fc j l)| ≤ toReal (Fr j l) := LinearSys.aux_matMid hFτ
   -- `e^{τA} ε` within `γ h s`
   have hFn : ‖Real.MatExp.scaleConj (toRealVec s) Fτ‖ ≤ toReal nF := by
     refine LinearSys.aux_norm hs _ fun j k => ?_
@@ -1146,27 +1273,26 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
   set cr' := toRealVec st'.c
   set Gr := toRealMat st.G
   set Gr' := toRealMat st'.G
-  set Fcr := toRealMat Fc
-  set ĉ : Vec ℝ n := (1 / 2 : ℝ) • (cr + cr') + Fcr *ᵥ cr + gτ with hĉ
-  -- the center `(c + c')/2 + F_c c + G_τ u₀` in its box
-  have hĉm : ĉ ∈ (⟨fun l => addDown (addDown (halfDown (addDown (st.c l) (st'.c l))) (wc.inf l 0))
-      (gu.inf l 0), fun l => addUp (addUp (halfUp (addUp (st.c l) (st'.c l))) (wc.sup l 0))
-      (gu.sup l 0)⟩ : Interval (Vec 𝕋 n)).toSet := by
+  set ĉ : Vec ℝ n := (1 / 2 : ℝ) • (cr + cr') + kc + gτ with hĉ
+  -- the center `(c + c')/2` plus the curvature's in its box
+  have hĉm : ĉ ∈ (⟨fun l => addDown (addDown (halfDown (addDown (st.c l) (st'.c l))) (K.wc.inf l 0))
+      (K.gu.inf l 0), fun l => addUp (addUp (halfUp (addUp (st.c l) (st'.c l))) (K.wc.sup l 0))
+      (K.gu.sup l 0)⟩ : Interval (Vec 𝕋 n)).toSet := by
     rw [Interval.mem_vec_iff]
     intro l
-    obtain ⟨w1, w2⟩ := LinearSys.aux_mulVec_mem Fc st.c l
+    obtain ⟨w1, w2⟩ := hkc l
     obtain ⟨g1, g2⟩ := hgτ l
     have a1 := addDown_le_add (st.c l) (st'.c l)
     have a2 := add_le_addUp (st.c l) (st'.c l)
-    have a3 := addDown_le_add (halfDown (addDown (st.c l) (st'.c l))) (wc.inf l 0)
-    have a4 := add_le_addUp (halfUp (addUp (st.c l) (st'.c l))) (wc.sup l 0)
-    have a5 := addDown_le_add (addDown (halfDown (addDown (st.c l) (st'.c l))) (wc.inf l 0))
-      (gu.inf l 0)
-    have a6 := add_le_addUp (addUp (halfUp (addUp (st.c l) (st'.c l))) (wc.sup l 0)) (gu.sup l 0)
+    have a3 := addDown_le_add (halfDown (addDown (st.c l) (st'.c l))) (K.wc.inf l 0)
+    have a4 := add_le_addUp (halfUp (addUp (st.c l) (st'.c l))) (K.wc.sup l 0)
+    have a5 := addDown_le_add (addDown (halfDown (addDown (st.c l) (st'.c l))) (K.wc.inf l 0))
+      (K.gu.inf l 0)
+    have a6 := add_le_addUp (addUp (halfUp (addUp (st.c l) (st'.c l))) (K.wc.sup l 0))
+      (K.gu.sup l 0)
     have h1 := halfDown_le (addDown (st.c l) (st'.c l))
     have h2 := le_halfUp (addUp (st.c l) (st'.c l))
-    simp only [hĉ, Pi.add_apply, Pi.smul_apply, smul_eq_mul, cr, cr', toRealVec] at w1 w2 ⊢
-    simp only [Fcr] at *
+    simp only [hĉ, Pi.add_apply, Pi.smul_apply, smul_eq_mul, cr, cr', toRealVec]
     constructor <;> linarith
   -- the generators of `linComb`, each in its box
   set g₁ : Fin m → Vec ℝ n := fun j l => (Gr l j + Gr' l j) / 2 with hg₁
@@ -1214,38 +1340,18 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
       (LinearSys.aux_sum_smul_mem_genSet _ hb)
       (LinearSys.aux_sum_smul_mem_genSet _ fun j => ?_)) ⟨β, hβ1, 0, rfl, by simp⟩
     rw [abs_mul]; exact le_trans (mul_le_mul hβ1 (hb j) (abs_nonneg _) zero_le_one) (by simp)
-  -- the box: the input's, `F_c G b`, `(F_τ − F_c) z`, and the scaled errors
-  set eb : Vec ℝ n := e₁ + (Fcr * Gr) *ᵥ b + (Fτ - Fcr) *ᵥ z
+  -- the box: the input's, the curvature's generators and rest, and the scaled errors
+  set eb : Vec ℝ n := e₁ + N *ᵥ b + kr
     + (lam • R + ((1 - lam) • (1 : Mat ℝ n n) + Fτ) *ᵥ ε + e₂) with heb
-  have hzv : ∀ k, |z k| ≤ toReal (v k) := LinearSys.aux_mag st hb
   have hebm : ∀ l, |eb l| ≤ toReal (addUp (addUp (addUp (st'.b l)
-      (sumUp fun j => WG.magnitudeMat l j)) ((Interval.point (mulVecUp Fr v)).materialise.sup l))
+      (sumUp fun j => K.WG.magnitudeMat l j)) (K.wr l))
       (mulUp (s l) e)) := by
     intro l
-    -- `F_c G b`
-    have hWGm : Fcr * Gr ∈ WG.toSet := by
-      rw [hWG, Interval.materialiseMat_eq]
-      exact Interval.matMul_outer _ _ (Interval.mem_point Fc) (Interval.mem_point st.G)
-    have k1 : |((Fcr * Gr) *ᵥ b) l| ≤ toReal (sumUp fun j => WG.magnitudeMat l j) := by
-      rw [show ((Fcr * Gr) *ᵥ b) l = ∑ j, (Fcr * Gr) l j * b j from rfl]
-      refine le_trans (Finset.abs_sum_le_sum_abs _ _) (le_trans (Finset.sum_le_sum fun j _ => ?_)
-        (sum_le_sumUp _))
-      obtain ⟨g1, g2⟩ := (Interval.mem_mat_iff.mp hWGm) l j
-      rw [abs_mul]
-      refine le_trans (mul_le_mul_of_nonneg_left (hb j) (abs_nonneg _)) ?_
-      rw [mul_one, Interval.magnitudeMat, toReal_maximum, toReal_absolute, toReal_absolute]
+    have k1 : |(N *ᵥ b) l| ≤ toReal (sumUp fun j => K.WG.magnitudeMat l j) := by
+      refine LinearSys.aux_abs_mulVec_unit (fun j => ?_) hb
+      obtain ⟨g1, g2⟩ := (Interval.mem_mat_iff.mp hN) l j
+      rw [Interval.magnitudeMat, toReal_maximum, toReal_absolute, toReal_absolute]
       exact abs_le_max_abs_abs g1 g2
-    -- `(F_τ − F_c) z`
-    have k2 : |((Fτ - Fcr) *ᵥ z) l| ≤ toReal ((Interval.point (mulVecUp Fr v)).materialise.sup l)
-        := by
-      rw [Interval.materialise_eq]
-      change _ ≤ toReal (dotUp (Fr l) v)
-      rw [show ((Fτ - Fcr) *ᵥ z) l = ∑ k, (Fτ - Fcr) l k * z k from rfl]
-      refine le_trans (Finset.abs_sum_le_sum_abs _ _) (le_trans (Finset.sum_le_sum fun k _ => ?_)
-        (le_dotUp _ _))
-      rw [abs_mul]
-      have hk := hFcr l k
-      exact mul_le_mul hk (hzv k) (abs_nonneg _) (le_trans (abs_nonneg _) hk)
     -- the scaled errors
     have hsl := hs l
     have k3 : |(lam • R + ((1 - lam) • (1 : Mat ℝ n n) + Fτ) *ᵥ ε + e₂) l|
@@ -1271,18 +1377,18 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
       have he₂l := he₂ l
       nlinarith
     -- the four parts against the box rounded up
-    have a1 := add_le_addUp (st'.b l) (sumUp fun j => WG.magnitudeMat l j)
-    have a2 := add_le_addUp (addUp (st'.b l) (sumUp fun j => WG.magnitudeMat l j))
-      ((Interval.point (mulVecUp Fr v)).materialise.sup l)
-    have a3 := add_le_addUp (addUp (addUp (st'.b l) (sumUp fun j => WG.magnitudeMat l j))
-      ((Interval.point (mulVecUp Fr v)).materialise.sup l)) (mulUp (s l) e)
-    have t1 := abs_add_le ((e₁ + (Fcr * Gr) *ᵥ b + (Fτ - Fcr) *ᵥ z) l)
+    have a1 := add_le_addUp (st'.b l) (sumUp fun j => K.WG.magnitudeMat l j)
+    have a2 := add_le_addUp (addUp (st'.b l) (sumUp fun j => K.WG.magnitudeMat l j))
+      (K.wr l)
+    have a3 := add_le_addUp (addUp (addUp (st'.b l) (sumUp fun j => K.WG.magnitudeMat l j))
+      (K.wr l)) (mulUp (s l) e)
+    have t1 := abs_add_le ((e₁ + N *ᵥ b + kr) l)
       ((lam • R + ((1 - lam) • (1 : Mat ℝ n n) + Fτ) *ᵥ ε + e₂) l)
-    have t2 := abs_add_le ((e₁ + (Fcr * Gr) *ᵥ b) l) (((Fτ - Fcr) *ᵥ z) l)
-    have t3 := abs_add_le (e₁ l) (((Fcr * Gr) *ᵥ b) l)
+    have t2 := abs_add_le ((e₁ + N *ᵥ b) l) (kr l)
+    have t3 := abs_add_le (e₁ l) ((N *ᵥ b) l)
     rw [heb]
     simp only [Pi.add_apply] at t1 t2 t3 k3 ⊢
-    linarith [he₁ l]
+    linarith [he₁ l, hkr l]
   -- the point is the center plus the spans plus the box
   have S1 : ∑ j, b j • g₁ j = (1 / 2 : ℝ) • (Gr *ᵥ b + Gr' *ᵥ b) := by
     funext l
@@ -1298,15 +1404,11 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
     exact Finset.sum_congr rfl fun j _ => by ring
   have S3 : g₃ = (1 / 2 : ℝ) • (cr - cr') := by
     funext l; simp only [hg₃, Pi.smul_apply, smul_eq_mul, Pi.sub_apply]; ring
-  -- `F_τ z` about the center `F_c`
-  have hFz : Fτ *ᵥ z = Fcr *ᵥ cr + (Fcr * Gr) *ᵥ b + (Fτ - Fcr) *ᵥ z := by
-    rw [Matrix.sub_mulVec, ← Matrix.mulVec_mulVec]
-    have : Fcr *ᵥ z = Fcr *ᵥ cr + Fcr *ᵥ (Gr *ᵥ b) := Matrix.mulVec_add _ _ _
-    rw [← this]; abel
-  have heq : (1 - lam) • z + lam • (z' + R) + Fτ *ᵥ z + gτ
+  -- the parts of the curvature in the center, the spans and the box
+  have heq : (1 - lam) • z + lam • (z' + R) + (kc + gτ + N *ᵥ b + kr)
       + ((1 - lam) • (1 : Mat ℝ n n) + Fτ) *ᵥ ε + (y₂ + e₁ + e₂)
       = ĉ + y₁ + y₂ + eb := by
-    rw [hFz, hĉ, hy₁, heb, S1, S2, S3, hβ]
+    rw [hĉ, hy₁, heb, S1, S2, S3, hβ]
     simp only [z, z']
     module
   rw [heq]
@@ -1383,7 +1485,7 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
   replace h : LinearSys.verifyZonoStepFloat s C
     (cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat sys.A P L a σ) full budget Lv st
       = some r := h
-  obtain ⟨hΔt, hD, ⟨hw₀, hfacts⟩, hgu, hFF⟩ := hL
+  obtain ⟨hΔt, hD, ⟨hw₀, hfacts⟩, hgu, hFF, hSp⟩ := hL
   obtain ⟨ht, hh, hφ, hρ, hz, hΦ, hP⟩ := hinv
   set A := toRealMat sys.A with hA
   set u0v : Vec ℝ n := fun l => u0r l 0 with hu0v
@@ -1592,12 +1694,27 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
   set ε := exp (t • A) *ᵥ (c₀ + G₀ *ᵥ b) + Real.MatExp.expIntegral A t *ᵥ u0v - z with hε
   set R := E *ᵥ (z + ε) + wr - z' with hR
   have hRb : ∀ k, |R k| ≤ toReal st₂.h * toReal (s k) := fun k => hres₂ b hb k
-  have hmem := LinearSys.aux_interval hs st st₂ hh hh₂ hlam0 hlam1 hb (hz b hb) hRb hFτm hgτm
+  -- the curvature, from the state's matrices or from the speed, `F_τ = G_τ A`
+  have hκ : LinearSys.aux_IsCurvature (match Lv.speed with
+      | none => LinearSys.step_verifyCurvatureFloat Lv.F Lv.gu st
+      | some S => LinearSys.step_verifySpeedCurvatureFloat S st) b (Fτ *ᵥ z + gτ) := by
+    split
+    · exact LinearSys.aux_curvature st hb hFτm hgτm
+    · rename_i S hS
+      obtain ⟨hSA, hSu, hSG⟩ := hSp S hS
+      have h := LinearSys.aux_speedCurvature st hb (hSG τ hτ0 hτ1) hSu
+      have hGA : (Real.MatExp.expIntegral A τ
+          - lam • Real.MatExp.expIntegral A (toReal Lv.Δt)) * A = Fτ := by
+        rw [sub_mul, Matrix.smul_mul, LinearSys.aux_expIntegral_mul,
+          LinearSys.aux_expIntegral_mul]
+      rw [hSA, Matrix.mulVec_add, Matrix.mulVec_mulVec, hGA] at h
+      exact h
+  have hmem := LinearSys.aux_interval hs st st₂ hh hh₂ hlam0 hlam1 hb (hz b hb) hRb hFτm hκ
     hy₂ he₁ he₂
   -- `x(t + τ)` as the set's center, spans and box
   have heq : exp ((t + τ) • A) *ᵥ (c₀ + G₀ *ᵥ b) + Real.MatExp.expIntegral A (t + τ) *ᵥ u0v
       + (y₂ + e₁ + e₂)
-      = (1 - lam) • z + lam • (z' + R) + Fτ *ᵥ z + gτ
+      = (1 - lam) • z + lam • (z' + R) + (Fτ *ᵥ z + gτ)
         + ((1 - lam) • (1 : Mat ℝ n n) + Fτ) *ᵥ ε + (y₂ + e₁ + e₂) := by
     rw [hflow τ hτ0 b]
     have hx : exp (t • A) *ᵥ (c₀ + G₀ *ᵥ b) + Real.MatExp.expIntegral A t *ᵥ u0v = z + ε := by

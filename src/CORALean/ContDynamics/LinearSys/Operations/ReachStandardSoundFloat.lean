@@ -31,6 +31,7 @@ generators that it added.
 * `GU` – float generators of the input set
 * `C` – float output matrix
 * `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
+* `speed` – whether the curvature of a step is bounded from the speed `A x + u`
 * `Δt` – float step size
 * `ρ` – order of the varying input's solution
 * `N` – number of steps
@@ -47,7 +48,7 @@ generators that it added.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -85,7 +86,7 @@ def LinearSys.step_standardLoopFloat (s : Vec 𝕋 n) (C : Mat 𝕋 q n)
 boxes, the enclosures of the step size once, then the steps. -/
 def LinearSys.reachStandardSoundFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
-    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (Δt : 𝕋) (ρ N : ℕ) :
+    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (speed : Bool) (Δt : 𝕋) (ρ N : ℕ) :
     Option (List (LinearSys.VerifyZono 𝕋 q × LinearSys.VerifyZono 𝕋 q)) :=
   -- 1. the scales, the weight, the input's boxes `[B u_c]` and `[B G_U]`
   let s := MatExp.balanceScalesFloat A
@@ -95,7 +96,7 @@ def LinearSys.reachStandardSoundFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : M
   let MU : Interval (Mat 𝕋 n p) := (⟨matMulDown Bm GU, matMulUp Bm GU⟩ : Interval _).materialiseMat
   if !(List.finRange n).all fun i => ltStrict zero (s i) then none else
   -- 2. the enclosures of the step size, once
-  match LinearSys.verifyZonoLevelFloat A s u₀ MU Δt true with
+  match LinearSys.verifyZonoLevelFloat A s u₀ MU Δt true speed with
   | none => none
   | some L =>
   -- 3. the steps, `⟨c, G⟩` and `Φ = I` at `t = 0`; the box counts as `n` of the `ρ n` generators

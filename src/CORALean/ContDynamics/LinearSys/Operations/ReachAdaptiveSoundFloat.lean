@@ -33,6 +33,7 @@ the paper's bound of the distance to the reachable outputs, not proved of the fl
 * `GU` – float generators of the input set
 * `C` – float output matrix
 * `cert` – Lyapunov certificate `(P, L, a, σ)` of `A`, if any
+* `speed` – whether the curvature of a step is bounded from the speed `A x + u`
 * `T` – horizon
 * `emax` – bound on the error of every set
 * `N` – finest level, `2^N` cells
@@ -53,7 +54,7 @@ the paper's bound of the distance to the reachable outputs, not proved of the fl
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -176,8 +177,8 @@ def LinearSys.step_adaptiveTrials (s : Vec 𝕋 n) (C : Mat 𝕋 q n)
 within `emax`: the scales, the input's boxes, one table of levels, then the trials. -/
 def LinearSys.reachAdaptiveSoundFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
-    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (T emax : 𝕋) (N : ℕ) (skip : List (ℕ × ℕ))
-    (fuel : ℕ) : Option (List (LinearSys.AdaptiveSoundStep 𝕋 q)) :=
+    (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (speed : Bool) (T emax : 𝕋) (N : ℕ)
+    (skip : List (ℕ × ℕ)) (fuel : ℕ) : Option (List (LinearSys.AdaptiveSoundStep 𝕋 q)) :=
   -- 1. the scales, the weight, the input's boxes `[B u_c]` and `[B G_U]`
   let s := MatExp.balanceScalesFloat A
   let wt := cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat A P L a σ
@@ -192,7 +193,7 @@ def LinearSys.reachAdaptiveSoundFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : M
   let bmax := divUp red (LinearSys.step_adaptiveOutputNorm C)            -- in the state space
   -- 3. the levels, each computed when it is first read
   let table := (Array.range (N + 1)).map fun i =>
-    Thunk.mk fun _ => LinearSys.verifyZonoLevelFloat A s u₀ MU (halfPow i T) true
+    Thunk.mk fun _ => LinearSys.verifyZonoLevelFloat A s u₀ MU (halfPow i T) true speed
   let level := fun i => (table[i]?).bind Thunk.get
   -- 4. the first trial's level: the coarsest with `‖A‖_∞ Δt ≤ 1`, a guess that the trials correct
   let ν := mulUp (MatExp.normUpperBound (Interval.point A)) T

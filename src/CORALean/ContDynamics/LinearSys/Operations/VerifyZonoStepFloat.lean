@@ -1,6 +1,7 @@
 module
 
 public import CORALean.Global.Float.HalfRounded
+public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoCurvature
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoLevel
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoStep
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.CarryMinFloat
@@ -25,7 +26,7 @@ the generators and the box of the varying input's solution, each with a bound of
 scales of `A` and, with a Lyapunov weight, in that weight; the smaller carry counts. The set over
 the step is CORA's `linComb` of the two zonotopes with `[F] ⟨c, G⟩` and `[G] u₀` as boxes plus the
 errors, the set at the end the carried zonotope with the errors; the input's generators are reduced
-within `budget`.
+within `budget`. With `L.speed` the curvature is `[G] (A ⟨c, G⟩ + u₀)`, the same values.
 
 ## Inputs
 * `s` – float scales of `A`
@@ -209,34 +210,65 @@ def LinearSys.step_verifyZonoInputStepFloat (s : Vec 𝕋 n) (I : LinearSys.Veri
   let red := LinearSys.verifyGirardReduceFloat st.P ord.1 box budget
   (red.1, red.2, addUp st.ρ (mulUp st.φ βU))
 
+/-- The center of an interval matrix and its radius about it. -/
+@[step_of LinearSys.verifyZonoStepFloat]
+def LinearSys.step_verifyMatMidFloat (F : Interval (Mat 𝕋 n n)) : Mat 𝕋 n n × Mat 𝕋 n n :=
+  let Fc := (Interval.point fun j l =>
+    addUp (F.inf j l) (halfUp (subUp (F.sup j l) (F.inf j l)))).materialiseMat.sup
+  (Fc, (Interval.point fun j l =>
+    maximum (subUp (F.sup j l) (Fc j l)) (subUp (Fc j l) (F.inf j l))).materialiseMat.sup)
+
+/-- The curvature `F_τ ⟨c, G⟩ + G_τ u₀` of a step from the state's matrices: the boxes `F_c c` and
+`[G] u₀` of its center, the box `F_c G` of its generators, and the radius `F_r |⟨c, G⟩|`. -/
+@[step_of LinearSys.verifyZonoStepFloat]
+def LinearSys.step_verifyCurvatureFloat (F : Interval (Mat 𝕋 n n)) (gu : Interval (Mat 𝕋 n 1))
+    (st : LinearSys.VerifyZonoState 𝕋 n m) : LinearSys.VerifyZonoCurvature 𝕋 n m :=
+  let M := LinearSys.step_verifyMatMidFloat F
+  ⟨Interval.matMul (Interval.point M.1) (Interval.point fun l (_ : Fin 1) => st.c l), gu,
+    (Interval.matMul (Interval.point M.1) (Interval.point st.G)).materialiseMat,
+    (Interval.point (mulVecUp M.2 (LinearSys.step_verifyZonoMagFloat st))).materialise.sup⟩
+
+/-- The same curvature as `G_τ (A ⟨c, G⟩ + u₀)`, `F_τ = G_τ A`: that of the speed `⟨v, V⟩` under
+`[G]`, plus `(|G_c| + G_r) dev` for the bound `dev` of the speed's rounding and of the width of
+`u₀`. The two terms cancel in `v`, so the bound shrinks where the flow slows. -/
+@[step_of LinearSys.verifyZonoStepFloat]
+def LinearSys.step_verifySpeedCurvatureFloat (S : LinearSys.VerifyZonoSpeed 𝕋 n)
+    (st : LinearSys.VerifyZonoState 𝕋 n m) : LinearSys.VerifyZonoCurvature 𝕋 n m :=
+  let Ac := Interval.matMul (Interval.point S.A) (Interval.point fun l (_ : Fin 1) => st.c l)
+  let v := LinearSys.step_verifyMidFloat                                 -- A c + u₀
+    ⟨fun l => addDown (Ac.inf l 0) (S.u₀.inf l 0), fun l => addUp (Ac.sup l 0) (S.u₀.sup l 0)⟩
+  let V := (Interval.matMul (Interval.point S.A) (Interval.point st.G)).materialiseMat  -- A G
+  let dev := (Interval.point fun l =>
+    addUp (v.2 l) (sumUp fun j => subUp (V.sup l j) (V.inf l j))).materialise.sup
+  let K := LinearSys.step_verifyCurvatureFloat S.G (Interval.point fun _ _ => zero)
+    { st with c := v.1, G := V.sup }
+  let M := LinearSys.step_verifyMatMidFloat S.G
+  { K with wr := (Interval.point fun l => addUp (K.wr l)
+      (sumUp fun k => mulUp (addUp (absolute (M.1 l k)) (M.2 l k)) (dev k))).materialise.sup }
+
 /-- The time-interval set over `[t_k, t_{k+1}]` in the state space, from the states `st` at `t_k`
-and `st'` at `t_{k+1}`: CORA's `linComb` of the two zonotopes, `F ⟨c, G⟩` and `G u₀` as boxes, the
+and `st'` at `t_{k+1}`: CORA's `linComb` of the two zonotopes, the curvature `K` as boxes, the
 input's generators and box at `t_{k+1}`, and the scaled error `h' + γ h + ρ'`. -/
 @[step_of LinearSys.verifyZonoStepFloat]
 def LinearSys.step_verifyZonoIntervalFloat (s : Vec 𝕋 n) (F : Interval (Mat 𝕋 n n))
-    (gu : Interval (Mat 𝕋 n 1)) (st st' : LinearSys.VerifyZonoState 𝕋 n m) :
+    (K : LinearSys.VerifyZonoCurvature 𝕋 n m) (st st' : LinearSys.VerifyZonoState 𝕋 n m) :
     LinearSys.VerifyZono 𝕋 n :=
-  let norm := LinearSys.step_verifyScaledNormFloat s
-  let Fc := (Interval.point fun j l =>                                   -- F's center
-    addUp (F.inf j l) (halfUp (subUp (F.sup j l) (F.inf j l)))).materialiseMat.sup
-  let Fr := (Interval.point fun j l =>                                   -- F's radius about it
-    maximum (subUp (F.sup j l) (Fc j l)) (subUp (Fc j l) (F.inf j l))).materialiseMat.sup
-  let wc := Interval.matMul (Interval.point Fc) (Interval.point fun l (_ : Fin 1) => st.c l)
-  let WG := (Interval.matMul (Interval.point Fc) (Interval.point st.G)).materialiseMat
-  let wr := (Interval.point (mulVecUp Fr (LinearSys.step_verifyZonoMagFloat st))).materialise.sup
-  let γ := addUp one (norm fun j l => addUp (absolute (Fc j l)) (Fr j l)) -- ≥ ‖(1−λ)I + F_τ‖
+  let M := LinearSys.step_verifyMatMidFloat F
+  let γ := addUp one (LinearSys.step_verifyScaledNormFloat s fun j l =>  -- ≥ ‖(1−λ)I + F_τ‖
+    addUp (absolute (M.1 j l)) (M.2 j l))
   let e := addUp (addUp st'.h (mulUp γ st.h)) st'.ρ                     -- the scaled error
   let cen : Interval (Vec 𝕋 n) :=                                        -- (c + c')/2 + F_c c + G u
-    ⟨fun l => addDown (addDown (halfDown (addDown (st.c l) (st'.c l))) (wc.inf l 0)) (gu.inf l 0),
-      fun l => addUp (addUp (halfUp (addUp (st.c l) (st'.c l))) (wc.sup l 0)) (gu.sup l 0)⟩
+    ⟨fun l => addDown (addDown (halfDown (addDown (st.c l) (st'.c l))) (K.wc.inf l 0))
+        (K.gu.inf l 0),
+      fun l => addUp (addUp (halfUp (addUp (st.c l) (st'.c l))) (K.wc.sup l 0)) (K.gu.sup l 0)⟩
   let cols : List (Interval (Vec 𝕋 n)) :=                                -- CORA's linComb
     List.ofFn (fun j : Fin m => ⟨fun l => halfDown (addDown (st.G l j) (st'.G l j)),
       fun l => halfUp (addUp (st.G l j) (st'.G l j))⟩) ++
     List.ofFn (fun j : Fin m => ⟨fun l => halfDown (subDown (st.G l j) (st'.G l j)),
       fun l => halfUp (subUp (st.G l j) (st'.G l j))⟩) ++
     [⟨fun l => halfDown (subDown (st.c l) (st'.c l)), fun l => halfUp (subUp (st.c l) (st'.c l))⟩]
-  let rad := fun l => addUp (addUp (addUp (st'.b l) (sumUp fun j => WG.magnitudeMat l j)) (wr l))
-    (mulUp (s l) e)
+  let rad := fun l => addUp (addUp (addUp (st'.b l) (sumUp fun j => K.WG.magnitudeMat l j))
+    (K.wr l)) (mulUp (s l) e)
   LinearSys.step_verifyZonoOfBoxesFloat cen cols st'.P rad
 
 /-- The zonotope at the end of the step: the carried `⟨c', G'⟩`, the input's generators, and as a
@@ -273,7 +305,10 @@ def LinearSys.verifyZonoStepFloat (s : Vec 𝕋 n) (C : Mat 𝕋 q n)
     let share := LinearSys.step_verifyZonoShareFloat st.Φ L.I
     let Ze := LinearSys.step_verifyZonoStopFloat s st'                   -- at the end of the step
     if !full then some ⟨st', share, Ze, none⟩ else
-    let Z := LinearSys.step_verifyZonoIntervalFloat s L.F L.gu st st'     -- over the step
+    let K := match L.speed with                                          -- the curvature
+      | none => LinearSys.step_verifyCurvatureFloat L.F L.gu st
+      | some S => LinearSys.step_verifySpeedCurvatureFloat S st
+    let Z := LinearSys.step_verifyZonoIntervalFloat s L.F K st st'       -- over the step
     some ⟨st', share, Ze, some (Z, LinearSys.step_verifyZonoMapFloat C Z,
       LinearSys.step_verifyZonoMapFloat C Ze)⟩
 

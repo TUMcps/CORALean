@@ -77,7 +77,9 @@ public import CORALean.ContDynamics.LinearSys.Definitions.VerifyGridStep
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifySpecSet
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZono
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoGenSet
+public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoCurvature
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoLevel
+public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoSpeed
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoState
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoStep
 public import CORALean.ContDynamics.LinearSys.Definitions.IsVerifyZonoLevel

@@ -15,6 +15,7 @@ in brackets.
 * `Δt` – step of every location (`timeStep`)
 * `cert` – Lyapunov certificate `(P, L, a, σ)` of the flow matrix of every location, if any; checked
   where it is used, it bounds how the rounding errors grow
+* `speed` – whether the curvature of a step is bounded from the speed `A x + u`
 * `ρ` – order of the varying input's solution (`zonotopeOrder`)
 * `tFinal` – final time
 * `final` – locations whose entry is not followed (`finalLoc`)
@@ -30,7 +31,7 @@ in brackets.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   22-December-2026
 -- Reviewed:      ---
 
 
@@ -47,6 +48,7 @@ open CORALean.Float
 structure HybridSoundOptions (L 𝕋 : Type) [FloatOps 𝕋] (n : ℕ) where
   Δt : L → 𝕋
   cert : L → Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)
+  speed : Bool
   ρ : ℕ
   tFinal : 𝕋
   final : L → Bool
