@@ -1,3 +1,4 @@
+import CORALean.ContSet.HPolytope.Float.Theorems.SelectRowsOuter
 import CORALean.ContSet.Conversion.Float.Operations.Basic
 import CORALean.ContSet.Conversion.Float.Operations.VPolytope_to_ConZonotope
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytope
@@ -191,6 +192,19 @@ def handlePolySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let a ← parseVecFixed dops.readExact d.n (← field req "dir")
   valueScalar dops.showExact (d.P.boundDot (c := rowFunctional a) a fun _ => rfl).val
 
+/-- The positions in field `name`, each below `k`. -/
+private def aux_positions (req : Json) (k : Nat) (name : String) :
+    Except String (List (Fin k)) := do
+  (← (← arrField req name).toList.mapM fun j => j.getNat?).mapM fun i =>
+    if h : i < k then pure ⟨i, h⟩ else throw s!"selectRows: `{name}` holds {i} ≥ {k}"
+
+/-- `polytope.selectRows`: `HPolytope.selectRows`, the rows `rows` and `eqRows` of `P`. -/
+def handlePolySelectRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "selectRows" req ["P", "rows", "eqRows"]
+  let d ← aux_h "selectRows" dops req "P"
+  pure [aux_hSet dops (HPolytope.selectRows d.P (← aux_positions req d.P.m "rows")
+    (← aux_positions req d.P.me "eqRows"))]
+
 /-- `polytope.compact`: the halfspace polytope with its rows unit-normalised over the box `dom`
 (`p` Newton steps), then `zeros` drops the zero rows, `aligned` the dominated rows of equal normal,
 `AtoAe` turns inverted pairs into equalities. `redundant` needs a linear program. -/
@@ -286,7 +300,7 @@ def polytopeOpNames : List String :=
     "empty", "enclosePoints", "interval", "isBounded", "isFullDim", "isIntersecting", "isequal",
     "lift", "minus", "mtimes", "or", "origin", "plus", "project", "projectHighDim", "representsa",
     "supportFunc", "zonotope", "ellipsoid", "zonoBundle", "not", "normalizeConstraints",
-    "normalizeConstraintsCora", "reduceOverDomain", "minkDiff", "minkDiffCora" ]
+    "normalizeConstraintsCora", "reduceOverDomain", "minkDiff", "minkDiffCora", "selectRows" ]
 
 /-- `op` of `polytope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -314,6 +328,7 @@ def handlePolytopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
       pure [aux_hSet dops (HPolytope.cartProd a.P b.P)])
   -- the arms from `center` on
   | "compact" => some (handlePolyCompact dops req)
+  | "selectRows" => some (handlePolySelectRows dops req)
   | "center" => some (do
       checkFields op req ["P"]
       let d ← aux_v op dops req "P"

@@ -24,6 +24,11 @@ public import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifyFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ControlNetEnclosePoly
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachNonlinPolyFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachPolyTreesFloat
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.HalvesFloat
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.CheckReachFloat
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifySplitFloat
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifyTreesFloat
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifyPolyTreesFloat
 
 /-!
 # What `NeurNetContrSys` computes

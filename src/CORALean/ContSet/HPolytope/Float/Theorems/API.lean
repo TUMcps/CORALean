@@ -78,6 +78,7 @@ public import CORALean.ContSet.HPolytope.Float.Theorems.MemFullspace
 public import CORALean.ContSet.HPolytope.Float.Theorems.MemPadLeftNominalIff
 public import CORALean.ContSet.HPolytope.Float.Theorems.MemPadRightNominalIff
 public import CORALean.ContSet.HPolytope.Float.Theorems.SubsetOfBounds
+public import CORALean.ContSet.HPolytope.Float.Theorems.SelectRowsOuter
 
 /-!
 # What the float `HPolytope` guarantees

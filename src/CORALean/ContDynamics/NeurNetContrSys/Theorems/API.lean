@@ -32,6 +32,11 @@ public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ToRealMatRightCols
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ControlNetEnclosePolyTracks
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachNonlinPolyFloatOuter
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachPolyTreesFloatOuter
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.CheckReachFloatNeNil
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.CheckReachFloatSound
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.VerifyPolyTreesFloatSound
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.VerifySplitFloatSound
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.VerifyTreesFloatSound
 
 /-!
 # What a sampled network in the loop guarantees

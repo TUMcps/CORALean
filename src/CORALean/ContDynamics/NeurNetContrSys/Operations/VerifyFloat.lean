@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContDynamics.NeurNetContrSys.Definitions.VerifyRunFloat
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.HalvesFloat
 public import CORALean.Global.Float.FloatOps
 public import CORALean.Global.StepOf
 
@@ -35,7 +36,7 @@ radius `(hi - lo) · 0.5` times the mean absolute sensitivity of the network at 
 
 -- Authors:       Claude Opus 5.5
 -- Written:       16-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -90,14 +91,6 @@ def NeurNetContrSys.step_cut (sensitivity : Bool) (r₀ : Vec 𝕋 n) (S : Array
     NeurNetContrSys.step_firstLargest (List.ofFn fun i =>
       if ltStrict zero (r₀ i) then divUp (r i) (r₀ i) else zero)
 
-/-- The two halves of the box cut at the middle of dimension `d`. -/
-@[step_of NeurNetContrSys.verifyFloat]
-def NeurNetContrSys.step_halves (lo hi : Vec 𝕋 n) (d : ℕ) :
-    (Vec 𝕋 n × Vec 𝕋 n) × (Vec 𝕋 n × Vec 𝕋 n) :=
-  let cut (v : Vec 𝕋 n) : Vec 𝕋 n := fun i =>
-    if i.val = d then mulUp (addUp (lo i) (hi i)) (half one) else v i
-  ((lo, cut hi), (cut lo, hi))
-
 /-- The tree of pieces, depth first (the top of the stack is the lower half), from the stack of
 pieces with their splits, the verdicts and the sensitivities of the pieces in order; `true` with
 a piece that fails at the last level. `fuel` bounds the pieces. -/
@@ -123,7 +116,7 @@ def NeurNetContrSys.step_tree (sensitivity : Bool) (depth : ℕ) (r₀ : Vec �
     else
       -- cut it, the lower half on top
       let d := NeurNetContrSys.step_cut sensitivity r₀ (sens.headD #[]) lo hi
-      let (l, u) := NeurNetContrSys.step_halves lo hi d
+      let (l, u) := NeurNetContrSys.halvesFloat lo hi d
       NeurNetContrSys.step_tree sensitivity depth r₀ fuel ((l, s + 1) :: (u, s + 1) :: rest)
         verdicts.tail sens.tail { run with cuts := run.cuts ++ [d] }
 
@@ -159,7 +152,7 @@ def NeurNetContrSys.verifyFloat (lo hi : Vec 𝕋 n) (sensitivity : Bool) (depth
       -- 4. the whole box cut at once, the pieces depth first
       let r₀ := NeurNetContrSys.step_radius lo hi
       let d := NeurNetContrSys.step_cut sensitivity r₀ (sens.headD #[]) lo hi
-      let (l, u) := NeurNetContrSys.step_halves lo hi d
+      let (l, u) := NeurNetContrSys.halvesFloat lo hi d
       let (run, failed) := NeurNetContrSys.step_tree sensitivity depth r₀ (verdicts.length + 1)
         [(l, 1), (u, 1)] verdicts.tail sens.tail { run with cuts := [d] }
       { run with verified := !failed }

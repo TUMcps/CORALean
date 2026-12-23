@@ -10,6 +10,9 @@ import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
+import CORALean.Examples.Oracle.Ops.SpecificationOps
+import CORALean.ContDynamics.NeurNetContrSys.Theorems.VerifyTreesFloatSound
+import CORALean.ContDynamics.NeurNetContrSys.Theorems.VerifyPolyTreesFloatSound
 import CORALean.ContDynamics.Reach.Operations.Steps
 import CORALean.Global.Float.NoNaN
 
@@ -17,13 +20,13 @@ import CORALean.Global.Float.NoNaN
 # The closed-loop op: CORA's `neurNetContrSys/reach` at a nonlinear plant
 
 A control period joins the state set with the network's image of it (`aux_appendU2X`), runs the
-augmented plant by `N = dt / timeStep` steps of CORA's `lin` error loop (`linReachLoopFloat`) and
-projects the sets to the plant's states. The plant's tree is over `x_0 … x_{n-1}` and the inputs
-`u_0 … u_{m+mExt-1}`, the first `m` of which the network drives. The reply is the state sets at the
-ends of the periods, on request those of every step (`reachTreesFloat_outer`). `reachPoly` is it on
-polynomial zonotopes (`reachPolyTreesFloat_outer`), `reachSwitched` a discrete-time loop whose
-network an advisory chooses (`SwitchedNetLoop.reachPolyFloat_outer`), all three at every dtype.
-`verify` is CORA.cpp's verdict (`NeurNetContrSys.verifyFloat`), at `nearest` only.
+augmented plant by `N = dt / timeStep` steps of CORA's `lin` error loop and projects the sets to
+the plant's states; the plant's tree is over `x_0 … x_{n-1}` and the inputs `u_0 … u_{m+mExt-1}`,
+the first `m` of which the network drives. `reach` answers the sets at the ends of the
+periods (`reachTreesFloat_outer`), `reachPoly` is it on polynomial zonotopes
+(`reachPolyTreesFloat_outer`), `reachSwitched` a discrete-time loop whose network an advisory
+chooses. `verify` is CORA.cpp's verdict on supplied verdicts (`nearest` only), `verifyReach` and
+`verifyReachPoly` compute them (`verifyTreesFloat_sound`, `verifyPolyTreesFloat_sound`).
 
 ## Inputs
 * `dops` – dtype operations
@@ -33,9 +36,9 @@ network an advisory chooses (`SwitchedNetLoop.reachPolyFloat_outer`), all three 
 * response fields or an error message
 -/
 
--- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       13-November-2026
--- Last update:   22-December-2026
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -69,6 +72,31 @@ private def aux_comply (dops : DtypeOps 𝕋) (j : Json) :
     if (fieldOpt j name).isNone then return none
     pure (some (← dops.readExact name (← scalarField j name)))
   pure (some (← side "lo", ← side "hi"))
+
+
+/-- A specification of `specs` on the wire: `set`, a halfspace polytope, `kind`, and optionally
+`window`, `{"lo", "hi"}`. -/
+private def aux_spec (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
+    Except String (NeurNetContrSys.VerifySpec 𝕋 n) := do
+  checkFields "specs" j ["set", "kind", "window"]
+  let kind ← specKindField j
+  let P ← parseHPolytopeFixed dops.readExact n (← field j "set")
+  let window ← match fieldOpt j "window" with
+    | none => pure none
+    | some w => do
+      checkFields "window" w ["lo", "hi"]
+      pure (some (ratOfScalar (← scalarField w "lo"), ratOfScalar (← scalarField w "hi")))
+  pure ⟨window, ⟨P, kind⟩⟩
+
+/-- The cuts of the request, one per box that is cut, depth first. -/
+private def aux_cut {n : Nat} (cuts : List Nat) (_ _ : Vec 𝕋 n) : Nat × List Nat :=
+  (cuts.headD 0, cuts.tail)
+
+/-- The reply of a computed verdict. -/
+private def aux_splitRun (dops : DtypeOps 𝕋) {n : Nat}
+    (run : NeurNetContrSys.SplitRun 𝕋 n (List Nat)) : List (String × Json) :=
+  [("verified", Json.bool run.verified), ("reached", Lean.toJson run.reached),
+    ("leaves", Json.arr (run.leaves.map (aux_box dops)).toArray)]
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -187,6 +215,75 @@ def handleNeurNetContrSysVerify (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     ("leaves", Json.arr (run.leaves.map (aux_box dops)).toArray),
     ("cuts", Lean.toJson run.cuts)]
 
+/-- `neurNetContrSys.verifyReach`: `NeurNetContrSys.verifyTreesFloat`, the reach of every initial
+set and the check of the specifications computed here. -/
+def handleNeurNetContrSysVerifyReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "verifyReach" req ["n", "m", "mExt", "f", "p", "layers", "poly_method", "X0", "U",
+    "dt", "tFinal", "timeStep", "taylorTerms", "zonotopeOrder", "linearStep", "enlarge", "fuel",
+    "specs", "depth", "cuts"]
+  -- the plant, the network and the options, as for the reach
+  let n ← natField req "n"
+  let m ← natField req "m"
+  let e ← natOrDefault req "mExt" 0
+  -- the plant's trees and the network
+  let fs ← (← arrField req "f").mapM (parseDynExpr dops n (m + e))
+  let ⟨k, net⟩ ← parseControlNet dops "neurNetContrSys.reach" req n
+  if k ≠ m then throw s!"the network gives {k} outputs, `m` is {m}"
+  if h : fs.size = n then
+    let Δt ← dops.readExact "timeStep" (← scalarField req "timeStep")
+    let options : LinearSys.ReachFloatOptions 𝕋 :=
+      { Δt := Δt, η := ← natField req "taylorTerms", ρ := ← natField req "zonotopeOrder" }
+    let dt := ratOfScalar (← scalarField req "dt")
+    let tFinal := ratOfScalar (← scalarField req "tFinal")
+    if dt ≤ 0 then throw "`dt` must be positive"
+    if (Reach.steps 0 dt (ToRat.toRat Δt)).isNone then
+      throw "`dt` / `timeStep` is not a natural number"
+    if (Reach.steps 0 tFinal dt).isNone then throw "`tFinal` / `dt` is not a natural number"
+    let X0 ← parseZonotopeFixed dops.readExact n (← field req "X0")
+    let U ← match fieldOpt req "U" with
+      | some j => parseZonotopeFixed dops.readExact e j
+      | none => pure (Zonotope.origin e)
+    let enlarge ← scalarOrDefault dops req "enlarge" 2476979795053773 (-51)
+    let fuel ← natOrDefault req "fuel" 10000
+    -- the specifications and the splits, then every verdict computed
+    let specs ← (← arrField req "specs").toList.mapM (aux_spec dops n)
+    let cuts ← (← arrField req "cuts").toList.mapM fun j => j.getNat?
+    pure (aux_splitRun dops (NeurNetContrSys.verifyTreesFloat (← natField req "p")
+      (fun i => fs[i.val]'(h ▸ i.isLt)) net U options dt tFinal enlarge fuel
+      (← parseLinearStep req) specs aux_cut (← natField req "depth") X0 cuts))
+  else throw s!"`f` has {fs.size} components, expected n = {n}"
+
+/-- `neurNetContrSys.verifyReachPoly`: `NeurNetContrSys.verifyPolyTreesFloat`, `verifyReach` on
+polynomial zonotopes. -/
+def handleNeurNetContrSysVerifyReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "verifyReachPoly" req ["n", "m", "mExt", "f", "p", "layers", "poly_method",
+    "regression_error", "X0", "U", "timeSteps", "periods", "taylorTerms", "zonotopeOrder",
+    "tensorOrder", "errorOrder", "intermediateOrder", "enlarge", "fuel", "specs", "depth", "cuts"]
+  -- the plant, the network and the options, as for the reach
+  let n ← natField req "n"
+  let m ← natField req "m"
+  let e ← natOrDefault req "mExt" 0
+  let fs ← (← arrField req "f").mapM (parseDynExpr dops n (m + e))
+  let ⟨k, net⟩ ← parseControlNet dops "neurNetContrSys.reachPoly" req n
+  if k ≠ m then throw s!"the network gives {k} outputs, `m` is {m}"
+  if h : fs.size = n then
+    let Δts ← parseVecDyn dops.readExact (← field req "timeSteps")
+    if Δts.1 = 0 then throw "`timeSteps` needs at least one step size"
+    let X0 ← parsePolyZonotopeFixed dops.readExact n (← field req "X0")
+    let U ← match fieldOpt req "U" with
+      | some j => parseZonotopeFixed dops.readExact e j
+      | none => pure (Zonotope.origin e)
+    let enlarge ← scalarOrDefault dops req "enlarge" 2476979795053773 (-51)
+    let fuel ← natOrDefault req "fuel" 10000
+    -- the specifications and the splits, then every verdict computed
+    let specs ← (← arrField req "specs").toList.mapM (aux_spec dops n)
+    let cuts ← (← arrField req "cuts").toList.mapM fun j => j.getNat?
+    pure (aux_splitRun dops (NeurNetContrSys.verifyPolyTreesFloat (← natField req "p")
+      (fun i => fs[i.val]'(h ▸ i.isLt)) net U (List.ofFn Δts.2) (← natField req "taylorTerms")
+      (← natField req "zonotopeOrder") (← natField req "periods") enlarge fuel
+      (hashedColumnOrder #[]) (← parseTensor3 req) specs aux_cut (← natField req "depth") X0 cuts))
+  else throw s!"`f` has {fs.size} components, expected n = {n}"
+
 /-- `neurNetContrSys.reachSwitched`: `SwitchedNetLoop.reachPolyFloat`, the network of the current
 advisory choosing the next one. -/
 def handleNeurNetContrSysReachSwitched (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -227,7 +324,8 @@ def handleNeurNetContrSysReachSwitched (dops : DtypeOps 𝕋) (req : Json) : Res
       `watch` is below {n} and `advisory` below {K}"
 
 /-- Every op of `neurNetContrSys.`, without the prefix. -/
-def neurNetContrSysOpNames : List String := [ "reach", "reachPoly", "reachSwitched", "verify" ]
+def neurNetContrSysOpNames : List String :=
+  [ "reach", "reachPoly", "reachSwitched", "verify", "verifyReach", "verifyReachPoly" ]
 
 /-- `op` of `neurNetContrSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -237,6 +335,8 @@ def handleNeurNetContrSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
   | "reachPoly" => some (handleNeurNetContrSysReachPoly dops req)
   | "reachSwitched" => some (handleNeurNetContrSysReachSwitched dops req)
   | "verify" => some (handleNeurNetContrSysVerify dops req)
+  | "verifyReach" => some (handleNeurNetContrSysVerifyReach dops req)
+  | "verifyReachPoly" => some (handleNeurNetContrSysVerifyReachPoly dops req)
   | _ => none
 
 end CORALean.Oracle

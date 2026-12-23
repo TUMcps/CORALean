@@ -349,6 +349,8 @@ public import CORALean.ContDynamics.LinearSys.Theorems.ReachAdaptiveSoundFloatTa
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachAdaptiveSoundFloatOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.StandardReduceFloatSound
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoToZonotopeContains
+public import CORALean.ContDynamics.LinearSys.Theorems.InputReachDiagScaling
+public import CORALean.ContDynamics.LinearSys.Theorems.IsTrajectoryDiagScaling
 
 /-!
 # What `LinearSys` guarantees
