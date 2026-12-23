@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Interval.Real.Theorems.IsCompactMat
 public import CORALean.ContDynamics.LinParamSys.Definitions.IsOrderAdmissibleFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.Canonical
 public import CORALean.ContDynamics.LinParamSys.Operations.InputSolutionFloat
@@ -145,7 +146,8 @@ theorem LinParamSys.IsCanonicalTrajectory.timeIntervalFloat_outer_inputSolution
   have trajR : sysR.IsCanonicalTrajectory (S := 𝒵[𝕋]) T R₀ U x u A :=
     ⟨traj.init, traj.input, traj.param, traj.meas, traj.measParam, traj.cont, traj.flow⟩
   have hcpt : IsCompact (toSet U) := Zonotope.isCompact_toSet U
-  obtain ⟨Â, hÂi, hÂB, hx⟩ := trajR.exists_integral_eq_of_measurable hΔt.le hT
+  obtain ⟨Â, hÂi, hÂB, hx⟩ := trajR.exists_integral_eq_of_measurable
+    (Real.Interval.isCompact_toSet_mat _) hΔt.le hT
   have hxc : ContinuousOn x (Set.Icc 0 r) := traj.cont.mono hT
   have huU : ∀ s ∈ Set.Icc 0 r, u s ∈ toSet U := fun s hs => traj.input s (hT hs)
   -- the input cut off outside the step, integrable over every window

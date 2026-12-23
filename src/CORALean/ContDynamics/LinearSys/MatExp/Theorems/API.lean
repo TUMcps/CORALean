@@ -12,6 +12,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.AbsParticularTailE
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.AbsExpRemainderEntryLe
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ConstCorrectionMatrixEntrywise
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.CorrectionMatrixEntrywise
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExistsMemExpMatZonoEnclosureOfRemainder
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpIntegralDiffEqTsum
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpRemainderMatLeEntrywiseFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpRemainderMatLeScaled
@@ -19,6 +20,8 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.IntervalConstCorre
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.IntervalConstCorrectionMatrixTightFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.IntervalCorrectionMatrixEntrywiseFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.IntervalCorrectionMatrixTightFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.PeanoBakerMemFamily
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.PeanoBakerTermMulVec
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ScaledRemainderFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.SummableExpIntegralDiff
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.VerifyCorrectionInputFloat

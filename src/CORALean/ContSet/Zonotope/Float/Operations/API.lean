@@ -1,11 +1,14 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Operations.AllPieces
+public import CORALean.ContSet.Zonotope.Float.Operations.BoxInBasis
 public import CORALean.ContSet.Zonotope.Float.Operations.EnclosePointsStursberg
 public import CORALean.ContSet.Zonotope.Float.Operations.AbsBoundError
 public import CORALean.ContSet.Zonotope.Float.Operations.AutoTuneSetOrder
 public import CORALean.ContSet.Zonotope.Float.Operations.ErrUp
 public import CORALean.ContSet.Zonotope.Float.Operations.Basic
 public import CORALean.ContSet.Zonotope.Float.Operations.CenterResidual
+public import CORALean.ContSet.Zonotope.Float.Operations.InverseResidual
 public import CORALean.ContSet.Zonotope.Float.Operations.MtimesMatZonotope
 public import CORALean.ContSet.Zonotope.Float.Operations.OfEntryBounds
 public import CORALean.ContSet.Zonotope.Float.Operations.Plus
@@ -29,6 +32,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.MtimesIntervalMat
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceBoxError
 public import CORALean.ContSet.Zonotope.Float.Operations.LowerDot
 public import CORALean.ContSet.Zonotope.Float.Operations.MtimesIntervalMatBox
+public import CORALean.ContSet.Zonotope.Float.Operations.ReducePCA
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceShortest
 public import CORALean.ContSet.Zonotope.Float.Operations.RotMat
 public import CORALean.ContSet.Zonotope.Float.Operations.Rotate

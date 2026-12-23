@@ -2,6 +2,8 @@ import CORALean.ContDynamics.Reach.Operations.Horizon
 import CORALean.ContDynamics.LinParamSys.Operations.ReachFloat
 import CORALean.ContDynamics.LinParamSys.Operations.ReachFloatInput
 import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoFloat
+import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoUnboundedFloat
+import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoVaryingFloat
 import CORALean.Examples.Oracle.Ops.LinParamInputOps
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Specification.Instances
@@ -128,10 +130,16 @@ def handleLinParamSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       | some Rti => pure [("timeInterval", aux_zs dops Rti)]
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
 
-/-- `linParamSys.reachZono`: `LinParamSys.reachZonoFloat` at a point input matrix `B`. -/
+/-- `linParamSys.reachZono`: `LinParamSys.reachZonoFloat`, or `reachZonoVaryingFloat` where `type`
+is `varying`; `timePoint` holds the sets at the ends of the steps. With `box`
+`reachZonoUnboundedFloat`, `later` the sets of all later times. -/
 def handleLinParamSysReachZono (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachZono" req ["A", "B", "c", "X0", "U", "tStart", "tFinal", "timeStep",
-    "taylorTerms", "zonotopeOrder"]
+    "taylorTerms", "zonotopeOrder", "type", "box", "boxSteps"]
+  let varying ← match fieldOpt req "type" with
+    | none | some (Json.str "constant") => pure false
+    | some (Json.str "varying") => pure true
+    | _ => throw "reachZono: `type` must be `constant` or `varying`"
   -- the system: a square matrix zonotope, a point input matrix, an optional offset
   let ⟨n, cols, A⟩ ← parseMatZonotope dops.readExact (← field req "A")
   let dU ← parseZonotope dops.readExact (← field req "U")
@@ -152,11 +160,24 @@ def handleLinParamSysReachZono (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       let options : LinearSys.ReachFloatOptions 𝕋 :=
         { Δt := ← dops.readExact "timeStep" (← scalarField req "timeStep"),
           η := ← natField req "taylorTerms", ρ := ← natField req "zonotopeOrder" }
-      match sys.reachZonoFloat c ⟨X0, dU.Z, tStart, aux_ratOf (← scalarField req "tFinal")⟩
-          options with
-      | none => throw "reachZono: `A` must have one generator, (tFinal - tStart)/timeStep be a \
-          nonnegative integer, and an admissible Taylor order exist"
-      | some Rti => pure [("timeInterval", aux_zs dops Rti)]
+      let params := ⟨X0, dU.Z, tStart, aux_ratOf (← scalarField req "tFinal")⟩
+      -- for all times, by a box the set returns to after `boxSteps` steps
+      if let some bj := fieldOpt req "box" then
+        unless varying do throw "reachZono: `box` goes with `type` `varying`"
+        let I ← parseIntervalVecFixed dops.readExact n bj
+        match sys.reachZonoUnboundedFloat c params options I (← natField req "boxSteps") with
+        | none => throw "reachZono: the sets from the box do not return to it, it does not hold \
+            X0, or a run failed"
+        | some (first, later) =>
+          return [("timeInterval", aux_zs dops (first.map (·.Rti))),
+            ("timePoint", aux_zs dops (first.map (·.Rtp))),
+            ("later", aux_zs dops (later.map (·.Rti)))]
+      match if varying then sys.reachZonoVaryingFloat c params options
+          else sys.reachZonoFloat c params options with
+      | none => throw "reachZono: `A` must have one generator unless it varies, \
+          (tFinal - tStart)/timeStep be a nonnegative integer, and an admissible Taylor order exist"
+      | some Rs => pure [("timeInterval", aux_zs dops (Rs.map (·.Rti))),
+          ("timePoint", aux_zs dops (Rs.map (·.Rtp)))]
     else throw s!"`B` has {rows} rows, expected {n}"
   else throw s!"`A` must be square, not {n}×{cols}"
 

@@ -10,12 +10,12 @@ public import CORALean.ContSet.Zonotope.Float.Operations.ReduceGirard
 
 CORA.cpp's `StandardSteps` (CORA's `priv_reach_standard.m` [1]), every operation in its order, so
 that a run at the round-to-nearest scalar is CORA.cpp's bit for bit. The time-point set `X` is
-mapped once, `Htp = e^{AΔt} X + P^u` and `Hti = conv(X, Htp) + F X` give the first step; later
-steps map both affine solutions and add the constant input again, reduced to the order `ρ`; the
-time-varying solution `PU` accumulates the images `e^{AΔt} PU`. A step is `R_k = Hti + PU +
-C_input` with the time-point set `Htp + PU`.
-
-`e^{AΔt}`, `F` and the input solution of one step are inputs, not computed here.
+mapped once, `Htp = e^{AΔt} X + P^u` and `Hti = conv(X, Htp) + F X + C_input` give the first step;
+later steps map both affine solutions and add the constant input again, reduced to the order `ρ`;
+the time-varying solution `PU` accumulates the images `e^{AΔt} PU`. A step is `R_k = Hti + PU` with
+the time-point set `Htp + PU`. CORA adds the curvature `C_input` of the constant input to every
+step unmapped, which loses states (`LinearSys.standardRtiCora_counterexample`).
+The matrices and the input solution of one step are inputs, not computed here.
 
 ## Inputs
 * `X0` – initial set
@@ -35,9 +35,9 @@ C_input` with the time-point set `Htp + PU`.
       2005.](../../../../../references/2005/girard-hscc-reachability-zonotopes.md)
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       16-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -58,12 +58,14 @@ namespace LinearSys
 @[step_of LinearSys.standardStepsFloat]
 def step_eyeFloat : Mat 𝕋 n n := fun i j => if i = j then one else zero
 
-/-- The affine solutions of the first step: `Htp = e^{AΔt} X + P^u`, `Hti = conv(X, Htp) + F X`. -/
+/-- The affine solutions of the first step: `Htp = e^{AΔt} X + P^u`,
+`Hti = conv(X, Htp) + F X + C_input`; the later steps map the curvature `C_input` with it. -/
 @[step_of LinearSys.standardStepsFloat]
 def step_firstFloat (X : Zonotope (Vec 𝕋 n)) (eAdt : Mat 𝕋 n n) (F : Interval (Mat 𝕋 n n))
-    (Pu : Vec 𝕋 n) : Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n) :=
+    (Pu : Vec 𝕋 n) (Cinput : Zonotope (Vec 𝕋 n)) : Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n) :=
   let Htp := Plus.plus (Mtimes.mtimes (ContSet := 𝒵[𝕋]) eAdt X) (Zonotope.point Pu)
-  (Htp, Plus.plus (LinComb.linComb X Htp) (Mtimes.mtimes (𝕄 := ℐ[𝕋]) (ContSet := 𝒵[𝕋]) F X))
+  (Htp, Plus.plus (Plus.plus (LinComb.linComb X Htp)
+    (Mtimes.mtimes (𝕄 := ℐ[𝕋]) (ContSet := 𝒵[𝕋]) F X)) Cinput)
 
 /-- A later step: both affine solutions mapped and shifted, the image of the input solution of
 one step more, the sums reduced to the order `ρ`. The state is `(Htp, Hti, PUnext, PU)`. -/
@@ -79,13 +81,13 @@ def step_laterFloat (eAdt : Mat 𝕋 n n) (Pu : Vec 𝕋 n) (ρ : ℕ)
 /-- The `k` steps from the state `(Htp, Hti, PUnext, PU)` of the first: the set over the step and
 the set at its end. -/
 @[step_of LinearSys.standardStepsFloat]
-def step_runFloat (eAdt : Mat 𝕋 n n) (Pu : Vec 𝕋 n) (Cinput : Zonotope (Vec 𝕋 n)) (ρ : ℕ) :
+def step_runFloat (eAdt : Mat 𝕋 n n) (Pu : Vec 𝕋 n) (ρ : ℕ) :
     ℕ → Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n) →
     List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n))
   | 0, _ => []
   | m + 1, s =>
-    (Plus.plus (Plus.plus s.2.1 s.2.2.2) Cinput, Plus.plus s.1 s.2.2.2) ::
-      step_runFloat eAdt Pu Cinput ρ m (step_laterFloat eAdt Pu ρ s)
+    (Plus.plus s.2.1 s.2.2.2, Plus.plus s.1 s.2.2.2) ::
+      step_runFloat eAdt Pu ρ m (step_laterFloat eAdt Pu ρ s)
 
 /-- The steps without an input: `X` mapped, the enclosure of `X` and its image plus `F X`. -/
 @[step_of LinearSys.standardStepsFloat]
@@ -111,8 +113,8 @@ def LinearSys.standardStepsFloat (X0 : Zonotope (Vec 𝕋 n)) (eAdt : Mat 𝕋 n
   match inp with
   | none => LinearSys.step_runPlainFloat eAdt F k X
   | some (PU, Pu, Cinput) =>
-    let H := LinearSys.step_firstFloat X eAdt F Pu
-    LinearSys.step_runFloat eAdt Pu Cinput ρ k (H.1, H.2, PU, PU)
+    let H := LinearSys.step_firstFloat X eAdt F Pu Cinput
+    LinearSys.step_runFloat eAdt Pu ρ k (H.1, H.2, PU, PU)
 
 end CORALean
 

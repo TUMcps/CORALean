@@ -23,6 +23,12 @@ CORA methods of `specification/@specification/` (a class of `specification/` or 
 
 ## Details
 
+**`check` — a halfspace polytope against every class.** The instances of
+[`Contains` and `IsDisjoint`](../../../src/CORALean/Specification/Instances.lean) bound a set along every row by the certified support
+bound of its class: polynomial zonotopes (by `zonotopeEven`), capsules, ellipsoids, vertex polytopes,
+constrained zonotopes and bundles too. Of an unsafe set one row separates; for a constrained
+zonotope also several rows together, by the checked weights of a linear program.
+
 **`check` — the pieces.** `check` takes `func` to say that a set satisfies the specification (it
 returns `res` and reports a violation when `~res`, l. 259-266), and its siblings `aux_checkSafeSet`
 and `aux_checkUnsafeSet` (l. 278-317) exit on the first failing piece, so every piece must pass. A

@@ -18,6 +18,9 @@ public import CORALean.ContDynamics.LinParamSys.Operations.ParticularSolution
 public import CORALean.ContDynamics.LinParamSys.Operations.ReachOrder
 public import CORALean.ContDynamics.LinParamSys.Operations.ReachStepk
 public import CORALean.ContDynamics.LinParamSys.Operations.ReachUnion
+public import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoOrderFloat
+public import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoUnboundedFloat
+public import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoVaryingFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.TimeInterval
 public import CORALean.ContDynamics.LinParamSys.Operations.ToLinParam
 public import CORALean.ContDynamics.LinParamSys.Operations.ReachOrderFloat
@@ -43,6 +46,7 @@ public import CORALean.ContDynamics.LinParamSys.Operations.DependentLowOrder
 public import CORALean.ContDynamics.LinParamSys.Operations.DependentHomSol
 public import CORALean.ContDynamics.LinParamSys.Operations.InitReachInputDependence
 public import CORALean.ContDynamics.LinParamSys.Operations.Canonical
+public import CORALean.ContDynamics.LinParamSys.Operations.ZonoStepsFloat
 
 /-!
 # What a continuous-time linear system with a set-valued matrix computes

@@ -6994,14 +6994,14 @@
         "group": "contSet",
         "class": "polygon",
         "methods": 46,
-        "proved": 1,
-        "float": 32,
+        "proved": 0,
+        "float": 33,
         "conditional": 0,
         "bound": 0,
         "not_yet": 2,
         "out_of_scope": 11,
-        "float_unconditional": 32,
-        "needs_float": 1,
+        "float_unconditional": 33,
+        "needs_float": 0,
         "out_of_scope_by_reason": {
           "plotting/display": 2,
           "random/sampling": 2,
@@ -8850,14 +8850,14 @@
     "groups": {
       "contSet": {
         "methods": 908,
-        "proved": 30,
-        "float": 580,
+        "proved": 29,
+        "float": 581,
         "conditional": 0,
-        "float_unconditional": 580,
+        "float_unconditional": 581,
         "bound": 44,
         "not_yet": 8,
         "out_of_scope": 246,
-        "needs_float": 30,
+        "needs_float": 29,
         "cora_issues": 102,
         "out_of_scope_by_reason": {
           "plotting/display": 51,
@@ -9013,14 +9013,14 @@
     },
     "totals": {
       "methods": 1696,
-      "proved": 72,
-      "float": 965,
+      "proved": 71,
+      "float": 966,
       "conditional": 27,
-      "float_unconditional": 938,
+      "float_unconditional": 939,
       "bound": 51,
       "not_yet": 81,
       "out_of_scope": 527,
-      "needs_float": 72,
+      "needs_float": 71,
       "cora_issues": 180,
       "out_of_scope_by_reason": {
         "plotting/display": 129,
@@ -9063,11 +9063,11 @@
     },
     "theorems": {
       "paper": 1892,
-      "float": 3188,
+      "float": 3232,
       "float_conditional": 81,
-      "helper": 2615,
-      "lemma": 3587,
-      "total": 11363,
+      "helper": 2628,
+      "lemma": 3599,
+      "total": 11432,
       "examples": 150
     }
   }

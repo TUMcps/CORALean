@@ -21,6 +21,8 @@ import CORALean.ContSet.HPolytope.Float.Operations.Origin
 import CORALean.ContSet.HPolytope.Float.Operations.ProjectHighDim
 import CORALean.ContSet.HPolytope.Float.Operations.ReduceOverDomain
 import CORALean.ContSet.HPolytope.Float.Operations.RepresentsaFullspace
+import CORALean.ContSet.HPolytope.Float.Operations.RescaleCols
+import CORALean.ContSet.HPolytope.Float.Operations.StackRows
 import CORALean.ContSet.Interval.Float.Operations.BoundDot
 import CORALean.ContSet.Interval.Float.Operations.BoundDotCora
 import CORALean.ContSet.VPolytope.Float.Operations.CenterBox
@@ -92,6 +94,15 @@ private def aux_h (op : String) (dops : DtypeOps 𝕋) (req : Json) (name : Stri
   if aux_isV req name then
     throw s!"{op}: `{name}` is a vertex polytope, CORALean's float {op} takes a halfspace polytope"
   parseHPolytope dops.readExact (← field req name)
+
+/-- The halfspace polytope in field `name` for an op on the rows alone: an error box is refused. -/
+private def aux_hNoBox (op : String) (dops : DtypeOps 𝕋) (req : Json) (name : String) :
+    Except String (DynHPolytope 𝕋) := do
+  let d ← aux_h op dops req name
+  if (List.finRange d.n).any fun i => !(FloatOps.le FloatOps.zero (d.P.I_error.inf i) &&
+      FloatOps.le (d.P.I_error.sup i) FloatOps.zero) then
+    throw s!"{op}: `{name}` has an error box, the rows alone do not describe it"
+  pure d
 
 /-- The vertex polytope in field `name`, a halfspace polytope refused. -/
 private def aux_v (op : String) (dops : DtypeOps 𝕋) (req : Json) (name : String) :
@@ -312,7 +323,8 @@ def polytopeOpNames : List String :=
     "empty", "enclosePoints", "interval", "isBounded", "isFullDim", "isIntersecting", "isequal",
     "lift", "minus", "mtimes", "or", "origin", "plus", "project", "projectHighDim", "representsa",
     "supportFunc", "zonotope", "ellipsoid", "zonoBundle", "not", "normalizeConstraints",
-    "normalizeConstraintsCora", "reduceOverDomain", "minkDiff", "minkDiffCora", "selectRows" ]
+    "normalizeConstraintsCora", "reduceOverDomain", "minkDiff", "minkDiffCora", "selectRows",
+    "stackRows", "rescaleCols" ]
 
 /-- `op` of `polytope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -342,6 +354,20 @@ def handlePolytopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "compact" => some (handlePolyCompact dops req)
   | "containsPoint" => some (handlePolyContainsPoint dops req)
   | "selectRows" => some (handlePolySelectRows dops req)
+  -- the rows of both, and the rows read at `c + diag(r) d`
+  | "stackRows" => some (do
+      checkFields op req ["P", "P2"]
+      let a ← aux_hNoBox op dops req "P"
+      let b ← aux_hNoBox op dops req "P2"
+      if h : b.n = a.n then pure [aux_hSet dops (HPolytope.stackRows a.P (h ▸ b.P))]
+      else throw s!"stackRows: the polytopes have dimensions {a.n} and {b.n}")
+  -- the substitution, a center and a radius per column
+  | "rescaleCols" => some (do
+      checkFields op req ["P", "c", "r"]
+      let d ← aux_hNoBox op dops req "P"
+      let c ← parseVecFixed dops.readExact d.n (← field req "c")
+      let r ← parseVecFixed dops.readExact d.n (← field req "r")
+      pure [aux_hSet dops (HPolytope.rescaleCols d.P c r)])
   | "center" => some (do
       checkFields op req ["P"]
       let d ← aux_v op dops req "P"

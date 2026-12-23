@@ -50,7 +50,8 @@ def readFloatScalar (dops : DtypeOps 𝕋) (name : String) (j : Json) : Except S
 /-- A scalar for the wire. -/
 def showFloatScalar (dops : DtypeOps 𝕋) (x : 𝕋) : Json :=
   let inf : 𝕋 := divUp one zero
-  if ToRat.isNaN x then Json.null
+  if dops.guaranteed then Json.str (dops.showExact x)               -- no infinity to compare with
+  else if ToRat.isNaN x then Json.null
   else if le inf x then Json.str "inf"
   else if le x (neg inf) then Json.str "-inf"
   else Json.str (dops.showExact x)

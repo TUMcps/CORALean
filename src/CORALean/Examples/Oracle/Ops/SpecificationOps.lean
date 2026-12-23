@@ -1,4 +1,6 @@
+import CORALean.Examples.Oracle.Ops.ConPolyZonoOps
 import CORALean.Examples.Oracle.Ops.IntervalOps
+import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Specification.Instances
 import CORALean.Specification.Operations.Check
@@ -9,10 +11,11 @@ import CORALean.Examples.DockingPolytopeFloatSubsetSafe
 
 `specification.check` is `Specification.check`: a specification is a `set` and a `kind`
 (`safeSet`, `unsafeSet`, `invariant`) checked against the computed set `S`, a box `{"inf","sup"}`
-or a halfspace polytope `{"A","b",...}`; `S` is a box `I` or a zonotope `Z`. `value` is `true`
-where `Contains` (safe set, invariant) or `IsDisjoint` (unsafe set) proves the requirement.
-`specification.dockingPolytope` is `dockingPolytopeFloat`: for `N` sides, the mean motion `n` and
-the tuning `p`, `k` (ignored at `nearest`) the polytope `P` inside the Docking safe set.
+or a halfspace polytope `{"A","b",...}`; `S` is a box `I` or a zonotope `Z`, against a polytope
+also a set of another class. `value` is `true` where `Contains` (safe set, invariant) or
+`IsDisjoint` (unsafe set) proves the requirement. `specification.dockingPolytope` is
+`dockingPolytopeFloat`: for `N` sides, the mean motion `n` and the tuning `p`, `k` (ignored at
+`nearest`) the polytope `P` inside the Docking safe set.
 
 ## Inputs
 * `req` – request
@@ -37,6 +40,39 @@ open Lean (Json)
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 
+-- ----------------------------------------  AUXILIARY  ----------------------------------------- --
+
+/-- The checked set of dimension `n`: a box `I`, a zonotope `Z` or a set of another class. -/
+private inductive Probe (𝕋 : Type) [FloatOps 𝕋] (n : Nat) where
+  | box : Interval (Vec 𝕋 n) → Probe 𝕋 n
+  | zono : Zonotope (Vec 𝕋 n) → Probe 𝕋 n
+  | poly : PolyZonotope (Vec 𝕋 n) → Probe 𝕋 n
+  | conPoly : ConPolyZono 𝕋 (Vec 𝕋 n) → Probe 𝕋 n
+  | conZono : ConZonotope 𝕋 (Vec 𝕋 n) → Probe 𝕋 n
+  | bundle : ZonoBundle (Vec 𝕋 n) → Probe 𝕋 n
+  | capsule : Capsule 𝕋 n → Probe 𝕋 n
+  | ellipsoid : Ellipsoid 𝕋 n → Probe 𝕋 n
+  | vertices : VPolytope (Vec 𝕋 n) → Probe 𝕋 n
+
+/-- The checked set, exactly one of the fields. -/
+private def aux_probe (dops : DtypeOps 𝕋) (req : Json) (n : Nat) : Except String (Probe 𝕋 n) := do
+  let r := dops.readExact
+  let given := ["I", "Z", "pZ", "cPZ", "cZ", "zB", "C", "E", "V"].filterMap fun k =>
+    (fieldOpt req k).map fun j => (k, j)
+  match given with
+  | [("I", j)] => .box <$> parseIntervalVecFixed r n j
+  | [("Z", j)] => .zono <$> parseZonotopeFixed r n j
+  | [("pZ", j)] => .poly <$> parsePolyZonotopeFixed r n j
+  | [("cPZ", j)] => .conPoly <$> parseConPolyZonoFixed dops n j
+  | [("cZ", j)] => .conZono <$> parseConZonotopeFixed r n j
+  | [("zB", j)] => .bundle <$> parseZonoBundleFixed r n j
+  | [("C", j)] => .capsule <$> parseCapsuleFixed r n j
+  | [("E", j)] => .ellipsoid <$> parseEllipsoidFixed r n j
+  | [("V", j)] => .vertices <$> parseVPolytopeFixed r n j
+  | _ => throw "check: needs exactly one of `I` (a box), `Z` (a zonotope), `pZ`, `cPZ`, `cZ`, \
+      `zB`, `C`, `E` and `V`"
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- The kind of a specification, by CORA's names. -/
@@ -48,34 +84,40 @@ def specKindField (req : Json) : Except String Specification.Kind := do
   | k => throw s!"check: `kind` must be safeSet, unsafeSet or invariant, not `{k}`"
 
 /-- `specification.check`: `Specification.check` of the specification (`set`, `kind`) against the
-box `I` or the zonotope `Z`. -/
+box `I` or the zonotope `Z`, of a halfspace polytope against every class. -/
 def handleSpecificationCheck (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "check" req ["set", "kind", "I", "Z"]
+  checkFields "check" req ["set", "kind", "I", "Z", "pZ", "cPZ", "cZ", "zB", "C", "E", "V"]
   let kind ← specKindField req
   let sj ← field req "set"
-  -- the checked set, a box or a zonotope of dimension `n`
-  let probe (n : Nat) : Except String (Interval (Vec 𝕋 n) ⊕ Zonotope (Vec 𝕋 n)) :=
-    match fieldOpt req "I", fieldOpt req "Z" with
-    | some ij, none => .inl <$> parseIntervalVecFixed dops.readExact n ij
-    | none, some zj => .inr <$> parseZonotopeFixed dops.readExact n zj
-    | _, _ => throw "check: needs exactly one of `I` (a box) and `Z` (a zonotope)"
   -- the specification's set is a halfspace polytope where it has `A`, else a box
   if (fieldOpt sj "A").isSome then
     let d ← parseHPolytope dops.readExact sj
-    match ← probe d.n with
-    | .inl I => valueBool (Specification.check (⟨d.P, kind⟩ : Specification _) I)
-    | .inr Z => valueBool (Specification.check (⟨d.P, kind⟩ : Specification _) Z)
+    let spec : Specification (HPolytope 𝕋 (Vec 𝕋 d.n)) := ⟨d.P, kind⟩
+    -- the instance of the class decides
+    valueBool (match ← aux_probe dops req d.n with
+      | .box I => Specification.check spec I
+      | .zono Z => Specification.check spec Z
+      | .poly pZ => Specification.check spec pZ
+      | .conPoly cPZ => Specification.check spec cPZ
+      | .conZono cZ => Specification.check spec cZ
+      | .bundle zB => Specification.check spec zB
+      | .capsule C => Specification.check spec C
+      -- its set by a copy of the instance that compiles
+      | .ellipsoid E => @Specification.check _ _ (Vec ℝ d.n) _ ⟨fun E => {x | x ∈ E.toSet}⟩
+          containsPolytopeEllipsoid isDisjointPolytopeEllipsoid spec E
+      | .vertices V => Specification.check spec V)
   else
     -- the box instances are generic over a family, fixed to `ℐ𝒱` here as in `interval.contains`
     let b ← parseBox dops.readExact sj
-    match ← probe b.n with
-    | .inl I =>
+    match ← aux_probe dops req b.n with
+    | .box I =>
       letI : Contains (Interval (Vec 𝕋 b.n)) (Interval (Vec 𝕋 b.n)) :=
         containsBoxOuter (S := ℐ𝒱[𝕋])
       letI : IsDisjoint (Interval (Vec 𝕋 b.n)) (Interval (Vec 𝕋 b.n)) :=
         isDisjointBoxOuter (S := ℐ𝒱[𝕋])
       valueBool (Specification.check (⟨b.I, kind⟩ : Specification _) I)
-    | .inr Z => valueBool (Specification.check (⟨b.I, kind⟩ : Specification _) Z)
+    | .zono Z => valueBool (Specification.check (⟨b.I, kind⟩ : Specification _) Z)
+    | _ => throw "check: a box `set` is checked against `I` and `Z` only"
 
 /-- The largest number of sides `specification.dockingPolytope` serves: the rows' angles cost a
 number of additions that grows with the row. -/

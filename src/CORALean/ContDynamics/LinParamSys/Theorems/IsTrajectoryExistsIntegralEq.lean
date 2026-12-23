@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Interval.Real.Theorems.IsCompactMat
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsTrajectoryExistsMeasurableParam
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.IntervalIntegrableMulVec
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
@@ -38,7 +39,7 @@ the null set where the two differ, nor the endpoint where the input may not vani
 * a parameter in the box with integrable entries solves the integral equation
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       02-October-2026
 -- Last update:   10-October-2026
 -- Reviewed:      ---
@@ -86,7 +87,8 @@ theorem LinParamSys.IsCanonicalTrajectory.exists_integral_eq {sys : LinParamSys 
       (∀ i j a b, IntervalIntegrable (fun s => Â s i j) volume a b) ∧
       (∀ s, Â s ∈ toSet sys.A) ∧
       ∀ s ∈ Set.Icc 0 t, x s = x 0 + ∫ σ in (0:ℝ)..s, Â σ *ᵥ x σ := by -- --- PROOF ---
-  obtain ⟨Â, hÂm, hÂB, hae⟩ := traj.exists_measurable_param ht hT
+  obtain ⟨Â, hÂm, hÂB, hae⟩ :=
+    traj.exists_measurable_param (Interval.isCompact_toSet_mat _).isClosed ht hT
   refine ⟨Â, aux_intervalIntegrable_param hÂm hÂB, hÂB, fun s hs => ?_⟩
   rw [traj.flow s (hT hs)]
   congr 1

@@ -3,7 +3,7 @@ module
 public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ZonotopeFold
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_PolyZonotope
-public import CORALean.ContSet.HPolytope.Float.Operations.Hyperplane
+public import CORALean.ContSet.HPolytope.Float.Operations.FirstEquality
 public import CORALean.ContSet.Interval.Float.Operations.Basic
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Materialise
 public import CORALean.Global.StepOf
@@ -29,7 +29,7 @@ polynomial of the others. Without an equality the cut is the box.
 * `tol` – tolerance of a point on the level set
 * `order` – order of equal exponent columns
 * `method` – intersection with a polytope
-* `basis` – bases of a crossing of a polytope, from the normal of a bare hyperplane and the sets
+* `basis` – bases of a crossing of a polytope, from the normal of its first equality and the sets
 * `G` – guard
 * `R₀` – first set of the crossing
 * `Rs` – other sets of the crossing
@@ -63,7 +63,7 @@ def GuardRegion.step_cutPolytope (method : GuardMethod)
     Option (Option (PolyZonotope (Vec 𝕋 n))) :=
   let bundle := fun S : PolyZonotope (Vec 𝕋 n) => ZonoBundle.ofList [S.zonotopeFold.materialise]
   let Bs := (R₀ :: Rs).map bundle
-  match Location.guardCutFloat method (basis (P.hyperplane?.map Prod.fst) Bs) (bundle R₀)
+  match Location.guardCutFloat method (basis (P.firstEquality?.map Prod.fst) Bs) (bundle R₀)
       (Rs.map bundle) P with
   | none => none
   | some none => some none                                          -- a certainly empty cut

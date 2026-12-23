@@ -142,6 +142,9 @@ run up to `tFinal`, at its time. The options are [`RegionOptions`](../../../src/
   [`linReachPolyAdaptivePassFloat_outer_of_le`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/LinReachPolyAdaptivePassFloatOuterOfLe.lean));
 * a set outside of a region: [`GuardRegion.missFloat`](../../../src/CORALean/HybridDynamics/Operations/GuardRegionMissFloat.lean),
   [`GuardRegion.missFloat_sound`](../../../src/CORALean/HybridDynamics/Theorems/GuardRegionMissFloatSound.lean), for a level set by the range of a function or an empty contraction;
+* a window whose box touches the guard while the set does not: halved along its longest generator up to
+  `split` times, every piece tested ([`Zonotope.allPieces`](../../../src/CORALean/ContSet/Zonotope/Float/Operations/AllPieces.lean),
+  [`Zonotope.exists_box_of_allPieces`](../../../src/CORALean/ContSet/Zonotope/Float/Theorems/AllPiecesSound.lean)), for the miss and `checkFlow`;
 * the cut: [`GuardRegion.cutFloat`](../../../src/CORALean/HybridDynamics/Operations/GuardRegionCutFloat.lean), [`GuardRegion.cutFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/GuardRegionCutFloatOuter.lean),
   for a level set `tightenDomain` and `intersect` on the box of the crossing;
 * the jumps and the visit: [`setCrossingsFloat`](../../../src/CORALean/HybridDynamics/Operations/SetCrossingsFloat.lean), [`setCrossingsFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/SetCrossingsFloatOuter.lean),

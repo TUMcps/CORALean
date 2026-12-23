@@ -11,6 +11,7 @@ public import CORALean.ContDynamics.LinearSys.Theorems.AutoRunBudget
 public import CORALean.ContDynamics.LinearSys.Theorems.AutoStepFloatOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.BundleReachOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.HalvingsFloatSpec
+public import CORALean.ContDynamics.LinearSys.Theorems.InputReachSelect
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachSubsetInputSolutionEntrywise
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachSubsetInputSolutionEntrywiseFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.InputRemainderSubsetFloat
@@ -18,6 +19,7 @@ public import CORALean.ContDynamics.LinearSys.Theorems.BundleReachFloatOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.InputSolutionOuterOfRemainder
 public import CORALean.ContDynamics.LinearSys.Theorems.OneStepClosedFormFloatTimeIntervalOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.OneStepClosedFormFloatTimePointOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.OutputStatesClosed
 public import CORALean.ContDynamics.LinearSys.Theorems.PolyOneStepClosedFormFloatTimeIntervalOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.PolyOneStepClosedFormFloatTimePointOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.OneStepClosedFormTimeIntervalOuter
@@ -231,6 +233,7 @@ public import CORALean.ContDynamics.LinearSys.Theorems.TimePointStepInnerRepInne
 public import CORALean.ContDynamics.LinearSys.Theorems.TimePointStepInnerRepFloatInner
 public import CORALean.ContDynamics.LinearSys.Theorems.TimePointStepInputFloatSubsetAddExcess
 public import CORALean.ContDynamics.LinearSys.Theorems.TimePointStepInputFloatSubsetAddInnerErrorFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifySupportReducedFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.ZeroMemDiscretizeEnclosureFloatReachError
 public import CORALean.ContDynamics.LinearSys.Theorems.ZeroMemInputSolutionFloatError
 public import CORALean.ContDynamics.LinearSys.Theorems.ZeroMemInputTaylorSumFloatError

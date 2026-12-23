@@ -18,16 +18,15 @@ by a variable: the sum, product and quotient rules and the chain rule through th
 A real power of a constant is the machine's `pow`, which no scalar here computes: it is refused.
 
 ## Inputs
-* `a` – the first operand
-* `b` – the second operand
+* `v` – a constant
 
 ## Output
 * the expression, or the error CORA.cpp raises (a refusal starts with `unsupported`)
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -59,18 +58,6 @@ def step_floorIn (y : 𝕋) : Nat → Int → Int → Int
       let mid := lo + (hi - lo) / 2
       if le (step_int mid) y then step_floorIn y fuel mid hi else step_floorIn y fuel lo mid
 
-/-- Whether the expression is the constant `v` (CORA.cpp's `==`). -/
-@[step_of ExprData.diffFloat]
-def step_isConstOf (v : 𝕋) : ExprData 𝕋 → Bool
-  | .const c => le c v && le v c
-  | _ => false
-
-/-- The value of a constant. -/
-@[step_of ExprData.diffFloat]
-def step_constValue : ExprData 𝕋 → Option 𝕋
-  | .const c => some c
-  | _ => none
-
 end ExprFloat
 
 open ExprFloat
@@ -78,40 +65,50 @@ open ExprFloat
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
+/-- Whether the expression is the constant `v` (CORA.cpp's `==`). -/
+def ExprData.isConstOf (v : 𝕋) : ExprData 𝕋 → Bool
+  | .const c => le c v && le v c
+  | _ => false
+
+/-- The value of a constant. -/
+def ExprData.constValue : ExprData 𝕋 → Option 𝕋
+  | .const c => some c
+  | _ => none
+
 /-- `plus(a, b)`: `0 + b` is `b`, `a + 0` is `a`, two constants add up. -/
 def ExprData.plusFloat (a b : ExprData 𝕋) : ExprData 𝕋 :=
-  if step_isConstOf zero a then b
-  else if step_isConstOf zero b then a
-  else match step_constValue a, step_constValue b with
+  if a.isConstOf zero then b
+  else if b.isConstOf zero then a
+  else match a.constValue, b.constValue with
     | some x, some y => .const (addUp x y)
     | _, _ => .add a b
 
 /-- `a - b`: `a - 0` is `a`, two constants subtract. -/
 def ExprData.minusFloat (a b : ExprData 𝕋) : ExprData 𝕋 :=
-  if step_isConstOf zero b then a
-  else match step_constValue a, step_constValue b with
+  if b.isConstOf zero then a
+  else match a.constValue, b.constValue with
     | some x, some y => .const (addUp x (FloatOps.neg y))
     | _, _ => .sub a b
 
 /-- `times(a, b)`: a factor `0` is `0`, a factor `1` drops, two constants multiply. -/
 def ExprData.timesFloat (a b : ExprData 𝕋) : ExprData 𝕋 :=
-  if step_isConstOf zero a || step_isConstOf zero b then .const zero
-  else if step_isConstOf one a then b
-  else if step_isConstOf one b then a
-  else match step_constValue a, step_constValue b with
+  if a.isConstOf zero || b.isConstOf zero then .const zero
+  else if a.isConstOf one then b
+  else if b.isConstOf one then a
+  else match a.constValue, b.constValue with
     | some x, some y => .const (mulUp x y)
     | _, _ => .mul a b
 
 /-- `rdivide(a, b)`: `a / 0` raises, `0 / b` is `0`, `a / 1` is `a`. -/
 def ExprData.rdivideFloat (a b : ExprData 𝕋) : Except String (ExprData 𝕋) :=
-  if step_isConstOf zero b then throw "out_of_domain: an expression divides by the constant 0"
-  else if step_isConstOf zero a then pure (.const zero)
-  else if step_isConstOf one b then pure a
+  if b.isConstOf zero then throw "out_of_domain: an expression divides by the constant 0"
+  else if a.isConstOf zero then pure (.const zero)
+  else if b.isConstOf one then pure a
   else pure (.div a b)
 
 /-- `-a`: a constant is negated. -/
 def ExprData.negFloat (a : ExprData 𝕋) : ExprData 𝕋 :=
-  match step_constValue a with
+  match a.constValue with
   | some x => .const (FloatOps.neg x)
   | none => .neg a
 
@@ -126,16 +123,20 @@ def exprFloorFloat (y : 𝕋) : 𝕋 :=
   let absY := if le zero y then y else FloatOps.neg y
   if ltStrict absY big then step_int (step_floorIn y 60 (-(2 ^ 52 + 1)) (2 ^ 52 + 1)) else y
 
-/-- `pow(a, p)`: an integer below `1e9` is the integer power; a constant base is refused. -/
-def ExprData.powRealFloat (a : ExprData 𝕋) (p : 𝕋) : Except String (ExprData 𝕋) :=
-  -- 1. `p == std::round(p) && std::abs(p) < 1e9`
+/-- The integer that a real exponent is taken as, `p == std::round(p) && std::abs(p) < 1e9`. -/
+def exprPowerInt (p : 𝕋) : Option Int :=
   let k := exprFloorFloat p
   let absP := if le zero p then p else FloatOps.neg p
   if le k p && le p k && ltStrict absP (step_int 1000000000) then
-    pure (a.powIntFloat (step_floorIn p 40 (-1000000001) 1000000001))
-  -- 2. else a real power node; a constant base is refused
-  else
-    if (step_constValue a).isSome then throw "unsupported: the real power of a constant (std::pow)"
+    some (step_floorIn p 40 (-1000000001) 1000000001)
+  else none
+
+/-- `pow(a, p)`: an integer below `1e9` is the integer power; a constant base is refused. -/
+def ExprData.powRealFloat (a : ExprData 𝕋) (p : 𝕋) : Except String (ExprData 𝕋) :=
+  match exprPowerInt p with
+  | some n => pure (a.powIntFloat n)
+  | none =>
+    if a.constValue.isSome then throw "unsupported: the real power of a constant (std::pow)"
     else pure (.rpow a p)
 
 /-- The derivative by the variable `i`, CORA.cpp's rules through its constructors. -/

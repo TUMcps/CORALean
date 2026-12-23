@@ -77,7 +77,7 @@ theorem RegionLocation.visitFloat_enclosesStays (HA : RegionAutomaton L 𝕋 n)
       (HA.loc l).f).polyTubeFloat (HA.loc l).U
         { Δt := options.Δt l, η := options.η, ρ := options.ρ } options.step options.enlarge
         options.rounds options.order
-        (GuardRegion.missFloat options.p options.k options.roots (HA.loc l).inv))
+        (GuardRegion.missFloat options.p options.k options.roots 0 (HA.loc l).inv))
     (jumps := fun l _ ws => setCrossingsFloat (HA.loc l).trans options.final
       ((HA.loc l).step_noJump options)
       (GuardRegion.cutFloat options.p options.k options.roots options.tol options.order

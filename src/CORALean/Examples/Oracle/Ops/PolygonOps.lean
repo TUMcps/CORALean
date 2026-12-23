@@ -1,6 +1,7 @@
 import CORALean.ContSet.Polygon.Float.Operations.Basic
 import CORALean.ContSet.Polygon.Float.Operations.BoundDot
 import CORALean.ContSet.Polygon.Float.Operations.ContainsPoint
+import CORALean.ContSet.Polygon.Float.Operations.HausdorffDist
 import CORALean.ContSet.Polygon.Float.Operations.IsConvex
 import CORALean.ContSet.Polygon.Float.Operations.IsDisjoint
 import CORALean.ContSet.Polygon.Float.Operations.IsFullDim
@@ -35,7 +36,7 @@ CORALean does not formalize (`compact`, `removeCollinearPoints`, the `polyshape`
 
 -- Authors:       Claude Opus 5.5
 -- Written:       25-November-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -108,11 +109,23 @@ def handlePolygonProject (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   if h : m = 2 then pure [aux_set dops (Polygon.project P fun i => d (Fin.cast h.symm i))]
   else throw s!"project: `dims` has {m} entries, a polygon keeps two"
 
+/-- `polygon.hausdorffDist`: `Polygon.hausdorffDist`, an upper bound of the distance; `tol` is
+the width at which a cell is not cut any more, `fuel` the number of cells at most; `null` where one
+polygon alone has no piece. -/
+def handlePolygonHausdorffDist (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "hausdorffDist" req ["pgon", "pgon2", "tol", "fuel"]
+  let (P, Q) ← aux_two dops req
+  let tol ← dops.readExact "tol" (← scalarField req "tol")
+  match Polygon.hausdorffDist tol (← natField req "fuel") P Q with
+  | some r => valueScalar dops.showExact r
+  | none => pure [("value", Json.null)]
+
 /-- Every op of this file, without the `polygon.` prefix. -/
 def polygonOpNames : List String :=
-  [ "contains", "convHull", "empty", "interval", "isBounded", "isConvex", "isFullDim",
-    "isIntersecting", "isequal", "linComb", "minus", "mtimes", "or", "plus", "polytope",
-    "project", "representsa", "splitIntoConvexSets", "supportFunc", "times", "vertices" ]
+  [ "contains", "convHull", "empty", "hausdorffDist", "interval", "isBounded", "isConvex",
+    "isFullDim", "isIntersecting", "isequal", "linComb", "minus", "mtimes", "or", "plus",
+    "polytope", "project", "representsa", "splitIntoConvexSets", "supportFunc", "times",
+    "vertices" ]
 
 /-- `op` of `polygon.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -129,6 +142,7 @@ def handlePolygonOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option R
   | "empty" => some (do
       checkFields op req []
       pure [aux_set dops (Polygon.empty 𝕋)])
+  | "hausdorffDist" => some (handlePolygonHausdorffDist dops req)
   | "interval" => some (do
       checkFields op req ["pgon"]
       pure [("I", printIntervalVec dops.showExact (Polygon.interval (← aux_one dops req)))])

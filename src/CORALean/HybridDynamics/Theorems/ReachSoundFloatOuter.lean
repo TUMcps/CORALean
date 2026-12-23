@@ -12,9 +12,10 @@ public import CORALean.HybridDynamics.Theorems.SoundQueueFloatOuter
 Every state of every run of the automaton up to `tFinal`, whatever its input, its disturbance and
 the number of its jumps, is in a set of a branch of its location whose times hold the time of the
 state: the visits are sound (`Location.soundVisitFloat_enclosesStays`), and the queue follows every
-jump. A run ends at any of its states, so its end state stands for all of them. Runs into a final
-location are not followed, and with `checkFlow` only the runs whose stays before a jump are positive
-are.
+jump. A run ends at any of its states, so its end state stands for all of them. A jump exactly
+at `tFinal` is such a run, followed by a stay of length `0`: its branch has a window at `tFinal`,
+and the state after the jump has to be in the invariant of its location.
+Runs into a final location are not followed; with `checkFlow` the stays before a jump are positive.
 
 ## Inputs
 * `HA` – hybrid automaton
@@ -38,7 +39,7 @@ are.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 

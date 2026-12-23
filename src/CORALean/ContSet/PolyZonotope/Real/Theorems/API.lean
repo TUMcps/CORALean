@@ -1,5 +1,8 @@
 module
 
+public import CORALean.ContSet.PolyZonotope.Real.Theorems.CombinationsOuter
+public import CORALean.ContSet.PolyZonotope.Real.Theorems.ConvHullSelfOuter
+public import CORALean.ContSet.PolyZonotope.Real.Theorems.ConvexHullUnionSubsetConvHull
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.IsequalToSet
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.AbsMonomialLeOne
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.ContinuousMonomial
@@ -178,7 +181,6 @@ public import CORALean.ContSet.PolyZonotope.Real.Theorems.IsPolytopeCexMonomial
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.IsPolytopeCexMemToSet
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.IsPolytopeCexNotConvex
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.IsPolytopeCexNotPolytope
-public import CORALean.ContSet.PolyZonotope.Real.Theorems.UnionSubsetConvHull
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.GreedyTargetSpec
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.LeafNodeSpec
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.RelaxGreedyOuter

@@ -1,7 +1,7 @@
 module
 
 public import CORALean.ContSet.Interval.Float.Interval
-public import CORALean.Global.Float.FloatOps
+public import CORALean.Global.Float.SoundFloatArithmetic
 public import Mathlib.Data.Rat.Defs
 public import CORALean.Global.StepOf
 
@@ -10,11 +10,12 @@ public import CORALean.Global.StepOf
 /-!
 # A rational, rounded up into the scalar
 
-`ratUp q`: `num` and `den` by binary doubling, `num` rounded up and `den` down,
-then `divUp`. Made for a tuning loop's guesses, where a horizon `t_f - t_i`
-held exactly in ℚ has to become a candidate step: nothing proves the result
-dominates `q`, and nothing needs to, since a caller reads the step it chose
-back through `ToRat` rather than trusting this.
+`ratUp q`: `num` and `den` by binary doubling, `num` rounded up and `den` down, then `divUp`. Made
+for a horizon `t_f - t_i` held exactly in ℚ that has to become a step.
+
+The result is at least `q` (`le_ratUp`) where `q` is nonnegative and the denominator stays positive
+after the rounding down; `ratUpHolds` tests both. A tuning loop that only wants a candidate needs
+neither: it reads the step it chose back through `ToRat`.
 
 ## Inputs
 * `q` – rational
@@ -23,9 +24,9 @@ back through `ToRat` rather than trusting this.
 * a scalar from the numerator rounded up over the denominator rounded down
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       02-October-2026
--- Last update:   14-October-2026
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -57,6 +58,59 @@ decreasing_by omega
 /-- `q`, rounded up for a positive `q`: the numerator up over the denominator down. -/
 def ratUp (q : ℚ) : 𝕋 :=
   divUp (step_natBracket q.num.toNat).sup (step_natBracket q.den).inf
+
+/-- Whether `ratUp q` is certainly at least `q`: `q` is nonnegative, and the denominator is positive
+after its rounding down. -/
+def ratUpHolds (𝕋 : Type) [FloatOps 𝕋] (q : ℚ) : Bool :=
+  0 ≤ q && ltStrict zero (step_natBracket (𝕋 := 𝕋) q.den).inf
+
+variable [SoundFloatArithmetic 𝕋]
+
+open SoundFloatArithmetic
+
+/-- The bracket holds the natural number. -/
+private theorem natBracket_holds (k : ℕ) : -- --- CONCL ---
+    toReal (step_natBracket (𝕋 := 𝕋) k).inf ≤ k ∧
+      (k : ℝ) ≤ toReal (step_natBracket (𝕋 := 𝕋) k).sup := by -- --- PROOF ---
+  induction k using Nat.strong_induction_on with
+  | _ k ih =>
+    cases k with
+    | zero => simp [step_natBracket, toReal_zero]
+    | succ k =>
+      -- the half, doubled
+      obtain ⟨h1, h2⟩ := ih ((k + 1) / 2) (by omega)
+      set h := step_natBracket (𝕋 := 𝕋) ((k + 1) / 2) with hh
+      have h3 := addDown_le_add h.inf h.inf
+      have h4 := add_le_addUp h.sup h.sup
+      have h5 := addDown_le_add (addDown h.inf h.inf) one
+      have h6 := add_le_addUp (addUp h.sup h.sup) one
+      rw [toReal_one] at h5 h6
+      rw [step_natBracket]
+      split_ifs with hk
+      · -- an even number is twice its half
+        have he : ((k + 1 : ℕ) : ℝ) = 2 * ((k + 1) / 2 : ℕ) := by
+          exact_mod_cast (show k + 1 = 2 * ((k + 1) / 2) by omega)
+        rw [he]
+        constructor <;> simp only [← hh] <;> linarith
+      · -- an odd one is one more
+        have ho : ((k + 1 : ℕ) : ℝ) = 2 * ((k + 1) / 2 : ℕ) + 1 := by
+          exact_mod_cast (show k + 1 = 2 * ((k + 1) / 2) + 1 by omega)
+        rw [ho]
+        constructor <;> simp only [← hh] <;> linarith
+
+/-- Where `ratUpHolds` says so, `ratUp q` is at least `q`. -/
+theorem le_ratUp {q : ℚ} (h : ratUpHolds 𝕋 q = true) : -- --- CONCL ---
+    (q : ℝ) ≤ toReal (ratUp (𝕋 := 𝕋) q) := by -- --- PROOF ---
+  simp only [ratUpHolds, Bool.and_eq_true, decide_eq_true_eq] at h
+  have hd := toReal_lt_of_ltStrict h.2
+  rw [toReal_zero] at hd
+  have hnum : ((q.num.toNat : ℕ) : ℝ) = q.num := by
+    exact_mod_cast Int.toNat_of_nonneg (Rat.num_nonneg.mpr h.1)
+  obtain ⟨-, hn⟩ := natBracket_holds (𝕋 := 𝕋) q.num.toNat
+  obtain ⟨hdle, -⟩ := natBracket_holds (𝕋 := 𝕋) q.den
+  refine le_trans ?_ (div_le_divUp _ _ hd)
+  rw [Rat.cast_def, ← hnum]
+  exact div_le_div₀ (le_trans (Nat.cast_nonneg _) hn) hn hd hdle
 
 end CORALean.Float
 

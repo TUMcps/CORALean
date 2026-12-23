@@ -11,7 +11,7 @@ import CORALean.ContDynamics.LinearSys.MatExp.Operations.VerifyCorrectionInputFl
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.VerifyCorrectionStateFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpBallFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.EnergyGrowthFloat
-import CORALean.ContDynamics.LinearSys.Operations.VerifySupportFuncFloat
+import CORALean.ContDynamics.LinearSys.Operations.VerifySupportReducedFloat
 import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopePassFloat
 import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopeRunFloat
 import CORALean.ContDynamics.LinearSys.Operations.VerifyKrylovPassFloat
@@ -396,7 +396,7 @@ private def aux_growthCandidates (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
           else throw s!"growth: `P` must be {n}×{n}, not {r}×{n}"
       pure (ρ, P)
 
-/-- `linearSys.verifySupportFunc`: `LinearSys.verifySupportFuncFloat` of `ẋ = Ax + Bu`,
+/-- `linearSys.verifySupportFunc`: `LinearSys.verifySupportReducedFloat` of `ẋ = Ax + Bu`,
 `u ∈ ⟨uc, GU⟩` (no input without `B`), from `⟨x0, G0⟩` against `(Cs C x)_q ≤ d_q`: the verdict,
 CORA's statistics, a falsification's step and row. `growth`, `steps`, `shrink` are optional. -/
 def handleLinearSysVerifySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -424,7 +424,7 @@ def handleLinearSysVerifySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp 
     if steps = 0 || !(FloatOps.ltStrict FloatOps.zero shrink &&
         FloatOps.ltStrict shrink FloatOps.one) then
       throw "verifySupportFunc: `steps` must be positive and `shrink` in (0, 1)"
-    let res := LinearSys.verifySupportFuncFloat A x0 G0.2 inp.2.1 inp.2.2.1 inp.2.2.2.2 Cs.2
+    let res := LinearSys.verifySupportReducedFloat A x0 G0.2 inp.2.1 inp.2.2.1 inp.2.2.2.2 Cs.2
       C.2 d (← aux_scalar dops req "tFinal") (← aux_scalar dops req "minStep")
       (← natField req "fuel") (← aux_growthCandidates dops n req) steps shrink
     -- the falsifying time as a count of the last step size

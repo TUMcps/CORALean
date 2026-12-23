@@ -7,9 +7,11 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.AbsNominal
 public import CORALean.ContSet.Zonotope.Float.Theorems.AbsResidualLe
 public import CORALean.ContSet.Zonotope.Float.Theorems.AbsSubMidLeErrorRadius
 public import CORALean.ContSet.Zonotope.Float.Theorems.AbsorbErrorOuter
+public import CORALean.ContSet.Zonotope.Float.Theorems.AllPiecesSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.AndOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.BallCertReach
 public import CORALean.ContSet.Zonotope.Float.Theorems.Basic
+public import CORALean.ContSet.Zonotope.Float.Theorems.BoxInBasisMem
 public import CORALean.ContSet.Zonotope.Float.Theorems.BoxSubset
 public import CORALean.ContSet.Zonotope.Float.Theorems.CartProdExact
 public import CORALean.ContSet.Zonotope.Float.Theorems.CenterMemToSet
@@ -18,7 +20,11 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.CompactZerosFromTracks
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsAtMtimes
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsAtPlus
 public import CORALean.ContSet.Zonotope.Float.Theorems.ConstrSatSound
+public import CORALean.ContSet.Zonotope.Float.Theorems.CoordReachBound
+public import CORALean.ContSet.Zonotope.Float.Theorems.InverseResidualBound
+public import CORALean.ContSet.Zonotope.Float.Theorems.MatPlusIntervalOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.RadiusCoraLe
+public import CORALean.ContSet.Zonotope.Float.Theorems.ReducePCAOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceShortestOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ToSetPoint
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsPointSound
@@ -37,6 +43,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.ErrLeErrUp
 public import CORALean.ContSet.Zonotope.Float.Theorems.ExactPlusOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.FilterOutCovered
 public import CORALean.ContSet.Zonotope.Float.Theorems.FilterOutKeeps
+public import CORALean.ContSet.Zonotope.Float.Theorems.FilterOutUnion
 public import CORALean.ContSet.Zonotope.Float.Theorems.GeneratorLengthLe
 public import CORALean.ContSet.Zonotope.Float.Theorems.IntersectStripOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.IntersectStripCoraOuter

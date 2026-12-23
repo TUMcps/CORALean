@@ -22,8 +22,8 @@ expressions, CORA's names in brackets.
 * `tFinal` – final time
 * `final` – locations whose entry is not followed (`finalLoc`)
 * `method` – guard intersection (`guardIntersect`, `intervalMethod`)
-* `basis` – bases of a crossing (`enclose`), from the location, the normal of a hyperplane guard and
-  the sets
+* `basis` – bases of a crossing (`enclose`), from the location, the normal of the guard's first
+  equality row and the sets
 * `fuel` – number of queue entries at most
 
 ## Output

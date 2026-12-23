@@ -54,7 +54,7 @@ theorem Zonotope.filterOut_keeps (Zs : Fin m → Zonotope (Vec 𝕋 n)) (ind : F
     ind ∈ Zonotope.filterOut Zs := by -- --- PROOF ---
   by_contra hout
   -- the cell lies in another cell, so nothing is left once that cell is removed
-  obtain ⟨j, hj, hsub⟩ := Zonotope.filterOut_covered Zs ind hout
+  obtain ⟨j, -, hj, hsub⟩ := Zonotope.filterOut_covered Zs ind hout
   obtain ⟨x, hx⟩ := hint
   have hx' := interior_subset hx
   exact hx'.2 (Set.mem_biUnion hj (hsub hx'.1))

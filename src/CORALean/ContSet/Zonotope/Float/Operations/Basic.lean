@@ -25,6 +25,19 @@ open FloatOps
 variable {𝕋 : Type} [FloatOps 𝕋] {m n h : ℕ}
 
 
+-- ==================================  `Zonotope.coordReach`  =================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       23-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- An upper bound of `|(H G β) i|` over the coefficient box: the entries of `H G` between their two
+roundings, the magnitudes summed up. -/
+def Zonotope.coordReach (H : Mat 𝕋 n n) (G : Mat 𝕋 n h) (i : Fin n) : 𝕋 :=
+  sumUp fun j =>
+    maximum (absolute (dotDown (H i) fun l => G l j)) (absolute (dotUp (H i) fun l => G l j))
+
+
 -- ==================================  `Zonotope.errorRadius`  ================================== --
 -- Authors:       Claude Opus 5
 -- Written:       16-August-2026

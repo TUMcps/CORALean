@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContSet.Interval.Float.Theorems.Basic
+public import CORALean.ContSet.Interval.Real.Theorems.IsCompactMat
 public import CORALean.ContSet.Zonotope.Float.Operations.Abs
 public import CORALean.ContSet.Zonotope.Float.Operations.AbsorbError
 public import CORALean.ContSet.Zonotope.Float.Operations.LinComb
@@ -12,6 +13,8 @@ public import CORALean.ContSet.Zonotope.Float.Operations.ReduceAndAbsorb
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceBy
 public import CORALean.ContSet.Zonotope.Float.Operations.Reindex
 public import CORALean.ContSet.Zonotope.Float.Theorems.MemNominalSet
+public import CORALean.ContSet.Zonotope.Real.Theorems.IsCompact
+public import Mathlib.Analysis.Matrix.Normed
 public import CORALean.ContSet.Zonotope.Float.Zonotope
 public import CORALean.ContSet.Zonotope.Real.Theorems.AbsCornerMem
 public import CORALean.ContSet.Zonotope.Real.Theorems.AbsLeAbsBound
@@ -60,6 +63,18 @@ theorem Zonotope.abs_le_absBound_of_mem_nominalSet (Z : Zonotope (Vec 𝕋 n)) {
 omit [SoundFloatArithmetic 𝕋] in
 /-- `absorbError` spends the box as `n` fresh generators -/
 @[simp] theorem Zonotope.absorbError_h (Z : Zonotope (Vec 𝕋 n)) : Z.absorbError.h = Z.h + n := rfl
+
+
+-- ==============================  `Zonotope.isCompact_toSet_mat`  ============================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       23-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+attribute [local instance] Matrix.linftyOpNormedAddCommGroup Matrix.linftyOpNormedSpace in
+/-- The nominal matrix zonotope is an image of the coefficient cube, the error box a box. -/
+theorem Zonotope.isCompact_toSet_mat (Z : Zonotope (Mat 𝕋 m n)) : IsCompact Z.toSet :=
+  IsCompact.add (nominal Z).isCompact_toSet Z.I_error.nominal.isCompact_toSet_mat
 
 
 -- ===================================  `Zonotope.linComb_h`  =================================== --

@@ -12,10 +12,11 @@ public import CORALean.HybridDynamics.Theorems.SoundQueueFloatOuter
 The end of every run from the initial set that lasts until `tFinal` at most lies in a set of a
 branch at the run's location, and the time of the end lies in the bounds of that set's times. The
 runs are those of the automaton itself: any inputs in the input sets, any jump where a guard holds,
-several at one instant included, and no step grid. With `checkFlow` they are those whose stays
-before a jump have a positive length, as for a linear flow. The visits are sound
-(`RegionLocation.visitFloat_enclosesStays`), and so is the queue
-(`HybridSystem.soundQueueFloat_outer`). Not covered are the runs that enter a final location.
+several at one instant included, and no step grid; with `checkFlow` those whose stays before a jump
+have a positive length. The visits and the queue are sound
+(`RegionLocation.visitFloat_enclosesStays`, `HybridSystem.soundQueueFloat_outer`). Not covered are
+the runs that enter a final location. A jump exactly at `tFinal` is covered, as a run that ends with
+a stay of length `0`: its branch has a window at `tFinal`.
 
 ## Inputs
 * `HA` – hybrid automaton
@@ -39,7 +40,7 @@ before a jump have a positive length, as for a linear flow. The visits are sound
 
 -- Authors:       Claude Opus 5.6
 -- Written:       23-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
