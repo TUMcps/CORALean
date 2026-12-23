@@ -1,3 +1,5 @@
+import CORALean.ContDynamics.LinearSys.Operations.ReachStandardPolySoundFloat
+import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.AdmissibleOrderFloat
 import CORALean.Examples.Oracle.Ops.LinErrorBoundOps
 import CORALean.Examples.Oracle.Ops.ReachAdaptiveOps
@@ -654,6 +656,37 @@ def handleLinearSysReachStandardSound (dops : DtypeOps 𝕋) (req : Json) : Resp
          ("timePoint", aux_showVerifyZono dops S.2)]).toArray)]
   else throw s!"`A` must be square, got {dA.r}×{dA.c}"
 
+/-- `linearSys.reachStandardPolySound`: `LinearSys.reachStandardPolySoundFloat`, from the polynomial
+zonotope `X0` (without an error box), the identifiers of its factors kept. -/
+@[noinline, nospecialize]
+def handleLinearSysReachStandardPolySound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reachStandardPolySound" req
+    ["A", "X0", "B", "uc", "GU", "C", "P", "L", "a", "growth", "timeStep", "steps",
+      "zonotopeOrder", "curvature"]
+  let dA ← parseMatDyn dops.readExact (← field req "A")
+  if hA : dA.r = dA.c then
+    let n := dA.r
+    let A : Mat 𝕋 n n := cast (congrArg (Mat 𝕋 dA.r) hA.symm) dA.M
+    -- the sets, the output matrix and the certificate
+    let jX ← field req "X0"
+    if (fieldOpt jX "E").isSome then throw "reachStandardPolySound: `X0` has an error box"
+    let X ← parsePolyZonotopeFixed dops.readExact n jX
+    let ids ← parsePolyZonotopeIds X jX
+    let ⟨_, Bm, uc, ⟨_, GU⟩⟩ ← aux_verifyZonoInput dops n req
+    let ⟨_, C⟩ ← match fieldOpt req "C" with
+      | none => pure ⟨n, aux_eye n⟩
+      | some j => parseMatColsFixed dops.readExact n j
+    let cert ← parseLyapunovCert dops n req
+    -- the grid, the order, then the sets over the factors of `X0`
+    match LinearSys.reachStandardPolySoundFloat A X.c (fun i l => X.G l i) X.E (fun i l => X.GI l i)
+        Bm uc GU C cert (← parseCurvatureSpeed req) (← aux_scalar dops req "timeStep")
+        (← natField req "zonotopeOrder") (← natField req "steps") with
+    | none => throw "reachStandardPolySound: `timeStep` is not positive or a step has no enclosure"
+    | some sets => pure [("steps", Json.arr (sets.map fun S => Json.mkObj
+        [("timeInterval", printPolyZonotopeIds dops.showExact S.1 ids),
+         ("timePoint", printPolyZonotopeIds dops.showExact S.2 ids)]).toArray)]
+  else throw s!"`A` must be square, got {dA.r}×{dA.c}"
+
 /-- `linearSys.verifyKrylovPass`: `LinearSys.verifyKrylovPassFloat` (input in the state space,
 directions `{w, plan, limit, strict, group}`, optional certificate of `A'`); the verdict (`false`:
 undecided), per direction its windows' `{order, nu, err}` and bounds. -/
@@ -952,7 +985,8 @@ def linearSysOpNames : List String :=
   [ "reach", "canonicalForm", "isCanonicalForm", "outputSet", "taylorMatrices", "oneStep",
     "oneStepClosedForm", "verifyCorrection", "expBall", "energyGrowth", "verifySupportFunc",
     "verifyZonotopePass", "verifyZonotopeRun", "verifyKrylovPass", "linErrorBound", "reachAdaptive",
-    "reachAdaptiveSound", "reachStandardSound", "standardSteps", "wrappingFreeSteps",
+    "reachAdaptiveSound", "reachStandardSound",
+    "reachStandardPolySound", "standardSteps", "wrappingFreeSteps",
     "blockStep", "reachInner",
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
     "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov",
@@ -982,6 +1016,7 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
   | "reachAdaptive" => some (handleReachAdaptive dops req)
   | "reachAdaptiveSound" => some (handleLinearSysReachAdaptiveSound dops req)
   | "reachStandardSound" => some (handleLinearSysReachStandardSound dops req)
+  | "reachStandardPolySound" => some (handleLinearSysReachStandardPolySound dops req)
   -- the Krylov reaches: CORA.cpp's steps (`nearest`), the proved one (every dtype)
   | "reachKrylov" => some (handleLinearSysReachKrylov dops req)
   | "reachKrylovSound" => some (handleLinearSysReachKrylovSound dops req)

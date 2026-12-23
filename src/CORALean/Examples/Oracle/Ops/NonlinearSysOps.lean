@@ -1,3 +1,4 @@
+import CORALean.ContDynamics.NonlinearSys.Operations.DynExprThirdEncloseFloat
 import CORALean.ContDynamics.Reach.Operations.Horizon
 import CORALean.ContDynamics.NonlinearSys.Operations.LinReachFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.ReachAlgFloat
@@ -791,6 +792,24 @@ def handleNonlinearVarphiEstAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp 
     (← parseVecFixed dops.readExact n (← field req "abstrerr")) o.decrFactor
     (← aux_boolsField req "mask" n) (← natField req "minorder") o.varphiTol o.varphiStep o.fuel)
 
+/-- `nonlinearSys.thirdOrder`: the ranges of the third derivatives of every component over `X × U`,
+`DynExpr.thirdEncloseFloat` for the variables `j ≤ k ≤ l`, `null` where a tree is not smooth. -/
+def handleNonlinearThirdOrder (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "thirdOrder" req ["n", "m", "f", "p", "X", "U"]
+  let n ← natField req "n"
+  let m ← natField req "m"
+  let p ← natField req "p"
+  let fs ← (← arrField req "f").mapM (aux_parse dops n m)
+  let X ← parseIntervalVecFixed dops.readExact n (← field req "X")
+  let U ← parseIntervalVecFixed dops.readExact m (← field req "U")
+  -- the variables in ascending order, the last one fastest
+  let ids := (List.range (n + m)).flatMap fun j => (List.range' j (n + m - j)).flatMap fun k =>
+    (List.range' k (n + m - k)).map fun l => (j, k, l)
+  pure [("T", Json.arr (fs.map fun f => Json.arr (ids.toArray.map fun (j, k, l) =>
+    match f.thirdEncloseFloat p X U j k l with
+    | none => Json.null
+    | some I => printIntervalVec dops.showExact I)))]
+
 /-- A tree from its JSON: the states `x_i`, `i < n`, and the inputs `u_j`, `j < m`. -/
 def parseDynExpr (dops : DtypeOps 𝕋) (n m : Nat) (j : Json) : Except String (DynExpr 𝕋) :=
   aux_parse dops n m j
@@ -817,7 +836,8 @@ def natOrDefault (req : Json) (name : String) (d : Nat) : Except String Nat :=
 def nonlinearSysOpNames : List String := [ "linReach", "linReachPoly", "reach", "reachAdaptive",
   "reachPolyAdaptive", "linReachPolyAdaptive", "linReachPolyAdaptivePass",
   "linReachAdaptive", "linReachAdaptivePass", "abstrErrAdaptive", "optimalDeltatAdaptive",
-  "varphiTotalAdaptive", "varphiEstAdaptive", "ordersAdaptive", "polyOps", "polyWindow" ]
+  "varphiTotalAdaptive", "varphiEstAdaptive", "ordersAdaptive", "polyOps", "polyWindow",
+  "thirdOrder" ]
 
 /-- `op` of `nonlinearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -841,6 +861,7 @@ def handleNonlinearSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
   -- CORA.cpp's operations of polynomial zonotopes for poly-adaptive
   | "polyOps" => some (handlePolyOpsAdaptive dops req)
   | "polyWindow" => some (handleNonlinearPolyWindow dops req)
+  | "thirdOrder" => some (handleNonlinearThirdOrder dops req)
   | _ => none
 
 end

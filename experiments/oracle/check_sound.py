@@ -55,6 +55,8 @@ arithmetic -- never floats:
 * `linearSys.reachAdaptiveSound`: the steps cover the grid without a gap, their errors are within
   the bound, and the same runs lie in the hulls of their steps' sets (`check_adaptive_reach`).
 * `linearSys.reachStandardSound`: the same runs over its fixed steps (`check_standard_reach`).
+* `linearSys.reachStandardPolySound`: runs from points of the initial set lie in the sets at the
+  factors of their start (`check_standard_poly_reach`).
 * `linParamSys.reachZono`: the same runs at five values of the parameter (`check_param_reach`),
   of a varying type at the corners of the parameters and at runs that switch between them, and
   the ends of its steps' runs lie in `timePoint`.
@@ -2297,8 +2299,12 @@ def check_nonlinear_runs(req, resp, fails):
                 return
 
 
-def rk4(f, x, hh):
-    """One Runge-Kutta step of `x' = f(x)` of the size `hh`, in `Decimal`."""
+def rk4(f, x, hh, parts=1):
+    """One Runge-Kutta step of `x' = f(x)` of the size `hh`, in `Decimal`, or in `parts` equal ones."""
+    if parts > 1:
+        for _ in range(parts):
+            x = rk4(f, x, hh / parts)
+        return x
     n = len(x)
     k1 = f(x)
     k2 = f([x[i] + hh / 2 * k1[i] for i in range(n)])
@@ -2381,7 +2387,11 @@ def check_hybrid_reach(req, resp, fails):
                 fails.append(f"id {rid}: {op}: a run in location {loc} at time {float(t)} is in no "
                              f"window: {[float(v) for v in x]}")
                 return
-            y, jump = rk4(f, x, hh), None
+            # a stiff linear flow in parts, as an explicit step needs
+            parts = int(8 * hh * max(sum(abs(dec(v)) for v in r) for r in parse_mat(
+                locs[loc]["A"])[2])) + 1 if "A" in locs[loc] else 1
+            parts = parts if parts > 8 else 1
+            y, jump = rk4(f, x, hh, parts), None
             for (le, eq), e in guards[loc]:
                 if eq:
                     side = eq[0](x)
@@ -2390,9 +2400,9 @@ def check_hybrid_reach(req, resp, fails):
                     lo, hi = Decimal(0), hh
                     for _ in range(100):
                         mid = (lo + hi) / 2
-                        same = eq[0](rk4(f, x, mid)) * side > 0
+                        same = eq[0](rk4(f, x, mid, parts)) * side > 0
                         lo, hi = (mid, hi) if same else (lo, mid)
-                    z = rk4(f, x, lo)
+                    z = rk4(f, x, lo, parts)
                 else:
                     lo, z = hh, y
                 if all(g(z) <= 0 for g in le) and (jump is None or lo < jump[0]):
@@ -2964,6 +2974,19 @@ def check_taylm_op(op, req, resp, fails):
                 fails.append(f"id {rid}: {op}: a number of the box leaves the model")
                 return
         return
+    if name == "evaluate":
+        # the tree at grid points of the box, every input at one end of its remainder
+        out, xs = resp["T"], req["x"]
+        lo, hi = taylm_rem(out)
+        k = out["vars"]
+        for j in range(60):
+            t = [F(((j + 1) * (3 + 2 * i)) % 11 - 5, 5) for i in range(k)]
+            v = [taylm_eval(T, t) + taylm_rem(T)[(j >> i) % 2] for i, T in enumerate(xs)]
+            gap = eval_field(req["f"], [dec(a) for a in v], []) - dec(taylm_eval(out, t))
+            if not dec(lo) - Decimal("1e-30") <= gap <= dec(hi) + Decimal("1e-30"):
+                fails.append(f"id {rid}: {op}: the value at {t} leaves the model")
+                return
+        return
     if name in ("sum", "prod", "trace", "det"):
         check_taylm_list(op, req, resp, fails)
         return
@@ -3477,11 +3500,15 @@ def linear_runs(req, dts):
     nz = [[(j, dec(A[i][j])) for j in range(n) if A[i][j] != 0] for i in range(n)]
     Cd = [[dec(v) for v in row] for row in C]
 
+    # enough terms for the largest step: the terms shrink from `k = norm * tau` on
+    norm = max((sum(abs(a) for _, a in row) for row in nz), default=Decimal(0))
+    terms = 40 + 4 * int(norm * max(dec(dt) for dt in dts) / 4) if dts else 40
+
     def series(v, first, tau):
         """`Σ_k τ^(k+first) A^k v / (k+first)!`: `e^{τA} v` (first 0) or `∫_0^τ e^{sA} v ds` (1)."""
         term = [x * (tau if first else 1) for x in v]
         total = term[:]
-        for k in range(1, 40):
+        for k in range(1, terms):
             term = [sum(a * term[j] for j, a in nz[i]) * tau / (k + first) for i in range(n)]
             total = [total[i] + term[i] for i in range(n)]
         return total
@@ -3585,6 +3612,44 @@ def check_standard_reach(req, resp, fails):
     hulls = [verify_zono_hull(s["timePoint"]) + verify_zono_hull(s["timeInterval"])
              for s in resp["steps"]]
     check_linear_runs("reachStandardSound", req, [dt] * N, hulls, fails)
+
+
+def poly_fiber_hull(P, a):
+    """The hull of a wire polynomial zonotope at the factors `a`, exact: `(lo, hi)`."""
+    c, G, GI = parse_vec(P["c"]), parse_mat(P["G"])[2], parse_mat(P["GI"])[2]
+    rows, h = P["Exp"]["rows"], P["Exp"]["cols"]
+    mon = [math.prod((a[k] ** P["Exp"]["data"][k * h + l] for k in range(rows)), start=F(1))
+           for l in range(h)]
+    mid = [c[i] + sum(G[i][l] * mon[l] for l in range(h)) for i in range(len(c))]
+    rad = [sum(abs(v) for v in GI[i]) if GI else F(0) for i in range(len(c))]
+    lo, hi = (parse_vec(P["E"][k]) for k in ("inf", "sup"))
+    return ([m - r + e for m, r, e in zip(mid, rad, lo)],
+            [m + r + e for m, r, e in zip(mid, rad, hi)])
+
+
+def check_standard_poly_reach(req, resp, fails):
+    """`linearSys.reachStandardPolySound` (`LinearSys.reachStandardPolySoundFloat_outer`): the runs
+    from a point of the initial set lie in the sets at the factors of that point."""
+    dt, N = parse_scalar(req["timeStep"]), req["steps"]
+    if len(resp["steps"]) != N:
+        fails.append(f"id {req.get('id')}: reachStandardPolySound: {len(resp['steps'])} steps, "
+                     f"expected {N}")
+        return
+    X = dict(req["X0"])
+    n = len(parse_vec(X["c"]))
+    p = X["Exp"]["rows"]
+    zero = {"rows": n, "cols": 1, "data": ["0*2^0"] * n}
+    X.update(GI=zero, E={"inf": zero, "sup": zero})
+    # corners of the factors, an inner point
+    for a in ([F(1)] * p, [F(-1)] * p, [F((-1) ** k, 2 ** (k + 1)) for k in range(p)]):
+        x0 = poly_fiber_hull(X, a)[0]
+        point = {k: v for k, v in req.items() if k != "X0"}
+        data = [f"{v.numerator}*2^{1 - v.denominator.bit_length()}" for v in x0]
+        point.update(x0={"rows": n, "cols": 1, "data": data},
+                     G0={"rows": n, "cols": 0, "data": []})
+        hulls = [tuple([dec(v) for v in side] for key in ("timePoint", "timeInterval")
+                       for side in poly_fiber_hull(s[key], a)) for s in resp["steps"]]
+        check_linear_runs("reachStandardPolySound", point, [dt] * N, hulls, fails)
 
 
 def check_param_reach(req, resp, fails):
@@ -3957,6 +4022,8 @@ def main() -> int:
                 check_param_reach(req, resp, fails)
             elif op == "linearSys.reachStandardSound":
                 check_standard_reach(req, resp, fails)
+            elif op == "linearSys.reachStandardPolySound":
+                check_standard_poly_reach(req, resp, fails)
             elif op.startswith("interval."):
                 check_interval_op(op[len("interval."):], req, resp, fails)
             elif op.startswith("zonotope."):

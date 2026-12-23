@@ -80,6 +80,9 @@ These name the paper as a whole. A locator would put each in a row above.
 
 * [`ReachStandardSoundFloat.lean`](../../src/CORALean/ContDynamics/LinearSys/Operations/ReachStandardSoundFloat.lean) — the paper's iteration with a fixed step and an input, every step proved in floats, the initial set and the input's solution carried apart
 * [`ReachStandardSoundFloatOuter.lean`](../../src/CORALean/ContDynamics/LinearSys/Theorems/ReachStandardSoundFloatOuter.lean) — that its sets hold every output of the system
+* [`ReachStandardSoundFloatOuterAt.lean`](../../src/CORALean/ContDynamics/LinearSys/Theorems/ReachStandardSoundFloatOuterAt.lean) — the same at the coefficients of the initial state
+* [`ReachStandardPolySoundFloat.lean`](../../src/CORALean/ContDynamics/LinearSys/Operations/ReachStandardPolySoundFloat.lean) — the same iteration from a polynomial zonotope, its sets over the factors of the initial set
+* [`ReachStandardPolySoundFloatOuter.lean`](../../src/CORALean/ContDynamics/LinearSys/Theorems/ReachStandardPolySoundFloatOuter.lean) — that its sets hold every output at the factors of the initial state
 * [`LinearTubeFloat.lean`](../../src/CORALean/HybridDynamics/Operations/LinearTubeFloat.lean) — the paper's iteration as the stay of a hybrid automaton, from a zonotope bundle and with a last shorter step
 * [`StandardStepsFloat.lean`](../../src/CORALean/ContDynamics/LinearSys/Operations/StandardStepsFloat.lean) — CORA.cpp's steps of `standard` with an input in its operation order, the paper's iteration `R_{k+1} = e^{AΔt} R_k ⊕ ...` with the order reduction; an implementation of the algorithm, not a numbered result
 * [`BlockStepFloat.lean`](../../src/CORALean/ContDynamics/LinearSys/Operations/BlockStepFloat.lean) — CORA.cpp's one step on one block in its operation order, the paper's iteration with the input solution kept in terms; an implementation of the algorithm, not a numbered result

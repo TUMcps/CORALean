@@ -14,11 +14,12 @@ public import CORALean.Global.ExistsUniqueZeroOfNewtonTest
 /-!
 # A passed float Newton test certifies a unique zero
 
-If `G` encloses `g` and `J` its slopes over every box, and `newtonTestFloat G J c r` is `true`,
-then `g` has exactly one zero in the closed sup-norm ball of radius `r` about `c`. Each check of
-the test is a hypothesis of `existsUnique_zero_of_newtonTest`, read through the outward rounding:
-the ball lies in the rounded box `c ± r`, the real `R J` in the interval product, `|1 - R J|` below
-the magnitudes of its residual box, and `R g(c)` in `Interval.mtimes`.
+If `G` encloses `g` at the point `c` and `J` its slopes over the rounded box `c ± r`, the two boxes
+the test reads them at, and `newtonTestFloat G J c r` is `true`, then `g` has exactly one zero in
+the closed sup-norm ball of radius `r` about `c`. Each check of the test is a hypothesis of
+`existsUnique_zero_of_newtonTest`, read through the outward rounding: the ball lies in the rounded
+box `c ± r`, the real `R J` in the interval product, `|1 - R J|` below the magnitudes of its
+residual box, and `R g(c)` in `Interval.mtimes`.
 
 ## Inputs
 * `g` – map
@@ -28,8 +29,8 @@ the magnitudes of its residual box, and `R g(c)` in `Interval.mtimes`.
 * `r` – box radius
 
 ## Hypotheses
-* `hG` – `G` encloses `g` on every box
-* `hJ` – `J` encloses the slopes of `g`
+* `hG` – `G` encloses `g` at the center
+* `hJ` – `J` encloses the slopes of `g` over the box `c ± r`, rounded outward
 * `h` – the Newton test passes
 
 ## Conclusion
@@ -56,10 +57,10 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {k : ℕ}
 /-- A passed test proves exactly one zero of `g` within `r` of `c`. -/
 theorem NonlinDASys.newtonTestFloat_sound (g : Vec ℝ k → Vec ℝ k)
     (G : Interval (Vec 𝕋 k) → Interval (Vec 𝕋 k)) (J : Interval (Vec 𝕋 k) → Interval (Mat 𝕋 k k))
-    (hG : ∀ X : Interval (Vec 𝕋 k), ∀ a ∈ X.toSet, g a ∈ (G X).toSet)
-    (hJ : ∀ X : Interval (Vec 𝕋 k), ∀ a ∈ X.toSet, ∀ a' ∈ X.toSet,
-      ∃ M ∈ (J X).toSet, g a - g a' = M *ᵥ (a - a'))
-    (c : Vec 𝕋 k) (r : 𝕋) (h : NonlinDASys.newtonTestFloat G J c r = true) : -- --- CONCL ---
+    (c : Vec 𝕋 k) (r : 𝕋) (hG : g (toRealVec c) ∈ (G (Interval.point c)).toSet)
+    (hJ : let B : Interval (Vec 𝕋 k) := ⟨fun i => subDown (c i) r, fun i => addUp (c i) r⟩
+      ∀ a ∈ B.toSet, ∀ a' ∈ B.toSet, ∃ M ∈ (J B).toSet, g a - g a' = M *ᵥ (a - a'))
+    (h : NonlinDASys.newtonTestFloat G J c r = true) : -- --- CONCL ---
     ∃! z, z ∈ Metric.closedBall (toRealVec c) (toReal r) ∧ g z = 0 := by -- --- PROOF ---
   unfold NonlinDASys.newtonTestFloat at h
   simp only [Interval.materialiseMat_eq] at h
@@ -113,12 +114,12 @@ theorem NonlinDASys.newtonTestFloat_sound (g : Vec ℝ k → Vec ℝ k)
   have hgc : ∀ i, |(toRealMat R *ᵥ g (toRealVec c)) i| ≤
       toReal ((Interval.mtimes R (G (Interval.point c))).magnitude i) := fun i =>
     Interval.abs_le_magnitude (Interval.mtimes_outer R _
-      ⟨g (toRealVec c), hG _ _ (Interval.mem_point c), rfl⟩) i
+      ⟨g (toRealVec c), hG, rfl⟩) i
   refine existsUnique_zero_of_newtonTest g (toRealVec c) hr0 (toRealMat R) (toRealVec q)
     (fun a ha a' ha' => ?_) (fun i => by
       have := toReal_lt_of_ltStrict (hrows i).1
       rwa [SoundFloatArithmetic.toReal_one] at this) (fun i => ?_)
-  · obtain ⟨M, hM, hslope⟩ := hJ B a (hball a ha) a' (hball a' ha')
+  · obtain ⟨M, hM, hslope⟩ := hJ a (hball a ha) a' (hball a' ha')
     exact ⟨M, hslope, hrow M hM⟩
   · have hle := toReal_le_of_le (hrows i).2
     have h1 := add_le_addUp (mulUp (q i) r) ((Interval.mtimes R (G (Interval.point c))).magnitude i)

@@ -47,6 +47,7 @@ public import CORALean.ContDynamics.NonlinDASys.Theorems.LinReachLoopFloatOuter
 public import CORALean.ContDynamics.NonlinDASys.Theorems.ReachLoopFloatOuter
 public import CORALean.ContDynamics.NonlinDASys.Theorems.MemAlgSet
 public import CORALean.ContDynamics.NonlinDASys.Theorems.DynModelFloatReachLoopFloatOuter
+public import CORALean.ContDynamics.NonlinDASys.Theorems.NewtonTestTreesRoot
 
 /-!
 # What `NonlinDASys` guarantees

@@ -86,6 +86,11 @@ hypothesis on the trees, and the step and reach theorems hold for every tree, `'
 [`dynModelFloat_reachLoopFloat_outer`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynModelFloatReachLoopFloatOuter.lean)
 and [`dynModelFloat_reachAdaptiveFloat_outer`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynModelFloatReachAdaptiveFloatOuter.lean).
 
+**Third derivatives.** [`DynExpr.thirdEncloseFloat`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/DynExprThirdEncloseFloat.lean)
+is the range of one entry of the third-order tensor over a box. It holds the third derivative of the tree's value
+at every point of the box, in every order of the variables
+([`thirdEncloseFloat_mem`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprThirdEncloseFloatMem.lean)).
+
 **Dynamics with partial functions — why the run stays.** That a run does not leave the domain is proved, not
 assumed. In a checked region the field is bounded on the region alone and the run cannot cross its margin within the step.
 In an error loop the fixed point needs the field Lipschitz on a neighborhood of `Rmax`: the smooth points of

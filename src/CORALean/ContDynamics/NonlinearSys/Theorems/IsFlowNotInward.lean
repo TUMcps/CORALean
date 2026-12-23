@@ -75,7 +75,7 @@ theorem NonlinearSys.IsFlow.not_inward {sys : NonlinearSys n m} {U : Set (Vec �
     (continuous_id.prodMk continuous_const).continuousAt
   have hgrad : ∀ j : Fin n, ContinuousAt (fun z => (e.diff n j).eval z o) (x τ) := fun j =>
     ContinuousAt.comp (g := fun w : Vec ℝ n × Vec ℝ 0 => (e.diff n j).eval w.1 w.2)
-      (f := fun z => (z, o)) (hdreg j).contDiffAt.continuousAt hpair
+      (f := fun z => (z, o)) ((hdreg j).contDiffAt (k := 1)).continuousAt hpair
   have hnear : ∀ᶠ z : Vec ℝ n × Vec ℝ n in 𝓝 (x τ, x τ), ∀ u ∈ U,
       ∑ j : Fin n, (e.diff n j).eval z.1 o * sys.f z.2 u j < 0 := by
     refine hU.eventually_forall_of_forall_eventually fun u hu => ?_

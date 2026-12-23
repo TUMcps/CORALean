@@ -1,3 +1,5 @@
+import CORALean.ContSet.Zonotope.Float.Operations.IsIntersectingExact
+import CORALean.ContSet.Zonotope.Float.Operations.IsIntersectingBox
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytope
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_VPolytope
@@ -252,8 +254,7 @@ def handleZonoIsIntersecting (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   pure [("disjoint", Json.bool (IsDisjoint.isDisjoint Z Z2))]
 
 /-- `zonotope.isIntersectingApprox`: CORA's `isIntersecting_(Z, S, 'approx', tol)` for a zonotope
-`Z2` or a box `I`: `false` (disjoint, certain) if in a coordinate the box of `Z` lies strictly
-beyond the box of `S` widened by `tol` (`Zonotope.interval_contains`, `toReal_lt_of_ltStrict`). -/
+`Z2`, by its box, or a box `I`: `Zonotope.isIntersectingBox`, `false` proves the sets apart. -/
 def handleZonoIsIntersectingApprox (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "isIntersectingApprox" req ["Z", "Z2", "I", "tol"]
   let dz ← parseZonotope dops.readExact (← field req "Z")
@@ -261,12 +262,17 @@ def handleZonoIsIntersectingApprox (dops : DtypeOps 𝕋) (req : Json) : Resp :=
   let S ← match fieldOpt req "Z2" with
     | some j => pure (Zonotope.interval (← parseZonotopeFixed dops.readExact dz.n j))
     | none => parseIntervalVecFixed dops.readExact dz.n (← field req "I")
-  let B := Zonotope.interval dz.Z
-  -- a coordinate where the boxes are apart by more than `tol`
-  let apart := (List.finRange dz.n).any fun i =>
-    FloatOps.ltStrict (FloatOps.addUp (S.sup i) tol) (B.inf i) ||
-      FloatOps.ltStrict (B.sup i) (subDown (S.inf i) tol)
-  aux_bool !apart
+  aux_bool (Zonotope.isIntersectingBox dz.Z S tol)
+
+/-- `zonotope.isIntersectingExact`: `Zonotope.isIntersectingExact`, CORA.cpp's exact test from the
+solver's `norm` and its directions `y1`, `y2`: `false` proves `Z` and `Z2` apart. -/
+def handleZonoIsIntersectingExact (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "isIntersectingExact" req ["Z", "Z2", "tol", "norm", "y1", "y2"]
+  let ⟨n, Z, Z2⟩ ← aux_pair dops req
+  let sc := fun (name : String) => do dops.readExact name (← scalarField req name)
+  aux_bool (Zonotope.isIntersectingExact Z Z2 (← sc "tol") (← sc "norm")
+    (← parseVecFixed dops.readExact n (← field req "y1"))
+    (← parseVecFixed dops.readExact n (← field req "y2")))
 
 /-- `zonotope.representsa`: `type` one of `point`, `origin`. -/
 def handleZonoRepresentsa (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -708,6 +714,7 @@ def zonotopeOpNames : List String :=
     "projectOnHyperplane", "enclosePoints", "exactPlus",
     "filterOut", "generatorLength", "intersectStrip", "intersectStripCora", "isBounded",
     "isFullDim", "isIntersecting", "isIntersectingApprox",
+    "isIntersectingExact",
     "isequal", "lift", "minnorm", "norm", "origin", "project", "projectHighDim", "quadMap",
     "quadMapTri",
     "radius", "radiusCora", "representsa", "rotate", "separates", "split", "splitFirstGen",
@@ -766,6 +773,7 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "isFullDim" => some (handleZonoIsFullDim dops req)
   | "isIntersecting" => some (handleZonoIsIntersecting dops req)
   | "isIntersectingApprox" => some (handleZonoIsIntersectingApprox dops req)
+  | "isIntersectingExact" => some (handleZonoIsIntersectingExact dops req)
   | "separates" => some (handleZonoSeparates dops req)
   | "isequal" => some (do
       checkFields op req ["Z", "Z2", "tol"]

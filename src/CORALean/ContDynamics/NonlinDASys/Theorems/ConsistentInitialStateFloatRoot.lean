@@ -62,9 +62,9 @@ theorem NonlinDASys.FloatModel.Encloses.consistentInitialStateFloat_root
   have hx₀ : toRealVec x₀ ∈ (Interval.point x₀).toSet := Interval.mem_point x₀
   have hu₀ : toRealVec u₀ ∈ (Interval.point u₀).toSet := Interval.mem_point u₀
   refine NonlinDASys.newtonTestFloat_sound (fun y => sys.g (toRealVec x₀) y (toRealVec u₀)) _ _
-    (fun Y a ha => hfm.g_mem _ Y _ _ hx₀ a ha _ hu₀) (fun Y a ha a' ha' => ?_) y' tol htest
+    y' tol (hfm.g_mem _ _ _ _ hx₀ _ (Interval.mem_point y') _ hu₀) (fun a ha a' ha' => ?_) htest
   -- at a fixed `x₀` the slope of `g` is its `F` block
-  obtain ⟨D, -, F, hF, hslope⟩ := hfm.slope_g _ Y _ _ hx₀ _ hx₀ a ha a' ha' _ hu₀
+  obtain ⟨D, -, F, hF, hslope⟩ := hfm.slope_g _ _ _ _ hx₀ _ hx₀ a ha a' ha' _ hu₀
   refine ⟨F, hF, ?_⟩
   rw [hslope, sub_self, Matrix.mulVec_zero, zero_add]
 

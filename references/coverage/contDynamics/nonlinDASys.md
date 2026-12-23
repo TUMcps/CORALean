@@ -31,6 +31,11 @@ centers of the model's enclosures at the point, `delta_y` from an untrusted appr
 (sup norm) of exactly one `y` with `g(x₀, y, u₀) = 0` (`existsUnique_zero_of_newtonTest`, via
 Brouwer), where the real theorem claims only the stopping test.
 
+**`steadyState` — a candidate of any origin.** [`NonlinDASys.newtonTestTrees`](../../../src/CORALean/ContDynamics/NonlinDASys/Operations/NewtonTestTrees.lean)
+is the same test for a system given by its trees, at any candidate and radius
+([`newtonTestTrees_root`](../../../src/CORALean/ContDynamics/NonlinDASys/Theorems/NewtonTestTreesRoot.lean)). CORA.cpp's loop may
+call it on its result.
+
 **`initReach` — the outer statement.** Outer: a run starting in a start set is in the sets of one
 returned entry over the step, provided the linearization `lin` gives every set holding its start
 certifies it (`LinPoint.Certifies`: the hypotheses of `linReach_outer`). The split decision

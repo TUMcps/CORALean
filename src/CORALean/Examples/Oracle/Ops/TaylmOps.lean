@@ -1,3 +1,4 @@
+import CORALean.ContDynamics.NonlinearSys.Operations.DynExprEvalTaylm
 import CORALean.ContSet.Taylm.Float.Operations.Affine
 import CORALean.ContSet.Taylm.Float.Operations.BoundsMono
 import CORALean.ContSet.Taylm.Float.Operations.Basic
@@ -13,6 +14,7 @@ import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ConPolyZono
 import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_TaylmCora
 import CORALean.ContSet.Conversion.Float.Operations.Taylm_to_PolyZonotopeCora
 import CORALean.Examples.Oracle.Ops.ConPolyZonoOps
+import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Codec
@@ -20,13 +22,13 @@ import CORALean.Examples.Oracle.Codec
 /-!
 # The Taylor-model ops: CORA's `taylm` arithmetic as CORA.cpp computes it
 
-CORA.cpp's `Taylm` methods over the float definitions `taylm.md` links, terms in map order; a
-model is `{"vars", "maxOrder", "terms": [{"c", "e"}], "rem"}`, a response adds `"Ierr"`. Served:
-`plus`, `minus` (`Q` or `s`), `uminus`, `uplus`, `times` (`Q` or `s`), `power` (`k`), `interval`
-(`'int'`), `constant` (`c`), `fromRange` (`lo`, `hi`), `fromZonotope` (`Z`), `sum`, `prod` (`T`),
-`trace`, `det` (`A`). At `nearest` only, being no enclosure: `sin`, ..., `tanh`, `sqrt`
-(`Taylm.elemLagrange`), `rdivide`, `mrdivide` (`T / Q`, `T / s`, `s / Q`), `affine` (`I`; reply
-`Y`), and the conversions `fromPolyZonotope` (`P`, `maxOrder`; reply `T`), `polyZonotope`,
+CORA.cpp's `Taylm` methods over the float definitions `taylm.md` links, terms in map order; a model
+is `{"vars", "maxOrder", "terms": [{"c", "e"}], "rem"}`, a response adds `"Ierr"`. Served: `plus`,
+`minus` (`Q` or `s`), `uminus`, `uplus`, `times` (`Q` or `s`), `power` (`k`), `interval` (`'int'`),
+`constant` (`c`), `fromRange` (`lo`, `hi`), `fromZonotope` (`Z`), `sum`, `prod` (`T`), `trace`,
+`det` (`A`), `evaluate` (`f`, `x`, `p`). At `nearest` only, being no enclosure: `sin`, ..., `tanh`,
+`sqrt` (`Taylm.elemLagrange`), `rdivide`, `mrdivide` (`T / Q`, `T / s`, `s / Q`), `affine` (`I`;
+reply `Y`), and the conversions `fromPolyZonotope` (`P`, `maxOrder`; reply `T`), `polyZonotope`,
 `conPolyZono` (`T`; reply `P`, `cPZ`). Out of a function's domain, an error.
 
 ## Inputs
@@ -193,8 +195,7 @@ def taylmOpNames : List String :=
   ["plus", "minus", "uminus", "uplus", "times", "power", "interval", "constant", "fromRange",
     "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh", "tanh", "sqrt",
     "rdivide", "mrdivide", "sum", "prod", "trace", "det", "affine", "fromPolyZonotope",
-    "fromZonotope",
-    "polyZonotope", "conPolyZono"]
+    "fromZonotope", "evaluate", "polyZonotope", "conPolyZono"]
 
 /-- `op` of `taylm.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -315,6 +316,14 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
     let d ← parseZonotope dops.readExact (← field req "Z")
     let T := Zonotope.taylm d.Z (← natField req "maxOrder")
     pure [("T", Json.arr ((List.finRange d.n).toArray.map fun i => aux_model dops (T i)))])
+  -- a tree of the dynamics at one model per variable
+  | "evaluate" => some (do
+    checkFields op req ["f", "x", "p"]
+    let ⟨_, m, F⟩ ← aux_parseList dops op (← arrField req "x").toList
+    let e ← parseDynExpr dops (m + 1) 0 (← field req "f")
+    match e.evalTaylm (← natField req "p") (F 0).maxOrder F with
+    | some R => pure (aux_print dops R)
+    | none => throw "evaluate: an operation is not certified regular on the ranges of its operands")
   | "polyZonotope" | "conPolyZono" => some (aux_toSet dops op req)
   -- the elementary functions, CORA.cpp's expansion
   | name => (aux_function name).map fun f => do

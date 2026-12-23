@@ -1,3 +1,4 @@
+import CORALean.ContSet.PolyZonotope.Float.Operations.IsIntersectingHPolytope
 import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
 import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ZonotopeFold
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
@@ -139,12 +140,6 @@ private def aux_align {n : Nat} (P Q : PolyZonotope (Vec 𝕋 n)) (idP idQ : Arr
     | none => 0
   ⟨ids, { P with p := ids.size, E := fun k l => at' rowsP idP (ids[k.val]!) l.val },
     { Q with p := ids.size, E := fun k l => at' rowsQ idQ (ids[k.val]!) l.val }, rfl⟩
-
-/-- The box of the image of `Z` under the rows `A` (CORA.cpp's `Z.linear_map(A).interval()`). -/
-private def aux_rowBox {m n : Nat} (A : Fin m → Vec 𝕋 n) (Z : Zonotope (Vec 𝕋 n)) :
-    Interval (Vec 𝕋 m) :=
-  let M : Mat 𝕋 m n := fun i j => A i j
-  (Mtimes.mtimes (ContSet := 𝒵[𝕋]) M Z).interval
 
 /-- CORA's `enclose(pZ, pZ2)` (`PolyZonotope.encloseShared`, `encloseShared_outer`), with the
 identifiers of the result. -/
@@ -329,7 +324,7 @@ def handlePolyZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
         ((A.P.exactPlus A.Q A.hp).construct (hashedColumnOrder #[]))
       pure [("P", printPolyZonotopeIds dops.showExact R.materialise A.ids)]
     else throw s!"exactPlus: the sets differ in dimension, {d.n} and {e.n}")
-  -- `isIntersecting_(pZ, S, 'approx')`: `false` (certain) if the box of `A zonotope(pZ)` misses
+  -- `isIntersecting_(pZ, S, 'approx')`: `false` proves the sets apart
   | "isIntersecting" => some (do
     checkFields op req ["P", "S", "tol"]
     let d ← aux_parse dops (← field req "P")
@@ -337,15 +332,7 @@ def handlePolyZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
     let tol ← match fieldOpt req "tol" with
       | none => pure FloatOps.zero
       | some _ => dops.readExact "tol" (← scalarField req "tol")
-    let Z := d.pZ.zonotopeFold
-    -- the boxes of the images of the zonotope under the rows
-    let B := aux_rowBox H.A Z
-    let Be := aux_rowBox H.Ae Z
-    let below := (List.finRange H.m).any fun i => FloatOps.ltStrict (H.b i) (B.inf i)
-    let outside := (List.finRange H.me).any fun i =>
-      FloatOps.ltStrict (H.be i) (subDown (Be.inf i) tol) ||
-        FloatOps.ltStrict (FloatOps.addUp (Be.sup i) tol) (H.be i)
-    pure [("value", Lean.toJson !(below || outside))])
+    pure [("value", Lean.toJson (d.pZ.isIntersectingHPolytope H tol))])
   -- `splitDepFactor(pZ, factor)` and `splitLongestGen(pZ)`: the halves `[0, 1]` and `[-1, 0]`
   | "splitDepFactor" => some (do
     checkFields op req ["P", "factor"]

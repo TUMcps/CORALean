@@ -112,7 +112,8 @@ theorem NonlinDASys.FloatModel.Encloses.steadyStateFloat_root {fm : NonlinDASys.
         simpa [hG, hL, hR, Matrix.mulVec, dotProduct, Fin.sum_univ_add] using this
       · have := congrFun hg j
         simpa [hG, hL, hR, Matrix.mulVec, dotProduct, Fin.sum_univ_add] using this
-  obtain ⟨w, ⟨hwb, hw0⟩, huniq⟩ := NonlinDASys.newtonTestFloat_sound G _ _ hGmem hJmem z tol htest
+  obtain ⟨w, ⟨hwb, hw0⟩, huniq⟩ := NonlinDASys.newtonTestFloat_sound G _ _ z tol
+    (hGmem _ _ (Interval.mem_point z)) (hJmem _) htest
   -- the stacked ball is the product of the two, and `G = 0` is `f = 0` and `g = 0`
   have hball : ∀ v : Vec ℝ (n + p), v ∈ Metric.closedBall (toRealVec z) (toReal tol) ↔
       L v ∈ Metric.closedBall (toRealVec fun i => z (Fin.castAdd p i)) (toReal tol) ∧

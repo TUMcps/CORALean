@@ -4,8 +4,9 @@ public import CORALean.ContDynamics.LinearSys.Definitions.IsFlow
 public import CORALean.ContDynamics.LinearSys.Theorems.IsTrajectorySubMemInputReachShift
 public import CORALean.ContDynamics.LinearSys.Theorems.IsVerifyZonoInit
 public import CORALean.ContDynamics.LinearSys.Theorems.StandardReduceFloatSound
-public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoLevelFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoLevelAnyFloatSound
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoStepFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoToSetAtAppend
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoToZonotopeContains
 public import CORALean.ContSet.ContSet.Theorems.Basic
 public import CORALean.ContSet.ZonoBundle.Float.Instances
@@ -138,7 +139,11 @@ private theorem aux_member (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n} (hs : ∀ i
     LinearSys.verifyZonoStepFloat_sound sys hs _ hL hinv cert hwt zero q hq
   refine ⟨⟨c₀, G₀, b, hb, rfl, sys.standardReduceFloat_sound count hinv', hwt'⟩,
     fun τ h0 h1 y hy => ?_⟩
-  have := hhold Z Y Ye hsets b hb τ h0 h1 y hy
+  have h := hhold Z Y Ye hsets b hb τ h0 h1 y hy
+  have hs := fun T : LinearSys.VerifyZono 𝕋 n =>
+    LinearSys.VerifyZono.toSetAt_append_subset T [] (b' := List.ofFn b)
+      (by simpa [List.mem_ofFn] using hb)
+  have := And.intro (hs _ h.1) fun hτ => hs _ (h.2 hτ)
   simp only [hI, Matrix.one_mulVec] at this
   exact ⟨LinearSys.VerifyZono.zonotope_contains _ this.1,
     fun hτ => LinearSys.VerifyZono.zonotope_contains _ (this.2 hτ)⟩
@@ -238,10 +243,10 @@ theorem LinearSys.tubeFloat_outer (sys : LinearSys 𝕋 n) {V : Zonotope (Vec �
   · simp at h
   rename_i L hL
   -- the enclosures of any step size
-  have hlevel := fun (h' : 𝕋) L' (hL' : LinearSys.verifyZonoLevelFloat sys.A
+  have hlevel := fun (h' : 𝕋) L' (hL' : LinearSys.verifyZonoLevelAnyFloat sys.A
       (MatExp.balanceScalesFloat sys.A) (Interval.point fun i _ => V.absorbRoundingIfAny.c i)
       (Interval.point fun i j => V.absorbRoundingIfAny.G j i) h' true speed = some L') =>
-    LinearSys.verifyZonoLevelFloat_sound sys hs
+    LinearSys.verifyZonoLevelAnyFloat_sound sys hs
       (u0r := fun i _ => toReal (V.absorbRoundingIfAny.c i)) (Interval.mem_point _)
       (Mr := toRealMat fun i j => V.absorbRoundingIfAny.G j i) (Interval.mem_point _) h' true speed
       L' hL'

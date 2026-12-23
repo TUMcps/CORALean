@@ -44,7 +44,7 @@ theorem DynExpr.IsRegularAt.eventually {e : DynExpr 𝕋} {z : Vec ℝ n × Vec 
   -- the value of a smooth subtree is continuous at the point
   have hc : ∀ {a : DynExpr 𝕋}, a.IsRegularAt z.1 z.2 →
       ContinuousAt (fun y : Vec ℝ n × Vec ℝ m => a.eval y.1 y.2) z :=
-    fun h => h.contDiffAt.continuousAt
+    fun h => (h.contDiffAt (k := 1)).continuousAt
   induction e with
   -- leaves hold everywhere, total operations where their operands do
   | zero | one | const _ => exact Eventually.of_forall fun _ => trivial

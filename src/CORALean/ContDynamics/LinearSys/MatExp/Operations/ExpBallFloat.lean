@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalTaylorFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpRemainderBoundFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.Basic
 public import CORALean.ContSet.Interval.Float.Operations.MatMul
 public import CORALean.ContSet.Interval.Float.Operations.MaterialiseMat
 public import CORALean.ContSet.Interval.Float.Operations.Point
@@ -48,18 +49,13 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
 
-/-- `max 0 (maxⱼ Σₖ |m_jk| s_k / s_j)`, every operation rounded up: `≥ ‖S⁻¹ M S‖`. -/
-@[step_of MatExp.expBallFloat]
-def MatExp.step_scaledNormUpFloat (s : Vec 𝕋 n) (M : Mat 𝕋 n n) : 𝕋 :=
-  maximum zero (maximumOver fun j => sumUp fun k => divUp (mulUp (absolute (M j k)) (s k)) (s j))
-
 /-- One squaring: the upper end of `D̃ D̃`, and the radius `(2p + r) r` plus the box's width,
 `p` the balanced norm of `D̃`. -/
 @[step_of MatExp.expBallFloat]
 def MatExp.step_expBallSquareFloat (s : Vec 𝕋 n) (B : Mat 𝕋 n n × 𝕋) : Mat 𝕋 n n × 𝕋 :=
   let Q := (Interval.matMul (Interval.point B.1) (Interval.point B.1)).materialiseMat -- [D̃ D̃]
-  let p := MatExp.step_scaledNormUpFloat s B.1                                  -- ≥ ‖S⁻¹ D̃ S‖
-  let w := MatExp.step_scaledNormUpFloat s fun j k => subUp (Q.sup j k) (Q.inf j k)  -- the width
+  let p := MatExp.scaledNormUpFloat s B.1                                  -- ≥ ‖S⁻¹ D̃ S‖
+  let w := MatExp.scaledNormUpFloat s fun j k => subUp (Q.sup j k) (Q.inf j k)  -- the width
   (Q.sup, addUp (mulUp (addUp (addUp p p) B.2) B.2) w)
 
 
@@ -69,14 +65,14 @@ def MatExp.step_expBallSquareFloat (s : Vec 𝕋 n) (B : Mat 𝕋 n n × 𝕋) :
 order from `6` whose remainder is at most `2⁻⁸⁰`, squared `σ` times. Few halvings, many orders: an
 order is a product with `A`, a squaring a dense product. -/
 def MatExp.expBallFloat (A : Mat 𝕋 n n) (s : Vec 𝕋 n) (Δt : 𝕋) : Option (Mat 𝕋 n n × 𝕋) := do
-  let ν := mulUp (MatExp.step_scaledNormUpFloat s A) Δt                         -- ≥ ‖S⁻¹ AΔt S‖
+  let ν := mulUp (MatExp.scaledNormUpFloat s A) Δt                         -- ≥ ‖S⁻¹ AΔt S‖
   let σ ← (List.range 1100).find? fun σ => le (half^[σ] ν) (nsmulDown 4 one) -- ν / 2^σ ≤ 4
   let h := half^[σ] Δt                                                    -- Δt / 2^σ
   let νh := half^[σ] ν                                                    -- ≥ ‖S⁻¹ A h S‖
   let K ← (List.range' 6 55).find? fun K =>                               -- the order
     le (MatExp.expRemainderBound νh K) (half^[80] one)
   let T := MatExp.expIntervalTaylor (Interval.smul h h (Interval.point A)) K -- [Σ (Ah)ⁱ/i!]
-  let w := MatExp.step_scaledNormUpFloat s fun j k => subUp (T.sup j k) (T.inf j k) -- its width
+  let w := MatExp.scaledNormUpFloat s fun j k => subUp (T.sup j k) (T.inf j k) -- its width
   let r₀ := addUp (MatExp.expRemainderBound νh K) w                       -- ≥ ‖S⁻¹(e^{Ah}−D̃₀)S‖
   pure ((MatExp.step_expBallSquareFloat s)^[σ] (T.sup, r₀))               -- squared σ times
 

@@ -207,6 +207,10 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpmMixedMatZonoOu
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.DependentTermsFloatOuter
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.AbsDotProductLeWeightedSum
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpBallFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.AbsSubSupLeWidth
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.Basic
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.NormScaleConjLeScaledNormUpFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ScaleConjMul
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.EnergyGrowthFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.EnergyGrowthOfWeightFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.LogNormUpFloat

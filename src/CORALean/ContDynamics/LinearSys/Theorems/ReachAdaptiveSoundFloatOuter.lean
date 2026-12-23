@@ -7,6 +7,7 @@ public import CORALean.ContDynamics.LinearSys.Theorems.ReachAdaptiveSoundFloatTa
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachAdaptiveSoundFloatTrial
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoLevelFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoStepFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoToSetAtAppend
 
 @[expose] public section
 
@@ -194,7 +195,11 @@ private theorem LinearSys.aux_trials (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
         obtain ⟨rfl, rfl⟩ := hYe
         rw [hstart] at hy ⊢
         rw [hrΔ] at h1 ⊢
-        exact hhold Z Y' Ye' hS b hb τ h0 h1 y hy
+        -- the sets at the coefficients `b` lie in the sets
+        obtain ⟨h2, h3⟩ := hhold Z Y' Ye' hS b hb τ h0 h1 y hy
+        have hbl : ∀ β ∈ List.ofFn b, |β| ≤ 1 := by simpa [List.mem_ofFn] using hb
+        exact ⟨LinearSys.VerifyZono.toSetAt_append_subset _ [] hbl h2,
+          fun hτ => LinearSys.VerifyZono.toSetAt_append_subset _ [] hbl (h3 hτ)⟩
 
 
 -- =======================================  MAIN THEOREM  ======================================= --

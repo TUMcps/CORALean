@@ -11,28 +11,30 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 @[expose] public section
 
 /-!
-# A tree is continuously differentiable where it is smooth
+# A tree is differentiable to every order where it is smooth
 
 Around a point at which every operation of the tree is smooth (`DynExpr.IsRegularAt`), the real
-value of the tree is continuously differentiable in the state and the input together, by induction
-on the tree. It says something about a neighborhood of the point, which is what the Lipschitz bound
-of the error loop's fixed point needs: the box of a run may reach the domain's end, never pass it.
+value of the tree is `Cᵏ` for every order `k`, and analytic, in the state and the input together, by
+induction on the tree. It says something about a neighborhood of the point, which is what the
+Lipschitz bound of the error loop's fixed point needs: the box of a run may reach the domain's end,
+never pass it.
 
 ## Inputs
 * `e` – tree
 * `x` – state value
 * `u` – input value
+* `k` – order
 
 ## Hypotheses
 * `h` – the tree is smooth at `(x, u)`
 
 ## Conclusion
-* the tree's value is continuously differentiable at `(x, u)`
+* the tree's value is `Cᵏ` at `(x, u)`
 -/
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -41,6 +43,7 @@ of the error loop's fixed point needs: the box of a run may reach the domain's e
 namespace CORALean
 
 open CORALean.Float FloatOps SoundFloatArithmetic
+open scoped ContDiff
 
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m : ℕ}
 
@@ -48,8 +51,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m : ℕ}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem DynExpr.IsRegularAt.contDiffAt {e : DynExpr 𝕋} {x : Vec ℝ n} {u : Vec ℝ m}
-    (h : e.IsRegularAt x u) : -- --- CONCL ---
-    ContDiffAt ℝ 1 (fun z : Vec ℝ n × Vec ℝ m => e.eval z.1 z.2) (x, u) := by -- --- PROOF ---
+    (h : e.IsRegularAt x u) {k : ℕ∞ω} : -- --- CONCL ---
+    ContDiffAt ℝ k (fun z : Vec ℝ n × Vec ℝ m => e.eval z.1 z.2) (x, u) := by -- --- PROOF ---
   induction e with
   -- 1. a constant, a coordinate
   | zero | one | const _ => exact contDiffAt_const
@@ -69,13 +72,13 @@ theorem DynExpr.IsRegularAt.contDiffAt {e : DynExpr 𝕋} {x : Vec ℝ n} {u : V
   | sin a iha => exact (iha h).sin
   | cos a iha => exact (iha h).cos
   | exp a iha => exact (iha h).exp
-  | atan a iha => exact (iha h).arctan
+  | atan a iha => exact Real.contDiff_arctan.contDiffAt.comp (x, u) (iha h)
   -- 3. the partial functions, within their domains
   | div a b iha ihb => exact (iha h.1).div (ihb h.2.1) h.2.2
   | sqrt a iha => exact (iha h.1).sqrt h.2.1.ne'
   | log a iha => exact (iha h.1).log h.2.ne'
   | tan a iha => exact (Real.contDiffAt_tan.2 h.2).comp (x, u) (iha h.1)
-  | pow a k iha =>
+  | pow a r iha =>
     simp only [DynExpr.eval]
     split
     · exact (iha h.1).pow _

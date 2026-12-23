@@ -230,7 +230,7 @@ theorem GuardRegion.inwardFloat_sound {p k roots split : ℕ} {inv G : GuardRegi
   refine hx.not_inward (CompactSet.isCompact_toSet U) (e := h) hτ (fun t ht => hle _ (hinv t ht)) h0
     (key u₀ hu₀).1 (fun j => ((key u₀ hu₀).2.1 j).1) (fun u hu => ?_) fun u hu => ?_
   · simp only [hsys]
-    exact continuousAt_pi.2 fun j => ((key u hu).2.1 j).2.contDiffAt.continuousAt
+    exact continuousAt_pi.2 fun j => (((key u hu).2.1 j).2.contDiffAt (k := 1)).continuousAt
   · simp only [hsys]
     exact lt_of_le_of_lt (key u hu).2.2 hneg
 

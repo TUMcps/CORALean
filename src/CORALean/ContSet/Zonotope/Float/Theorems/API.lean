@@ -169,6 +169,8 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.UnvecExact
 public import CORALean.ContSet.Zonotope.Float.Theorems.VecRepresentsaPointSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.VecRepresentsaOriginSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.CenterMemNominalSet
+public import CORALean.ContSet.Zonotope.Float.Theorems.IsIntersectingBoxSound
+public import CORALean.ContSet.Zonotope.Float.Theorems.IsIntersectingExactSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.PickOuter
 
 /-!

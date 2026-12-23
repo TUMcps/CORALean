@@ -111,7 +111,7 @@ private theorem LinearSys.aux_gridStep {A : Mat 𝕋 n n} {s : Vec 𝕋 n} {u₀
     · exact ⟨_, _, (LinearSys.aux_level hL).2, by rw [← hr]; rfl⟩
     · exact ⟨L.F, L.speed, hL, hr⟩
   obtain ⟨F, S, h1, h2⟩ := hlev
-  unfold LinearSys.step_verifyZonoGridStepFloat
+  unfold LinearSys.step_verifyZonoGridStepFloat LinearSys.verifyZonoLevelAnyFloat
   simp only [h1, h2]
 
 /-- The trials, as the pass on the grid of the steps they add. -/

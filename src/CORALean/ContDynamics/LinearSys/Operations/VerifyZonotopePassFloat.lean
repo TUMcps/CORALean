@@ -3,7 +3,7 @@ module
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyGridStep
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.BalanceScalesFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifySpecHoldsFloat
-public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoLevelFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoLevelAnyFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoStepFloat
 
 @[expose] public section
@@ -65,7 +65,7 @@ def LinearSys.step_verifyZonoGridStepFloat (A : Mat 𝕋 n n) (s : Vec 𝕋 n)
     (cert : Option (Krylov.LyapunovCertificateFloat 𝕋)) (speed : Bool)
     (st : LinearSys.VerifyZonoState 𝕋 n m) (g : LinearSys.VerifyGridStep 𝕋) :
     Option (Option (LinearSys.VerifyZono 𝕋 q × List Bool) × LinearSys.VerifyZonoState 𝕋 n m) :=
-  match LinearSys.verifyZonoLevelFloat A s u₀ MU g.Δt g.full speed with        -- its enclosures
+  match LinearSys.verifyZonoLevelAnyFloat A s u₀ MU g.Δt g.full speed with        -- its enclosures
   | none => none
   | some L =>
   match LinearSys.verifyZonoStepFloat s C cert g.full g.budget L st with  -- the step

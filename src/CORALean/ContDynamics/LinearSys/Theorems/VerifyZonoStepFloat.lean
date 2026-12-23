@@ -25,12 +25,12 @@ public import Mathlib.Data.List.Forall2
 
 From a state enclosing the system at `t` (`LinearSys.IsVerifyZonoInvariant`) and enclosures of the
 step size (`LinearSys.IsVerifyZonoLevel`), a step gives a state enclosing it at `t + Δt`, and a full
-step output sets holding `C x(t + τ)`, `τ ∈ [0, Δt]`, and `C x(t + Δt)`. The carried error is
-`(e^{AΔt} − D) z + e^{AΔt} ε` and the widths; `P^V(t + Δt) = e^{tA} P^V(Δt) + P^V(t)`, carried by
-`Φ` within `φ βU`. With `λ = τ/Δt`, `x(t + τ) = (1 − λ) z + λ (z' + R) + κ + ((1 − λ) I + F_τ) ε`,
-`R` the carried residual: CORA's `linComb` plus boxes. The curvature `κ` is `F_τ z + G_τ u₀` or, the
-same as `F_τ = G_τ A`, `G_τ (A z + u₀)`. The input at `t + τ` lies in its set at `t + Δt`. With an
-accepted certificate the errors are carried in its weight too.
+step output sets holding `C x(t + τ)`, `τ ∈ [0, Δt]`, and `C x(t + Δt)` at the initial set's
+coefficients. The carried error is `(e^{AΔt} − D) z + e^{AΔt} ε` and the widths; `P^V(t + Δt) =
+e^{tA} P^V(Δt) + P^V(t)`, carried by `Φ` within `φ βU`. With `λ = τ/Δt`, `x(t + τ) = (1 − λ) z +
+λ (z' + R) + κ + ((1 − λ) I + F_τ) ε`, `R` the carried residual: CORA's `linComb` plus boxes. The
+curvature `κ` is `F_τ z + G_τ u₀` or, the same as `F_τ = G_τ A`, `G_τ (A z + u₀)`. The input at
+`t + τ` lies in its set at `t + Δt`. An accepted certificate carries the errors in its weight too.
 
 ## Inputs
 * `sys` – linear system
@@ -55,7 +55,7 @@ accepted certificate the errors are carried in its weight too.
 
 ## Conclusion
 * the returned state encloses the system at `t + Δt` (in the weight too), a full step has sets, and
-  they hold every output over the step and at its end
+  they hold every output over the step and at its end, at the coefficients of its initial state
 -/
 
 -- Authors:       Claude Opus 5.5, Claude Opus 5.6
@@ -152,6 +152,34 @@ private theorem LinearSys.aux_approx {L : List (Vec ℝ n)} {M : List (Vec 𝕋 
     rw [heq]
     linarith [hzz i]
 
+/-- `aux_approx` at given first coefficients. -/
+private theorem LinearSys.aux_approxAt {b : List ℝ} (hb : ∀ β ∈ b, |β| ≤ 1) : -- --- CONCL ---
+    ∀ {L : List (Vec ℝ n)} {M : List (Vec 𝕋 n × Vec 𝕋 n)},
+      List.Forall₂ (fun g p => ∀ i, |g i - toReal (p.1 i)| ≤ toReal (p.2 i)) L M →
+      ∀ {y : Vec ℝ n}, y ∈ LinearSys.verifyZonoGenAt b L →
+        ∃ y' ∈ LinearSys.verifyZonoGenAt b ((M.map Prod.fst).map toRealVec),
+          ∀ i, |y i - y' i| ≤ (M.map fun p => toReal (p.2 i)).sum := by -- --- PROOF ---
+  induction b with
+  | nil => exact fun hLM _ hy => LinearSys.aux_approx hLM hy
+  | cons β b ih =>
+    intro L M hLM y hy
+    cases hLM with
+    | nil => exact absurd hy (Set.notMem_empty y)
+    | @cons g pr L' M' hgp hLM' =>
+      -- the first generator within its half-width, the rest by induction
+      obtain ⟨z, hz, rfl⟩ := hy
+      obtain ⟨z', hz', hzz⟩ := ih (fun γ h => hb γ (by simp [h])) hLM' hz
+      refine ⟨β • toRealVec pr.1 + z', ⟨z', hz', rfl⟩, fun i => ?_⟩
+      simp only [List.map_cons, List.sum_cons, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+      have h1 : |β * g i - β * toRealVec pr.1 i| ≤ toReal (pr.2 i) := by
+        rw [← mul_sub, abs_mul]
+        exact le_trans (mul_le_mul_of_nonneg_right (hb β (by simp)) (abs_nonneg _))
+          (by rw [one_mul]; exact hgp i)
+      have := abs_add_le (β * g i - β * toRealVec pr.1 i) (z i - z' i)
+      rw [show β * g i + z i - (β * toRealVec pr.1 i + z' i)
+        = (β * g i - β * toRealVec pr.1 i) + (z i - z' i) by ring]
+      linarith [hzz i]
+
 omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] in
 /-- A linear map carries the span of generators into the span of their images. -/
 private theorem LinearSys.aux_genSet_mulVec (C : Mat ℝ q n) : -- --- CONCL ---
@@ -166,6 +194,33 @@ private theorem LinearSys.aux_genSet_mulVec (C : Mat ℝ q n) : -- --- CONCL ---
     exact ⟨β, hβ, C *ᵥ z, ih hz, by rw [Matrix.mulVec_add, Matrix.mulVec_smul]⟩
 
 omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] in
+/-- A linear map keeps the given first coefficients. -/
+private theorem LinearSys.aux_genAt_mulVec (C : Mat ℝ q n) : -- --- CONCL ---
+    ∀ (b : List ℝ) (L : List (Vec ℝ n)) {y : Vec ℝ n}, y ∈ LinearSys.verifyZonoGenAt b L →
+      C *ᵥ y ∈ LinearSys.verifyZonoGenAt b (L.map (C *ᵥ ·)) := by -- --- PROOF ---
+  intro b
+  induction b with
+  | nil => exact fun L _ hy => LinearSys.aux_genSet_mulVec C L hy
+  | cons β b ih =>
+    intro L y hy
+    cases L with
+    | nil => exact absurd hy (Set.notMem_empty y)
+    | cons g L =>
+      obtain ⟨z, hz, rfl⟩ := hy
+      exact ⟨C *ᵥ z, ih L hz, by rw [Matrix.mulVec_add, Matrix.mulVec_smul]⟩
+
+omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] in
+/-- A combination of generators is the point at its coefficients. -/
+private theorem LinearSys.aux_sum_smul_mem_genAt {k : ℕ} (f : Fin k → Vec ℝ n)
+    (α : Fin k → ℝ) : -- --- CONCL ---
+    ∑ j, α j • f j ∈ LinearSys.verifyZonoGenAt (List.ofFn α) (List.ofFn f) := by -- --- PROOF ---
+  induction k with
+  | zero => simp [LinearSys.verifyZonoGenAt, LinearSys.verifyZonoGenSet]
+  | succ k ih =>
+    rw [List.ofFn_succ, List.ofFn_succ, Fin.sum_univ_succ]
+    exact ⟨_, ih (fun j => f j.succ) (fun j => α j.succ), rfl⟩
+
+omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] in
 /-- A combination of generators with coefficients in `[-1, 1]` lies in their span. -/
 private theorem LinearSys.aux_sum_smul_mem_genSet {k : ℕ} (f : Fin k → Vec ℝ n)
     {α : Fin k → ℝ} (hα : ∀ j, |α j| ≤ 1) : -- --- CONCL ---
@@ -176,26 +231,45 @@ private theorem LinearSys.aux_sum_smul_mem_genSet {k : ℕ} (f : Fin k → Vec �
     rw [List.ofFn_succ, Fin.sum_univ_succ]
     exact ⟨α 0, hα 0, _, ih (fun j => f j.succ) (fun j => hα j.succ), rfl⟩
 
+omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] in
+/-- Generators appended to a list keep its first coefficients. -/
+private theorem LinearSys.aux_genAt_append {L₂ : List (Vec ℝ n)} {y : Vec ℝ n}
+    (hy : y ∈ LinearSys.verifyZonoGenSet L₂) : -- --- CONCL ---
+    ∀ (b : List ℝ) (L₁ : List (Vec ℝ n)), ∀ x ∈ LinearSys.verifyZonoGenAt b L₁,
+      x + y ∈ LinearSys.verifyZonoGenAt b (L₁ ++ L₂) := by -- --- PROOF ---
+  intro b
+  induction b with
+  | nil => exact fun L₁ x hx => LinearSys.add_mem_verifyZonoGenSet_append hx hy
+  | cons β b ih =>
+    intro L₁ x hx
+    cases L₁ with
+    | nil => exact absurd hx (Set.notMem_empty x)
+    | cons g L =>
+      -- keep `β g`, carry the rest
+      obtain ⟨x', hx', rfl⟩ := hx
+      exact ⟨x' + y, ih L x' hx', by rw [add_assoc]⟩
+
 /-- A zonotope from boxes holds the center, the spans and the box it is given. -/
 private theorem LinearSys.aux_ofBoxes {cen : Interval (Vec 𝕋 n)}
     {cols : List (Interval (Vec 𝕋 n))} {P : List (Vec 𝕋 n)} {rad : Vec 𝕋 n} {c : Vec ℝ n}
     (hc : c ∈ cen.toSet) {L : List (Vec ℝ n)} (hL : List.Forall₂ (fun g I => g ∈ I.toSet) L cols)
-    {y₁ y₂ e : Vec ℝ n} (hy₁ : y₁ ∈ LinearSys.verifyZonoGenSet L)
+    {y₁ y₂ e : Vec ℝ n} {b : List ℝ} (hb : ∀ β ∈ b, |β| ≤ 1)
+    (hy₁ : y₁ ∈ LinearSys.verifyZonoGenAt b L)
     (hy₂ : y₂ ∈ LinearSys.verifyZonoGenSet (P.map toRealVec))
     (he : ∀ i, |e i| ≤ toReal (rad i)) : -- --- CONCL ---
     c + y₁ + y₂ + e
-      ∈ (LinearSys.step_verifyZonoOfBoxesFloat cen cols P rad).toSet := by -- --- PROOF ---
+      ∈ (LinearSys.step_verifyZonoOfBoxesFloat cen cols P rad).toSetAt b := by -- --- PROOF ---
   have hLM : List.Forall₂ (fun g p => ∀ i, |g i - toReal (p.1 i)| ≤ toReal (p.2 i)) L
       (cols.map LinearSys.step_verifyMidFloat) := by
     rw [List.forall₂_map_right_iff]
     exact hL.imp fun g I hg i => LinearSys.aux_mid hg i
-  obtain ⟨y', hy', hyy⟩ := LinearSys.aux_approx hLM hy₁
+  obtain ⟨y', hy', hyy⟩ := LinearSys.aux_approxAt hb hLM hy₁
   refine ⟨y' + y₂, ?_, (c - toRealVec (LinearSys.step_verifyMidFloat cen).1) + (y₁ - y') + e,
     fun i => ?_, by unfold LinearSys.step_verifyZonoOfBoxesFloat; dsimp only; abel⟩
   · unfold LinearSys.step_verifyZonoOfBoxesFloat
     dsimp only
     rw [List.map_append]
-    exact LinearSys.add_mem_verifyZonoGenSet_append hy' hy₂
+    exact LinearSys.aux_genAt_append hy₂ _ _ _ hy'
     -- the center, the spans' half-widths and the box, rounded up
   · unfold LinearSys.step_verifyZonoOfBoxesFloat
     dsimp only
@@ -215,8 +289,8 @@ private theorem LinearSys.aux_ofBoxes {cen : Interval (Vec 𝕋 n)}
 
 /-- The image `C T` holds `C x` for every point `x` of `T`. -/
 private theorem LinearSys.aux_map (C : Mat 𝕋 q n) {T : LinearSys.VerifyZono 𝕋 n} {x : Vec ℝ n}
-    (hx : x ∈ T.toSet) : -- --- CONCL ---
-    toRealMat C *ᵥ x ∈ (LinearSys.step_verifyZonoMapFloat C T).toSet := by -- --- PROOF ---
+    {b : List ℝ} (hb : ∀ β ∈ b, |β| ≤ 1) (hx : x ∈ T.toSetAt b) : -- --- CONCL ---
+    toRealMat C *ᵥ x ∈ (LinearSys.step_verifyZonoMapFloat C T).toSetAt b := by -- --- PROOF ---
   obtain ⟨y, hy, e, he, rfl⟩ := hx
   set cm := LinearSys.step_verifyMulVecFloat C T.c
   set gm := T.G.map (LinearSys.step_verifyMulVecFloat C)
@@ -236,7 +310,7 @@ private theorem LinearSys.aux_map (C : Mat 𝕋 q n) {T : LinearSys.VerifyZono �
     have hu : toRealVec (fun l => if l = i then T.r i else (zero : 𝕋)) = ub i := by
       funext l; simp only [toRealVec, ub]; split_ifs <;> simp [toReal_zero]
     rwa [hu] at h
-  obtain ⟨y', hy', hyy⟩ := LinearSys.aux_approx hG (LinearSys.aux_genSet_mulVec _ _ hy)
+  obtain ⟨y', hy', hyy⟩ := LinearSys.aux_approxAt hb hG (LinearSys.aux_genAt_mulVec _ _ _ hy)
   -- `C e = Σᵢ βᵢ C eᵢ rᵢ`
   have hbe : toRealMat C *ᵥ e ∈ LinearSys.verifyZonoGenSet
       ((List.finRange n).map fun i => toRealMat C *ᵥ ub i) := by
@@ -273,7 +347,7 @@ private theorem LinearSys.aux_map (C : Mat 𝕋 q n) {T : LinearSys.VerifyZono �
   · unfold LinearSys.step_verifyZonoMapFloat
     dsimp only
     rw [List.map_append, List.map_append]
-    exact LinearSys.add_mem_verifyZonoGenSet_append hy' hb'
+    exact LinearSys.aux_genAt_append hb' _ _ _ hy'
     -- within the summed half-widths
   · unfold LinearSys.step_verifyZonoMapFloat
     dsimp only
@@ -1223,7 +1297,8 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
     let z' := toRealVec st'.c + toRealMat st'.G *ᵥ b
     (1 - lam) • z + lam • (z' + R) + κ
         + ((1 - lam) • (1 : Mat ℝ n n) + Fτ) *ᵥ ε + (y₂ + e₁ + e₂)
-      ∈ (LinearSys.step_verifyZonoIntervalFloat s F K st st').toSet := by -- --- PROOF ---
+      ∈ (LinearSys.step_verifyZonoIntervalFloat s F K st st').toSetAt
+        (List.ofFn b) := by -- --- PROOF ---
   intro z z'
   have hsr : ∀ i, 0 < toRealVec s i := hs
   unfold LinearSys.step_verifyZonoIntervalFloat
@@ -1335,10 +1410,13 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
   set β := 1 - 2 * lam with hβ
   have hβ1 : |β| ≤ 1 := by rw [abs_le]; constructor <;> linarith
   set y₁ := (∑ j, b j • g₁ j + ∑ j, (β * b j) • g₂ j) + β • g₃ with hy₁
-  have hy₁m : y₁ ∈ LinearSys.verifyZonoGenSet (List.ofFn g₁ ++ List.ofFn g₂ ++ [g₃]) := by
-    refine LinearSys.add_mem_verifyZonoGenSet_append (LinearSys.add_mem_verifyZonoGenSet_append
-      (LinearSys.aux_sum_smul_mem_genSet _ hb)
-      (LinearSys.aux_sum_smul_mem_genSet _ fun j => ?_)) ⟨β, hβ1, 0, rfl, by simp⟩
+  have hy₁m : y₁ ∈ LinearSys.verifyZonoGenAt (List.ofFn b)
+      (List.ofFn g₁ ++ List.ofFn g₂ ++ [g₃]) := by
+    refine LinearSys.aux_genAt_append (L₂ := [g₃]) (y := β • g₃)
+      ⟨β, hβ1, 0, rfl, by simp⟩ _ _ _
+      (LinearSys.aux_genAt_append
+        (LinearSys.aux_sum_smul_mem_genSet _ fun j => ?_) _ _ _
+        (LinearSys.aux_sum_smul_mem_genAt _ b))
     rw [abs_mul]; exact le_trans (mul_le_mul hβ1 (hb j) (abs_nonneg _) zero_le_one) (by simp)
   -- the box: the input's, the curvature's generators and rest, and the scaled errors
   set eb : Vec ℝ n := e₁ + N *ᵥ b + kr
@@ -1412,23 +1490,24 @@ private theorem LinearSys.aux_interval {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal 
     simp only [z, z']
     module
   rw [heq]
-  exact LinearSys.aux_ofBoxes hĉm hL hy₁m hy₂ hebm
+  exact LinearSys.aux_ofBoxes hĉm hL (by simpa [List.mem_ofFn] using hb) hy₁m hy₂ hebm
 
 
 /-- The zonotope at the end of the step holds every point of the state that encloses it. -/
 private theorem LinearSys.aux_stop {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i))
-    (st : LinearSys.VerifyZonoState 𝕋 n m) {b : Fin m → ℝ} (hb : ∀ j, |b j| ≤ 1)
+    (st : LinearSys.VerifyZonoState 𝕋 n m) {b : Fin m → ℝ}
     {x y₁ e₁ e₂ : Vec ℝ n}
     (hx : ∀ i, |(x - (toRealVec st.c + toRealMat st.G *ᵥ b)) i| ≤ toReal st.h * toReal (s i))
     (hy₁ : y₁ ∈ LinearSys.verifyZonoGenSet (st.P.map toRealVec))
     (he₁ : ∀ i, |e₁ i| ≤ toReal (st.b i))
     (he₂ : ∀ i, |e₂ i| ≤ toReal st.ρ * toReal (s i)) : -- --- CONCL ---
-    x + (y₁ + e₁ + e₂) ∈ (LinearSys.step_verifyZonoStopFloat s st).toSet := by -- --- PROOF ---
+    x + (y₁ + e₁ + e₂)
+      ∈ (LinearSys.step_verifyZonoStopFloat s st).toSetAt (List.ofFn b) := by -- --- PROOF ---
   -- the generators `G b` and `y₁`, then the box and the two errors
-  have hG : toRealMat st.G *ᵥ b ∈ LinearSys.verifyZonoGenSet
+  have hG : toRealMat st.G *ᵥ b ∈ LinearSys.verifyZonoGenAt (List.ofFn b)
       ((List.ofFn fun j : Fin m => fun l => st.G l j).map toRealVec) := by
     rw [List.map_ofFn]
-    have h := LinearSys.aux_sum_smul_mem_genSet (fun j : Fin m => fun l => toReal (st.G l j)) hb
+    have h := LinearSys.aux_sum_smul_mem_genAt (fun j : Fin m => fun l => toReal (st.G l j)) b
     have heq : toRealMat st.G *ᵥ b = ∑ j, b j • (fun l => toReal (st.G l j)) := by
       funext l
       simp only [Matrix.mulVec, dotProduct, toRealMat, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
@@ -1439,7 +1518,7 @@ private theorem LinearSys.aux_stop {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i
     (x - (toRealVec st.c + toRealMat st.G *ᵥ b)) + e₁ + e₂, fun i => ?_, ?_⟩
   · unfold LinearSys.step_verifyZonoStopFloat
     rw [List.map_append]
-    exact LinearSys.add_mem_verifyZonoGenSet_append hG hy₁
+    exact LinearSys.aux_genAt_append hy₁ _ _ _ hG
   · unfold LinearSys.step_verifyZonoStopFloat
     simp only [Interval.materialise_eq, Interval.point, Pi.add_apply]
     -- `b + s (h + ρ)`, every operation rounded up
@@ -1479,7 +1558,8 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
       ∀ y ∈ sys.inputReach (S := ExactSet) ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) (t + τ),
         let x := exp ((t + τ) • toRealMat sys.A) *ᵥ (c₀ + G₀ *ᵥ b)
           + Real.MatExp.expIntegral (toRealMat sys.A) (t + τ) *ᵥ (fun l => u0r l 0) + y
-        toRealMat C *ᵥ x ∈ Y.toSet ∧ (τ = toReal Lv.Δt → toRealMat C *ᵥ x ∈ Ye.toSet)
+        toRealMat C *ᵥ x ∈ Y.toSetAt (List.ofFn b) ∧
+          (τ = toReal Lv.Δt → toRealMat C *ᵥ x ∈ Ye.toSetAt (List.ofFn b))
     := by -- --- PROOF ---
   intro r h
   replace h : LinearSys.verifyZonoStepFloat s C
@@ -1651,11 +1731,11 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
       ∀ y ∈ sys.inputReach (S := ExactSet) V (t + toReal Lv.Δt),
         exp ((t + toReal Lv.Δt) • A) *ᵥ (c₀ + G₀ *ᵥ b)
           + Real.MatExp.expIntegral A (t + toReal Lv.Δt) *ᵥ u0v + y
-          ∈ (LinearSys.step_verifyZonoStopFloat s st₂).toSet := by
+          ∈ (LinearSys.step_verifyZonoStopFloat s st₂).toSetAt (List.ofFn b) := by
     intro b hb y hy
     obtain ⟨-, -, -, -, hz', -, hPe⟩ := hinv'
     obtain ⟨y₁, hy₁, e₁, e₂, he₁, he₂, rfl⟩ := hPe y hy
-    exact LinearSys.aux_stop hs st₂ hb (hz' b hb) hy₁ he₁ he₂
+    exact LinearSys.aux_stop hs st₂ (hz' b hb) hy₁ he₁ he₂
   -- a step only propagated has no output
   by_cases hfull : full = true
   rotate_left
@@ -1670,7 +1750,8 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
   simp only [Option.some.injEq, Prod.mk.injEq] at hY
   obtain ⟨-, rfl, rfl⟩ := hY
   intro b hb τ hτ0 hτ1 y hy
-  refine ⟨?_, fun hτ => LinearSys.aux_map C (by subst hτ; exact hstop b hb y hy)⟩
+  have hbl : ∀ β ∈ List.ofFn b, |β| ≤ 1 := by simpa [List.mem_ofFn] using hb
+  refine ⟨?_, fun hτ => LinearSys.aux_map C hbl (by subst hτ; exact hstop b hb y hy)⟩
   -- the varying input at `t + τ` lies in its set at `t + Δt`
   have hy' := sys.inputReach_mono (S := ExactSet) (U := V) hbdd hV0 (by linarith)
     (by linarith : t + τ ≤ t + toReal Lv.Δt) hy
@@ -1724,7 +1805,7 @@ theorem LinearSys.verifyZonoStepFloat_sound (sys : LinearSys 𝕋 n) {s : Vec �
       Matrix.mulVec_add]
     module
   rw [heq]
-  exact LinearSys.aux_map C hmem
+  exact LinearSys.aux_map C hbl hmem
 
 end CORALean
 

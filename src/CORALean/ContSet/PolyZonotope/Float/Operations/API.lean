@@ -167,6 +167,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Operations.SubstituteFactors
 public import CORALean.ContSet.PolyZonotope.Float.Operations.MergeColumns
 public import CORALean.ContSet.PolyZonotope.Float.Operations.AppendImage
 public import CORALean.ContSet.PolyZonotope.Float.Operations.DropZeroIndepFrom
+public import CORALean.ContSet.PolyZonotope.Float.Operations.IsIntersectingHPolytope
 
 /-!
 # What `PolyZonotope` computes
