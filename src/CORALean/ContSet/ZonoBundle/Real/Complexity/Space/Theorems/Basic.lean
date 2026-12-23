@@ -82,7 +82,8 @@ theorem ZonoBundle.mtimes_Z_h (M : Mat ℝ m n) (zB : ZonoBundle (Vec ℝ n)) (i
 /-- The `Z_h` count of `mtimesMatZonotope`'s result. -/
 theorem ZonoBundle.mtimesMatZonotope_Z_h (M : Zonotope (Mat ℝ m n)) (zB : ZonoBundle (Vec ℝ n))
     (i : Fin zB.k) : ((ZonoBundle.mtimesMatZonotope M zB).Z i).h
-      = M.h + (zB.Z i).h + M.h * (zB.Z i).h := rfl
+      = M.h + (zB.Z i).h + M.h * (zB.Z i).h :=
+  congrArg (· + M.h * (zB.Z i).h) (Nat.add_comm (zB.Z i).h M.h)
 
 end
 

@@ -75,6 +75,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.AdaptSetOrder
 public import CORALean.ContSet.Zonotope.Float.Operations.CartProd
 public import CORALean.ContSet.Zonotope.Float.Operations.ExactPlus
 public import CORALean.ContSet.Zonotope.Float.Operations.RepresentsaPoint
+public import CORALean.ContSet.Zonotope.Float.Operations.RepresentsaInterval
 public import CORALean.ContSet.Zonotope.Float.Operations.RepresentsaOrigin
 public import CORALean.ContSet.Zonotope.Float.Operations.And
 public import CORALean.ContSet.Zonotope.Float.Operations.Isequal
@@ -99,6 +100,8 @@ public import CORALean.ContSet.Zonotope.Float.Operations.RightInvQ
 public import CORALean.ContSet.Zonotope.Float.Operations.IsFullDimWith
 public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotope
 public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeWitness
+public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeBox
+public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeFacets
 public import CORALean.ContSet.Zonotope.Float.Operations.Underapproximate
 public import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffAligned
 public import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffRep
@@ -168,6 +171,8 @@ public import CORALean.ContSet.Zonotope.Float.Operations.MatNorm
 public import CORALean.ContSet.Zonotope.Float.Operations.Vec
 public import CORALean.ContSet.Zonotope.Float.Operations.Unvec
 public import CORALean.ContSet.Zonotope.Float.Operations.Pick
+public import CORALean.ContSet.Zonotope.Float.Operations.DivRows
+public import CORALean.ContSet.Zonotope.Float.Operations.OfOneParamPoly
 
 /-!
 # What `Zonotope` computes

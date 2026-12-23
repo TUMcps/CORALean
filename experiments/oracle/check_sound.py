@@ -57,13 +57,16 @@ arithmetic -- never floats:
 * `linearSys.reachStandardSound`: the same runs over its fixed steps (`check_standard_reach`).
 * `linearSys.reachStandardPolySound`: runs from points of the initial set lie in the sets at the
   factors of their start (`check_standard_poly_reach`).
+* `zonotope.containsBox`, `zonotope.containsFacets`: a `true` holds along all directions with entries
+  -1, 0 and 1 (`check_contains`).
 * `linParamSys.reachZono`: the same runs at five values of the parameter (`check_param_reach`),
   of a varying type at the corners of the parameters and at runs that switch between them, and
   the ends of its steps' runs lie in `timePoint`.
 * `global.exactTime`: the sums, their nearest doubles and `ratUp` recomputed over ℚ;
   `global.timeSetdiff`: a grid of times is covered before and not after only within `[t0, t1]`;
   `global.exprSubstitute`: an `exact` answer has the value of the composition at three points;
-  `conZonotope.intersectHPolytope`: factors on a grid that meet all rows meet the reply's;
+  `conZonotope.intersectHPolytope`, `intersectHPolytopeFactors`: factors on a grid that meet all
+  rows meet the reply's;
   `zonotope.reducePCA`: no support shrinks; `taylm.fromZonotope`: the terms; and
   `polytope.stackRows`, `rescaleCols`: the rows, and the points on a grid
   (`check_batch10`).
@@ -3601,6 +3604,48 @@ def verify_zono_hull(Z):
     return [dec(a - b) for a, b in zip(c, rad)], [dec(a + b) for a, b in zip(c, rad)]
 
 
+def check_contains(op, req, resp, fails):
+    """`zonotope.containsBox`, `containsFacets`: a `true` holds along every direction with entries
+    -1, 0, 1 (exact supports)."""
+    import itertools
+    if not resp["contains"]:
+        return
+    c, d = parse_vec(req["Z"]["c"]), parse_vec(req["Z2"]["c"])
+    G, H = parse_mat(req["Z"]["G"])[2], parse_mat(req["Z2"]["G"])[2]
+    for v in itertools.product((-1, 0, 1), repeat=len(c)):
+        dot = lambda x: sum((a * b for a, b in zip(v, x)), F(0))
+        rad = lambda M: sum(abs(dot(col)) for col in zip(*M)) if M and M[0] else F(0)
+        if dot(d) + rad(H) > dot(c) + rad(G):
+            fails.append(f"id {req.get('id')}: {op}: the inner set leaves the outer along {v}")
+            return
+
+
+def check_intersect_factors(req, resp, fails):
+    """`conZonotope.intersectHPolytopeFactors`: factors on a grid that meet the set's rows and the
+    polytope's meet the reply's, each new factor solved from its row; none exist if it is empty."""
+    rid = req.get("id")
+    c, (_, h, G) = parse_vec(req["cZ"]["c"]), parse_mat(req["cZ"]["G"])
+    at = lambda row, v: sum((p * q for p, q in zip(row, v)), F(0))
+    rows = lambda P, a, b: list(zip(parse_mat(P[a])[2], parse_vec(P[b]))) if a in P else []
+    P = req["P"]
+    for beta in itertools_product_grid(h, 8):
+        x = [c[i] + at(G[i], beta) for i in range(len(c))]
+        if not (all(at(r, beta) == e for r, e in rows(req["cZ"], "A", "b"))
+                and all(at(r, x) <= e for r, e in rows(P, "A", "b"))
+                and all(at(r, x) == e for r, e in rows(P, "Ae", "be"))):
+            continue
+        if resp["isEmpty"]:
+            fails.append(f"id {rid}: intersectHPolytopeFactors: empty, but holds {x}")
+            return
+        out = resp["cZ"]["P"]
+        for (r, e), slack in zip(rows(out, "Ae", "be"), parse_vec(out["be_error"])):
+            # the row at the old factors, less what its own new factor can take up
+            rest, new = at(r[:h], beta) - e, sum((abs(q) for q in r[h:]), F(0))
+            if abs(rest) > new + abs(slack):
+                fails.append(f"id {rid}: intersectHPolytopeFactors: the factors {beta} are lost")
+                return
+
+
 def check_standard_reach(req, resp, fails):
     """`linearSys.reachStandardSound` (`LinearSys.reachStandardSoundFloat_outer`): one pair of sets
     per step, and the outputs of `linear_runs` lie in the hulls of their steps' sets."""
@@ -4022,6 +4067,10 @@ def main() -> int:
                 check_param_reach(req, resp, fails)
             elif op == "linearSys.reachStandardSound":
                 check_standard_reach(req, resp, fails)
+            elif op in ("zonotope.containsBox", "zonotope.containsFacets"):
+                check_contains(op, req, resp, fails)
+            elif op == "conZonotope.intersectHPolytopeFactors":
+                check_intersect_factors(req, resp, fails)
             elif op == "linearSys.reachStandardPolySound":
                 check_standard_poly_reach(req, resp, fails)
             elif op.startswith("interval."):

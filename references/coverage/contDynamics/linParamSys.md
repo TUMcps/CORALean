@@ -50,6 +50,21 @@ terms of the Peano–Baker series of the state are in the orders of `MatExp.expM
 those of the input in `inputSolutionZonoFloat`
 ([`LinParamSys.peanoBakerInput_mem_inputSolutionZonoFloat`](../../../src/CORALean/ContDynamics/LinParamSys/Theorems/PeanoBakerInputMemInputSolutionZonoFloat.lean)).
 
+**`initReach`, `post` — one constant parameter.** `LinParamSys.reachZonoFloat` keeps the powers of the
+system matrix by the powers of its one parameter, for the exponential and for the correction of the first
+window, which holds every member's flow ([`LinParamSys.timeIntervalOneParamFloat_outer`](../../../src/CORALean/ContDynamics/LinParamSys/Theorems/TimeIntervalOneParamFloatOuter.lean),
+[`LinParamSys.timeIntervalOneParamFloat`](../../../src/CORALean/ContDynamics/LinParamSys/Operations/TimeIntervalOneParamFloat.lean),
+[`MatExp.oneParamPowerBoxes`](../../../src/CORALean/ContDynamics/LinearSys/MatExp/Operations/OneParamPowerBoxesFloat.lean),
+[`MatExp.pow_mem_oneParamPowerBoxes`](../../../src/CORALean/ContDynamics/LinearSys/MatExp/Theorems/PowMemOneParamPowerBoxesFloat.lean)).
+
+**`initReach`, `post` — balanced states.** Where states scaled by powers of two admit the step at a lower
+Taylor order, the run takes those. The system, its sets and its runs change together
+([`MatExp.scaleConj_mem_scaleConjMatZono`](../../../src/CORALean/ContDynamics/LinearSys/MatExp/Theorems/ScaleConjMatZonoFloatMem.lean),
+[`Zonotope.divRows_outer`](../../../src/CORALean/ContSet/Zonotope/Float/Theorems/DivRowsOuter.lean),
+[`LinParamSys.reachZonoBalancedFloat`](../../../src/CORALean/ContDynamics/LinParamSys/Operations/ReachZonoBalancedFloat.lean),
+[`LinParamSys.reachZonoBalancedFloat_outer`](../../../src/CORALean/ContDynamics/LinParamSys/Theorems/ReachZonoBalancedFloatOuter.lean)).
+The brake benchmark needs it: its norm falls from about 1100 to below one.
+
 **`post` — for all times.** [`LinParamSys.reachZonoUnboundedFloat`](../../../src/CORALean/ContDynamics/LinParamSys/Operations/ReachZonoUnboundedFloat.lean)
 answers for an unbounded horizon by a second run from a box that holds the initial set and to which the
 set after `K` steps returns: the last `K` windows of it hold every later state

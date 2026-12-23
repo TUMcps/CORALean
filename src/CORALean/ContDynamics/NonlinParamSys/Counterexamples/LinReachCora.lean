@@ -124,8 +124,8 @@ private theorem aux_IsNullZono_mtimesInterval {Z : Zonotope (Vec ℝ 1)} (hZ : a
 private theorem aux_IsNullZono_mtimesMatZonotope {Z : Zonotope (Vec ℝ 1)} (hZ : aux_IsNullZono Z)
     (M : Zonotope (Mat ℝ 1 1)) : -- --- CONCL ---
     aux_IsNullZono (Mtimes.mtimes (𝕄 := 𝕄𝒵) (ContSet := 𝒵) M Z) := by -- --- PROOF ---
-  refine ⟨by simp [Mtimes.mtimes, Zonotope.mtimesMatZonotope, Zonotope.bilin, hZ.1], fun l => ?_⟩
-  simp only [Mtimes.mtimes, Zonotope.mtimesMatZonotope, Zonotope.bilin]
+  refine ⟨by simp [Mtimes.mtimes, Zonotope.mtimesMatZonotope, hZ.1], fun l => ?_⟩
+  simp only [Mtimes.mtimes, Zonotope.mtimesMatZonotope]
   refine Fin.addCases (fun i => ?_) (fun k => ?_) l
   · refine Fin.addCases (fun a => ?_) (fun b => ?_) i <;>
       simp [Fin.append_left, Fin.append_right, hZ.1, hZ.2]
@@ -134,12 +134,12 @@ private theorem aux_IsNullZono_mtimesMatZonotope {Z : Zonotope (Vec ℝ 1)} (hZ 
 private theorem aux_IsNullZono_mtimesMatZonotope_zero {Z : Zonotope (Vec ℝ 1)}
     {M : Zonotope (Mat ℝ 1 1)} (hc : M.c = 0) (hh : M.h = 0) : -- --- CONCL ---
     aux_IsNullZono (Mtimes.mtimes (𝕄 := 𝕄𝒵) (ContSet := 𝒵) M Z) := by -- --- PROOF ---
-  refine ⟨by simp [Mtimes.mtimes, Zonotope.mtimesMatZonotope, Zonotope.bilin, hc], fun l => ?_⟩
-  simp only [Mtimes.mtimes, Zonotope.mtimesMatZonotope, Zonotope.bilin]
+  refine ⟨by simp [Mtimes.mtimes, Zonotope.mtimesMatZonotope, hc], fun l => ?_⟩
+  simp only [Mtimes.mtimes, Zonotope.mtimesMatZonotope]
   refine Fin.addCases (fun i => ?_) (fun k => ?_) l
   · refine Fin.addCases (fun a => ?_) (fun b => ?_) i
-    · exact absurd a.2 (by omega)
-    · simp [Fin.append_left, Fin.append_right, hc]
+    · simp [Fin.append_left, hc]
+    · exact absurd b.2 (by omega)
   · exact absurd (finProdFinEquiv.symm k).1.2 (by omega)
 
 end LinParamSys

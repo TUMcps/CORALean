@@ -14,6 +14,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.AdmissibleOrderFlo
 * `sys` – system
 * `Δt` – step size
 * `η₀` – requested Taylor order
+* `fuel` – number of orders tried
 
 ## Hypotheses
 * none
@@ -41,8 +42,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 
 omit [ToRat 𝕋] in
 theorem LinParamSys.reachZonoOrderFloat_spec (sys : LinParamSys 𝕄𝒵[𝕋] n) {Δt : 𝕋}
-    {η₀ : ℕ} : -- --- CONCL ---
-    ∀ η ∈ sys.reachZonoOrderFloat Δt η₀,
+    {η₀ fuel : ℕ} : -- --- CONCL ---
+    ∀ η ∈ sys.reachZonoOrderFloat Δt η₀ fuel,
       toReal (MatExp.normUpperBound (Zonotope.matSmul Δt Δt sys.A).matInterval)
           / ((η : ℝ) + 2) ≤ 1 / 2 ∧
         (LinParamSys.canonical (𝕄 := ℐ[𝕋])

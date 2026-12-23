@@ -17,6 +17,8 @@ import CORALean.ContSet.Zonotope.Float.Operations.CartProd
 import CORALean.ContSet.Zonotope.Float.Operations.CompactZeros
 import CORALean.ContSet.Zonotope.Float.Operations.ConstrSat
 import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotope
+import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeBox
+import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeFacets
 import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeWitness
 import CORALean.ContSet.Zonotope.Float.Operations.CubMap
 import CORALean.ContSet.Zonotope.Float.Operations.DominantDirections
@@ -41,6 +43,7 @@ import CORALean.ContSet.Zonotope.Float.Operations.QuadMapTri
 import CORALean.ContSet.Zonotope.Float.Operations.Radius
 import CORALean.ContSet.Zonotope.Float.Operations.RadiusCora
 import CORALean.ContSet.Zonotope.Float.Operations.Reindex
+import CORALean.ContSet.Zonotope.Float.Operations.RepresentsaInterval
 import CORALean.ContSet.Zonotope.Float.Operations.RepresentsaOrigin
 import CORALean.ContSet.Zonotope.Float.Operations.RepresentsaPoint
 import CORALean.ContSet.Zonotope.Float.Operations.Rotate
@@ -223,6 +226,21 @@ def handleZonoContainsWitness (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     pure [("contains", Json.bool (Zonotope.containsZonotopeWitness Z Z2 Γ β))]
   else throw s!"`Gamma` must be {Z.h}×{Z2.h}, got {dm.r}×{dm.c}"
 
+/-- `zonotope.containsBox`: `Z`, a box, certified to contain `Z2`,
+`Zonotope.containsZonotopeBox`. -/
+def handleZonoContainsBox (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "containsBox" req ["Z", "Z2"]
+  let ⟨_, Z, Z2⟩ ← aux_pair dops req
+  pure [("contains", Json.bool (Zonotope.containsZonotopeBox Z Z2))]
+
+/-- `zonotope.containsFacets`: `Z` certified to contain `Z2` by its facets,
+`Zonotope.containsZonotopeFacets`. -/
+def handleZonoContainsFacets (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "containsFacets" req ["Z", "Z2"]
+  match ← aux_pair dops req with
+  | ⟨0, _, _⟩ => throw "containsFacets: the sets have no dimension"
+  | ⟨_ + 1, Z, Z2⟩ => pure [("contains", Json.bool (Zonotope.containsZonotopeFacets Z Z2))]
+
 /-- `zonotope.separates`: whether the direction `y` proves that no point of `Z` is within `tol`
 (default 0) of a point of `Z2` in every coordinate. -/
 def handleZonoSeparates (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -274,7 +292,7 @@ def handleZonoIsIntersectingExact (dops : DtypeOps 𝕋) (req : Json) : Resp := 
     (← parseVecFixed dops.readExact n (← field req "y1"))
     (← parseVecFixed dops.readExact n (← field req "y2")))
 
-/-- `zonotope.representsa`: `type` one of `point`, `origin`. -/
+/-- `zonotope.representsa`: `type` one of `point`, `origin`, `interval`. -/
 def handleZonoRepresentsa (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "representsa" req ["Z", "type", "tol"]
   checkTol "representsa" req
@@ -283,7 +301,8 @@ def handleZonoRepresentsa (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   | "point" => aux_bool (Zonotope.representsa_point dz.Z)
   -- constructors and projections
   | "origin" => aux_bool (Zonotope.representsa_origin dz.Z)
-  | t => throw s!"representsa: `type` must be point or origin, not `{t}`"
+  | "interval" => aux_bool (Zonotope.representsaInterval dz.Z)
+  | t => throw s!"representsa: `type` must be point, origin or interval, not `{t}`"
 
 /-- `zonotope.supportFunc`: the upper bound of `dir · x`, `Zonotope.boundDot`. -/
 def handleZonoSupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -708,7 +727,7 @@ def handleZonoProjectOnHyperplane (dops : DtypeOps 𝕋) (req : Json) : Resp := 
 /-- Every op of this file, without the `zonotope.` prefix. -/
 def zonotopeOpNames : List String :=
   [ "abs", "and", "box", "cartProd", "center", "compact", "constrSat", "contains",
-    "containsWitness", "convHull",
+    "containsWitness", "containsBox", "containsFacets", "convHull",
     "cubMap", "dominantDirections", "enclose", "encloseCut", "encloseMany", "enlarge",
     "boundaryPoint", "minus",
     "projectOnHyperplane", "enclosePoints", "exactPlus",
@@ -754,6 +773,8 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "constrSat" => some (handleZonoConstrSat dops req)
   | "contains" => some (handleZonoContains dops req)
   | "containsWitness" => some (handleZonoContainsWitness dops req)
+  | "containsBox" => some (handleZonoContainsBox dops req)
+  | "containsFacets" => some (handleZonoContainsFacets dops req)
   | "cubMap" => some (handleZonoCubMap dops req)
   -- the ops with certificate arguments filled by the library
   | "dominantDirections" => some (handleZonoDominantDirections dops req)

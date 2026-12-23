@@ -77,11 +77,11 @@ variable {m n : ℕ}
 -- Last update:   ---
 -- Reviewed:      ---
 
-/-- `mtimesMatZonotope` is `bilin` at `Matrix.mulVecBilin`, so its count is
-`bilin`'s: quadratic in the two operands' generator counts. `rfl`, by unfolding
-the definition rather than restating `bilin_h`. -/
+/-- The product has `bilin`'s generators in another order, so `bilin`'s count: quadratic in the two
+operands' generator counts. -/
 theorem Zonotope.mtimesMatZonotope_h (M : Zonotope (Mat ℝ m n)) (Z : Zonotope (Vec ℝ n)) :
-    (Zonotope.mtimesMatZonotope M Z).h = M.h + Z.h + M.h * Z.h := rfl
+    (Zonotope.mtimesMatZonotope M Z).h = M.h + Z.h + M.h * Z.h :=
+  congrArg (· + M.h * Z.h) (Nat.add_comm Z.h M.h)
 
 end
 

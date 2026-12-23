@@ -53,9 +53,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {m n : ℕ}
 
 /-- One exact matrix-vector product of stored values, between its directed roundings. -/
 private theorem Zonotope.aux_mulVec_bounds (A : Mat 𝕋 m n) (v : Vec 𝕋 n) (i : Fin m) :
-    toReal (mulVecDown A v i) ≤ Matrix.mulVecBilin ℝ ℝ (toRealMat A) (toRealVec v) i
-      ∧ Matrix.mulVecBilin ℝ ℝ (toRealMat A) (toRealVec v) i ≤ toReal (mulVecUp A v i) := by
-  rw [Matrix.mulVecBilin_apply]
+    toReal (mulVecDown A v i) ≤ (toRealMat A *ᵥ toRealVec v) i
+      ∧ (toRealMat A *ᵥ toRealVec v) i ≤ toReal (mulVecUp A v i) := by
   exact ⟨dotDown_le (A i) v, le_dotUp (A i) v⟩
 
 
@@ -89,19 +88,19 @@ theorem Zonotope.mtimesMatZonotope_outer (M : Zonotope (Mat 𝕋 m n))
     Interval.plus_outer _ _ ⟨_, Interval.mtimesIntervalMat_outer _ _
       (Set.mem_biUnion ha' ⟨f, hf, rfl⟩), _, Interval.mtimesIntervalMat_outer _ _
       (Set.mem_biUnion he ⟨z + f, hx, rfl⟩), rfl⟩
-  -- each generator block of `bilin`, bracketed by the same directed products
-  have hG : ∀ i k, toReal (Fin.append (Fin.append (fun l => mulVecDown (M.G l) Z.c)
-        (fun j => mulVecDown M.c (Z.G j)))
+  -- each generator block, bracketed by the same directed products
+  have hG : ∀ i k, toReal (Fin.append (Fin.append (fun j => mulVecDown M.c (Z.G j))
+        (fun l => mulVecDown (M.G l) Z.c))
         (fun k => mulVecDown (M.G (finProdFinEquiv.symm k).1)
           (Z.G (finProdFinEquiv.symm k).2)) k i) ≤ R.G k i
-      ∧ R.G k i ≤ toReal (Fin.append (Fin.append (fun l => mulVecUp (M.G l) Z.c)
-        (fun j => mulVecUp M.c (Z.G j)))
+      ∧ R.G k i ≤ toReal (Fin.append (Fin.append (fun j => mulVecUp M.c (Z.G j))
+        (fun l => mulVecUp (M.G l) Z.c))
         (fun k => mulVecUp (M.G (finProdFinEquiv.symm k).1)
           (Z.G (finProdFinEquiv.symm k).2)) k i) := by
     intro i k
     refine Fin.addCases (fun k' => Fin.addCases (fun l => ?_) (fun l => ?_) k') (fun l => ?_) k
       <;> simp only [R, Zn, CORALean.Real.Zonotope.mtimesMatZonotope,
-        CORALean.Real.Zonotope.bilin, Zonotope.nominal, realImage_mat, Fin.append_left,
+        Zonotope.nominal, realImage_mat, Fin.append_left,
         Fin.append_right]
       <;> exact Zonotope.aux_mulVec_bounds _ _ i
   -- the nominal image rounded, the two error terms in the box

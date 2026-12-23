@@ -20,9 +20,10 @@ the box of `A` (`LinParamSys.reachZonoOrderFloat_spec`).
 * `sys` – system
 * `Δt` – step size
 * `η` – requested Taylor order
+* `fuel` – number of orders tried
 
 ## Output
-* the order, or none up to 4096 more
+* the order, or none among those tried
 -/
 
 -- Authors:       Claude Opus 5.6
@@ -42,10 +43,11 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-def LinParamSys.reachZonoOrderFloat (sys : LinParamSys 𝕄𝒵[𝕋] n) (Δt : 𝕋) (η : ℕ) : Option ℕ :=
+def LinParamSys.reachZonoOrderFloat (sys : LinParamSys 𝕄𝒵[𝕋] n) (Δt : 𝕋) (η : ℕ)
+    (fuel : ℕ := 4096) : Option ℕ :=
   let a := MatExp.normUpperBound (Zonotope.matSmul Δt Δt sys.A).matInterval
   let b := MatExp.normUpperBound (Interval.smul Δt Δt sys.A.matInterval)
-  MatExp.admissibleOrder (maximum a b) (max η 2) 4096
+  MatExp.admissibleOrder (maximum a b) (max η 2) fuel
 
 end CORALean
 

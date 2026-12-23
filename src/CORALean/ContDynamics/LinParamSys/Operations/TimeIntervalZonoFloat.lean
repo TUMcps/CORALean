@@ -51,7 +51,8 @@ def LinParamSys.timeIntervalZonoFloat
     (R : Zonotope (Vec 𝕋 n)) : Zonotope (Vec 𝕋 n) :=
   let Ar := Zonotope.matSmul Δt Δt sys.A                                -- A * stepSize
   let eAr := MatExp.expMatZonoEnclosure Ar η                             -- mappingMatrixSet
-  let F := MatExp.matZonoCorrectionMatrix sys.A Δt η                     -- priv_tie's F
+  let F := MatExp.matZonoCorrectionMatrix sys.A                          -- priv_tie's F
+    (fun i => (sys.A.matPow i).matInterval) Δt η
   LinComb.linComb R (Mtimes.mtimes (𝕄 := 𝕄𝒵[𝕋])
     (ContSet := 𝒵[𝕋]) eAr R) ⊞
     Mtimes.mtimes (𝕄 := ℐ[𝕋])  -- linComb(R, e R) ⊕ F R
