@@ -25,10 +25,12 @@ nothing. `false` means unknown; no violation is claimed here.
 * `f` – trees of the plant's components
 * `N` – the controller
 * `U_ext` – external input set
-* `Δts` – step sizes of one period
+* `dt` – control period
+* `tFinal` – horizon
+* `Δts` – step sizes of a whole period
+* `last` – step sizes of the rest of the horizon
 * `η` – Taylor order
 * `ρ` – zonotope order
-* `H` – number of periods
 * `enlarge` – enlargement of the error
 * `fuel` – iteration bound
 * `order` – column order of the polynomial zonotopes
@@ -43,9 +45,9 @@ nothing. `false` means unknown; no violation is claimed here.
 * the verdict and the pieces
 -/
 
--- Authors:       Claude Sonnet 5.6
+-- Authors:       Claude Sonnet 5.6, Claude Opus 5.6
 -- Written:       23-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -63,12 +65,14 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 /-- The verdict of one initial set: its reach completes and its sets pass the check. -/
 @[step_of NeurNetContrSys.verifyPolyTreesFloat]
 def NeurNetContrSys.step_verdictPoly (p : ℕ) (f : Fin n → DynExpr 𝕋) (N : ControlNet 𝕋 n m)
-    (U_ext : Zonotope (Vec 𝕋 e)) (Δts : List 𝕋) (η ρ H : ℕ) (enlarge : 𝕋) (fuel : ℕ)
-    (order : ℕ → Array (Array ℕ) → Array ℕ) (tensor3 : Option (ℕ × ℕ))
+    (U_ext : Zonotope (Vec 𝕋 e)) (dt tFinal : ℚ) (Δts last : List 𝕋) (η ρ : ℕ) (enlarge : 𝕋)
+    (fuel : ℕ) (order : ℕ → Array (Array ℕ) → Array ℕ) (tensor3 : Option (ℕ × ℕ))
     (specs : List (NeurNetContrSys.VerifySpec 𝕋 n)) (X : PolyZonotope (Vec 𝕋 n)) : Bool :=
-  match NeurNetContrSys.reachPolyTreesFloat p f N U_ext Δts η ρ H enlarge fuel order tensor3 X with
+  match NeurNetContrSys.reachPolyTreesFloat p f N U_ext dt tFinal Δts last η ρ enlarge fuel order
+      tensor3 X with
   | none => false
-  | some Ws => NeurNetContrSys.checkReachFloat specs (Δts.map ToRat.toRat) X.zonotope
+  | some Ws => NeurNetContrSys.checkReachFloat specs
+      (((Reach.periods dt tFinal Δts last).getD []).map (·.map ToRat.toRat)) X.zonotope
       (Ws.map fun W => W.map fun S => (S.1.zonotope, S.2.zonotope))
 
 
@@ -76,13 +80,13 @@ def NeurNetContrSys.step_verdictPoly (p : ℕ) (f : Fin n → DynExpr 𝕋) (N :
 
 /-- The verdict of the initial set and of the splits of its box, each piece reached and checked. -/
 def NeurNetContrSys.verifyPolyTreesFloat (p : ℕ) (f : Fin n → DynExpr 𝕋) (N : ControlNet 𝕋 n m)
-    (U_ext : Zonotope (Vec 𝕋 e)) (Δts : List 𝕋) (η ρ H : ℕ) (enlarge : 𝕋) (fuel : ℕ)
-    (order : ℕ → Array (Array ℕ) → Array ℕ) (tensor3 : Option (ℕ × ℕ))
+    (U_ext : Zonotope (Vec 𝕋 e)) (dt tFinal : ℚ) (Δts last : List 𝕋) (η ρ : ℕ) (enlarge : 𝕋)
+    (fuel : ℕ) (order : ℕ → Array (Array ℕ) → Array ℕ) (tensor3 : Option (ℕ × ℕ))
     (specs : List (NeurNetContrSys.VerifySpec 𝕋 n))
     (cut : σ → Vec 𝕋 n → Vec 𝕋 n → ℕ × σ) (depth : ℕ) (X₀ : PolyZonotope (Vec 𝕋 n)) (c : σ) :
     NeurNetContrSys.SplitRun 𝕋 n σ :=
-  let verdict := NeurNetContrSys.step_verdictPoly p f N U_ext Δts η ρ H enlarge fuel order tensor3
-    specs
+  let verdict := NeurNetContrSys.step_verdictPoly p f N U_ext dt tFinal Δts last η ρ enlarge fuel
+    order tensor3 specs
   -- 1. the box of the initial set
   let B := X₀.interval
   -- 2. the initial set, then the pieces of its box

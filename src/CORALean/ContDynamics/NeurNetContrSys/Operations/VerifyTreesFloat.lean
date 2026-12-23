@@ -23,9 +23,11 @@ nothing. `false` means unknown; no violation is claimed here.
 * `f` – trees of the plant's components
 * `N` – the controller
 * `U_ext` – external input set
-* `options` – reachability options of one step
+* `options` – reachability options of a step, its size replaced
 * `dt` – control period
 * `tFinal` – horizon
+* `Δts` – step sizes of a whole period
+* `last` – step sizes of the rest of the horizon
 * `enlarge` – enlargement of the error
 * `fuel` – iteration bound
 * `step` – linear step
@@ -39,9 +41,9 @@ nothing. `false` means unknown; no violation is claimed here.
 * the verdict and the pieces
 -/
 
--- Authors:       Claude Sonnet 5.6
+-- Authors:       Claude Sonnet 5.6, Claude Opus 5.6
 -- Written:       23-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -60,12 +62,14 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 @[step_of NeurNetContrSys.verifyTreesFloat]
 def NeurNetContrSys.step_verdict (p : ℕ) (f : Fin n → DynExpr 𝕋) (N : ControlNet 𝕋 n m)
     (U_ext : Zonotope (Vec 𝕋 e)) (options : LinearSys.ReachFloatOptions 𝕋) (dt tFinal : ℚ)
-    (enlarge : 𝕋) (fuel : ℕ) (step : NonlinearSys.LinearStep)
-    (specs : List (NeurNetContrSys.VerifySpec 𝕋 n)) (X : Zonotope (Vec 𝕋 n)) : Bool :=
-  match NeurNetContrSys.reachTreesFloat p f N U_ext options dt tFinal enlarge fuel step X with
+    (Δts last : List 𝕋) (enlarge : 𝕋) (fuel : ℕ)
+    (step : NonlinearSys.LinearStep) (specs : List (NeurNetContrSys.VerifySpec 𝕋 n))
+    (X : Zonotope (Vec 𝕋 n)) : Bool :=
+  match NeurNetContrSys.reachTreesFloat p f N U_ext options dt tFinal Δts last enlarge fuel step
+      X with
   | none => false
   | some Ws => NeurNetContrSys.checkReachFloat specs
-      (List.replicate ((Ws.head?.map List.length).getD 0) (ToRat.toRat options.Δt)) X Ws
+      (((Reach.periods dt tFinal Δts last).getD []).map (·.map ToRat.toRat)) X Ws
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -73,11 +77,12 @@ def NeurNetContrSys.step_verdict (p : ℕ) (f : Fin n → DynExpr 𝕋) (N : Con
 /-- The verdict of the initial set and of the splits of its box, each piece reached and checked. -/
 def NeurNetContrSys.verifyTreesFloat (p : ℕ) (f : Fin n → DynExpr 𝕋) (N : ControlNet 𝕋 n m)
     (U_ext : Zonotope (Vec 𝕋 e)) (options : LinearSys.ReachFloatOptions 𝕋) (dt tFinal : ℚ)
-    (enlarge : 𝕋) (fuel : ℕ) (step : NonlinearSys.LinearStep)
-    (specs : List (NeurNetContrSys.VerifySpec 𝕋 n))
+    (Δts last : List 𝕋) (enlarge : 𝕋) (fuel : ℕ)
+    (step : NonlinearSys.LinearStep) (specs : List (NeurNetContrSys.VerifySpec 𝕋 n))
     (cut : σ → Vec 𝕋 n → Vec 𝕋 n → ℕ × σ) (depth : ℕ) (X₀ : Zonotope (Vec 𝕋 n)) (c : σ) :
     NeurNetContrSys.SplitRun 𝕋 n σ :=
-  let verdict := NeurNetContrSys.step_verdict p f N U_ext options dt tFinal enlarge fuel step specs
+  let verdict := NeurNetContrSys.step_verdict p f N U_ext options dt tFinal Δts last enlarge fuel
+    step specs
   -- 1. the box of the initial set
   let B := X₀.interval
   -- 2. the initial set, then the pieces of its box

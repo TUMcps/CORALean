@@ -1,11 +1,11 @@
 module
 
+public import CORALean.ContDynamics.Reach.Theorems.PeriodsSpec
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachTreesFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.AugmentTreeEval
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ControlNetEncloseTracks
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachNonlinFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatEncloses
-public import CORALean.ContDynamics.Reach.Theorems.StepsSpecToReal
 
 @[expose] public section
 
@@ -25,9 +25,11 @@ plant under the network is in the sets `reachClosedLoopFloat` returns.
 * `f` – trees of the plant's components
 * `N` – controller
 * `U_ext` – external input zonotope
-* `options` – reachability options of one step
+* `options` – reachability options of a step, its size replaced
 * `dt` – control period
 * `tFinal` – horizon
+* `Δts` – step sizes of a whole period
+* `last` – step sizes of the rest of the horizon
 * `enlarge` – enlargement of the error
 * `fuel` – iteration bound
 * `step` – linear step
@@ -43,7 +45,7 @@ plant under the network is in the sets `reachClosedLoopFloat` returns.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -59,43 +61,47 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-/-- Every zero-order-hold run, from `X₀` over `H = tFinal / dt` periods of `k = dt / Δt` steps, of
-the plant the trees denote under the network's function is in the set of every step over its
-window and in the set at its end. -/
+/-- Every zero-order-hold run on `[0, tFinal]` from `X₀` of the plant the trees denote under the
+network's function is in the set of every step over its window and in the set at its end, the steps
+of period `i` starting at `i dt`. -/
 theorem NeurNetContrSys.reachTreesFloat_outer {M : ℕ}
     (sys : NeurNetContrSys (NonlinearSys n M) 𝒵[𝕋] n) {p : ℕ} {f : Fin n → DynExpr 𝕋}
     (hf : ∀ x u, sys.plant.f x u = fun i => (f i).eval x u) {N : ControlNet 𝕋 n sys.m}
     {U_ext : Zonotope (Vec 𝕋 sys.nExt)} {options : LinearSys.ReachFloatOptions 𝕋} {dt tFinal : ℚ}
-    (hdt : sys.dt = dt) {enlarge : 𝕋} {fuel : ℕ} {step : NonlinearSys.LinearStep}
+    (hdt : sys.dt = dt) {Δts last : List 𝕋} {enlarge : 𝕋} {fuel : ℕ}
+    {step : NonlinearSys.LinearStep}
     {X₀ : Zonotope (Vec 𝕋 n)} : -- --- CONCL ---
-    ∀ Ws ∈ NeurNetContrSys.reachTreesFloat p f N U_ext options dt tFinal enlarge fuel step X₀,
-      ∃ k H : ℕ, (k : ℝ) * toReal options.Δt = sys.dt ∧ (H : ℝ) * sys.dt = tFinal ∧
-        Ws.length = H ∧ (∀ W ∈ Ws, W.length = k) ∧
+    ∀ Ws ∈ NeurNetContrSys.reachTreesFloat p f N U_ext options dt tFinal Δts last enlarge fuel
+      step X₀,
+      ∃ Δtss ∈ Reach.periods dt tFinal Δts last, Ws.length = Δtss.length ∧
+        (∀ (i : ℕ) (hi : i < Ws.length) (hi' : i < Δtss.length),
+          Ws[i].length = Δtss[i].length) ∧
         ∀ {W : Set (Vec ℝ (ContDynamics.nrOfDisturbances sys.plant))}
           {x : ℝ → Vec ℝ n} {v : ℝ → Vec ℝ sys.nExt}
           {w : ℝ → Vec ℝ (ContDynamics.nrOfDisturbances sys.plant)},
-          sys.IsTrajectory N.eval H X₀ (toSet U_ext) W x v w →
-          ∀ (i : ℕ) (hi : i < Ws.length) (j : ℕ) (hj : j < Ws[i].length),
-            (∀ t ∈ Set.Icc ((i : ℝ) * sys.dt + (j : ℝ) * toReal options.Δt)
-                ((i : ℝ) * sys.dt + ((j : ℝ) + 1) * toReal options.Δt), x t ∈ toSet Ws[i][j].1) ∧
-              x ((i : ℝ) * sys.dt + ((j : ℝ) + 1) * toReal options.Δt) ∈
+          sys.IsTrajectoryTo N.eval tFinal X₀ (toSet U_ext) W x v w →
+          ∀ (i : ℕ) (hi : i < Ws.length) (hi' : i < Δtss.length) (j : ℕ) (hj : j < Ws[i].length),
+            (∀ t ∈ Set.Icc ((i : ℝ) * sys.dt + ((Δtss[i].map toReal).take j).sum)
+                ((i : ℝ) * sys.dt + ((Δtss[i].map toReal).take (j + 1)).sum),
+                  x t ∈ toSet Ws[i][j].1) ∧
+              x ((i : ℝ) * sys.dt + ((Δtss[i].map toReal).take (j + 1)).sum) ∈
                 toSet Ws[i][j].2 := by -- --- PROOF ---
   intro Ws hWs
   simp only [NeurNetContrSys.reachTreesFloat, Option.mem_def, Option.bind_eq_bind,
     Option.bind_eq_some_iff] at hWs
-  obtain ⟨k, hk, H, hH, hrun⟩ := hWs
-  -- the period and the horizon as numbers of steps
-  obtain ⟨-, hkt⟩ := Reach.steps_spec_toReal k hk
-  obtain ⟨-, hHt⟩ := Reach.steps_spec H hH
-  have hper : (k : ℝ) * toReal options.Δt = sys.dt := by rw [hkt, hdt]; simp
-  have hhor : (H : ℝ) * sys.dt = tFinal := by
-    rw [hdt]
-    have := congrArg (fun q : ℚ => (q : ℝ)) hHt
-    simpa using this
+  obtain ⟨Δtss, hps, hrun⟩ := hWs
+  -- the sizes of the steps of a period sum to its length
+  have hΔ : ∀ (i : ℕ) (hi : i < Δtss.length), (i : ℝ) * sys.dt < (tFinal : ℝ) ∧
+      (Δtss[i].map toReal).sum = min sys.dt ((tFinal : ℝ) - (i : ℝ) * sys.dt) := fun i hi => by
+    obtain ⟨h1, -, h2⟩ := (Reach.periods_spec Δtss hps).2.2 i hi
+    have hs : (Δtss[i].map toReal).sum = (((Δtss[i].map ToRat.toRat).sum : ℚ) : ℝ) := by
+      rw [Rat.cast_list_sum, List.map_map]
+      simp [Function.comp_def, ToRat.toReal_toRat]
+    rw [hs, h2, hdt]
+    exact ⟨by exact_mod_cast h1, by push_cast; rfl⟩
   -- the model encloses the augmented plant, the network's enclosure tracks the controller
-  exact ⟨k, H, hper, hhor, sys.reachClosedLoopFloat_outer
-    (NonlinearSys.dynModelFloat_encloses (sys.augmentTree_eval hf)) N.enclose_tracks hper.symm
-    Ws hrun⟩
+  exact ⟨Δtss, hps, sys.reachClosedLoopFloat_outer
+    (NonlinearSys.dynModelFloat_encloses (sys.augmentTree_eval hf)) N.enclose_tracks hΔ Ws hrun⟩
 
 end CORALean
 

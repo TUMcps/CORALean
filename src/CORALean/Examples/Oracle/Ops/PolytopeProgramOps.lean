@@ -1,6 +1,7 @@
 import CORALean.Global.LinProg.HalfspacePrograms
 import CORALean.Global.LinProg.HalfspaceCompact
 import CORALean.Global.LinProg.Certify.Operations.Certify
+import CORALean.Global.LinProg.Certify.Operations.KeepRowsCertified
 import CORALean.Global.LinProg.Certify.Theorems.ExtremePointsCertifiedExact
 import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
 import CORALean.Examples.Oracle.Ops.WireScalars
@@ -11,11 +12,11 @@ import CORALean.Examples.Oracle.Ops.WireScalars
 CORA.cpp's linear programs on `linprogFloat`; `P` is `{"n", "A", "b", "Ae", "be"}`. `programs`
 (`directions`), `hullPrograms` (`points`, `queries`), `boxPrograms` (`lb`, `ub`, `costs`),
 `compactRows` (`f`, `tol`). At a guaranteed dtype, or with `certify` at `nearest`, `programs` and
-`boxPrograms` answer only what is proved (`LinProg.certify_sound`), else `null`: a support
-`{"upper", "lower"}` bounds the values, so do `boxBounds`, `bounds`, `ranges`; emptiness is `true`
-by Farkas, `false` by a point; `isBounded` where every coordinate has both bounds; a maximum: bound
-and point; `chebyshev` `null`. `hullPrograms` (`nearest`) with `certify`: proved weights;
-`hullWeights` (`points`, `x`, `support`): the same on a given support, no solver.
+`boxPrograms` answer only what is proved (`LinProg.certify_sound`), else `null`: `upper`, `lower`,
+`boxBounds`, `bounds` and `ranges` bound the values; emptiness is `true` by Farkas, `false` by a
+point; `isBounded` where every coordinate has both bounds. `hullPrograms` (`nearest`) with
+`certify`: proved weights; `hullWeights` (`points`, `x`, `support`): the same on a given support, no
+solver. `keepRows` (`keep`): whether the rows left out are proved redundant.
 
 ## Inputs
 * `dops` – dtype operations
@@ -253,9 +254,18 @@ def handlePolytopeCompactRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   | "compactToEquality" => pure (rows H.compactToEqualityFloat)
   | f => throw s!"compactRows: unknown `f` `{f}`"
 
+/-- `polytope.keepRows`: whether the inequality rows of `P` at the positions `keep` alone, with all
+equalities, are proved the same set (`LinProg.keepRowsCertified`); a hint of any origin. -/
+def handlePolytopeKeepRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "keepRows" req ["P", "keep"]
+  let H ← aux_polytope dops req "P"
+  if H.n = 0 then throw "keepRows: the polytope needs a coordinate"
+  let keep ← (← arrField req "keep").toList.mapM fun j => j.getNat?
+  pure [("proved", Json.bool (LinProg.keepRowsCertified H keep).isSome)]
+
 /-- The ops of this file, without the `polytope.` prefix. -/
 def polytopeProgramOpNames : List String :=
-  ["programs", "hullPrograms", "hullWeights", "boxPrograms", "compactRows"]
+  ["programs", "hullPrograms", "hullWeights", "boxPrograms", "compactRows", "keepRows"]
 
 /-- `op` of `polytope.`, run; `none` for a name this file does not serve. -/
 def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
@@ -265,6 +275,7 @@ def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
   | "hullWeights" => some (handlePolytopeHullWeights dops req)
   | "boxPrograms" => some (handlePolytopeBoxPrograms dops req)
   | "compactRows" => some (handlePolytopeCompactRows dops req)
+  | "keepRows" => some (handlePolytopeKeepRows dops req)
   | _ => none
 
 end CORALean.Oracle

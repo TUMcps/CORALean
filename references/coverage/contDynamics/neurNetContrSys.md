@@ -19,7 +19,7 @@ CORA methods of `contDynamics/@neurNetContrSys/`, one row each, and where CORALe
 **`neurNetContrSys` — the nonlinear plant.** `augmentNonlin` is CORA's `aux_computeProperties` at a
 `nonlinearSys`, the network's output as further states of derivative zero, and `augmentNonlin_flow`
 reads a period as a run of it. `reachClosedLoopFloat` is CORA's loop on zonotopes: the joint set
-`[X.c; U.c]`, `[X.G 0; U.G]` (`appendU2X`), then `N` steps of `linReachLoopFloat` with the error
+`[X.c; U.c]`, `[X.G 0; U.G]` (`appendU2X`), then one `linReachLoopFloat` per step size with the error
 handed on inside the period and reset at its start, then the projection. The network is an argument
 `jt`. `NeurNetContrSys.joint` is CORA's `evaluate_` and `aux_appendU2X` for a network, and
 `reachClosedLoopFloat_outer` holds for it when the layers keep the generators of `X` in front of
@@ -52,6 +52,16 @@ that loop on the plant's dynamics trees and a
 leaky-ReLU, sigmoid and tanh layers, what the oracle serves. Its theorem
 [`reachTreesFloat_outer`](../../../src/CORALean/ContDynamics/NeurNetContrSys/Theorems/ReachTreesFloatOuter.lean)
 assumes nothing of supplied data: every run is in the set of each step over it and at its end.
+
+**`neurNetContrSys` — the time grid.** The step sizes of a period and of the rest of the horizon are given, and
+taken if their exact sums are the period and the rest
+([`Reach.periods`](../../../src/CORALean/ContDynamics/Reach/Operations/Periods.lean),
+[`Reach.periods_spec`](../../../src/CORALean/ContDynamics/Reach/Theorems/PeriodsSpec.lean)): the doubles `0.1` and `0.01`
+divide no horizon into equal steps, but differences of rounded multiples do. The guarantees hold on all of
+`[0, tFinal]`, for the runs of
+[`IsTrajectoryTo`](../../../src/CORALean/ContDynamics/NeurNetContrSys/Definitions/IsTrajectoryTo.lean), whose last
+period may be cut short; those over whole periods are among them
+([`IsTrajectory.isTrajectoryTo`](../../../src/CORALean/ContDynamics/NeurNetContrSys/Theorems/IsTrajectoryIsTrajectoryTo.lean)).
 
 **`neurNetContrSys` — what that theorem rests on.** `Encloses` comes from the trees
 ([`augmentTree_eval`](../../../src/CORALean/ContDynamics/NeurNetContrSys/Theorems/AugmentTreeEval.lean)), the

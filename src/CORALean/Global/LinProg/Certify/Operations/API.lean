@@ -10,6 +10,7 @@ public import CORALean.Global.LinProg.Certify.Operations.InHullCertified
 public import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
 public import CORALean.Global.LinProg.Certify.Operations.SolveQ
 public import CORALean.Global.LinProg.Certify.Operations.WithBoundRows
+public import CORALean.Global.LinProg.Certify.Operations.KeepRowsCertified
 
 /-!
 # The solver's answer checked: the operations, collected

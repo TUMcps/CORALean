@@ -8,6 +8,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Operations.AppendImage
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Construct
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Materialise
 public import CORALean.ContSet.PolyZonotope.Float.Operations.NonzeroIndepGens
+public import CORALean.ContDynamics.Reach.Operations.Periods
 public import CORALean.Global.StepOf
 
 @[expose] public section
@@ -16,20 +17,23 @@ public import CORALean.Global.StepOf
 # The closed loop on polynomial zonotopes of a plant given by trees and a controller by its layers
 
 What `neurNetContrSys.reachPoly` of the oracle evaluates: `reachClosedLoopPolyFloat` at the model of
-the augmented trees (`dynModelFloat`, which refuses a box off the domain of an operation), over `H`
-control periods of the step sizes `Δts`. The joint set `R̂(tᵢ) ← R(tᵢ) × Y` of [1, Alg. 2] is
-CORA.cpp's `NeuralNetwork::evaluate_with_input`: the network's image under the state set over the
-same factors, then CORA's constructor and the zero independent generators dropped.
+the augmented trees (`dynModelFloat`, which refuses a box off the domain of an operation), over
+steps whose sizes add up to the period and to the horizon exactly (`Reach.periods`). The joint set
+`R̂(tᵢ) ← R(tᵢ) × Y` of [1, Alg. 2] is CORA.cpp's `NeuralNetwork::evaluate_with_input`: the
+network's image under the state set over the same factors, then CORA's constructor and the zero
+independent generators dropped.
 
 ## Inputs
 * `p` – tuning of the elementary functions
 * `f` – trees of the plant's components
 * `N` – controller
 * `U_ext` – external input zonotope
-* `Δts` – step sizes of one control period
+* `dt` – control period
+* `tFinal` – horizon
+* `Δts` – step sizes of a whole period
+* `last` – step sizes of the rest of the horizon
 * `η` – Taylor order
 * `ρ` – zonotope order
-* `H` – number of control periods
 * `enlarge` – enlargement of the error, CORA's `1.1`
 * `fuel` – iteration bound of each step's loop
 * `order` – the order of equal exponent columns (CORA's hash order)
@@ -47,7 +51,7 @@ same factors, then CORA's constructor and the zero independent generators droppe
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -75,13 +79,14 @@ def NeurNetContrSys.step_jointPoly (N : ControlNet 𝕋 n m)
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def NeurNetContrSys.reachPolyTreesFloat (p : ℕ) (f : Fin n → DynExpr 𝕋) (N : ControlNet 𝕋 n m)
-    (U_ext : Zonotope (Vec 𝕋 e)) (Δts : List 𝕋) (η ρ H : ℕ) (enlarge : 𝕋) (fuel : ℕ)
-    (order : ℕ → Array (Array ℕ) → Array ℕ) (tensor3 : Option (ℕ × ℕ))
+    (U_ext : Zonotope (Vec 𝕋 e)) (dt tFinal : ℚ) (Δts last : List 𝕋) (η ρ : ℕ) (enlarge : 𝕋)
+    (fuel : ℕ) (order : ℕ → Array (Array ℕ) → Array ℕ) (tensor3 : Option (ℕ × ℕ))
     (X₀ : PolyZonotope (Vec 𝕋 n)) :
-    Option (List (List (PolyZonotope (Vec 𝕋 n) × PolyZonotope (Vec 𝕋 n)))) :=
+    Option (List (List (PolyZonotope (Vec 𝕋 n) × PolyZonotope (Vec 𝕋 n)))) := do
   let fm := NonlinearSys.dynModelFloat p (n + m) e (NeurNetContrSys.augmentTree f m)
-  fm.reachClosedLoopPolyFloat (NeurNetContrSys.step_jointPoly N order) U_ext Δts η ρ enlarge fuel
-    order tensor3 H X₀
+  let Δtss ← Reach.periods dt tFinal Δts last                       -- one list per period
+  fm.reachClosedLoopPolyFloat (NeurNetContrSys.step_jointPoly N order) U_ext η ρ enlarge fuel order
+    tensor3 Δtss X₀
 
 end CORALean
 

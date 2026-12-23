@@ -2321,30 +2321,48 @@ def with_box_corners(Z, n):
             for s in [(F(0),) * k] + list(itertools.product([F(-1), F(1)], repeat=k))]
 
 
+def loop_grid(req):
+    """The step sizes of every control period of a closed loop, a list per period: `timeSteps`, or
+    `dt / timeStep` steps; `periods` whole periods, or those of `tFinal` and the rest `lastSteps`."""
+    if "timeSteps" in req:
+        steps = parse_vec(req["timeSteps"])
+    else:
+        step = parse_scalar(req["timeStep"])
+        steps = [step] * int(parse_scalar(req["dt"]) / step)
+    dt = parse_scalar(req["dt"]) if "dt" in req else sum(steps)
+    whole = int(parse_scalar(req["tFinal"]) / dt) if "tFinal" in req else req["periods"]
+    last = parse_vec(req["lastSteps"]) if "lastSteps" in req else []
+    if sum(steps) != dt or "tFinal" in req and whole * dt + sum(last) != parse_scalar(req["tFinal"]):
+        return None
+    return [steps] * whole + ([last] if last else [])
+
+
 def check_closed_loop(op, req, resp, fails):
     """`neurNetContrSys.reach`: zero-order-hold runs of the plant under the network from corners of
     `X0`, the external input constant or switching in the middle of every step, by RK4 in 60 digits
     at 8 steps per step, lie in the hull of `timePoint` at the end of every period, and with `sets`
     in those of `timeInterval` and `stepPoint` over and at the end of every step. For
-    `neurNetContrSys.reachPoly` the runs start at points of the polynomial zonotope `X0` and take
-    the step sizes `timeSteps`, `timePoint` being the sets at the ends of the steps."""
+    `neurNetContrSys.reachPoly` the runs start at points of the polynomial zonotope `X0`,
+    `timePoint` being the sets at the ends of the steps."""
     import itertools
     rid, n, e = req.get("id"), req["n"], req.get("mExt", 0)
     poly = op.endswith("Poly")
     over = [pz_hull(Z) for Z in resp["timeInterval"]] if "timeInterval" in resp else None
+    grid = loop_grid(req)
+    if grid is None:
+        fails.append(f"id {rid}: closed loop: the step sizes do not sum to the horizon")
+        return
+    # the number of the first step of every period, and of the end
+    first = [sum(len(d) for d in grid[:i]) for i in range(len(grid) + 1)]
     if poly:
-        steps, periods = parse_vec(req["timeSteps"]), req["periods"]
         points = [pz_hull(Z) for Z in resp["timePoint"]]
-        ends = points[len(steps) - 1::len(steps)]
-        if len(points) != len(over) or len(over) != periods * len(steps):
-            fails.append(f"id {rid}: closed loop: the number of sets is not that of the steps")
-            return
+        ends = [points[w - 1] for w in first[1:] if w <= len(points)]
     else:
-        dt, step = parse_scalar(req["dt"]), parse_scalar(req["timeStep"])
-        steps, periods = [step] * int(dt / step), len(resp["timePoint"])
         ends = [pz_hull(Z) for Z in resp["timePoint"]]
         points = [pz_hull(Z) for Z in resp["stepPoint"]] if "stepPoint" in resp else None
-    per = len(steps)
+    if len(ends) != len(grid) or any(len(v) != first[-1] for v in (over, points) if v):
+        fails.append(f"id {rid}: closed loop: the number of sets is not that of the steps")
+        return
 
     def corners(Z, d):
         c = parse_vec(Z["c"])
@@ -2361,28 +2379,28 @@ def check_closed_loop(op, req, resp, fails):
     for x0 in starts:
         for v in [(u, u) for u in ext] + ([(ext[1], ext[-1])] if len(ext) > 1 else []):
             x = [dec(t) for t in x0]
-            for i in range(periods):
+            for i, steps in enumerate(grid):
                 # the network's output, held over the period
                 a = [F(t) for t in x]
                 for layer in req["layers"]:
                     a = nn_apply(layer, a)
                 a = [t if isinstance(t, Decimal) else dec(t) for t in a]
-                for j in range(per):
+                for j in range(len(steps)):
                     hh = dec(steps[j]) / 8
                     for k in range(8):
-                        w = i * per + j
+                        w = first[i] + j
                         bad = outside(x, over[w], slack) if over else None
                         if bad is not None:
                             fails.append(f"id {rid}: closed loop: coordinate {bad} of a run at step "
                                          f"{w} = {float(x[bad])} leaves the set over the step")
                             return
                         x = rk4(lambda y: [eval_field(t, y, a + v[k // 4]) for t in req["f"]], x, hh)
-                    bad = outside(x, points[i * per + j], slack) if points else None
-                    if bad is None and j == per - 1:
+                    bad = outside(x, points[first[i] + j], slack) if points else None
+                    if bad is None and j == len(steps) - 1:
                         bad = outside(x, ends[i], slack)
                     if bad is not None:
                         fails.append(f"id {rid}: closed loop: coordinate {bad} of a run at the end "
-                                     f"of step {i * per + j} = {float(x[bad])} leaves the set")
+                                     f"of step {first[i] + j} = {float(x[bad])} leaves the set")
                         return
 
 

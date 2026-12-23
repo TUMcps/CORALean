@@ -7,6 +7,7 @@ public import CORALean.HybridDynamics.Definitions.EnclosesStays
 public import CORALean.HybridDynamics.Operations.RegionAutomatonSystem
 public import CORALean.HybridDynamics.Operations.RegionLocationVisitFloat
 public import CORALean.HybridDynamics.Theorems.GuardRegionCutFloatOuter
+public import CORALean.HybridDynamics.Theorems.GuardRegionInwardFloatSound
 public import CORALean.HybridDynamics.Theorems.GuardRegionMissFloatSound
 public import CORALean.HybridDynamics.Theorems.HybridVisitFloatEnclosesStays
 public import CORALean.HybridDynamics.Theorems.PolyTubeFloatOuter
@@ -30,7 +31,8 @@ guard, the cut keeps the state, and the image holds its reset.
 * none
 
 ## Conclusion
-* the visits are sound for the runs that enter no final location
+* the visits are sound for the runs that enter no final location, with `checkFlow` for those whose
+  stays before a jump have a positive length
 -/
 
 -- Authors:       Claude Opus 5.6
@@ -66,7 +68,7 @@ private theorem aux_image (e : Transition (GuardRegion 𝕋) L 𝕋 n) {S : Poly
 /-- The visits of the locations are sound. -/
 theorem RegionLocation.visitFloat_enclosesStays (HA : RegionAutomaton L 𝕋 n)
     (options : RegionOptions L 𝕋 n) : -- --- CONCL ---
-    (HA.system options.final).EnclosesStays false options.tFinal
+    (HA.system options.final).EnclosesStays options.checkFlow options.tFinal
       fun idx p => (HA.loc p.loc).visitFloat options p.loc idx p := by -- --- PROOF ---
   refine hybridVisitFloat_enclosesStays (S := PolyZonotope (Vec 𝕋 n)) _
     (Flow := fun l => (HA.loc l).sys.IsFlow (HA.loc l).U.toSet)
@@ -77,7 +79,7 @@ theorem RegionLocation.visitFloat_enclosesStays (HA : RegionAutomaton L 𝕋 n)
         options.rounds options.order
         (GuardRegion.missFloat options.p options.k options.roots (HA.loc l).inv))
     (jumps := fun l _ ws => setCrossingsFloat (HA.loc l).trans options.final
-      (GuardRegion.missFloat options.p options.k options.roots)
+      ((HA.loc l).step_noJump options)
       (GuardRegion.cutFloat options.p options.k options.roots options.tol options.order
         options.method (options.basis l)) RegionLocation.step_image ws)
     (Δt := options.Δt) (fun l τ x h => h) ?_ ?_
@@ -87,9 +89,16 @@ theorem RegionLocation.visitFloat_enclosesStays (HA : RegionAutomaton L 𝕋 n)
     exact h.polyTubeFloat_outer (inv := (HA.loc l).inv.toSet)
       (fun R hR => GuardRegion.missFloat_sound hR) ws hws
   · -- a jump from the window of the stay's end
-    rintro l H X₀ ws B hB τ x ⟨hflow, -⟩ - h₀ hτH - i hi hiB ℓ' y ⟨e, he, hg, rfl, hfin, rfl⟩
+    rintro l H X₀ ws B hB τ x ⟨hflow, hinv⟩ - h₀ hτH hdw i hi hiB ℓ' y ⟨e, he, hg, rfl, hfin, rfl⟩
     exact setCrossingsFloat_outer (den := GuardRegion.toSet)
-      (fun g R hR => GuardRegion.missFloat_sound hR)
+      (fun R hz hzg => by
+        rw [RegionLocation.step_noJump, Bool.or_eq_false_iff, Bool.and_eq_false_iff]
+        refine ⟨Bool.eq_false_iff.2 fun hR =>
+          Set.disjoint_left.mp (GuardRegion.missFloat_sound hR) hz hzg, ?_⟩
+        cases hc : options.checkFlow
+        · exact Or.inl rfl
+        · exact Or.inr (GuardRegion.inwardFloat_sound (sys := (HA.loc l).sys) (fun _ _ => rfl) hflow
+            (hdw hc) hinv hz hzg))
       (fun g R₀ Rs R hR hz hzg => GuardRegion.cutFloat_outer hR hz hzg)
       (fun e R hz => aux_image e hz) hB.mono
       (fun j hj => ⟨(hB.times j hj).1, (hB.times j hj).2.2.2⟩) hi hiB hτH

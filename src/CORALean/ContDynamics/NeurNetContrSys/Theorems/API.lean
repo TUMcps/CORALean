@@ -8,6 +8,7 @@ public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ControlNetEncloseTr
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.HoldsOfCheck
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.HoldsOfCheckFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.HoldsOfReach
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.IsTrajectoryIsTrajectoryTo
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.JoinInputInj
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.JointMem
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.MulVecJoinInput

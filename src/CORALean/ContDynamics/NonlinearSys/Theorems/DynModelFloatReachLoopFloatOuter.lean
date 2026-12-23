@@ -35,7 +35,7 @@ trees' real value. `dynModelFloat_encloses` discharges the `Encloses` hypothesis
 
 -- Authors:       Claude Opus 5.5
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -59,12 +59,11 @@ theorem NonlinearSys.dynModelFloat_reachLoopFloat_outer {p : ℕ} {f : Fin n →
     ∀ Rs ∈ (NonlinearSys.dynModelFloat p n m f).reachLoopFloat params options enlarge fuel maxError
         step,
       ∃ N : ℕ, (N : ℝ) * toReal options.Δt = (params.tFinal : ℝ) - params.tStart ∧
-        Rs.length = N ∧ ∀ {x : ℝ → Vec ℝ n} {u : ℝ → Vec ℝ m} {y : ℝ → Vec ℝ sys.q},
-          sys.IsTrajectory (S := ExactSet)
-            (Set.Icc 0 ((params.tFinal : ℝ) - params.tStart)) params.X₀.toSet
-            params.U.toSet x u y →
+        Rs.length = N ∧ ∀ {T : ℝ} {x : ℝ → Vec ℝ n} {u : ℝ → Vec ℝ m} {y : ℝ → Vec ℝ sys.q},
+          T ≤ (params.tFinal : ℝ) - params.tStart →
+          sys.IsTrajectory (S := ExactSet) (Set.Icc 0 T) params.X₀.toSet params.U.toSet x u y →
           ∀ (k : ℕ) (hk : k < Rs.length), ∀ t ∈ Set.Icc ((k : ℝ) * toReal options.Δt)
-            (((k : ℝ) + 1) * toReal options.Δt), x t ∈ Rs[k].toSet :=
+            (((k : ℝ) + 1) * toReal options.Δt), t ≤ T → x t ∈ Rs[k].toSet :=
   (NonlinearSys.dynModelFloat_encloses hsys).reachLoopFloat_outer
 
 end CORALean

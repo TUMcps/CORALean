@@ -15,7 +15,7 @@ run, every specification whose window holds the time holds there.
 
 ## Inputs
 * `specs` – the specifications
-* `δ` – durations of the steps of one period
+* `δs` – durations of the steps, a list per period
 * `X₀` – the set at time `0`
 * `Ws` – the sets of every step
 * `x` – the run
@@ -30,9 +30,9 @@ run, every specification whose window holds the time holds there.
 * every specification holds at every time of its window up to the end of the run
 -/
 
--- Authors:       Claude Sonnet 5.6
+-- Authors:       Claude Sonnet 5.6, Claude Opus 5.6
 -- Written:       23-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -92,36 +92,38 @@ private theorem aux_follows_period (x : ℝ → Vec ℝ n) (δ : List ℚ)
       simpa only [List.take_succ_cons, List.sum_cons, ← add_assoc, List.getElem_cons_succ] using h
 
 /-- The steps of every period are followed. -/
-private theorem aux_follows_timed (x : ℝ → Vec ℝ n) (δ : List ℚ)
+private theorem aux_follows_timed (x : ℝ → Vec ℝ n) (δs : List (List ℚ))
     (Ws : List (List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n)))) (T : ℚ)
-    (hlen : ∀ W ∈ Ws, W.length = δ.length)
-    (hrun : ∀ (i : ℕ) (hi : i < Ws.length) (j : ℕ) (hj : j < Ws[i].length),
-      (∀ t ∈ Set.Icc ((T + (i : ℚ) * δ.sum + (δ.take j).sum : ℚ) : ℝ)
-          ((T + (i : ℚ) * δ.sum + (δ.take (j + 1)).sum : ℚ) : ℝ), x t ∈ toSet Ws[i][j].1) ∧
-        x ((T + (i : ℚ) * δ.sum + (δ.take (j + 1)).sum : ℚ) : ℝ)
+    (hlen : Ws.map List.length = δs.map List.length)
+    (hrun : ∀ (i : ℕ) (hi : i < Ws.length) (hi' : i < δs.length) (j : ℕ) (hj : j < Ws[i].length),
+      (∀ t ∈ Set.Icc ((T + ((δs.take i).map List.sum).sum + (δs[i].take j).sum : ℚ) : ℝ)
+          ((T + ((δs.take i).map List.sum).sum + (δs[i].take (j + 1)).sum : ℚ) : ℝ),
+            x t ∈ toSet Ws[i][j].1) ∧
+        x ((T + ((δs.take i).map List.sum).sum + (δs[i].take (j + 1)).sum : ℚ) : ℝ)
           ∈ toSet Ws[i][j].2) : -- --- CONCL ---
-    aux_Follows x T (T + (Ws.length : ℚ) * δ.sum) (NeurNetContrSys.step_timed δ T Ws)
+    aux_Follows x T (T + (δs.map List.sum).sum) (NeurNetContrSys.step_timed T δs Ws)
       := by -- --- PROOF ---
-  induction Ws generalizing T with
-  | nil => simp [NeurNetContrSys.step_timed, aux_Follows]
-  | cons W Ws ih =>
-    have hT : T + ((W :: Ws).length : ℚ) * δ.sum = (T + δ.sum) + (Ws.length : ℚ) * δ.sum := by
-      rw [List.length_cons]
-      push_cast
-      ring
-    rw [hT]
-    refine aux_follows_append x _ _ T (T + δ.sum) _ ?_ (ih (T + δ.sum)
-      (fun W' hW' => hlen W' (List.mem_cons_of_mem _ hW')) fun i hi j hj => ?_)
-    -- the first period
-    · refine aux_follows_period x δ W T (hlen W List.mem_cons_self) fun j hj => ?_
-      have h := hrun 0 (by simp) j (by simpa using hj)
-      simpa only [Nat.cast_zero, zero_mul, add_zero, List.getElem_cons_zero] using h
-    -- a later period starts one period later
-    · have h := hrun (i + 1) (by simpa using hi) j (by simpa using hj)
-      have he : T + ((i + 1 : ℕ) : ℚ) * δ.sum = T + δ.sum + (i : ℚ) * δ.sum := by
-        push_cast
-        ring
-      simpa only [he, List.getElem_cons_succ] using h
+  induction δs generalizing Ws T with
+  | nil =>
+    obtain rfl : Ws = [] := by simpa using hlen
+    simp [NeurNetContrSys.step_timed, aux_Follows]
+  | cons δ δs ih =>
+    cases Ws with
+    | nil => simp at hlen
+    | cons W Ws =>
+      simp only [List.map_cons, List.cons.injEq] at hlen
+      rw [List.map_cons, List.sum_cons, ← add_assoc]
+      refine aux_follows_append x _ _ T (T + δ.sum) _ ?_ (ih Ws (T + δ.sum) hlen.2
+        fun i hi hi' j hj => ?_)
+      -- the first period
+      · refine aux_follows_period x δ W T hlen.1 fun j hj => ?_
+        have h := hrun 0 (by simp) (by simp) j (by simpa using hj)
+        simpa only [List.take_zero, List.map_nil, List.sum_nil, add_zero,
+          List.getElem_cons_zero] using h
+      -- a later period starts one period later
+      · have h := hrun (i + 1) (by simpa using hi) (by simpa using hi') j (by simpa using hj)
+        simpa only [List.take_succ_cons, List.map_cons, List.sum_cons, ← add_assoc,
+          List.getElem_cons_succ] using h
 
 /-- A passed check of one set gives the specification at every point of it. -/
 private theorem aux_holds_of_check (s : NeurNetContrSys.VerifySpec 𝕋 n)
@@ -186,15 +188,17 @@ private theorem aux_holds_steps (s : NeurNetContrSys.VerifySpec 𝕋 n) (x : ℝ
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem NeurNetContrSys.checkReachFloat_sound (specs : List (NeurNetContrSys.VerifySpec 𝕋 n))
-    (δ : List ℚ) (X₀ : Zonotope (Vec 𝕋 n))
+    (δs : List (List ℚ)) (X₀ : Zonotope (Vec 𝕋 n))
     (Ws : List (List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n))))
-    (h : NeurNetContrSys.checkReachFloat specs δ X₀ Ws = true)
-    (hlen : ∀ W ∈ Ws, W.length = δ.length) (x : ℝ → Vec ℝ n) (h0 : x 0 ∈ toSet X₀)
-    (hrun : ∀ (i : ℕ) (hi : i < Ws.length) (j : ℕ) (hj : j < Ws[i].length),
-      (∀ t ∈ Set.Icc (((i : ℚ) * δ.sum + (δ.take j).sum : ℚ) : ℝ)
-          (((i : ℚ) * δ.sum + (δ.take (j + 1)).sum : ℚ) : ℝ), x t ∈ toSet Ws[i][j].1) ∧
-        x (((i : ℚ) * δ.sum + (δ.take (j + 1)).sum : ℚ) : ℝ) ∈ toSet Ws[i][j].2) : -- --- CONCL ---
-    ∀ s ∈ specs, ∀ t ∈ Set.Icc (0 : ℝ) (((Ws.length : ℚ) * δ.sum : ℚ) : ℝ),
+    (h : NeurNetContrSys.checkReachFloat specs δs X₀ Ws = true)
+    (hlen : Ws.map List.length = δs.map List.length) (x : ℝ → Vec ℝ n) (h0 : x 0 ∈ toSet X₀)
+    (hrun : ∀ (i : ℕ) (hi : i < Ws.length) (hi' : i < δs.length) (j : ℕ) (hj : j < Ws[i].length),
+      (∀ t ∈ Set.Icc ((((δs.take i).map List.sum).sum + (δs[i].take j).sum : ℚ) : ℝ)
+          ((((δs.take i).map List.sum).sum + (δs[i].take (j + 1)).sum : ℚ) : ℝ),
+            x t ∈ toSet Ws[i][j].1) ∧
+        x ((((δs.take i).map List.sum).sum + (δs[i].take (j + 1)).sum : ℚ) : ℝ)
+          ∈ toSet Ws[i][j].2) : -- --- CONCL ---
+    ∀ s ∈ specs, ∀ t ∈ Set.Icc (0 : ℝ) ((δs.map List.sum).sum : ℚ),
       (∀ a b, s.window = some (a, b) → t ∈ Set.Icc (a : ℝ) b) → s.spec.Holds {x t}
       := by -- --- PROOF ---
   intro s hs t ht hw
@@ -203,7 +207,7 @@ theorem NeurNetContrSys.checkReachFloat_sound (specs : List (NeurNetContrSys.Ver
   have hc := List.all_eq_true.1 hall s hs
   rw [Bool.and_eq_true] at hc
   -- the run follows the timed steps from `0`
-  have hf := aux_follows_timed x δ Ws 0 hlen (by simpa only [zero_add] using hrun)
+  have hf := aux_follows_timed x δs Ws 0 hlen (by simpa only [zero_add] using hrun)
   rw [zero_add] at hf
   refine aux_holds_steps s x _ 0 _ X₀ hf (fun hnil => ?_) (by simpa using h0) hc.2 t
     (by simpa using ht) hw

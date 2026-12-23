@@ -611,7 +611,7 @@ def handleHybridAutomatonReachSoundPoly (dops : DtypeOps 𝕋) (req : Json) : Re
   checkFields "reachSoundPoly" req ["n", "locations", "startLoc", "R0", "tStart", "tFinal", "alg",
     "tensorOrder", "errorOrder", "intermediateOrder", "redFactor", "rootSteps", "taylorTerms",
     "zonotopeOrder", "p", "piSteps", "steps", "tol", "enlarge", "rounds", "finalLoc",
-    "guardIntersect", "enclose", "guardOrder", "box", "fmPasses", "fuel", "k"]
+    "guardIntersect", "enclose", "guardOrder", "box", "fmPasses", "checkFlow", "fuel", "k"]
   let n ← natField req "n"
   -- every location with its own time step
   let ls ← (← arrField req "locations").mapM fun j => do
@@ -627,6 +627,10 @@ def handleHybridAutomatonReachSoundPoly (dops : DtypeOps 𝕋) (req : Json) : Re
     let scalarOr := fun (name : String) (a e : Int) => match fieldOpt req name with
       | some _ => do dops.readExact name (← scalarField req name)
       | none => dops.readExact name (.dy ⟨a, e⟩)
+    -- off when absent: the statement then covers stays of length zero before a jump
+    let checkFlow ← match fieldOpt req "checkFlow" with
+      | some j => j.getBool?
+      | none => pure false
     let options : RegionOptions Nat 𝕋 n :=
       { Δt := fun i => (ls[i]?.map (·.2)).getD Δ₀, η := ← natField req "taylorTerms",
         ρ := ← natField req "zonotopeOrder", step := ← aux_polyStepMethod dops req,
@@ -635,7 +639,7 @@ def handleHybridAutomatonReachSoundPoly (dops : DtypeOps 𝕋) (req : Json) : Re
         k := ← aux_natOr req "piSteps" 8, roots := ← aux_natOr req "steps" 60,
         tol := ← scalarOr "tol" 0 0, order := hashedColumnOrder #[],
         tFinal := ← dops.readExact "tFinal" (← scalarField req "tFinal"),
-        final := fun i => i == finalLoc, method := ← aux_guardMethod req,
+        final := fun i => i == finalLoc, checkFlow, method := ← aux_guardMethod req,
         basis := fun _ => basis, fuel := ← aux_natOr req "fuel" 1000 }
     let X₀ ← parsePolyZonotopeFixed dops.readExact n (← field req "R0")
     let tStart ← dops.readExact "tStart" (← scalarField req "tStart")

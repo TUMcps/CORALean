@@ -4,6 +4,7 @@ public import CORALean.HybridDynamics.Counterexamples.AbstractionErrorCora
 public import CORALean.HybridDynamics.Counterexamples.AbstractionErrorCoraEqZero
 public import CORALean.HybridDynamics.Counterexamples.AbstractionErrorCoraMisses
 public import CORALean.HybridDynamics.Counterexamples.CheckFlowCora
+public import CORALean.HybridDynamics.Counterexamples.CheckFlowNonlinearCora
 public import CORALean.HybridDynamics.Counterexamples.GuardIntersectHyperplaneMapCoraErr
 public import CORALean.HybridDynamics.Counterexamples.GuardIntersectZonoGirardCora
 public import CORALean.HybridDynamics.Counterexamples.HitHessianMatZono

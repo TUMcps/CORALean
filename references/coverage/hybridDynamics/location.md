@@ -8,7 +8,7 @@ CORA methods of `hybridDynamics/@location/`, one row each, and where CORALean an
 |---|---|---|---|
 | `adaptOptions` | out-of-scope | n/a — matlab-runtime | struct-field plumbing over `options` and the `config_<class>_reach` lists |
 | `calcBasis` | float | [`Location.calcBasisBox`](../../../src/CORALean/HybridDynamics/Operations/CalcBasisBox.lean), [`Location.calcBasisBox_orthogonal`](../../../src/CORALean/HybridDynamics/Theorems/CalcBasisBoxOrthogonal.lean), [`Location.calcBasisPcaFloat`](../../../src/CORALean/HybridDynamics/Operations/CalcBasisPcaFloat.lean) | route b — `Location.calcBasisBox` is generic over `Scalar 𝕋` with `ExactScalar 𝕋` (it places `0` and `1` only, which every float format holds exactly), computable, and the theorem is stated for it: the real value is the identity, orthogonal. `'pca'`: `Location.calcBasisPcaFloat`, the eigenvectors of `G Gᵀ` (generators of the reach sets, projected on a hyperplane guard, the 500 longest) from ten Jacobi sweeps, by decreasing eigenvalue. They are CORA's left singular vectors of `[-G, G]`, orthogonal only up to rounding; `Location.zonoGirardMemberFloat` adds the defect. The `'flow'` method (Gram-Schmidt of the flow direction) is not covered, and CORA returns one basis per entry of `options.enclose`. |
-| `checkFlow` | float | [`Location.checkFlow`](../../../src/CORALean/HybridDynamics/Definitions/CheckFlow.lean), [`Location.checkFlow_dropped`](../../../src/CORALean/HybridDynamics/Theorems/CheckFlowDropped.lean), [`Location.checkFlowCora`](../../../src/CORALean/HybridDynamics/Counterexamples/CheckFlowCora.lean), [`Location.checkFlowCora_drops_hit_counterexample`](../../../src/CORALean/HybridDynamics/Counterexamples/CheckFlowCora.lean) · float: [`Location.checkFlowFloat`](../../../src/CORALean/HybridDynamics/Operations/CheckFlowFloat.lean), [`Location.checkFlowFloat_dropped`](../../../src/CORALean/HybridDynamics/Theorems/CheckFlowFloatDropped.lean), [`Location.IsTrajectory.not_strictly_inward`](../../../src/CORALean/HybridDynamics/Theorems/LocationIsTrajectoryNotStrictlyInward.lean), [`Location.mem_checkFlowFloat_of_jump`](../../../src/CORALean/HybridDynamics/Theorems/LocationMemCheckFlowFloatOfJump.lean) | Not an enclosure: a filter. Linear flow `ẋ = A x + B u + c₀ + E w` over zonotopes, its combined input bounded over `inputSet` (`inputSetFloat`), the supremum exactly by the support function (real) or rounded up by `Zonotope.boundDot` (float). cora-issue — CORA's `@location/checkFlow.m` adds the offset `sys.c` of a `linearSys` as an `n×1` vector where `c*sys.c` is meant, so a set whose flow points out can be dropped and a jump missed (`Location.checkFlowCora_drops_hit_counterexample`). For the bouncing ball `ẋ = (x₂, -g)`, `g ≥ 1`, guard `x₁ = 0`, it drops the box `[0, 1] × [-1, 1]`, which a run stays in while reaching the guard at `t = 1/g`, and `Location.checkFlow` keeps it (`Location.checkFlowCora_drops_hit_counterexample`). Float: drops only at a certified `< 0` (CORA: `≤ 0`). Details below. |
+| `checkFlow` | float | [`Location.checkFlow`](../../../src/CORALean/HybridDynamics/Definitions/CheckFlow.lean), [`Location.checkFlow_dropped`](../../../src/CORALean/HybridDynamics/Theorems/CheckFlowDropped.lean), [`Location.checkFlowCora`](../../../src/CORALean/HybridDynamics/Counterexamples/CheckFlowCora.lean), [`Location.checkFlowCora_drops_hit_counterexample`](../../../src/CORALean/HybridDynamics/Counterexamples/CheckFlowCora.lean) · float: [`Location.checkFlowFloat`](../../../src/CORALean/HybridDynamics/Operations/CheckFlowFloat.lean), [`Location.checkFlowFloat_dropped`](../../../src/CORALean/HybridDynamics/Theorems/CheckFlowFloatDropped.lean), [`Location.IsTrajectory.not_strictly_inward`](../../../src/CORALean/HybridDynamics/Theorems/LocationIsTrajectoryNotStrictlyInward.lean), [`Location.mem_checkFlowFloat_of_jump`](../../../src/CORALean/HybridDynamics/Theorems/LocationMemCheckFlowFloatOfJump.lean), nonlinear: [`GuardRegion.inwardFloat`](../../../src/CORALean/HybridDynamics/Operations/GuardRegionInwardFloat.lean), [`GuardRegion.inwardFloat_sound`](../../../src/CORALean/HybridDynamics/Theorems/GuardRegionInwardFloatSound.lean), [`Location.checkFlowNonlinearCora_drops_jump_counterexample`](../../../src/CORALean/HybridDynamics/Counterexamples/CheckFlowNonlinearCora.lean) | Not an enclosure: a filter. Linear flow `ẋ = A x + B u + c₀ + E w` over zonotopes, its combined input bounded over `inputSet` (`inputSetFloat`), the supremum exactly by the support function (real) or rounded up by `Zonotope.boundDot` (float). cora-issue — CORA's `@location/checkFlow.m` adds the offset `sys.c` of a `linearSys` as an `n×1` vector where `c*sys.c` is meant, so a set whose flow points out can be dropped and a jump missed (`Location.checkFlowCora_drops_hit_counterexample`). For the bouncing ball `ẋ = (x₂, -g)`, `g ≥ 1`, guard `x₁ = 0`, it drops the box `[0, 1] × [-1, 1]`, which a run stays in while reaching the guard at `t = 1/g`, and `Location.checkFlow` keeps it (`Location.checkFlowCora_drops_hit_counterexample`). Float: drops only at a certified `< 0` (CORA: `≤ 0`). Details below. |
 | `derivatives` | out-of-scope | n/a — matlab-runtime |  |
 | `display` | out-of-scope | n/a — plotting/display |  |
 | `eq` | out-of-scope | n/a — matlab-runtime |  |
@@ -109,9 +109,28 @@ caller's for `checkFlowFloat`. In the queue it is `Location.guardOrientFloat?`: 
 a row of the invariant equal to `±` the guard normal with a bound certified (`HPolytope.inHalfspace`,
 sound by `HPolytope.inHalfspace_sound` and `Location.guardOrientFloat?_sound`), where CORA tests
 the center of the first reach set; with no such row the group is not filtered. The normal is not
-normalised (a unit one agrees with CORA). The level-set guard and the `taylm` nonlinear flow are not modelled.
+normalised (a unit one agrees with CORA).
+
+**`checkFlow` — nonlinear flow and level sets.** `GuardRegion.inwardFloat` is the test for a nonlinear
+flow, a guard and an invariant each a polytope or a level set. The function `h` that orients the guard
+is a row or a constraint of the invariant whose opposite is one of the guard's, so `h ≤ 0` before the
+jump and `h = 0` at it. The growth `∑ⱼ ∂h/∂xⱼ fⱼ(x, u)` is bounded over the box of the set contracted
+to `h = 0` and over the inputs
+([`flowUpFloat`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/FlowUpFloat.lean),
+[`flowUpFloat_sound`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/FlowUpFloatSound.lean)),
+and the set is dropped below zero only
+([`IsFlow.not_inward`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/IsFlowNotInward.lean)).
+CORA takes Taylor models over a `'pca'` box in place of the interval extension.
+
+**`checkFlow` — the orientation in CORA.** `aux_adaptGuard` and `aux_getOutside` turn the guard by whether
+the center of the first reach set lies in the invariant. A set may reach beyond another row of the
+invariant so that its center violates it; then the normal is turned inward and every set that flows
+out is dropped (`Location.checkFlowNonlinearCora_drops_jump_counterexample`, part 1, with the exact
+supremum of the flow). Part 2 is the drop at a supremum of zero: a run that slides along the guard.
 
 **`checkFlow` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): not run: witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup).
+The two drops for a nonlinear flow were run: `checkFlow` returns `res = 0` for both sets of
+`Location.checkFlowNonlinearCora_drops_jump_counterexample`.
 
 **`guardIntersect_hyperplaneMap` — the real statement, continued.** `aux_systemParams`'s `B U + c`
 is `inputSet`, which adds `E W` (`params.W`, zero by default in CORA). The `nonlinearSys` branch of

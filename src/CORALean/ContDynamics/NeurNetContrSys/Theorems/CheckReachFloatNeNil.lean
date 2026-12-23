@@ -11,7 +11,7 @@ public import CORALean.ContDynamics.NeurNetContrSys.Operations.CheckReachFloat
 
 ## Inputs
 * `specs` – the specifications
-* `δ` – durations of the steps of one period
+* `δs` – durations of the steps, a list per period
 * `X₀` – the set at time `0`
 * `Ws` – the sets of every step
 
@@ -40,9 +40,9 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem NeurNetContrSys.checkReachFloat_ne_nil (specs : List (NeurNetContrSys.VerifySpec 𝕋 n))
-    (δ : List ℚ) (X₀ : Zonotope (Vec 𝕋 n))
+    (δs : List (List ℚ)) (X₀ : Zonotope (Vec 𝕋 n))
     (Ws : List (List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n))))
-    (h : NeurNetContrSys.checkReachFloat specs δ X₀ Ws = true) : -- --- CONCL ---
+    (h : NeurNetContrSys.checkReachFloat specs δs X₀ Ws = true) : -- --- CONCL ---
     Ws ≠ [] := by -- --- PROOF ---
   rintro rfl
   simp [NeurNetContrSys.checkReachFloat, NeurNetContrSys.step_timed] at h

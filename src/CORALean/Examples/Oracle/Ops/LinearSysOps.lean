@@ -29,6 +29,7 @@ import CORALean.ContDynamics.LinearSys.Operations.OneStepClosedFormFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachAdaptiveSoundFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachStandardSoundFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachFloat
+import CORALean.ContDynamics.Reach.Operations.Horizon
 import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovSoundFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachFloatInput
@@ -121,13 +122,11 @@ private def aux_ratOf : ExactScalar → ℚ
   | .dy ⟨m, e⟩ => if e ≥ 0 then (m * 2 ^ e.toNat : ℤ) else (m : ℚ) / (2 ^ (-e).toNat : ℕ)
   | .decNeg m d => (m : ℚ) / (10 ^ d : ℕ)
 
-/-- The step count `(tFinal - tStart) / timeStep`, a nonnegative integer or an error naming it. -/
-private def aux_steps (tStart tFinal timeStep : ℚ) : Except String Nat := do
+/-- The end of the whole steps that cover `tFinal` (`Reach.horizon`). -/
+private def aux_horizon (tStart tFinal timeStep : ℚ) : Except String ℚ := do
   if timeStep ≤ 0 then throw "reach: `timeStep` must be positive"
-  let q := (tFinal - tStart) / timeStep
-  if q.den ≠ 1 ∨ q < 0 then
-    throw s!"reach: (tFinal - tStart)/timeStep = {q} is not a nonnegative integer"
-  pure q.num.toNat
+  if tFinal < tStart then throw "reach: `tFinal` must not be before `tStart`"
+  pure (Reach.horizon tStart tFinal timeStep)
 
 /-- A zonotope list as the response array. -/
 private def aux_zs (dops : DtypeOps 𝕋) {n : Nat} (l : List (Zonotope (Vec 𝕋 n))) : Json :=
@@ -211,13 +210,13 @@ def handleLinearSysReachOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       | some "standard" => pure false
       | some "wrapping-free" => pure true
       | _ => throw "reach: `linAlg` must be `standard` or `wrapping-free`"
-  -- the time horizon, exactly
+  -- the horizon, whole steps, exactly
   let tStart ← match fieldOpt req "tStart" with
     | none => pure (0 : ℚ)
     | some _ => pure (aux_ratOf (← scalarField req "tStart"))
-  let tFinal := aux_ratOf (← scalarField req "tFinal")
   let Δt ← aux_timeStep dops req
-  let _ ← aux_steps tStart tFinal (aux_ratOf (← scalarField req "timeStep"))
+  let tFinal ← aux_horizon tStart (aux_ratOf (← scalarField req "tFinal"))
+    (aux_ratOf (← scalarField req "timeStep"))
   let options : LinearSys.ReachFloatOptions 𝕋 :=
     { Δt := Δt, η := ← natField req "taylorTerms", ρ := ← natField req "zonotopeOrder" }
   -- an input set, or a nonzero offset `c`, is the input variant

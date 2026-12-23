@@ -572,7 +572,7 @@ at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA
 
 | op | fields besides the system | float definition |
 |---|---|---|
-| `reach` | `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `linAlg` (`standard`, `wrapping-free`) | `LinearSys.reachFloat`, `.reachWrappingFreeFloat`, with `U` or `c != 0` `.reachFloatInput`, `.reachWrappingFreeFloatInput`; `timePoint` (not wrapping-free), `timeInterval`: arrays of zonotopes |
+| `reach` | `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `linAlg` (`standard`, `wrapping-free`) | `LinearSys.reachFloat`, `.reachWrappingFreeFloat`, with `U` or `c != 0` `.reachFloatInput`, `.reachWrappingFreeFloatInput`; `timePoint` (not wrapping-free), `timeInterval`: arrays of zonotopes; `tFinal` rounded up to a whole number of steps from `tStart` (`Reach.horizon`) |
 | `canonicalForm` | `U`, `uVec`, `W`, `V`, `vVec` | `LinearSys.canonicalFormFloat`; `sys`, `U`, `u` (box), `V`, `v` (box) |
 | `isCanonicalForm` | | `LinearSys.isCanonicalFormFloat`; `value` |
 | `outputSet` | `R`, `U`, `V` (noise, optional) | `OutputEq.outputSet`, `.outputSetNoise` at `Zonotope`; `Z` |
@@ -794,12 +794,19 @@ Every op that cuts by `Location.guardCutFloat` swaps the ends of a box that cros
 (`step_cutClose`) before it asks whether the box is empty: along the normal of a hyperplane the box is a point, whose ends rounding to
 nearest may cross, and the crossing was lost. Fixtures 14980-14983, at `nearest` 14990-14995; 14995 is a loop without a round.
 
+With `checkFlow: true` (default false) `reachSoundPoly` leaves out a window at a guard if the flow certainly points into the
+invariant wherever the window meets the guard (`GuardRegion.inwardFloat`). It needs a function `h` that a row or constraint of the
+invariant bounds by zero from above and one of the guard from below; without one nothing is left out. The box of the window is
+contracted to `h = 0` (`tightenDomain`). There the sum of the products of the ranges of `dh/dx_j` and `f_j` must be below zero. The
+statement is then for runs whose stays before a jump have a positive length, as for `reachSound`.
+Fixtures 15105, 15106, at `nearest` 15114, 15115.
+
 `linParamSys.` (`Ops/LinParamSysOps.lean`). `A` is an interval matrix `{"inf","sup"}`, a plain matrix is the point
 interval, and a matrix zonotope is not read. `B` is likewise optional, and so is `c`:
 
 | op | fields | float definition |
 |---|---|---|
-| `reach` | `A`, `B`, `c`, `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder` | `LinParamSys.reachFloat`, with `B`, `c` or `U` `.reachFloatInput`: window `k` from the first by `[e^{[A] t_k}]` (not CORA's `post`), the Taylor order raised until admissible; `timeInterval` |
+| `reach` | `A`, `B`, `c`, `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder` | `LinParamSys.reachFloat`, with `B`, `c` or `U` `.reachFloatInput`: window `k` from the first by `[e^{[A] t_k}]` (not CORA's `post`), the Taylor order raised until admissible; `timeInterval`; `tFinal` rounded up to a whole number of steps from `tStart` (`Reach.horizon`) |
 | `inputSeries` | `B` (optional), `c`, `U`, `uTrans`, `zonoPowers`, `intPowers`, `rem`, `r`, `fact`, `lowers`, `phi`, `normA`, `holds`, `order` | `LinParamSys.inputSeriesFloat`, CORA.cpp's `priv_input_solution` in its order (the series, the factorials `(j+1)!`, the lower ends of the boxes, Liou's `phi`, `normA` and whether the inputs hold the origin are inputs, `nearest` only); `Z` (the input solution), `trans`, `correction` |
 
 `nonlinearSys.` (`Ops/NonlinearSysOps.lean`). The dynamics are a tree in the request, `f`, a list of `n`
@@ -844,7 +851,7 @@ tree depth, and is high at the sound dtypes.
 
 | op | fields | float definition |
 |---|---|---|
-| `nonlinearSys.reach` | `n`, `m`, `f`, `p`, `X0`, `U` (zonotope of the inputs, optional), `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `alg` (`lin`, `poly`), `errorOrder` (`poly`), `linearStep` (below), `errorBound` (below) | `NonlinearSys.FloatHessModel.reachAlgFloat`, at `errorBound: "loop"` `reachLoopFloat`; `timeInterval`, the windows `R(tau_k)` |
+| `nonlinearSys.reach` | `n`, `m`, `f`, `p`, `X0`, `U` (zonotope of the inputs, optional), `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `alg` (`lin`, `poly`), `errorOrder` (`poly`), `linearStep` (below), `errorBound` (below) | `NonlinearSys.FloatHessModel.reachAlgFloat`, at `errorBound: "loop"` `reachLoopFloat`; `timeInterval`, the windows `R(tau_k)`; `tFinal` rounded up to a whole number of steps from `tStart` (`Reach.horizon`) |
 | `nonlinearSys.linReach` | as `reach` with `R` in place of `X0`, `tStart`, `tFinal`, and `abstrerr` (below) | `FloatHessModel.linReachFloat`, one step: the region check, the linearization at the centre, the Hessian remainder over the region; `timeInterval`, `timePoint`. At `errorBound: "loop"` `linReachLoopFloat`, with `abstrerr` besides |
 | `nonlinearSys.reachAdaptive` | `n`, `m`, `f`, `p`, `R0`, `U`, `maxSteps`, `sets`, and the options below | `FloatHessModel.reachAdaptiveFloat`, CORA's `lin-adaptive` repaired; `steps`, `tensorOrders`, `t`, the last `timePoint`, every `timeInterval` when `sets` is true |
 | `nonlinearSys.linReachAdaptive` | as `reachAdaptive` with the state `R`, `i`, `t`, `timeStep`, `finitehorizon`, `varphi`, `errAdmHorizon`, `errAdmDeltatopt`, `tensorOrder`, `orders` (`null` for `Inf`), `minorder`, `zeroWidthDim`, `kappaDeltat`, `kappaAbstrerr`, `steps` (latest first); absent fields as `linReachAdaptiveInit` sets them | `FloatHessModel.linReachAdaptiveFloat`, one step with its tuning; the state after it, sets unreduced |
@@ -1613,7 +1620,11 @@ The next linear layer then maps the generators and not a box. A zonotope has no 
 |---|---|---|
 | `neurNetContrSys.reach` | `n`, `m` (network outputs), `mExt` (external inputs, default 0), `f` (the plant's tree over `x_i`, `u_j`, `j < m + mExt`, the first `m` driven by the network), `p`, `layers`, `poly_method`, `X0`, `U` (optional), `dt`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `linearStep`, `enlarge`, `fuel`, `sets` (optional) | `NeurNetContrSys.reachTreesFloat` (`FloatHessModel.reachClosedLoopFloat` on the plant's trees); `timePoint`, the state sets at the ends of the periods `1 ... tFinal / dt`; with `sets: true` also `timeInterval` and `stepPoint`, the state sets over and at the end of every step |
 
-A period is `N = dt / timeStep` steps, and there are `tFinal / dt` periods; both quotients are natural numbers. Per period:
+A period is `N = dt / timeStep` steps, and there are `tFinal / dt` periods; both quotients are natural numbers. Doubles such as
+`0.1` and `0.01` have no such quotients. Then `timeSteps` (column) replaces `timeStep`: the step sizes of a period, whose sum must be
+`dt` exactly. `lastSteps` (column) are the step sizes of what is left of `tFinal` after `⌊tFinal / dt⌋` whole periods, and must sum to it
+exactly (`Reach.periods`). Any such sizes are sound; CORA.cpp takes the differences of the rounded multiples `fl(j h)`, which are doubles.
+Per period:
 
 1. The network on the state set `X` without its all-zero generators (as CORA.cpp's `evaluate_with_input` sees it), the layers
    as `neuralNetwork.evaluate`, every all-zero generator of the image beyond those of `X` dropped.
@@ -1625,10 +1636,10 @@ A period is `N = dt / timeStep` steps, and there are `tFinal / dt` periods; both
 4. The projection of the last set to the first `n` coordinates. The sets of `timeInterval` are those of the steps,
    reduced to order `zonotopeOrder` and projected likewise.
 
-The soundness theorem is `NeurNetContrSys.reachTreesFloat_outer`: every zero-order-hold run of the plant the trees
+The soundness theorem is `NeurNetContrSys.reachTreesFloat_outer`: every zero-order-hold run on `[0, tFinal]` of the plant the trees
 denote, under the exact network and any external input in `U` that varies in time, is in `timeInterval` over every
 step and in `stepPoint` at its end. The layers are `linear`, `relu`, `leakyRelu` (`alpha` at most 1), `sigmoid`
-and `tanh`; other kinds are refused. Fixtures 12900–12904 (guaranteed), 3580–3589, 12515 and 12950–12954 (`nearest`).
+and `tanh`; other kinds are refused. Fixtures 12900–12904 (guaranteed), 3580–3589, 12515 and 12950–12954 (`nearest`); with a rest 15102.
 
 The joint set holding `[x; N(x)]` is proved of the layers the op serves (`NeurNetContrSys.joint_mem`: the linear and the activation layers keep the generators of their argument in front, `Layer.Tracks`); `reachClosedLoopFloat_outer` holds for `NeurNetContrSys.joint`, the joint set this op uses (the state set's zero generators dropped by `compactZeros`, the image's past the state set's by `compactZerosFrom`).
 
@@ -1636,7 +1647,8 @@ The joint set holding `[x; N(x)]` is proved of the layers the op serves (`NeurNe
 |---|---|---|
 | `neurNetContrSys.reachPoly` | `n`, `m`, `mExt`, `f`, `p`, `layers`, `poly_method`, `regression_error`, `U`, `taylorTerms`, `zonotopeOrder`, `enlarge`, `fuel` as for `reach`; `X0` (polynomial zonotope), `timeSteps` (column: the step sizes of one period), `periods`, `tensorOrder`, `errorOrder`, `intermediateOrder` as for `nonlinearSys.linReachPoly` | `NeurNetContrSys.reachPolyTreesFloat`; `timeInterval`, `timePoint`: the plant's polynomial zonotopes over and at the end of every step of every period, without identifiers |
 
-`reachPoly` is the loop on polynomial zonotopes. The sampling time is the sum of `timeSteps`, exactly: the last step may be shorter. Per period:
+`reachPoly` is the loop on polynomial zonotopes. The sampling time is the sum of `timeSteps`, exactly: the last step may be shorter.
+`dt` (default that sum), `tFinal` (in place of `periods`) and `lastSteps` are as for `reach`. Per period:
 
 1. The network on `X`: each layer as `neuralNetwork.evaluate` with `errorForm: "GI"`, after each layer the all-zero
    independent generators beyond `X`'s dropped (`PolyZonotope.dropZeroIndepFrom`).
@@ -1893,6 +1905,7 @@ guaranteed dtype `lower` (at most the cost of every feasible point), `x` (a feas
 | `polytope.compactRows` | `P`, `f` (`normalizeOffsets`, `normalizeRows`, `equalityToInequality`, `compactZeros`, `compactToEquality`), `tol` | the rows `A`, `b` (and `Ae`, `be` but for `equalityToInequality`), for `compactZeros` `empty` (`priv_compact.cpp`, `HalfspaceCompact.lean`; fixtures 11702-11705, 13000-13002). `equalityToInequality` and `compactToEquality` (exactly opposite rows only) keep the set (`…_exact`), `compactZeros` keeps every point and answers `empty` only for a row that is exactly zero (`…_outer`); the two normalizations round and have no theorem |
 | `polytope.selectRows` | `P`, `rows`, `eqRows` (positions from 0, any order, repeats allowed) | `P`, the rows at these positions with their slacks (`HPolytope.selectRows`, `Polytope::select_rows`; every dtype; fixtures 14750-14753). Every choice keeps every point (`selectRows_outer`) |
 | `polytope.containsPoint` | `P`, `point` (`n`) | `contains`: every row decided exactly in ℚ (`HPolytope.containsPoint`, `containsPoint_sound`), at every dtype and without a tolerance. `true` proves the point in `P`, `false` proves it outside, `null` only for a polytope with an error box; fixtures 14905-14908, 14925-14927 |
+| `polytope.keepRows` | `P`, `keep` (positions of inequality rows from 0; any proposal) | `proved`: whether every inequality row left out follows from the kept ones and the equalities, decided by a certified bound without a tolerance (`LinProg.keepRowsCertified`, `keepRowsCertified_exact`; for the drops of `priv_compact.cpp`). `true` means the same set. Every dtype; fixtures 15140-15143, at `nearest` 15150-15153 |
 | `polytope.hullWeights` | `points`, `x`, `support` (positions from 0) | `inHull`: whether weights solved exactly on the points of the support are a convex combination that is `x` (`LinProg.hullWeights`, `hullWeights_sound`, CORA.cpp's `aux_weights_proved`). No solver, every dtype; fixtures 14909-14911, 14929-14931 |
 
 ## `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`
@@ -2066,7 +2079,8 @@ their windows meet (exact rationals, no tolerance): on the set over the step, at
 the step's start or end on the set at that time. A specification no step meets, a run without a step
 and a reach that fails give `verified: false`. Reply: `verified` (else unknown; nothing is claimed
 violated), `reached` (sets reached, the initial one among them), `leaves` (the boxes of the pieces
-that verified).
+that verified). The verdict holds on all of `[0, tFinal]`, for the grids of `timeSteps` and `lastSteps`
+too. Fixtures 15100, 15101, at `nearest` 15110-15112 (in 15112 the rest is `2^-54`: `0.9` is above `3 * 0.3`).
 
 ## `levelSet.intersect`
 
@@ -2088,6 +2102,19 @@ reply `empty`, else `lo`, `hi`. `intersectSound`: `Float.LevelSet.intersectSound
 `empty`, `box` (with `lo`, `hi`), else `Z`. Both take `p`, `k` (elementary functions and `pi`,
 default 20 and 8) and `steps` (bisection of the roots, default 60). Fixtures 13506-13512, at
 `nearest` 13513-13515.
+
+## `levelSet.decideBox`
+
+The proven forms of `LevelSet::fun_han` at an interval, `LevelSet::contains` and
+`LevelSet::is_intersecting`, at every dtype: `LevelSet.funHanFloat` (`funHanFloat_mem`),
+`LevelSet.containsBoxFloat` (`containsBoxFloat_sound`) and `LevelSet.isIntersectingBoxFloat`
+(`isIntersectingBoxFloat_outer`). Fields: `n`, `constraints`, a list of `{"f": tree, "op": "le" | "lt"
+| "eq"}`, the box `lo`, `hi` (equal ends for a point), `tol` and `p` (default 20).
+
+Reply: `values`, per constraint its range `lo`, `hi`, or `null` where the tree is not certified
+within its domain; `contains`, `true` only if the whole box lies in the level set, without a
+tolerance; `isIntersecting`, `false` only if no point of the box does. `tol` serves the last one and
+must not be negative. Fixtures 15120-15124, at `nearest` 15130-15134.
 
 ## `nonlinDASys.linError`
 
