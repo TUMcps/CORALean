@@ -1,6 +1,7 @@
 import CORALean.ContSet.PolyZonotope.Float.Instances
 import CORALean.ContSet.PolyZonotope.Float.Operations.CompactGens
 import CORALean.ContSet.PolyZonotope.Float.Operations.ConvHull
+import CORALean.ContSet.PolyZonotope.Float.Operations.ConvHullSelf
 import CORALean.ContSet.PolyZonotope.Float.Operations.CompactFactors
 import CORALean.ContSet.PolyZonotope.Float.Operations.Construct
 import CORALean.ContSet.PolyZonotope.Float.Operations.FoldConstants
@@ -168,6 +169,11 @@ private def aux_matMap (n k m : Nat) (A : PolyZonotope (Vec 𝕋 (k * n)))
   let B' := aux_over (aux_toMat (n := k) (k := m) B) idB ids
   pure (aux_ofMat (PolyZonotope.matMap A'.1 B'.1 (A'.2.trans B'.2.symm)), ids)
 
+/-- The set as the response, its factors numbered from 1. -/
+private def aux_numbered (dops : DtypeOps 𝕋) {n : Nat} (R : PolyZonotope (Vec 𝕋 n)) :
+    List (String × Json) :=
+  [("P", printPolyZonotopeIds dops.showExact R.materialise ((Array.range R.p).map (· + 1)))]
+
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
@@ -319,8 +325,7 @@ def handlePolyZonotopeOp2 (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
     if h : e.n = d.n then
       let Q : PolyZonotope (Vec 𝕋 d.n) := h ▸ e.pZ
       let R := d.pZ.linComb Q
-      pure [("P", printPolyZonotopeIds dops.showExact R.materialise
-        ((Array.range R.p).map (· + 1)))]
+      pure (aux_numbered dops R)
     else throw s!"linComb: the sets differ in dimension, {d.n} and {e.n}")
   -- the entrywise product of two sets over the same factors (`PolyZonotope.mul`)
   | "mul" => some (do
@@ -344,12 +349,15 @@ def handlePolyZonotopeOp2 (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
   | "convHull" => some (do
     checkFields op req ["P", "Q"]
     let d ← aux_parse dops (← field req "P")
+    -- without `Q` the hull of the one set
+    if (fieldOpt req "Q").isNone then
+      let R := d.pZ.convHullSelf
+      return (aux_numbered dops R)
     let e ← aux_parse dops (← field req "Q")
     if h : e.n = d.n then
       let Q : PolyZonotope (Vec 𝕋 d.n) := h ▸ e.pZ
       let R := d.pZ.convHull Q
-      pure [("P", printPolyZonotopeIds dops.showExact R.materialise
-        ((Array.range R.p).map (· + 1)))]
+      pure (aux_numbered dops R)
     else throw s!"convHull: the sets differ in dimension, {d.n} and {e.n}")
   -- the factors `id` at the values `val`, one after the other, then the constructor
   | "getSubset" => some (do

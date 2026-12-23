@@ -32,6 +32,7 @@ public import CORALean.HybridDynamics.Definitions.GuardMethod
 * `method` – intersection with a polytope guard (`guardIntersect`, `intervalMethod`)
 * `basis` – bases of a crossing of a polytope guard (`enclose`)
 * `fuel` – number of queue entries at most
+* `split` – halvings of a window that its box does not keep from a guard, at most
 
 ## Output
 * the options
@@ -77,6 +78,7 @@ structure RegionOptions (L 𝕋 : Type) [FloatOps 𝕋] (n : ℕ) where
   method : GuardMethod
   basis : L → Option (Vec 𝕋 n) → List (ZonoBundle (Vec 𝕋 n)) → List (Mat 𝕋 n n)
   fuel : ℕ
+  split : ℕ := 0
 
 end CORALean
 

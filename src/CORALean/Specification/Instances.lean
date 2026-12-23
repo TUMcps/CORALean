@@ -50,6 +50,16 @@ public import CORALean.ContSet.Conversion.Real.Theorems.VPolytopeIntervalContain
 public import CORALean.ContSet.Conversion.Real.Theorems.ZonotopeIntervalContains
 public import CORALean.ContSet.HPolytope.Float.Theorems.RowsOfMemToSet
 public import CORALean.ContSet.Interval.Float.Theorems.Basic
+public import CORALean.ContSet.Capsule.Float.Operations.BoundDotUp
+public import CORALean.ContSet.ConZonotope.Float.Operations.SupportBound
+public import CORALean.ContSet.ConZonotope.Float.Theorems.IntersectHPolytopeOuter
+public import CORALean.ContSet.ConZonotope.Float.Theorems.RepresentsaEmptySetSound
+public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeEvenContains
+public import CORALean.ContSet.Zonotope.Float.Operations.Materialise
+public import CORALean.ContSet.Zonotope.Float.Theorems.Basic
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.SupportFuncUpLe
+public import CORALean.ContSet.VPolytope.Float.Operations.SupportBound
+public import CORALean.ContSet.ZonoBundle.Float.Operations.BoundDotLP
 public import CORALean.Global.StepOf
 
 @[expose] public section
@@ -58,17 +68,18 @@ public import CORALean.Global.StepOf
 # What a specification set can be checked against, computed
 
 `Contains` and `IsDisjoint` at float representations, generic over the scalar (so ℝ among them): a
-box against anything boxable (`IntervalOuter`), a halfspace polytope against a box or a zonotope,
-both with no solver. Box against box, `contains` is exact and `isDisjoint` exact up to one margin. A
+box against anything boxable (`IntervalOuter`), a halfspace polytope against every class by its
+support bounds. Box against box, `contains` is exact and `isDisjoint` exact up to one margin. A
 polytope `contains` by bounding the set along every row; `isDisjoint` looks for one row the set lies
-strictly beyond, so is exact only for a halfspace or a hyperplane. Boxable sets and zonotope bundles
-are separated by their hulls, a bundle from a polytope row by row. The box instance is generic over
-a family `S`; fixing `S` makes search fire it.
+strictly beyond, so is exact only for a halfspace or a hyperplane; for a constrained zonotope a
+checked linear program finds several rows too. Boxable sets and zonotope bundles are separated by
+their hulls, a bundle from a polytope row by row. The box instance is generic over a family `S`;
+fixing `S` makes search fire it.
 -/
 
--- Authors:       Claude Opus 5.5, Claude Sonnet 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       24-September-2026
--- Last update:   22-December-2026
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -107,6 +118,47 @@ def step_zonoBound (Z : Zonotope (Vec 𝕋 n)) (a : Vec 𝕋 n) : 𝕋 :=
 theorem step_zonoBound_le (Z : Zonotope (Vec 𝕋 n)) :
     ∀ a, ∀ x ∈ Z.toSet, ∑ j, toReal (a j) * x j ≤ toReal (step_zonoBound Z a) :=
   fun a => (Z.boundDot (c := step_dirLin a) a fun _ => rfl).le
+
+/-- The zonotope that a polynomial zonotope is bounded by, tabulated: `zonotopeEven`. -/
+@[step_of containsPolytopePolyZonotope]
+def step_evenZonotope (pZ : PolyZonotope (Vec 𝕋 n)) : Zonotope (Vec 𝕋 n) :=
+  pZ.zonotopeEven.materialise
+
+@[step_of containsPolytopePolyZonotope]
+theorem step_evenZonotope_contains (pZ : PolyZonotope (Vec 𝕋 n)) :
+    pZ.toSet ⊆ (step_evenZonotope pZ).toSet := by
+  rw [step_evenZonotope, Zonotope.materialise_eq]
+  exact pZ.zonotopeEven_contains
+
+/-- A capsule's bound along `a`, the norm of `a` to 20 Newton steps. -/
+@[step_of containsPolytopeCapsule]
+def step_capsuleBound (C : Capsule 𝕋 n) (a : Vec 𝕋 n) : 𝕋 :=
+  (C.boundDotUp (f := step_dirLin a) a (fun _ => rfl) 20).val
+
+@[step_of containsPolytopeCapsule]
+theorem step_capsuleBound_le (C : Capsule 𝕋 n) :
+    ∀ a, ∀ x ∈ C.toSet, ∑ j, toReal (a j) * x j ≤ toReal (step_capsuleBound C a) :=
+  fun a => (C.boundDotUp (f := step_dirLin a) a (fun _ => rfl) 20).le
+
+/-- A vertex polytope's bound along `a`: the largest over the vertices. -/
+@[step_of containsPolytopeVPolytope]
+def step_vertexBound (V : VPolytope (Vec 𝕋 n)) (a : Vec 𝕋 n) : 𝕋 :=
+  (V.boundDot (c := step_dirLin a) a fun _ => rfl).val
+
+@[step_of containsPolytopeVPolytope]
+theorem step_vertexBound_le (V : VPolytope (Vec 𝕋 n)) :
+    ∀ a, ∀ x ∈ V.toSet, ∑ j, toReal (a j) * x j ≤ toReal (step_vertexBound V a) :=
+  fun a => (V.boundDot (c := step_dirLin a) a fun _ => rfl).le
+
+/-- A constrained zonotope's bound along `a`, by the checked weights of its linear program. -/
+@[step_of containsPolytopeConZonotope]
+def step_conZonoBound [ToRat 𝕋] (cZ : ConZonotope 𝕋 (Vec 𝕋 n)) (a : Vec 𝕋 n) : 𝕋 :=
+  (cZ.boundDot (c := step_dirLin a) a fun _ => rfl).val
+
+@[step_of containsPolytopeConZonotope]
+theorem step_conZonoBound_le [ToRat 𝕋] (cZ : ConZonotope 𝕋 (Vec 𝕋 n)) :
+    ∀ a, ∀ x ∈ cZ.toSet, ∑ j, toReal (a j) * x j ≤ toReal (step_conZonoBound cZ a) :=
+  fun a => (cZ.boundDot (c := step_dirLin a) a fun _ => rfl).le
 
 /-- Every coordinate of `B` inside `I`'s. -/
 @[step_of containsBoxOuter]
@@ -338,6 +390,93 @@ instance isDisjointPolytopeInterval : IsDisjoint (HPolytope 𝕋 (Vec 𝕋 n)) (
 instance isDisjointPolytopeZonotope : IsDisjoint (HPolytope 𝕋 (Vec 𝕋 n)) (Zonotope (Vec 𝕋 n)) where
   isDisjoint P Z := step_disjointRows P (step_zonoBound Z)
   isDisjoint_sound _ Z := step_disjointRows_sound (step_zonoBound_le Z)
+
+/-- A polynomial zonotope as its enclosing zonotope, the generators of even exponents halved. -/
+instance containsPolytopePolyZonotope :
+    Contains (HPolytope 𝕋 (Vec 𝕋 n)) (PolyZonotope (Vec 𝕋 n)) where
+  contains P pZ := step_containsRows P (step_zonoBound (step_evenZonotope pZ))
+  contains_sound _ pZ h := (step_evenZonotope_contains pZ).trans
+    (step_containsRows_sound (step_zonoBound_le (step_evenZonotope pZ)) h)
+
+instance isDisjointPolytopePolyZonotope :
+    IsDisjoint (HPolytope 𝕋 (Vec 𝕋 n)) (PolyZonotope (Vec 𝕋 n)) where
+  isDisjoint P pZ := step_disjointRows P (step_zonoBound (step_evenZonotope pZ))
+  isDisjoint_sound _ pZ h :=
+    (step_disjointRows_sound (step_zonoBound_le (step_evenZonotope pZ)) h).mono_left
+      (step_evenZonotope_contains pZ)
+
+/-- A constrained polynomial zonotope, the constraints dropped. -/
+instance containsPolytopeConPolyZono :
+    Contains (HPolytope 𝕋 (Vec 𝕋 n)) (ConPolyZono 𝕋 (Vec 𝕋 n)) where
+  contains P cPZ := Contains.contains P cPZ.polyZonotope
+  contains_sound _ cPZ h := cPZ.polyZonotope_contains.trans (Contains.contains_sound _ _ h)
+
+instance isDisjointPolytopeConPolyZono :
+    IsDisjoint (HPolytope 𝕋 (Vec 𝕋 n)) (ConPolyZono 𝕋 (Vec 𝕋 n)) where
+  isDisjoint P cPZ := IsDisjoint.isDisjoint P cPZ.polyZonotope
+  isDisjoint_sound _ cPZ h :=
+    (IsDisjoint.isDisjoint_sound _ _ h).mono_left cPZ.polyZonotope_contains
+
+/-- A capsule by its certified support bound. -/
+instance containsPolytopeCapsule : Contains (HPolytope 𝕋 (Vec 𝕋 n)) (Capsule 𝕋 n) where
+  contains P C := step_containsRows P (step_capsuleBound C)
+  contains_sound _ C := step_containsRows_sound (step_capsuleBound_le C)
+
+instance isDisjointPolytopeCapsule : IsDisjoint (HPolytope 𝕋 (Vec 𝕋 n)) (Capsule 𝕋 n) where
+  isDisjoint P C := step_disjointRows P (step_capsuleBound C)
+  isDisjoint_sound _ C := step_disjointRows_sound (step_capsuleBound_le C)
+
+/-- An ellipsoid by its certified support bound. -/
+instance containsPolytopeEllipsoid : Contains (HPolytope 𝕋 (Vec 𝕋 n)) (Ellipsoid 𝕋 n) where
+  contains P E := step_containsRows P (E.supportFuncUp 20)
+  contains_sound _ E := step_containsRows_sound fun a =>
+    E.supportFuncUp_le (c := step_dirLin a) 20 a fun _ => rfl
+
+instance isDisjointPolytopeEllipsoid : IsDisjoint (HPolytope 𝕋 (Vec 𝕋 n)) (Ellipsoid 𝕋 n) where
+  isDisjoint P E := step_disjointRows P (E.supportFuncUp 20)
+  isDisjoint_sound _ E := step_disjointRows_sound fun a =>
+    E.supportFuncUp_le (c := step_dirLin a) 20 a fun _ => rfl
+
+/-- A vertex polytope by its vertices. -/
+instance containsPolytopeVPolytope :
+    Contains (HPolytope 𝕋 (Vec 𝕋 n)) (VPolytope (Vec 𝕋 n)) where
+  contains P V := step_containsRows P (step_vertexBound V)
+  contains_sound _ V := step_containsRows_sound (step_vertexBound_le V)
+
+instance isDisjointPolytopeVPolytope :
+    IsDisjoint (HPolytope 𝕋 (Vec 𝕋 n)) (VPolytope (Vec 𝕋 n)) where
+  isDisjoint P V := step_disjointRows P (step_vertexBound V)
+  isDisjoint_sound _ V := step_disjointRows_sound (step_vertexBound_le V)
+
+/-- A constrained zonotope by its linear program along every row. -/
+instance containsPolytopeConZonotope [ToRat 𝕋] :
+    Contains (HPolytope 𝕋 (Vec 𝕋 n)) (ConZonotope 𝕋 (Vec 𝕋 n)) where
+  contains P cZ := step_containsRows P (step_conZonoBound cZ)
+  contains_sound _ cZ := step_containsRows_sound (step_conZonoBound_le cZ)
+
+/-- One row separates, or else several: the factors that meet the rows of both have none, by the
+checked weights of a linear program (a Farkas certificate). -/
+instance isDisjointPolytopeConZonotope [ToRat 𝕋] :
+    IsDisjoint (HPolytope 𝕋 (Vec 𝕋 n)) (ConZonotope 𝕋 (Vec 𝕋 n)) where
+  isDisjoint P cZ := step_disjointRows P (step_conZonoBound cZ) ||
+    (cZ.intersectHPolytope P).representsa_emptySet
+  isDisjoint_sound P cZ h := by
+    rcases Bool.or_eq_true_iff.mp h with h | h
+    · exact step_disjointRows_sound (step_conZonoBound_le cZ) h
+    · refine Set.disjoint_left.mpr fun x hx hP => ?_
+      have := cZ.intersectHPolytope_outer P hx hP
+      rwa [ConZonotope.representsa_emptySet_sound h] at this
+
+/-- A bundle of at least one member, by the program over all of them. -/
+instance containsPolytopeZonoBundle [ToRat 𝕋] :
+    Contains (HPolytope 𝕋 (Vec 𝕋 n)) (ZonoBundle (Vec 𝕋 n)) where
+  contains P zB := if hk : 0 < zB.k then
+      step_containsRows P fun a => (zB.boundDotLP hk (c := step_dirLin a) a fun _ => rfl).val
+    else false
+  contains_sound P zB h := by
+    split_ifs at h with hk
+    exact step_containsRows_sound
+      (fun a => (zB.boundDotLP hk (c := step_dirLin a) a fun _ => rfl).le) h
 
 /-- A bundle against a polytope, row by row (CORA's location test at a bundle). -/
 instance isDisjointPolytopeZonoBundle :

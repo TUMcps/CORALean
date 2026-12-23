@@ -6,15 +6,16 @@ public import CORALean.ContDynamics.LinParamSys.Theorems.InputReachSubsetInputSo
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsConstTrajectoryCanonical
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsConstTrajectoryToLinearSys
 public import CORALean.ContDynamics.LinParamSys.Theorems.ReachFloatOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.LengthZonoStepsFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.ReachZonoOrderFloatSpec
 public import CORALean.ContDynamics.LinParamSys.Theorems.TimeIntervalZonoFloatOuter
-public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.AdmissibleOrderFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.ZonoStepsFloatOuter
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpmOneParamFloatOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.AestronglyMeasurableInput
 public import CORALean.ContDynamics.LinearSys.Theorems.ExpIntegralConstInput
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachMono
 public import CORALean.ContDynamics.LinearSys.Theorems.IntervalIntegrableExpSubMulVec
 public import CORALean.ContDynamics.LinearSys.Theorems.VariationOfConstants
-public import CORALean.ContSet.Zonotope.Float.Theorems.AbsorbErrorOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ToSetPoint
 
 @[expose] public section
@@ -26,7 +27,8 @@ A run fixes `A` and `B`, and its input `B u + sys.c` lies in `V = B U ⊕ c`, so
 point system of `A` under `V`. On the first window `x(t) = e^{At} x(0) + ∫₀ᵗ e^{Aσ}dσ ũ` plus what
 the centered input adds by `t`, which it can also add by `Δt` as `0 ∈ Ũ`. On a later one, with
 `e^{AΔt}` in the set of [1, Thm. 1], `x(t) = e^{AΔt} x(t - Δt)` plus the input's part of the step
-`[t - Δt, t]`, and `x(t - Δt)` is in the window before; the windows follow by induction.
+`[t - Δt, t]`, and `x(t - Δt)` is in the window before; the windows follow, and so do the sets
+at the step times from `x(0) ∈ X₀` (`LinParamSys.zonoStepsFloat_outer`).
 
 ## Inputs
 * `sys` – system
@@ -38,7 +40,7 @@ the centered input adds by `t`, which it can also add by `Δt` as `0 ∈ Ũ`. On
 * `hc` – `c` is the system offset
 
 ## Conclusion
-* the returned windows hold every constant-parameter run at every time
+* the returned sets hold every constant-parameter run, at the step's end and at every time of it
 
 ## References
 
@@ -105,62 +107,18 @@ private theorem LinParamSys.aux_step_mem {A : Mat ℝ n n} {T : Set ℝ}
     rw [show t - (t - Δ + s) = Δ - s from by ring]
 
 omit [ToRat 𝕋] in
-/-- The windows from a window that holds the run on its first `Δ`. -/
-private theorem LinParamSys.aux_windows_mem {E : Zonotope (Mat 𝕋 n n)} {P : Zonotope (Vec 𝕋 n)}
-    {ρ : ℕ} {x : ℝ → Vec ℝ n} {Δ H : ℝ}
-    (hstep : ∀ (R : Zonotope (Vec 𝕋 n)) (t : ℝ), Δ ≤ t → t ≤ H → x (t - Δ) ∈ R.toSet →
-      x t ∈ (LinParamSys.step_reachZonoNext E P ρ R).toSet)
-    (hΔ : 0 ≤ Δ) (N : ℕ) {R : Zonotope (Vec 𝕋 n)} {j : ℕ} (hH : ((j + N : ℕ) : ℝ) * Δ ≤ H)
-    (hR : ∀ t ∈ Set.Icc ((j : ℝ) * Δ) (((j : ℝ) + 1) * Δ), t ≤ H → x t ∈ R.toSet)
-    (k : ℕ) (hk : k < (LinParamSys.step_reachZonoWindows E P ρ N R).length) {t : ℝ}
-    (ht : t ∈ Set.Icc (((j + k : ℕ) : ℝ) * Δ) ((((j + k : ℕ) : ℝ) + 1) * Δ)) : -- --- CONCL ---
-    x t ∈ (LinParamSys.step_reachZonoWindows E P ρ N R)[k].toSet := by -- --- PROOF ---
-  induction N generalizing R j k with
-  | zero => simp [LinParamSys.step_reachZonoWindows] at hk
-  | succ N ih =>
-    rcases k with _ | k
-    · -- the window itself
-      refine hR t (by simpa using ht) (ht.2.trans (le_trans ?_ hH))
-      exact mul_le_mul_of_nonneg_right (by push_cast; linarith [(Nat.cast_nonneg N : (0:ℝ) ≤ N)]) hΔ
-    · -- a window of the rest, whose first one is a step after `R`
-      have h := ih (R := LinParamSys.step_reachZonoNext E P ρ R)
-        (j := j + 1) (by rwa [show j + 1 + N = j + (N + 1) by omega]) (fun s hs hsH => by
-          push_cast at hs
-          have h0 : (0:ℝ) ≤ (j : ℝ) * Δ := by positivity
-          refine hstep R s (by linarith [hs.1]) hsH (hR _ ⟨by linarith [hs.1], ?_⟩ (by linarith))
-          linarith [hs.2])
-        k (by simpa [LinParamSys.step_reachZonoWindows] using hk)
-        (by rwa [show j + 1 + k = j + (k + 1) by omega])
-      simpa [LinParamSys.step_reachZonoWindows] using h
-
-omit [ToRat 𝕋] in
-/-- The number of windows. -/
-private theorem LinParamSys.aux_windows_length (E : Zonotope (Mat 𝕋 n n)) (P : Zonotope (Vec 𝕋 n))
-    (ρ N : ℕ) (R : Zonotope (Vec 𝕋 n)) :
-    (LinParamSys.step_reachZonoWindows E P ρ N R).length = N := by
-  induction N generalizing R with
-  | zero => rfl
-  | succ N ih => simp [LinParamSys.step_reachZonoWindows, ih]
-
-omit [ToRat 𝕋] in
 /-- The run on the first window. -/
 private theorem LinParamSys.aux_first_mem {sys : LinParamSys 𝕄𝒵[𝕋] n} {A : Mat ℝ n n} {T : Set ℝ}
     {X₀ V : Zonotope (Vec 𝕋 n)} {x u : ℝ → Vec ℝ n}
     (lin : (LinearSys.canonical A : LinearSys ℝ n).IsCanonicalTrajectory (S := 𝒵[𝕋]) T X₀ V x u)
     (hA : A ∈ sys.A.toSet) {Δt : 𝕋} {η : ℕ} (hΔt : 0 < toReal Δt)
-    (hη : ∃ η₀, sys.step_reachZonoOrder Δt η₀ = some η) {t : ℝ} (ht0 : 0 ≤ t) (ht : t ≤ toReal Δt)
+    (hε : toReal (MatExp.normUpperBound (Zonotope.matSmul Δt Δt sys.A).matInterval)
+      / ((η : ℝ) + 2) ≤ 1 / 2)
+    (hadm : (LinParamSys.canonical (𝕄 := ℐ[𝕋]) sys.A.matInterval).IsOrderAdmissibleFloat Δt Δt η)
+    {t : ℝ} (ht0 : 0 ≤ t) (ht : t ≤ toReal Δt)
     (hT : Set.Icc 0 t ⊆ T) : -- --- CONCL ---
     x t ∈ (sys.step_reachZonoFirst Δt η X₀ V).toSet := by -- --- PROOF ---
-  obtain ⟨η₀, hη⟩ := hη
-  obtain ⟨hnorm, hle⟩ := MatExp.admissibleOrder_spec _ hη
-  have h2 : 2 ≤ η := le_trans (le_max_right _ _) hle
-  have hden : (0:ℝ) < (η : ℝ) + 2 := by positivity
-  rw [toReal_maximum] at hnorm
-  have ha := le_trans (div_le_div_of_nonneg_right (le_max_left _ _) hden.le) hnorm
-  have hb := le_trans (div_le_div_of_nonneg_right (le_max_right _ _) hden.le) hnorm
-  have hadm : (LinParamSys.canonical (𝕄 := ℐ[𝕋])
-      sys.A.matInterval).IsOrderAdmissibleFloat Δt Δt η :=
-    ⟨h2, hb⟩
+  have h2 : 2 ≤ η := hadm.1
   set uc : Vec 𝕋 n := ScalarCenter.centerVec (S := 𝒵[𝕋]) V with huc
   set ũ : Vec ℝ n := Scalar.toRealVec uc with hũ
   have hvoc := lin.variation_of_constants hT le_rfl ht0 (CompactSet.isBounded_toSet V)
@@ -184,7 +142,7 @@ private theorem LinParamSys.aux_first_mem {sys : LinParamSys 𝕄𝒵[𝕋] n} {
     rw [← Matrix.mulVec_add, add_sub_cancel]
   -- the three parts of the first window
   obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h2
-  have h₁ := sys.timeIntervalZonoFloat_outer hΔt ha hb X₀ hA lin.init ht0 ht
+  have h₁ := sys.timeIntervalZonoFloat_outer hΔt hε hadm.2 X₀ hA lin.init ht0 ht
   have hAI := Zonotope.matInterval_contains sys.A hA
   have h₂ := LinParamSys.expIntegral_mem_constInputSolutionFloat _ hΔt hadm (A := A) hAI uc ht0 ht
   have h₃ := sys.inputReach_subset_inputSolutionZonoFloat hΔt hadm hA (Recenter.recenter V)
@@ -201,8 +159,9 @@ private theorem LinParamSys.aux_first_mem {sys : LinParamSys 𝕄𝒵[𝕋] n} {
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-/-- The windows `reachZonoFloat` returns hold every constant-parameter run of the system, at every
-time of the window, under inputs in `params.U` (input coordinates) anywhere. -/
+/-- The sets `reachZonoFloat` returns hold every constant-parameter run of the system, `Rtp` at the
+end of the step and `Rti` at every time of it, under inputs in `params.U` (input coordinates)
+anywhere. -/
 theorem LinParamSys.reachZonoFloat_outer (sys : LinParamSys 𝕄𝒵[𝕋] n) {c : Vec 𝕋 n}
     (hc : Scalar.toRealVec c = sys.c)
     {params : Reach.InputParams (Zonotope (Vec 𝕋 n)) (Zonotope (Vec 𝕋 sys.m)) ℚ}
@@ -214,8 +173,9 @@ theorem LinParamSys.reachZonoFloat_outer (sys : LinParamSys 𝕄𝒵[𝕋] n) {c
           sys.IsConstTrajectory (S := 𝒵[𝕋])
             (Set.Icc 0 ((params.tFinal : ℝ) - params.tStart))
             params.X₀ params.U x u A B →
-          ∀ (k : ℕ) (hk : k < Rs.length), ∀ t ∈ Set.Icc ((k : ℝ) * toReal options.Δt)
-            (((k : ℝ) + 1) * toReal options.Δt), x t ∈ Rs[k].toSet := by -- --- PROOF ---
+          ∀ (k : ℕ) (hk : k < Rs.length), x (((k : ℝ) + 1) * toReal options.Δt) ∈ Rs[k].Rtp.toSet ∧
+            ∀ t ∈ Set.Icc ((k : ℝ) * toReal options.Δt) (((k : ℝ) + 1) * toReal options.Δt),
+              x t ∈ Rs[k].Rti.toSet := by -- --- PROOF ---
   intro Rs (h : sys.reachZonoFloat c params options = some Rs)
   obtain ⟨X₀, U, tStart, tFinal⟩ := params
   obtain ⟨⟨Δt, η₀⟩, ρ⟩ := options
@@ -224,7 +184,7 @@ theorem LinParamSys.reachZonoFloat_outer (sys : LinParamSys 𝕄𝒵[𝕋] n) {c
     Option.pure_def, Option.some.injEq] at h
   obtain ⟨N, hN, η, hη, E, hE, rfl⟩ := h
   obtain ⟨hΔt, hNΔt⟩ := Reach.steps_spec_toReal _ hN
-  refine ⟨N, hNΔt, LinParamSys.aux_windows_length _ _ _ _ _, fun {A B x uIn} trajB k hk t ht => ?_⟩
+  refine ⟨N, hNΔt, LinParamSys.length_zonoStepsFloat _ _ _ _ _ _, fun {A B x uIn} trajB => ?_⟩
   -- the input set of the state space, `B U`, holds the run's combined input
   set V : Zonotope (Vec 𝕋 n) := Mtimes.mtimes (𝕄 := 𝕄𝒵[𝕋]) (ContSet := 𝒵[𝕋]) sys.B U
     ⊞ Zonotope.point c with hV
@@ -239,31 +199,18 @@ theorem LinParamSys.reachZonoFloat_outer (sys : LinParamSys 𝕄𝒵[𝕋] n) {c
         rw [Zonotope.toSet_point, Set.mem_singleton_iff]; exact hc.symm))
   -- the point system of `A`, at an admissible order
   have lin := traj.toLinearSys
-  have hadm : (LinParamSys.canonical (𝕄 := ℐ[𝕋])
-      sys.A.matInterval).IsOrderAdmissibleFloat Δt Δt η := by
-    obtain ⟨hnorm, hle⟩ := MatExp.admissibleOrder_spec _ hη
-    rw [toReal_maximum] at hnorm
-    exact ⟨le_trans (le_max_right _ _) hle, le_trans (div_le_div_of_nonneg_right
-      (le_max_right _ _) (by positivity)) hnorm⟩
-  refine LinParamSys.aux_windows_mem (j := 0) (Δ := toReal Δt) (H := (tFinal : ℝ) - tStart)
-    (fun R s hs hsH hx => ?_) hΔt.le N (by rw [zero_add, hNΔt]) (fun s hs hsH => ?_) k hk
-    (by simpa using ht)
+  obtain ⟨hε, hadm⟩ := sys.reachZonoOrderFloat_spec η hη
+  refine LinParamSys.zonoStepsFloat_outer (H := (tFinal : ℝ) - tStart) hΔt.le hNΔt.le
+    (fun s hs hsH => ?_) lin.init (fun s hs hsH => ?_)
   · -- a step
     obtain ⟨y, hy, hxs⟩ := LinParamSys.aux_step_mem lin hΔt.le hs (Set.Icc_subset_Icc_right hsH)
-    rw [hxs]
-    set P := Reduce.reduce (sys.inputSolutionZonoFloat Δt η V) ρ
-    set S := Mtimes.mtimes (𝕄 := 𝕄𝒵[𝕋]) (ContSet := 𝒵[𝕋]) E R ⊞ P
-    refine Reduce.reduce_outer S.absorbError ρ (Zonotope.absorbError_outer S (Plus.plus_outer
-      (Mtimes.mtimes (𝕄 := 𝕄𝒵[𝕋]) (ContSet := 𝒵[𝕋]) E R) P (Set.add_mem_add ?_ ?_)))
-    · exact Mtimes.mtimes_outer (𝕄 := 𝕄𝒵[𝕋]) (ContSet := 𝒵[𝕋]) E R (Set.mem_iUnion₂.mpr
-        ⟨_, MatExp.exp_mem_expmOneParam sys.A hΔt.le η traj.param E hE, ⟨_, hx, rfl⟩⟩)
-    · exact Reduce.reduce_outer (sys.inputSolutionZonoFloat Δt η V) ρ
-        (sys.inputReach_subset_inputSolutionZonoFloat hΔt hadm
-        traj.param V hy)
+    exact ⟨_, MatExp.exp_mem_expmOneParam sys.A hΔt.le η traj.param E hE, y,
+      Reduce.reduce_outer (sys.inputSolutionZonoFloat Δt η V) ρ
+        (sys.inputReach_subset_inputSolutionZonoFloat hΔt hadm traj.param V hy), hxs⟩
   · -- the first window
-    refine Reduce.reduce_outer (sys.step_reachZonoFirst Δt η X₀ V) ρ
-      (LinParamSys.aux_first_mem lin traj.param hΔt ⟨η₀, hη⟩
-      (by simpa using hs.1) (by simpa using hs.2) (Set.Icc_subset_Icc_right hsH))
+    exact Reduce.reduce_outer (sys.step_reachZonoFirst Δt η X₀ V) ρ
+      (LinParamSys.aux_first_mem lin traj.param hΔt hε hadm hs.1 hs.2
+        (Set.Icc_subset_Icc_right hsH))
 
 end CORALean
 

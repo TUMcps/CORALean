@@ -12,7 +12,9 @@ CORA.cpp's `WrappingFreeSteps` (CORA's `priv_reach_wrappingfree.m` [1]), every o
 order, so that a run at the round-to-nearest scalar is CORA.cpp's bit for bit. Without an input
 the first step's enclosure `R₀ = conv(X₀, e^{AΔt} X₀) + F X₀` is mapped by `e^{AkΔt}`, the power
 a matrix product of the previous one. With an input the affine solutions are mapped without a
-reduction, and the time-varying solution accumulates as a box of the half widths of the images.
+reduction, and the time-varying solution accumulates as a box of the half widths of the images. The
+curvature `C_input` of the constant input is mapped with them, not added unmapped to every step as
+in CORA (`LinearSys.standardRtiCora_counterexample`).
 `e^{AΔt}`, `F` and the input solution of one step are inputs, not computed here.
 
 ## Inputs
@@ -32,9 +34,9 @@ reduction, and the time-varying solution accumulates as a box of the half widths
       2006.](../../../../../references/2006/girard-hscc-lti-inputs.md)
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -55,12 +57,15 @@ namespace LinearSys
 @[step_of LinearSys.wrappingFreeStepsFloat]
 def step_identityFloat : Mat 𝕋 n n := fun i j => if i = j then one else zero
 
-/-- The affine solutions of the first step: `Htp = e^{AΔt} X + P^u`, `Hti = conv(X, Htp) + F X`. -/
+/-- The affine solutions of the first step: `Htp = e^{AΔt} X + P^u`,
+`Hti = conv(X, Htp) + F X + C_input`; the later steps map the curvature `C_input` with it. -/
 @[step_of LinearSys.wrappingFreeStepsFloat]
 def step_affineFirstFloat (X : Zonotope (Vec 𝕋 n)) (eAdt : Mat 𝕋 n n)
-    (F : Interval (Mat 𝕋 n n)) (Pu : Vec 𝕋 n) : Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n) :=
+    (F : Interval (Mat 𝕋 n n)) (Pu : Vec 𝕋 n) (Cinput : Zonotope (Vec 𝕋 n)) :
+    Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n) :=
   let Htp := Plus.plus (Mtimes.mtimes (ContSet := 𝒵[𝕋]) eAdt X) (Zonotope.point Pu)
-  (Htp, Plus.plus (LinComb.linComb X Htp) (Mtimes.mtimes (𝕄 := ℐ[𝕋]) (ContSet := 𝒵[𝕋]) F X))
+  (Htp, Plus.plus (Plus.plus (LinComb.linComb X Htp)
+    (Mtimes.mtimes (𝕄 := ℐ[𝕋]) (ContSet := 𝒵[𝕋]) F X)) Cinput)
 
 /-- The matrix product, each entry summed from the last term: `a₀b₀ + (a₁b₁ + (… + 0))`. -/
 @[step_of LinearSys.wrappingFreeStepsFloat]
@@ -94,7 +99,7 @@ def step_runFreeFloat (X0 R0 : Zonotope (Vec 𝕋 n)) (eAdt : Mat 𝕋 n n) :
 /-- The steps with an input after the first: the affine solutions `(Htp, Hti)` mapped and
 shifted, the images of the input solution `PUnext` and their half widths added to `rad`. -/
 @[step_of LinearSys.wrappingFreeStepsFloat]
-def step_runInputFloat (eAdt : Mat 𝕋 n n) (Pu : Vec 𝕋 n) (Cinput : Zonotope (Vec 𝕋 n)) :
+def step_runInputFloat (eAdt : Mat 𝕋 n n) (Pu : Vec 𝕋 n) :
     ℕ → Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 n) → Zonotope (Vec 𝕋 n) → Vec 𝕋 n →
     List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n))
   | 0, _, _, _, _ => []
@@ -104,8 +109,8 @@ def step_runInputFloat (eAdt : Mat 𝕋 n n) (Pu : Vec 𝕋 n) (Cinput : Zonotop
     let PUnext' := Mtimes.mtimes (ContSet := 𝒵[𝕋]) eAdt PUnext
     let rad' : Vec 𝕋 n := fun i => addUp (rad i) (step_halfWidthFloat PUnext' i)
     let PU := step_boxFloat rad'
-    (Plus.plus Htp' PU, Plus.plus (Plus.plus Hti' PU) Cinput) ::
-      step_runInputFloat eAdt Pu Cinput m Htp' Hti' PUnext' rad'
+    (Plus.plus Htp' PU, Plus.plus Hti' PU) ::
+      step_runInputFloat eAdt Pu m Htp' Hti' PUnext' rad'
 
 end LinearSys
 
@@ -124,12 +129,12 @@ def LinearSys.wrappingFreeStepsFloat (X0 : Zonotope (Vec 𝕋 n)) (eAdt : Mat �
     LinearSys.step_runFreeFloat X0 R0 eAdt k (LinearSys.step_identityFloat (𝕋 := 𝕋))
   | some (PU, Pu, Cinput) =>
     let X := Mtimes.mtimes (ContSet := 𝒵[𝕋]) (LinearSys.step_identityFloat (𝕋 := 𝕋)) X0
-    let H := LinearSys.step_affineFirstFloat X eAdt F Pu
+    let H := LinearSys.step_affineFirstFloat X eAdt F Pu Cinput
     match k with
     | 0 => []
     | m + 1 =>
-      (Plus.plus H.1 PU, Plus.plus (Plus.plus H.2 PU) Cinput) ::
-        LinearSys.step_runInputFloat eAdt Pu Cinput m H.1 H.2 PU (LinearSys.step_halfWidthFloat PU)
+      (Plus.plus H.1 PU, Plus.plus H.2 PU) ::
+        LinearSys.step_runInputFloat eAdt Pu m H.1 H.2 PU (LinearSys.step_halfWidthFloat PU)
 
 end CORALean
 

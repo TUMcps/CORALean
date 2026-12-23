@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Theorems.AllPiecesSound
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprSame
 public import CORALean.ContDynamics.NonlinearSys.Theorems.FlowUpFloatSound
 public import CORALean.ContDynamics.NonlinearSys.Theorems.IsFlowNotInward
@@ -27,6 +28,7 @@ at once, and the set it enters in is no less on the guard for its flow.
 * `p` – tuning of the elementary functions
 * `k` – Newton steps of `pi`
 * `roots` – bisections of a root
+* `split` – largest number of halvings of the zonotope
 * `inv` – invariant
 * `G` – guard
 * `f` – trees of the flow
@@ -194,23 +196,23 @@ private theorem aux_outward {inv G : GuardRegion 𝕋 n} {h : DynExpr 𝕋}
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-theorem GuardRegion.inwardFloat_sound {p k roots : ℕ} {inv G : GuardRegion 𝕋 n}
+theorem GuardRegion.inwardFloat_sound {p k roots split : ℕ} {inv G : GuardRegion 𝕋 n}
     {f : Fin n → DynExpr 𝕋} {U : Zonotope (Vec 𝕋 m)} {S : PolyZonotope (Vec 𝕋 n)}
     {sys : NonlinearSys n m} (hsys : ∀ x u, sys.f x u = fun i => (f i).eval x u) {τ : ℝ}
     {x : ℝ → Vec ℝ n} (hx : sys.IsFlow U.toSet τ x) (hτ : 0 < τ)
     (hinv : ∀ t ∈ Set.Icc 0 τ, x t ∈ inv.toSet) (hS : x τ ∈ S.toSet)
     (hG : x τ ∈ G.toSet) : -- --- CONCL ---
-    GuardRegion.inwardFloat p k roots inv f U G S = false := by -- --- PROOF ---
+    GuardRegion.inwardFloat p k roots split inv f U G S = false := by -- --- PROOF ---
   by_contra hc
   rw [Bool.not_eq_false, GuardRegion.inwardFloat] at hc
+  -- a box that holds the end passed the test
+  obtain ⟨B₀, hc, hB⟩ := Zonotope.exists_box_of_allPieces hc
+    (by rw [Zonotope.materialise_eq]; exact PolyZonotope.zonotopeFold_contains S hS)
   obtain ⟨h, hh, hdrop⟩ := List.any_eq_true.mp hc
   obtain ⟨hle, hge⟩ := aux_outward hh
   have h0 := hge _ hG
   have heq := le_antisymm (hle _ (hinv τ ⟨hτ.le, le_rfl⟩)) h0
   -- the contracted box holds the end
-  have hB : x τ ∈ S.zonotopeFold.materialise.interval.materialise.toSet := by
-    rw [Interval.materialise_eq, Zonotope.materialise_eq]
-    exact Zonotope.interval_contains _ (PolyZonotope.zonotopeFold_contains S hS)
   obtain ⟨B, hBe, hxB⟩ := Float.LevelSet.tightenDomainFloat_outer p k roots [h] _ hB
     fun g hg => by rw [List.mem_singleton.mp hg]; exact heq
   simp only [hBe] at hdrop

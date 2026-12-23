@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Interval.Real.Theorems.IsCompactMat
 public import CORALean.ContDynamics.LinParamSys.Operations.InputSolution
 public import CORALean.ContDynamics.LinParamSys.Operations.TimeInterval
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsTrajectoryExistsIntegralEqOfMeasurable
@@ -137,7 +138,8 @@ theorem LinParamSys.IsCanonicalTrajectory.timeInterval_outer_varying_inputSoluti
     x t ∈ toSet (Plus.plus (sys.timeInterval r (m + 2) R₀)
       (sys.inputSolution r (m + 2) U)) := by -- --- PROOF ---
   set η := m + 2 with hη
-  obtain ⟨Â, hÂi, hÂB, hx⟩ := traj.exists_integral_eq_of_measurable hr.le hT
+  obtain ⟨Â, hÂi, hÂB, hx⟩ := traj.exists_integral_eq_of_measurable
+    (Interval.isCompact_toSet_mat _) hr.le hT
   have hxc : ContinuousOn x (Set.Icc 0 r) := traj.cont.mono hT
   have huU : ∀ s ∈ Set.Icc 0 r, u s ∈ toSet U := fun s hs => traj.input s (hT hs)
   -- the input cut off outside the step, integrable over every window

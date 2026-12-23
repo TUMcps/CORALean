@@ -17,6 +17,7 @@ public import CORALean.ContSet.Polygon.Float.Theorems.SplitIntoConvexSetsUnion
 public import CORALean.ContSet.Polygon.Float.Theorems.IsFullDimSound
 public import CORALean.ContSet.Polygon.Float.Theorems.ContainsPointSound
 public import CORALean.ContSet.Polygon.Float.Theorems.IsDisjointSound
+public import CORALean.ContSet.Polygon.Float.Theorems.HausdorffDistGe
 public import CORALean.ContSet.Polygon.Float.Theorems.IsequalPiecesSound
 public import CORALean.ContSet.Polygon.Float.Theorems.OrientBoundsLe
 public import CORALean.ContSet.Polygon.Float.Theorems.PieceHoldsSound

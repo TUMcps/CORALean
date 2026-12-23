@@ -611,7 +611,8 @@ def handleHybridAutomatonReachSoundPoly (dops : DtypeOps 𝕋) (req : Json) : Re
   checkFields "reachSoundPoly" req ["n", "locations", "startLoc", "R0", "tStart", "tFinal", "alg",
     "tensorOrder", "errorOrder", "intermediateOrder", "redFactor", "rootSteps", "taylorTerms",
     "zonotopeOrder", "p", "piSteps", "steps", "tol", "enlarge", "rounds", "finalLoc",
-    "guardIntersect", "enclose", "guardOrder", "box", "fmPasses", "checkFlow", "fuel", "k"]
+    "guardIntersect", "enclose", "guardOrder", "box", "fmPasses", "checkFlow", "guardSplit",
+    "fuel", "k"]
   let n ← natField req "n"
   -- every location with its own time step
   let ls ← (← arrField req "locations").mapM fun j => do
@@ -640,7 +641,8 @@ def handleHybridAutomatonReachSoundPoly (dops : DtypeOps 𝕋) (req : Json) : Re
         tol := ← scalarOr "tol" 0 0, order := hashedColumnOrder #[],
         tFinal := ← dops.readExact "tFinal" (← scalarField req "tFinal"),
         final := fun i => i == finalLoc, checkFlow, method := ← aux_guardMethod req,
-        basis := fun _ => basis, fuel := ← aux_natOr req "fuel" 1000 }
+        basis := fun _ => basis, fuel := ← aux_natOr req "fuel" 1000,
+        split := ← aux_natOr req "guardSplit" 0 }
     let X₀ ← parsePolyZonotopeFixed dops.readExact n (← field req "R0")
     let tStart ← dops.readExact "tStart" (← scalarField req "tStart")
     -- the queue, and its branches

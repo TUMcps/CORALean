@@ -62,9 +62,9 @@ def RegionLocation.step_image (e : Transition (GuardRegion 𝕋) L 𝕋 n) (S : 
 @[step_of RegionLocation.visitFloat]
 def RegionLocation.step_noJump (ℓ : RegionLocation L 𝕋 n) (options : RegionOptions L 𝕋 n)
     (G : GuardRegion 𝕋 n) (S : PolyZonotope (Vec 𝕋 n)) : Bool :=
-  G.missFloat options.p options.k options.roots S ||
-    (options.checkFlow && GuardRegion.inwardFloat options.p options.k options.roots ℓ.inv ℓ.f ℓ.U
-      G S)
+  G.missFloat options.p options.k options.roots options.split S ||
+    (options.checkFlow && GuardRegion.inwardFloat options.p options.k options.roots options.split
+      ℓ.inv ℓ.f ℓ.U G S)
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -76,7 +76,7 @@ def RegionLocation.visitFloat (ℓ : RegionLocation L 𝕋 n) (options : RegionO
       List (HybridEntry L (PolyZonotope (Vec 𝕋 n)) 𝕋)) :=
   hybridVisitFloat ((NonlinearSys.dynModelFloat options.p n ℓ.m ℓ.f).polyTubeFloat ℓ.U
       { Δt := options.Δt l, η := options.η, ρ := options.ρ } options.step options.enlarge
-      options.rounds options.order (ℓ.inv.missFloat options.p options.k options.roots))
+      options.rounds options.order (ℓ.inv.missFloat options.p options.k options.roots 0))
     (fun _ ws => setCrossingsFloat ℓ.trans options.final (ℓ.step_noJump options)
       (GuardRegion.cutFloat options.p options.k options.roots options.tol options.order
         options.method (options.basis l)) RegionLocation.step_image ws)

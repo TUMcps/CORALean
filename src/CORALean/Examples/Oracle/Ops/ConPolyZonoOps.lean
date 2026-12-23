@@ -165,6 +165,11 @@ def handleConPolyZonoCartProd (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let b ← aux_parse dops (← field req "cPZ2")
   pure [aux_set dops "cPZ" (ConPolyZono.cartProd a.cPZ b.cPZ)]
 
+/-- The wire constrained polynomial zonotope of dimension `n`. -/
+def parseConPolyZonoFixed (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
+    Except String (ConPolyZono 𝕋 (Vec 𝕋 n)) :=
+  (·.1) <$> aux_parseFixed dops n j
+
 /-- `conPolyZono.mtimes`: `M cPZ`, `M` a matrix. -/
 def handleConPolyZonoMtimes (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "mtimes" req ["cPZ", "M"]

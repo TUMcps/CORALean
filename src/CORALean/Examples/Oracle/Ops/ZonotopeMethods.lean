@@ -48,6 +48,7 @@ import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffAligned
 import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffRep
 import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffStretch
 import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffStretchInner
+import CORALean.ContSet.Zonotope.Float.Operations.ReducePCA
 import CORALean.ContSet.Zonotope.Float.Operations.ReduceUnderApprox
 import CORALean.ContSet.Zonotope.Float.Operations.SplitLongestGen
 import CORALean.ContSet.Zonotope.Float.Operations.TensorMultiplicationZono
@@ -585,7 +586,8 @@ def handleZonoDominantDirections (dops : DtypeOps 𝕋) (req : Json) : Resp := d
   | some P => pure [("value", printMat dops.showExact P)]
   | none => pure [("value", Json.null)]
 
-/-- `zonotope.filterOut`: the indices of the cells that no other cell is certified to contain. -/
+/-- `zonotope.filterOut`: the indices of the cells that stay; every other one is certified to lie in
+one of them, and of equal cells the first stays. -/
 def handleZonoFilterOut (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "filterOut" req ["Zs"]
   let zs ← arrField req "Zs"
@@ -711,7 +713,7 @@ def zonotopeOpNames : List String :=
     "radius", "radiusCora", "representsa", "rotate", "separates", "split", "splitFirstGen",
     "splitLongestGen", "supportFunc", "tensorMultiplication", "tensorMultiplication_zono",
     "underapproximate", "vertices", "zonotopeNorm", "or", "minkDiff", "reduceUnderApprox",
-    "reduceUnderApproxSum" ]
+    "reduceUnderApproxSum", "reducePCA" ]
 
 /-- `op` of `zonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -811,6 +813,13 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "zonotopeNorm" => some (handleZonoZonotopeNorm dops req)
   | "minkDiff" => some (handleZonoMinkDiff dops req)
   | "reduceUnderApprox" => some (handleZonoReduceUnderApprox dops req)
+  -- the box along the proposed axes `U`, one per column
+  | "reducePCA" => some (do
+      checkFields op req ["Z", "U"]
+      let dz ← parseZonotope dops.readExact (← field req "Z")
+      let ⟨m, U⟩ ← parseMatRowsFixed dops.readExact dz.n (← field req "U")
+      if h : m = dz.n then pure [aux_zField dops "Z" (dz.Z.reducePCA (h ▸ U))]
+      else throw s!"reducePCA: `U` has {m} columns, expected {dz.n}")
   | "reduceUnderApproxSum" => some (do
       dops.requireUnguaranteed op
       let ρ ← natField req "order"

@@ -19,6 +19,7 @@ public import CORALean.ContSet.Polygon.Float.Operations.IsequalPieces
 public import CORALean.ContSet.Polygon.Float.Operations.OrientBounds
 public import CORALean.ContSet.Polygon.Float.Operations.PieceHolds
 public import CORALean.ContSet.Polygon.Float.Operations.PieceSubset
+public import CORALean.ContSet.Polygon.Float.Operations.HausdorffDist
 public import CORALean.ContSet.Polygon.Float.Operations.IsConvex
 public import CORALean.ContSet.Polygon.Float.Operations.Volume
 public import CORALean.ContSet.Polygon.Float.Operations.Triangulation

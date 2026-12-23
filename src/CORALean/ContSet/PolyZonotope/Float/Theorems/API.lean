@@ -12,6 +12,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.BlockPadLeftNominal
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.BoxOutOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CartProdExact
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CenterMemToSet
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.CombinationsOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactFactorsNominal
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactGensOuter
@@ -22,6 +23,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.ConstructFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsPointApproxSound
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsSetApproxSound
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ConvHullOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.ConvHullSelfOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CubMapDepPoint
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.CubMapOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.AbsorbRoundingFiber

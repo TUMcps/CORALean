@@ -3,7 +3,7 @@ module
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpRemainderBound
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ContinuousPeanoBakerInputTerm
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.IntegralPowDivFactorialMul
-public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.IntervalIntegrableMulPeanoBakerTerm
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.PeanoBakerTermMulVec
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.IntervalIntegrableMulVec
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.TsumLeExpTail
 public import CORALean.ContSet.Interval.Real.Theorems.AbsMaxSmul
@@ -67,38 +67,6 @@ variable {n : ℕ}
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- A coordinate of an integral is the integral of the coordinate. -/
-private theorem aux_pb_integral_apply {f : ℝ → Vec ℝ n} {a b : ℝ}
-    (hf : IntervalIntegrable f volume a b) (i : Fin n) :
-    (∫ s in a..b, f s) i = ∫ s in a..b, f s i :=
-  ((ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ) i).intervalIntegral_comp_comm
-    hf).symm
-
-/-- A term applied to a fixed vector is continuous in time. -/
-private theorem aux_pb_continuous_mulVec {A : ℝ → Mat ℝ n n}
-    (hA : ∀ i j a b, IntervalIntegrable (fun s => A s i j) volume a b) (k : ℕ) (v : Vec ℝ n) :
-    Continuous fun σ => MatExp.peanoBakerTerm A k σ *ᵥ v := by
-  refine continuous_pi fun i => ?_
-  simp only [Matrix.mulVec, dotProduct]
-  exact continuous_finsetSum _ fun j _ =>
-    (MatExp.continuous_peanoBakerTerm hA k i j).mul continuous_const
-
-/-- The recursion read on a vector: `P_{k+1}(s) v = ∫₀ˢ A(σ) (P_k(σ) v) dσ`. -/
-private theorem aux_pb_succ_mulVec {A : ℝ → Mat ℝ n n}
-    (hA : ∀ i j a b, IntervalIntegrable (fun s => A s i j) volume a b) (k : ℕ) (s : ℝ)
-    (v : Vec ℝ n) : -- --- CONCL ---
-    MatExp.peanoBakerTerm A (k + 1) s *ᵥ v
-      = ∫ σ in (0:ℝ)..s, A σ *ᵥ (MatExp.peanoBakerTerm A k σ *ᵥ v) := by -- --- PROOF ---
-  funext i
-  rw [aux_pb_integral_apply
-    (MatExp.intervalIntegrable_mulVec hA (aux_pb_continuous_mulVec hA k v).continuousOn) i]
-  simp only [Matrix.mulVec_mulVec]
-  simp only [Matrix.mulVec, dotProduct, MatExp.peanoBakerTerm, Matrix.of_apply]
-  -- the coordinate sum and the integral commute, each summand integrable
-  rw [intervalIntegral.integral_finsetSum fun j _ =>
-    (MatExp.intervalIntegrable_mul_peanoBakerTerm hA k i j 0 s).mul_const _]
-  exact Finset.sum_congr rfl fun j _ => (intervalIntegral.integral_mul_const _ _).symm
-
 /-- A member of the box stretches a vector by at most `‖B.absMax‖`. -/
 private theorem aux_pb_norm_mulVec_le {B : Interval (Mat ℝ n n)} {M : Mat ℝ n n}
     (hM : M ∈ B.toSet) (w : Vec ℝ n) : ‖M *ᵥ w‖ ≤ ‖B.absMax‖ * ‖w‖ :=
@@ -115,7 +83,7 @@ private theorem aux_pb_norm_term_le {B : Interval (Mat ℝ n n)} {A : ℝ → Ma
   | zero => intro s _; simp [MatExp.peanoBakerTerm]
   | succ k ih =>
     intro s hs
-    rw [aux_pb_succ_mulVec hA, ← MatExp.integral_pow_div_factorial_mul]
+    rw [(MatExp.peanoBakerTerm_mulVec hA _ _).2, ← MatExp.integral_pow_div_factorial_mul]
     -- the integrand is under `c` times the bound one order down
     refine intervalIntegral.norm_integral_le_of_norm_le hs
       (Filter.Eventually.of_forall fun σ hσ => ?_)
@@ -174,7 +142,7 @@ private theorem aux_pb_remainder_succ {A : ℝ → Mat ℝ n n}
             + MatExp.peanoBakerInputTerm A u j σ)) := by -- --- PROOF ---
   have hxs : ContinuousOn x (Set.uIcc 0 s) := hxc.mono (by
     rw [Set.uIcc_of_le hs.1]; exact Set.Icc_subset_Icc le_rfl hs.2)
-  have hPc := fun j => aux_pb_continuous_mulVec hA j (x 0)
+  have hPc := fun j => (MatExp.peanoBakerTerm_mulVec hA j (x 0)).1
   have hVc := fun j => MatExp.continuous_peanoBakerInputTerm hA hu j
   simp only [Matrix.mulVec_sub, Matrix.mulVec_sum, Matrix.mulVec_add]
   have hsum := IntervalIntegrable.sum (Finset.range L) fun j _ =>
@@ -190,7 +158,7 @@ private theorem aux_pb_remainder_succ {A : ℝ → Mat ℝ n n}
   simp only [fun j => intervalIntegral.integral_add
     (MatExp.intervalIntegrable_mulVec hA (a := 0) (b := s) (hPc j).continuousOn)
     (MatExp.intervalIntegrable_mulVec hA (a := 0) (b := s) (hVc j).continuousOn),
-    ← aux_pb_succ_mulVec hA]
+    ← (MatExp.peanoBakerTerm_mulVec hA _ _).2]
   conv_lhs => rw [hx s hs, intervalIntegral.integral_add
     (MatExp.intervalIntegrable_mulVec hA hxs) (hu 0 s)]
   simp only [MatExp.peanoBakerTerm, MatExp.peanoBakerInputTerm, Matrix.one_mulVec]

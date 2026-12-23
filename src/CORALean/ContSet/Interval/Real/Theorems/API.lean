@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContSet.Interval.Real.Theorems.BoundaryRatioIsGreatest
+public import CORALean.ContSet.Interval.Real.Theorems.IsCompactMat
 public import CORALean.ContSet.Interval.Real.Theorems.MemAppendIff
 public import CORALean.ContSet.Interval.Real.Theorems.MemRepVecIff
 public import CORALean.ContSet.Interval.Real.Theorems.DivMemCornerHull

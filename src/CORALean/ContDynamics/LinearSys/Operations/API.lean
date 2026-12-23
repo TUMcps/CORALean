@@ -24,6 +24,7 @@ public import CORALean.ContDynamics.LinearSys.Operations.InputSolutionEntrywise
 public import CORALean.ContDynamics.LinearSys.Operations.InputSolutionEntrywiseFloat
 public import CORALean.ContDynamics.LinearSys.Operations.OneStepClosedForm
 public import CORALean.ContDynamics.LinearSys.Operations.OneStepClosedFormFloat
+public import CORALean.ContDynamics.LinearSys.Operations.OutputStates
 public import CORALean.ContDynamics.LinearSys.Operations.PolyOneStepClosedFormFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ParticularSolutionErrorFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ParticularSolutionTauErrorFloat
@@ -146,6 +147,7 @@ public import CORALean.ContDynamics.LinearSys.Operations.VerifyStep
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyFloat
 public import CORALean.ContDynamics.LinearSys.Operations.MaximumFold
 public import CORALean.ContDynamics.LinearSys.Operations.MinimumFold
+public import CORALean.ContDynamics.LinearSys.Operations.VerifySupportReducedFloat
 public import CORALean.ContDynamics.LinearSys.Operations.WithInputReach
 public import CORALean.ContDynamics.LinearSys.Operations.WithInputReachStepk
 public import CORALean.ContDynamics.LinearSys.Operations.WithInputSplitReach

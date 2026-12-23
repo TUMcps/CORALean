@@ -228,6 +228,7 @@ Zonotope ops (fields besides `Z`; result `Z` unless said):
 | `convHull`, `enclose`, `or` | `Z2` | `Zonotope.linComb` (for `or` CORA's `'linprog'` is another algorithm; the name needs the `zonotope.` prefix, `interval.or` exists) |
 | `minkDiff` | `Z2`, `method`, `rho`, `M`, `mu`, `certify`, `H` | `method` `rep`: `Zonotope.minkDiffRep` (`M`, a `Z.h x Z2.h` matrix writing `Z2`'s generators in `Z`'s, `rho` the margin shrink factor), `aligned`: `Zonotope.minkDiffAligned` (`rho`, equal generator counts), `stretch`: `Zonotope.minkDiffStretch` at `mu` (one factor per generator of `Z`), with `certify` true `Zonotope.minkDiffStretchInner`. `H` defaults to `Zonotope.rightInvCandidate`. `Z` is the difference, `null` where the inner check fails |
 | `reduceUnderApprox` | `Gr`, `H` | `Zonotope.reduceUnderApprox`, the solver's proposal `opt` being `Gr` (`n x h'` generators; absent: none). `Z` is the certified inner zonotope or the center point |
+| `reducePCA` | `U` (`n x n`, a proposed axis per column) | `Zonotope.reducePCA`: with `r_k` the reach of the generators along `U_k`, `q_k` the bound of row `k` of `1 - U' U` and `B = max r`, the box of half-widths `r_k + q_k (B + B)` along `U`; `Z` unchanged for at most `n` nonzero generators or `max q > 1/2`. An enclosure for every `U` (`reducePCA_outer`) |
 | `reduceUnderApproxSum` | `order` | `Zonotope.reduceUnderApproxSumCora`, CORA.cpp's `reduce_under_approx` with the method `sum` in its order (`nearest` only); `Z` |
 | `enlarge` | `factor` (scalar or column) | `ContSet.enlargeScalar` |
 | `minus` | `v` (a point, column) | `ContSet.minusScalar` |
@@ -250,7 +251,7 @@ Zonotope ops (fields besides `Z`; result `Z` unless said):
 | `encloseMany` | `Zs`, `direction` (vector, no `Z`), `p` | `Zonotope.encloseMany`; `Z` or `null` |
 | `enclosePoints` | `points`, `U`, `method` (`stursberg`), no `Z` | `Zonotope.enclosePointsStursberg` |
 | `exactPlus` | `Z2`, `k` | `Zonotope.exactPlus` |
-| `filterOut` | `Zs`, no `Z` | `Zonotope.filterOut`; `value` (indices kept) |
+| `filterOut` | `Zs`, no `Z` | `Zonotope.filterOut`; `value` (indices kept; from the last cell on, one goes if a cell that is still there holds it) |
 | `generatorLength` | `k` | `Zonotope.generatorLength`; `value` (vector) |
 | `intersectStrip` | `C`, `phi`, `y`, `Lambda` | `Zonotope.intersectStrip` |
 | `intersectStripCora` | `C`, `phi`, `y`, `Lambda` | `Zonotope.intersectStripCora` (`intersectStripCora_outer`): the center `c + Lambda (y - C c)`, CORA.cpp's order |
@@ -325,6 +326,7 @@ Tuning CORA has no argument for is a required field: `k`, `p` (Newton steps, tri
 | `cubMap`, `quadMap` | `T`, `Q` | `ConZonotope.cubMap`, `.quadMap` |
 | `empty`, `origin` | `n` | `ConZonotope.empty`, `.origin` |
 | `enclose` | `M`, `cZ2` | `ContSet.enclose` |
+| `intersectHPolytope` | `P` | `ConZonotope.intersectHPolytope`, the rows of `P` as constraints on the factors, no new factor; `cZ` |
 | `intersectStrip` | `C`, `phi`, `y`, `Lambda` | `ConZonotope.intersectStrip` |
 | `dualBound` | `C` (`p x q`), `d`, `w` (`q`), `lambda` (`p`); no `cZ` | `ConZonotope.dualBound` (`ConZonotope.dualBound_le`; CORA.cpp's dual certificate, `priv_dual_lower`): `h`, a lower bound of `w' beta` over `beta` in `[-1, 1]^q` with `C beta <= d`. In order: `mu = max(lambda, 0)`, then `s_j = w_j + sum_i mu_i C_ij` (the sum nested to the right, rounded up, and again rounded down). The bound at `mu` is `-(sum_j max(abs(s_up_j), abs(s_down_j))) - sum_i mu_i d_i` (sums up, the difference down), and the answer the larger of that and `-(sum_j abs(w_j))`. At `nearest` both roundings agree. The rows of a split and of the ReLU faces are rows of this kind (`ConZonotope.phaseRow_holds`) |
 | `fourierMotzkinBounds` | `C` (`p x q`), `d`, and `B` (a box `{"inf","sup"}`, one pass) or `k` (passes from the unit box); no `cZ` | `ConZonotope.fourierMotzkinBounds`, `.fourierMotzkinIter` (new, Koller et al. ICLR 2026, Prop. 3), or with `order` `"cora"` (default `"coralean"`) the same passes with `Interval.contractHalfspaceRowSum`; `I`, the bounds of `C x <= d` in `B`. The first step of `approximateBoundsWithGPU`; the box `c + G beta` of the factor bounds is `conZonotope.intervalTight` |
@@ -459,6 +461,7 @@ convex vertex polytopes of the plane; result `pgon`):
 | `minus`, `mtimes`, `times` | `point`, `M` (`2 x 2`), `factor` | `Polygon.minus`, `.mtimes`, `.times` |
 | `project` | `dims` (two indices) | `Polygon.project` |
 | `splitIntoConvexSets` | | `Polygon.splitIntoConvexSets`, the stored pieces; `pieces` |
+| `hausdorffDist` | `pgon2`, `tol`, `fuel` | `Polygon.hausdorffDist`, an upper bound; `value` (`null` where one polygon alone has no piece) |
 | `supportFunc` | `dir`, `type` (`upper`) | `Polygon.boundDot` (a polygon without a piece is refused, CORA's `-Inf`); `value` |
 | `vertices` | | `Polygon.vertices`, the pieces' vertices in order; `V` |
 
@@ -587,9 +590,9 @@ at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA
 | `reachKrylov` | none of the system's: `C`, `R0`, `RV`, `vectors` (per vector of `R0`, null for zero: windows `{V, H, norm, F, error, steps}`), `inputSpaces` (`{V, H, norm, bound}`, null for zero), `constant` (`{proj, H, V, G, bound, active}`), `times`, `timeStep`, `zonotopeOrder`, `expm` (`{M, E}`: the exponentials CORA.cpp took, matched by `M`'s exact text), `U` and `B` (optional) | `LinearSys.reachKrylovFloat`, the steps of CORA.cpp's `alg::Krylov`; `steps` (`timePoint`, `timeInterval`), with `U` also `V` (`B ⟨0, G_U⟩`) and `uTrans` (`B c_U`); `nearest` only |
 | `reachAdaptiveSound` | `A`, `B`, `C` (optional; none: no input, the identity), `x0`, `G0`, `uc`, `GU` (with `B`), `P`, `L`, `a`, `growth` (optional certificate of `A`; `growth` `0` if absent), `curvature` (optional, below), `tFinal`, `error`, `levels` (the finest step is `tFinal / 2^levels`), `skip` (optional, `[[from, to], …]` in cells `tFinal / 2^levels`: no sets needed), `maxTrials` | `LinearSys.reachAdaptiveSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachAdaptiveSoundFloat_outer`), every dtype. Returns `steps`, each `start`, `width` (in cells), `timeStep`, `budget`, `error`, `errorEnd` and the sets `timeInterval`, `timePoint` of `C x` (`c`, `G` a list of generators, `r` a box; `null` where skipped) |
 | `reachStandardSound` | `A`, `B`, `C`, `x0`, `G0`, `uc`, `GU`, `P`, `L`, `a`, `growth`, `curvature` as `reachAdaptiveSound`, `timeStep`, `steps`, `zonotopeOrder` (of the varying input's solution) | `LinearSys.reachStandardSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachStandardSoundFloat_outer`), every dtype. Returns `steps`, each with the sets `timeInterval` and `timePoint` of `C x` (`c`, `G` a list of generators, `r` a box) |
-| `verifySupportFunc` | `A`, `x0`, `G0`, `B`, `uc`, `GU` (with `B`), `Cs`, `C`, `d`, `tFinal`, `minStep`, `fuel`, `growth` (optional, a list of `{"rate", "P"?}`), `steps` (optional, `128`), `shrink` (optional, `1*2^-2`) | `LinearSys.verifySupportFuncFloat`, proved at every sound dtype (`LinearSys.verifySupportFuncFloat_sound`): `verified`, `falsified` with `falsStep`, `falsSpec`, and `iterations`, `timeStep`, `nrSteps` |
+| `verifySupportFunc` | `A`, `x0`, `G0`, `B`, `uc`, `GU` (with `B`), `Cs`, `C`, `d`, `tFinal`, `minStep`, `fuel`, `growth` (optional, a list of `{"rate", "P"?}`), `steps` (optional, `128`), `shrink` (optional, `1*2^-2`) | `LinearSys.verifySupportReducedFloat`, `verifySupportFuncFloat` on the states that the rows see (`LinearSys.outputStates`), proved at every sound dtype for the whole system (`LinearSys.verifySupportReducedFloat_sound`): `verified`, `falsified` with `falsStep`, `falsSpec`, and `iterations`, `timeStep`, `nrSteps` |
 | `reachKrylovSound` | `A`, `B`, `C` (optional; none: no input, the identity), `x0`, `G0`, `uc`, `GU` (optional), `plans` (per vector: the center, the generators of `G0`, the columns of `B`, each `[[order, steps], …]`), `P`, `L`, `a`, `growth` (optional certificate of `A`), `eps`, `p`, `q`, `timeStep`, `steps`, `zonotopeOrder` | `LinearSys.reachKrylovSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachKrylovSoundFloat_outer`); `steps` (`timePoint`, `timeInterval`) of `C x`; every dtype |
-| `standardSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `order`, `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.standardStepsFloat`, CORA.cpp's `StandardSteps` in its order (`e^{AΔt}`, `F` and the input solution of one step are inputs, `nearest` only); `steps`, each `R` (over the step) and `tp` (at its end) |
+| `standardSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `order`, `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.standardStepsFloat`, CORA.cpp's `StandardSteps` in its order: the curvature `Cinput` is in the first set over a step, which later steps map (`e^{AΔt}`, `F` and the input solution of one step are inputs, `nearest` only); `steps`, each `R` (over the step) and `tp` (at its end) |
 | `wrappingFreeSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.wrappingFreeStepsFloat`, CORA.cpp's `WrappingFreeSteps` in its order (the inputs of `standardSteps`, `nearest` only); `steps`, each `tp` (at its end) and `R` (over the step) |
 | `blockStep` | `X`, `U`, `u`, `dt`, `eAdt`, `Ainv` (none for a singular `A`), `terms` (`A`, `w`: `Aⁱ` and `Δtⁱ⁺¹/(i+1)!`), `rem`, `F`, `G` (`inf`, `sup`) | `LinearSys.blockStepFloat`, CORA.cpp's `priv_one_step` on one block in its order, the enclosure of the hull `Zonotope.encloseCut` (the inputs are the exponential, the inverse, the powers with their weights and the remainder and correction matrices, `nearest` only); `sets`, each `Z`: at the end of the step, over it, the homogeneous ones, the time-varying and the constant solution, the curvatures |
 | `reachInner` | `X0`, `eAt`, `T` (the blocks of the exponential of `[A I; 0 0]Δt`), `order`, `steps`, `B` and `U` for an input, `C` for outputs | `LinearSys.reachInnerCora` (`.reachInnerStatesCora` without `C`), CORA.cpp's `Inner` in its order: per step `e^{AΔt} X + T B U` reduced by `reduceUnderApproxSumCora` (the exponential is an input, `nearest` only); `sets`, each `Z`, the initial set first |
@@ -733,7 +736,7 @@ Fields: `locations` (a list; each has the flow `A`, `B`, `c`, `E`, the sets `U`,
 and `transitions`, a list of `{"guard" (polytope), "W", "w", "target"}`, the reset `x -> W x + w`), `startLoc`, `R0`,
 `tStart`, `tFinal`, `taylorTerms`, `zonotopeOrder`, and optionally `finalLoc` (default: none), `fuel` (default 1000) and
 `checkFlow` (default `true`, as CORA).
-`guardIntersect` must be `"zonoGirard"`. `enclose` must be `["box"]` or `["pca"]`, the two with a float definition: `pca` takes a basis per crossing from the sets the cut keeps, `Location.calcBasisPcaFloat` with the guard's normal, and the optional `k` of `location.calcBasis`. A list of several bases would start the next stay from a zonoBundle, which the stay does not take. a guard must be a
+`guardIntersect` must be `"zonoGirard"`. `enclose` must be `["box"]` or `["pca"]`, the two with a float definition: `pca` takes a basis per crossing from the sets the cut keeps, `Location.calcBasisPcaFloat` with the normal of the guard's first equality row, beside inequality rows too (fixtures 15556, 15557, a ball whose guard is `x = 0`, `v <= 0`), and the optional `k` of `location.calcBasis`. A list of several bases would start the next stay from a zonoBundle, which the stay does not take. a guard must be a
 bare hyperplane (one equality row, no inequality rows, no slack), else the op fails, as it does where the queue is not
 empty after `fuel` entries. `branches`: per analysed stay `loc`, `parent` (the branch that produced it, null for the
 first), `timeInterval` (the sets, up to and including the first certified disjoint from the invariant) and `tStart`
@@ -802,14 +805,21 @@ contracted to `h = 0` (`tightenDomain`). There the sum of the products of the ra
 statement is then for runs whose stays before a jump have a positive length, as for `reachSound`.
 Fixtures 15105, 15106, at `nearest` 15114, 15115.
 
+`guardSplit` (default 0) of `reachSoundPoly`: where the box of a window neither misses the guard nor, with `checkFlow`, points
+inward, its zonotope is halved along its longest generator (`splitLongestGen`), and the test has to pass on both halves, up to so
+many halvings deep (`Zonotope.allPieces`, `exists_box_of_allPieces`). A polytope guard is tested without boxes, so nothing is
+split for the miss. The end of the tube at the invariant is tested without splitting. Fixtures 15550-15553, twins 15600-15603.
+
 `linParamSys.` (`Ops/LinParamSysOps.lean`). `A` is an interval matrix `{"inf","sup"}`, a plain matrix is the point
 interval; only `reachZono` reads a matrix zonotope. `B` is likewise optional, and so is `c`:
 
 | op | fields | float definition |
 |---|---|---|
 | `reach` | `A`, `B`, `c`, `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder` | `LinParamSys.reachFloat`, with `B`, `c` or `U` `.reachFloatInput`: window `k` from the first by `[e^{[A] t_k}]` (not CORA's `post`), the Taylor order raised until admissible; `timeInterval`; `tFinal` rounded up to a whole number of steps from `tStart` (`Reach.horizon`) |
-| `reachZono` | `A` (a matrix zonotope `c`, `G` a list of ONE generator, `E`), `B` (a matrix), `c` (optional), `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder` | `LinParamSys.reachZonoFloat`, proved an enclosure of every run with a constant parameter at every sound dtype (`LinParamSys.reachZonoFloat_outer`): `e^{A dt}` as a polynomial in the parameter (`MatExp.expmOneParam`), then window by window as CORA's `post`; `timeInterval` |
+| `reachZono` | `A` (a matrix zonotope `c`, `G` a list of ONE generator, of any number for `varying`, `E`), `B` (a matrix), `c` (optional), `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `type` (`constant`, the default, or `varying`), `box`, `boxSteps` | `LinParamSys.reachZonoFloat`, proved an enclosure of every run with a constant parameter at every sound dtype (`LinParamSys.reachZonoFloat_outer`): `e^{A dt}` as a polynomial in the parameter (`MatExp.expmOneParam`), then window by window as CORA's `post`; `timeInterval` and `timePoint`, the sets at the ends of the steps. `varying`, `box`: below the table |
 | `inputSeries` | `B` (optional), `c`, `U`, `uTrans`, `zonoPowers`, `intPowers`, `rem`, `r`, `fact`, `lowers`, `phi`, `normA`, `holds`, `order` | `LinParamSys.inputSeriesFloat`, CORA.cpp's `priv_input_solution` in its order (the series, the factorials `(j+1)!`, the lower ends of the boxes, Liou's `phi`, `normA` and whether the inputs hold the origin are inputs, `nearest` only); `Z` (the input solution), `trans`, `correction` |
+
+`reachZono`. With `type` `varying`: `LinParamSys.reachZonoVaryingFloat`, for parameters that change at any time (`reachZonoVaryingFloat_outer`): `e^{A dt}` as a matrix zonotope whose orders are independent (`MatExp.expMatZonoEnclosure`), the inputs of every window as one time-varying set. With `box` (an interval) and `boxSteps` `LinParamSys.reachZonoUnboundedFloat`: a second run from the box over the horizon and `boxSteps` steps more; an error unless `X0` and the set after `boxSteps` steps lie in the box; `later`, its windows after the horizon, hold every later state (`reachZonoUnboundedFloat_outer`)
 
 `nonlinearSys.` (`Ops/NonlinearSysOps.lean`). The dynamics are a tree in the request, `f`, a list of `n`
 trees. A leaf is `{"x":i}`, `{"u":j}` or `{"const":scalar}`; an operation is `{"op":name,"args":[...]}` with
@@ -1012,7 +1022,7 @@ precision. A port that follows this order is bit-exact in the `nearest` dtype.
 
 | op | fields | float definition |
 |---|---|---|
-| `check` | `kind` (`safeSet`, `unsafeSet`, `invariant`), `set` (a box `{"inf","sup"}` or a halfspace polytope `{"A","b",...}`), `I` (box) or `Z` (zonotope) | `Specification.check` of `{set, kind}` against `I` or `Z`; `value`, `true` proves the set contained (`safeSet`, `invariant`) or disjoint from the specification's set (`unsafeSet`) |
+| `check` | `kind` (`safeSet`, `unsafeSet`, `invariant`), `set` (a box `{"inf","sup"}` or a halfspace polytope `{"A","b",...}`), `I` (box) or `Z` (zonotope), against a polytope also `pZ`, `cPZ`, `cZ`, `zB`, `C` (capsule), `E` (ellipsoid) or `V` (vertex polytope, `{"V"}`) | `Specification.check` of `{set, kind}` against the set, through the support bounds of its class (`containsPolytope…`, `isDisjointPolytope…`), `pZ` and `cPZ` by `PolyZonotope.zonotopeEven`, the generators of even exponents halved; a `cZ` is also separated by several rows together, by the checked weights of a linear program; `value`, `true` proves the set contained (`safeSet`, `invariant`) or disjoint from the specification's set (`unsafeSet`) |
 | `dockingPolytope` | `N` (sides, at most 4096), `n` (mean motion, a scalar), `p`, `k` (tuning of the enclosures and the square root; ignored at `nearest`) | `dockingPolytopeFloat`: a polytope `P` in `(sx, sy, vx, vy)` inside the ARCH-COMP 2026 Docking safe set `‖v‖₂ ≤ 0.2 + 2n ‖s‖₂` (`dockingPolytopeFloat_subset_safe`); see below |
 
 `stl.` (`Ops/StlOps.lean`) serves CORALean's definitions of CORA's `@stl` operations on
@@ -1212,7 +1222,7 @@ absent):
 | `polyZonotope.sum` | `P`, `L` (sets with the identifiers of `P`) | `PolyZonotope.sum`, then `construct`; the center `c + (L0.c + (L1.c + ...))` |
 | `polyZonotope.restructure` | `P` | `PolyZonotope.restructure`; the fresh factors get the identifiers above the set's |
 | `polyZonotope.jacobian` | `P`, `factor` (an identifier) | `PolyZonotope.jacobian` along the factor `id`: every column kept, `E k i` copies added from the right |
-| `polyZonotope.linComb`, `convHull` | `P`, `Q` | `PolyZonotope.linComb`, `PolyZonotope.convHull`; the identifiers `1 .. p` |
+| `polyZonotope.linComb`, `convHull` | `P`, `Q` (optional for `convHull`) | `PolyZonotope.linComb`, `PolyZonotope.convHull`, without `Q` `PolyZonotope.convHullSelf`: the segments taken `clog2` of `max(n, 2)` times on each set, of `n + 1` times on one, so that they hold the convex hull (`convHull_outer`, `convHullSelf_outer`); the identifiers `1 .. p` |
 | `polyZonotope.getSubset`, `resolve` | `P`, `ids`, `val` (`getSubset`) or `x` (`resolve`, in ascending identifier order), numbers only | `PolyZonotope.getSubset` at `(value, 0)` one factor after the other, then CORA's ending: `construct`, `foldConstants`, `compactFactors`; the box form of `getSubset` is not served |
 | `polyZonotope.matMap` | `P`, `Q`, `n`, `k`, `m` | `PolyZonotope.matMap` of the matrices stored column by column, both sets over the sorted union of the identifiers |
 | `polyZonotope.cubMap` | `P`, `T` (`m` blocks of `n` matrices) | `PolyZonotope.cubMap` (`absorbRounding` first; the fresh factors get the identifiers above the set's) |
@@ -1485,6 +1495,7 @@ The Taylor-model ops (`taylm.*`, `Ops/TaylmOps.lean`): a model is `{"vars", "max
 | `sin`, `cos`, `tan`, `exp`, `log`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `sqrt` | `T` | `Taylm.elemLagrange`: CORA.cpp's domain check on the hull of the expansion, then `Taylm.composeLagrange` and the remainder added; `T`. `nearest` only |
 | `rdivide`, `mrdivide` | `T` and `Q` (`T / Q`), `T` and `s` (`T / s`), or `s` and `Q` (`s / Q`) | `Taylm.rdivideLagrange` (`T` times the model of `1 / Q`), `T.scale (1 / s)`, the model of `1 / Q` scaled by `s`; `T`. `nearest` only |
 | `affine` | `I`, a bounded box | `Taylm.affine`, CORA.cpp's `from_interval` at order 1: `mid + rad a_i` per coordinate, zero terms left out; `Y`, one model per coordinate. `nearest` only |
+| `fromZonotope` | `Z`, `maxOrder` | `Zonotope.taylm`, exact (`Zonotope.taylm_exact`): `T`, per coordinate the center and one linear term per generator, zero coefficients kept; the box of `Z` in `Ierr`. Every dtype |
 | `fromPolyZonotope` | `P` (no error box), `maxOrder` (default 6) | `PolyZonotope.taylmCora`, CORA.cpp's `from_poly_zonotope`. The variables are `1 a_j` for the factors, then one per independent generator. The monomial of each dependent generator is `1 a_k^E_kl` by `timesMerged` and `powBinary`, and coordinate `i` is `c_i` plus `G_li` times each monomial plus `GI_ji` times each `a_(p+j)` (`scale`, `plusMerged`, left to right); `T`, one model per coordinate. `nearest` only |
 | `polyZonotope`, `conPolyZono` | `T`, an array of models of one number of variables | `Taylm.polyZonotopeCora`, CORA.cpp's `poly_zonotope`: the terms of degree at least 1 as generators, the constant terms and the midpoints of the remainders in the center, the radii as independent generators, then CORA's constructor (zero generators dropped); `P` on the identifiers `1..k`; `cPZ` the same without rows (`PolyZonotope.conPolyZono`). `nearest` only (`Taylm.polyZonotope` is the sound one) |
 
@@ -1871,8 +1882,8 @@ Where CORA.cpp deliberately differs and the test stays off: `i = 0` of `corrCoef
 
 CORA.cpp's exact time, its simplex solver and its linear programs over a halfspace polytope
 (fixtures 11095, 11500-11533). At `nearest` each op answers as CORA.cpp does, in its order. The
-solver branches on rounded values, so `exactTime`, `hullPrograms`, `factorPrograms` and
-`compactRows` are `nearest` only. `global.linprog`, `polytope.programs` and `polytope.boxPrograms`
+solver branches on rounded values, so `hullPrograms`, `factorPrograms` and `compactRows` are
+`nearest` only. `global.linprog`, `polytope.programs` and `polytope.boxPrograms`
 serve the guaranteed dtypes by checking the solver's answers (`LinProg.certify`, proved by
 `LinProg.certify_sound`; `check-axioms.lean` question 10). A lower bound comes from the
 multipliers by weak duality, in ℚ, after a repair of the residual on the columns without two
@@ -1933,7 +1944,8 @@ guaranteed dtype `lower` (at most the cost of every feasible point), `x` (a feas
 
 | op | fields | reply |
 | --- | --- | --- |
-| `global.exactTime` | `a`, `b` (lists of doubles, `b` optional), `k` | `sum`, `diff`, `times` as `N*2^-1074`, `lt`, `le`, `nearest`, `diffNearest`, `ratUp`, `diffRatUp` (`ExactTime`: ℚ arithmetic, `ratUp` of the time left) |
+| `global.exactTime` | `a`, `b` (lists of doubles, `b` optional), `k` | `sum`, `diff`, `times` as `N*2^-1074`, `lt`, `le`, `nearest`, `diffNearest`, `ratUp`, `diffRatUp` (`ExactTime`: ℚ arithmetic; `nearest` by `nearestDyadic`, within `2^-53` of the time or `2^-1075` (`abs_nearestDyadic_sub_le`); `ratUp` of the time left, at least it (`le_ratUp`), refused at a guaranteed dtype below 0) |
+| `global.timeSetdiff` | `U` (pairs of doubles), `t0`, `t1` | `U`, the parts outside of `(t0, t1)`, exactly, as `N*2^-1074` (`LinearSys.verifyTimeSetdiff`; a time that leaves is in `[t0, t1]`, `mem_Icc_of_not_mem_verifyTimeSetdiff`) |
 | `polytope.programs` | `P` (`n`, `A`, `b`, `Ae`, `be`: rows as lists), `directions` | per direction the `upper` and `lower` support (`status`, `value`, `x`), `isEmpty`, `isBounded` (`null` in 1D), `boxBounds`, `chebyshev` (`priv_linear_programs.cpp`). Guaranteed dtypes: a support is `upper` (at least the largest value) and `lower` (at most the least), `boxBounds` the same per coordinate, `isEmpty` `true` by Farkas or `false` by a point, `isBounded` `true` where every coordinate has both bounds, `chebyshev` `null`; `null` where unproved |
 | `polytope.hullPrograms` | `points`, `queries` | `inHull` per query, the `extreme` indices |
 | `conZonotope.factorPrograms` | `Z` (`n`, `m`, `c`, `G`, `A`, `b`), `directions` | `isEmpty`, `factorRanges`, per direction `range` and `support` (`priv_linear_programs.cpp` of ConZonotope; fixtures 11540-11541) |
@@ -1942,6 +1954,8 @@ guaranteed dtype `lower` (at most the cost of every feasible point), `x` (a feas
 | `polytope.boxPrograms` | `P`, `lb`, `ub`, `costs` | `empty`, per cost `ranges` and `maxima`, `bounds`, `chebyshev` (`Polytope::linear_programs`). Guaranteed dtypes: `ranges` and `bounds` outer bounds, a maximum an upper bound `value` and a feasible point `x`, `empty` as `isEmpty`, `chebyshev` `null`; `null` where unproved |
 | `polytope.compactRows` | `P`, `f` (`normalizeOffsets`, `normalizeRows`, `equalityToInequality`, `compactZeros`, `compactToEquality`), `tol` | the rows `A`, `b` (and `Ae`, `be` but for `equalityToInequality`), for `compactZeros` `empty` (`priv_compact.cpp`, `HalfspaceCompact.lean`; fixtures 11702-11705, 13000-13002). `equalityToInequality` and `compactToEquality` (exactly opposite rows only) keep the set (`…_exact`), `compactZeros` keeps every point and answers `empty` only for a row that is exactly zero (`…_outer`); the two normalizations round and have no theorem |
 | `polytope.selectRows` | `P`, `rows`, `eqRows` (positions from 0, any order, repeats allowed) | `P`, the rows at these positions with their slacks (`HPolytope.selectRows`, `Polytope::select_rows`; every dtype; fixtures 14750-14753). Every choice keeps every point (`selectRows_outer`) |
+| `polytope.stackRows` | `P`, `P2` (no error boxes) | `P`, the rows of `P`, then those of `P2`, equalities likewise (`HPolytope.stackRows`, `mem_stackRows_nominal_iff`) |
+| `polytope.rescaleCols` | `P` (no error box), `c`, `r` | `P`, the rows read at `c + diag(r) d` for `d` in the unit box, the roundings in the slacks `b_error`, `be_error` (`HPolytope.rescaleCols`, `mem_rescaleCols_nominal`) |
 | `polytope.containsPoint` | `P`, `point` (`n`) | `contains`: every row decided exactly in ℚ (`HPolytope.containsPoint`, `containsPoint_sound`), at every dtype and without a tolerance. `true` proves the point in `P`, `false` proves it outside, `null` only for a polytope with an error box; fixtures 14905-14908, 14925-14927 |
 | `polytope.keepRows` | `P`, `keep` (positions of inequality rows from 0; any proposal) | `proved`: whether every inequality row left out follows from the kept ones and the equalities, decided by a certified bound without a tolerance (`LinProg.keepRowsCertified`, `keepRowsCertified_exact`; for the drops of `priv_compact.cpp`). `true` means the same set. Every dtype; fixtures 15140-15143, at `nearest` 15150-15153 |
 | `polytope.hullWeights` | `points`, `x`, `support` (positions from 0) | `inHull`: whether weights solved exactly on the points of the support are a convex combination that is `x` (`LinProg.hullWeights`, `hullWeights_sound`, CORA.cpp's `aux_weights_proved`). No solver, every dtype; fixtures 14909-14911, 14929-14931 |
@@ -2201,6 +2215,11 @@ step. Given `points`, it adds `values`, the value per step and point; given `box
 `ranges`. Given `matrix` (`exprs`, `first`, `rows`, `cols`), it adds `matrices`, as
 `Expr::eval_matrix` per point. Given `nonzero`, it adds the ranges of those steps, `null` for a
 zero. A real power other than 1/2 and atanh are refused (`unsupported: ...`). `nearest` only.
+
+`global.exprSubstitute` takes a `program` and the steps `f` and `values`, and replaces the variable
+`i` of every `f` by `values[i]` (`ExprData.substituteFloat`). The reply holds `trees`, `raised` and
+`exact`, each per expression. Where `exact` is true no constant was rounded, and the new expression is
+the composition over the reals (`ExprData.eval_substituteFloat`). Every dtype; constants are finite.
 
 Given `system` (`f`: the steps of a system's components, `d`: the number of variables, `third`,
 `dae`), the program is followed by the steps of the system's derivatives (`ExprSystemFloat.lean`).

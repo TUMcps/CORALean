@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Operations.AllPieces
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprSame
 public import CORALean.ContDynamics.NonlinearSys.Operations.FlowUpFloat
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ZonotopeFold
@@ -22,12 +23,13 @@ that is the opposite of one of the guard's, or a constraint of the invariant's l
 of the guard's. CORA.cpp orients it by the center of the first reach set instead, which can turn it
 the wrong way (`checkFlowCora_drops_jump_counterexample`). On the box of the set, contracted to
 `h = 0`, the growth of `h` along the flow must be certified below zero (`flowUpFloat`); CORA.cpp
-drops at zero as well.
+drops at zero as well. Where the box decides nothing, up to `split` halvings of the zonotope do.
 
 ## Inputs
 * `p` – tuning of the elementary functions
 * `k` – Newton steps of `pi`
 * `roots` – bisections of a root
+* `split` – largest number of halvings of the zonotope
 * `inv` – invariant
 * `f` – trees of the flow
 * `U` – input set
@@ -88,17 +90,17 @@ def GuardRegion.step_outward (inv G : GuardRegion 𝕋 n) : List (DynExpr 𝕋) 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- Whether the flow certainly points into the invariant wherever the set meets the guard. -/
-def GuardRegion.inwardFloat (p k roots : ℕ) (inv : GuardRegion 𝕋 n) (f : Fin n → DynExpr 𝕋)
+def GuardRegion.inwardFloat (p k roots split : ℕ) (inv : GuardRegion 𝕋 n) (f : Fin n → DynExpr 𝕋)
     (U : Zonotope (Vec 𝕋 m)) (G : GuardRegion 𝕋 n) (S : PolyZonotope (Vec 𝕋 n)) : Bool :=
-  let B := S.zonotopeFold.materialise.interval.materialise
-  (GuardRegion.step_outward inv G).any fun h =>
+  let hs := GuardRegion.step_outward inv G
+  S.zonotopeFold.materialise.allPieces (fun B => hs.any fun h =>
     -- the states of the box on the guard
     match Float.LevelSet.tightenDomainFloat p k roots [h] B with
     | none => true
     | some B =>
       match NonlinearSys.flowUpFloat p f h B U.interval with
       | none => false
-      | some v => ltStrict v zero
+      | some v => ltStrict v zero) split
 
 end CORALean
 

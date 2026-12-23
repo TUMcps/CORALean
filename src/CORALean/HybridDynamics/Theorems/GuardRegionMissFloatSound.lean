@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Theorems.AllPiecesSound
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseFloatMemOfIsInDomain
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularCheckSound
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeFoldContains
@@ -21,6 +22,7 @@ certain, and a contraction to nothing means that no state of the box solves the 
 * `p` – tuning of the elementary functions
 * `k` – Newton steps of `pi`
 * `roots` – bisections of a root
+* `split` – largest number of halvings of the zonotope
 * `G` – region
 * `S` – polynomial zonotope
 
@@ -81,18 +83,20 @@ private theorem aux_missed {p k roots : ℕ} {B : Interval (Vec 𝕋 n)} {c : Dy
 -- =======================================  MAIN THEOREM  ======================================= --
 
 /-- A refused set is disjoint from the region. -/
-theorem GuardRegion.missFloat_sound {p k roots : ℕ} {G : GuardRegion 𝕋 n}
-    {S : PolyZonotope (Vec 𝕋 n)} (h : G.missFloat p k roots S = true) : -- --- CONCL ---
+theorem GuardRegion.missFloat_sound {p k roots split : ℕ} {G : GuardRegion 𝕋 n}
+    {S : PolyZonotope (Vec 𝕋 n)} (h : G.missFloat p k roots split S = true) : -- --- CONCL ---
     Disjoint S.toSet G.toSet := by -- --- PROOF ---
   refine Set.disjoint_left.mpr fun x hx hG => ?_
   have hZ : x ∈ S.zonotopeFold.toSet := PolyZonotope.zonotopeFold_contains S hx
   unfold GuardRegion.missFloat at h
-  simp only [Zonotope.materialise_eq, Interval.materialise_eq] at h
+  rw [Zonotope.materialise_eq] at h
   cases G with
   | polytope P => exact Set.disjoint_left.mp (IsDisjoint.isDisjoint_sound _ _ h) hZ hG
   | level cs =>
-    obtain ⟨c, hc, hm⟩ := List.any_eq_true.mp h
-    exact aux_missed hm (Zonotope.interval_contains _ hZ) (hG c hc)
+    -- a box that holds the state misses a constraint
+    obtain ⟨B, hB, hxB⟩ := Zonotope.exists_box_of_allPieces h hZ
+    obtain ⟨c, hc, hm⟩ := List.any_eq_true.mp hB
+    exact aux_missed hm hxB (hG c hc)
 
 end CORALean
 

@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.HPolytope.Float.Operations.FirstEquality
 public import CORALean.ContSet.HPolytope.Float.Operations.Hyperplane
 public import CORALean.HybridDynamics.Definitions.FlowTube
 public import CORALean.HybridDynamics.Operations.GuardCutFloat
@@ -24,7 +25,7 @@ and the latest end of its steps, or those of `pin`.
 * `trans` – transitions of the location
 * `final` – locations that are not entered
 * `method` – guard intersection
-* `basis` – bases of a crossing, from the normal of a bare hyperplane guard and the sets
+* `basis` – bases of a crossing, from the normal of the guard's first equality row and the sets
 * `pin` – pinned set and times of a crossing, from the hyperplane, the set at its start, its windows
 * `keep` – whether a set stays, from the hyperplane
 * `X₀` – start set of the stay
@@ -111,7 +112,9 @@ def Location.step_crossingJump (trans : List (Transition (fun k => HPolytope �
     match sets.1 with
     | [] => some none                                               -- no set crosses
     | R₀ :: Rs =>
-      match Location.guardCutFloat method (basis (hyp.map Prod.fst) (R₀ :: Rs)) R₀ Rs e.guard with
+      -- the bases take the normal of an equality row beside inequalities too
+      let nv := e.guard.firstEquality?.map Prod.fst
+      match Location.guardCutFloat method (basis nv (R₀ :: Rs)) R₀ Rs e.guard with
       | none => none
       | some none => some none                                      -- a certainly empty cut
       | some (some zB) => some (some (e.target, Location.step_crossingReset e zB, sets.2))

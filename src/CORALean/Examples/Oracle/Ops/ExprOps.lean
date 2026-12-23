@@ -1,4 +1,5 @@
 import CORALean.Global.ExprEvalFloat
+import CORALean.Global.ExprSubstituteExact
 import CORALean.Global.ExprSystemFloat
 import CORALean.ContSet.Interval.Float.Operations.ExprEncloseNonzeroFloat
 import CORALean.Examples.Oracle.Ops.OpCommon
@@ -12,9 +13,9 @@ import CORALean.Examples.Oracle.Ops.WireScalars
 `fn`, `diff`. The reply: `trees` and `raised`, per step. With `points`: `values` (`evalFloat`);
 with `matrix` (`exprs`, `first`, `rows`, `cols`, or a list of them): `matrices`
 (`evalMatrixFloat`). With `boxes`: `ranges` (`encloseFloat`); with `nonzero` (step indices, or a
-list of them): the ranges, `null` for a zero (`encloseNonzeroFloat`). With `system` (`f`, `d`,
-`third`, `dae`) the program is followed by the steps of the system's derivatives
-(`ExprSystemFloat.lean`). `nearest` only. The fields are in the README.
+list of them): the ranges, `null` for a zero (`encloseNonzeroFloat`). With `system` the program is
+followed by the steps of the system's derivatives (`ExprSystemFloat.lean`). `nearest` only.
+`global.exprSubstitute` replaces the variables of expressions of such a program, at every dtype.
 
 ## Inputs
 * `dops` – dtype operations
@@ -24,9 +25,9 @@ list of them): the ranges, `null` for a zero (`encloseNonzeroFloat`). With `syst
 * the response fields, or an error message
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -218,6 +219,33 @@ def exprTreeText (dops : DtypeOps 𝕋) (e : ExprData 𝕋) : String := aux_tree
 def exprProgram (dops : DtypeOps 𝕋) (steps : Array Json) :
     Except String (Array (Except String (ExprData 𝕋))) :=
   steps.foldlM (fun acc step => do pure (acc.push (← aux_step dops acc step))) #[]
+
+/-- `global.exprSubstitute`: the steps `f` of `program` with the variable `i` replaced by the step
+`values[i]` (`ExprData.substituteFloat`): `trees`, `raised`, and `exact` where no fold rounds and
+the tree is the composition (`ExprData.eval_substituteFloat`). -/
+def handleExprSubstitute (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "exprSubstitute" req ["program", "f", "values"]
+  let steps ← arrField req "program"
+  -- a guaranteed dtype has no value for these constants
+  if dops.guaranteed && steps.any fun st => (fieldOpt st "v").any fun v =>
+      v == Json.null || v == Json.str "inf" || v == Json.str "-inf" then
+    throw "exprSubstitute: a constant that is not finite"
+  let program ← exprProgram dops steps
+  let exprs := fun (name : String) => do (← arrField req name).mapM fun j => match j.getNat? with
+    | .ok k => match program.getD k (.error s!"exprSubstitute: no step {k}") with
+      | .ok e => pure e
+      | .error e => throw e
+    | .error _ => throw s!"exprSubstitute: `{name}` lists steps"
+  let values := (← exprs "values").toList
+  let fs ← exprs "f"
+  let out := fs.map (·.substituteFloat values)
+  pure [("trees", Json.arr (out.map fun r => match r with
+      | .ok e => Json.str (exprTreeText dops e)
+      | .error _ => Json.null)),
+    ("raised", Json.arr (out.map fun r => match r with
+      | .ok _ => Json.null
+      | .error e => Json.str e)),
+    ("exact", Json.arr (fs.map fun f => Json.bool (f.substituteExact values)))]
 
 end CORALean.Oracle
 

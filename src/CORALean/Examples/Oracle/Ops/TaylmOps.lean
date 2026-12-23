@@ -23,11 +23,11 @@ import CORALean.Examples.Oracle.Codec
 CORA.cpp's `Taylm` methods over the float definitions `taylm.md` links, terms in map order; a
 model is `{"vars", "maxOrder", "terms": [{"c", "e"}], "rem"}`, a response adds `"Ierr"`. Served:
 `plus`, `minus` (`Q` or `s`), `uminus`, `uplus`, `times` (`Q` or `s`), `power` (`k`), `interval`
-(`'int'`), `constant` (`c`), `fromRange` (`lo`, `hi`), `sum`, `prod` (`T`), `trace`, `det` (`A`).
-At `nearest` only, being no enclosure: `sin`, ..., `tanh`, `sqrt` (`Taylm.elemLagrange`),
-`rdivide`, `mrdivide` (`T / Q`, `T / s`, `s / Q`), `affine` (`I`; reply `Y`), and the
-conversions `fromPolyZonotope` (`P`, `maxOrder`; reply `T`), `polyZonotope`, `conPolyZono` (`T`;
-reply `P`, `cPZ`). Out of a function's domain, an error.
+(`'int'`), `constant` (`c`), `fromRange` (`lo`, `hi`), `fromZonotope` (`Z`), `sum`, `prod` (`T`),
+`trace`, `det` (`A`). At `nearest` only, being no enclosure: `sin`, ..., `tanh`, `sqrt`
+(`Taylm.elemLagrange`), `rdivide`, `mrdivide` (`T / Q`, `T / s`, `s / Q`), `affine` (`I`; reply
+`Y`), and the conversions `fromPolyZonotope` (`P`, `maxOrder`; reply `T`), `polyZonotope`,
+`conPolyZono` (`T`; reply `P`, `cPZ`). Out of a function's domain, an error.
 
 ## Inputs
 * none
@@ -193,6 +193,7 @@ def taylmOpNames : List String :=
   ["plus", "minus", "uminus", "uplus", "times", "power", "interval", "constant", "fromRange",
     "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh", "tanh", "sqrt",
     "rdivide", "mrdivide", "sum", "prod", "trace", "det", "affine", "fromPolyZonotope",
+    "fromZonotope",
     "polyZonotope", "conPolyZono"]
 
 /-- `op` of `taylm.`, run; `none` for a name this file does not serve. -/
@@ -308,6 +309,12 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
     pure [("Y", Json.arr ((List.finRange b.n).toArray.map fun i => aux_model dops (Y i)))])
   -- the conversions from and to the sets
   | "fromPolyZonotope" => some (aux_fromPolyZonotope dops req)
+  -- the models of the coordinates over the generators' variables, the terms not merged
+  | "fromZonotope" => some (do
+    checkFields op req ["Z", "maxOrder"]
+    let d ← parseZonotope dops.readExact (← field req "Z")
+    let T := Zonotope.taylm d.Z (← natField req "maxOrder")
+    pure [("T", Json.arr ((List.finRange d.n).toArray.map fun i => aux_model dops (T i)))])
   | "polyZonotope" | "conPolyZono" => some (aux_toSet dops op req)
   -- the elementary functions, CORA.cpp's expansion
   | name => (aux_function name).map fun f => do

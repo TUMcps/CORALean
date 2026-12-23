@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Operations.AllPieces
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ZonotopeFold
 public import CORALean.Global.StepOf
 public import CORALean.HybridDynamics.Definitions.GuardRegion
@@ -14,12 +15,15 @@ public import CORALean.Specification.Instances
 The set is enclosed by its zonotope. A polytope is missed if one row is certified violated over it.
 A level set is missed if one constraint is: over the box of the zonotope the function's range lies
 above zero, below zero for an equality, or the box is contracted to nothing by the equality
-(`tightenDomainFloat`). A function whose domain the box may leave certifies nothing.
+(`tightenDomainFloat`). A function whose domain the box may leave certifies nothing. Where the box
+decides nothing, the zonotope is halved along its longest generator up to `split` times and every
+piece has to be missed (`Zonotope.allPieces`).
 
 ## Inputs
 * `p` – tuning of the elementary functions
 * `k` – Newton steps of `pi`
 * `roots` – bisections of a root
+* `split` – largest number of halvings of the zonotope
 * `G` – region
 * `S` – polynomial zonotope
 
@@ -58,12 +62,12 @@ def GuardRegion.step_missed (p k roots : ℕ) (B : Interval (Vec 𝕋 n)) (c : D
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- Whether the polynomial zonotope is certainly outside of the region. -/
-def GuardRegion.missFloat (p k roots : ℕ) (G : GuardRegion 𝕋 n) (S : PolyZonotope (Vec 𝕋 n)) :
+def GuardRegion.missFloat (p k roots split : ℕ) (G : GuardRegion 𝕋 n) (S : PolyZonotope (Vec 𝕋 n)) :
     Bool :=
   let Z := S.zonotopeFold.materialise
   match G with
   | .polytope P => IsDisjoint.isDisjoint P Z
-  | .level cs => cs.any (GuardRegion.step_missed p k roots Z.interval.materialise)
+  | .level cs => Z.allPieces (fun B => cs.any (GuardRegion.step_missed p k roots B)) split
 
 end CORALean
 

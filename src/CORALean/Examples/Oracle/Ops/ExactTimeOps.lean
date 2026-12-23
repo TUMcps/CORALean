@@ -1,3 +1,5 @@
+import CORALean.ContDynamics.LinearSys.Operations.VerifyTimeSetdiff
+import CORALean.Global.Float.NearestDyadic
 import CORALean.Global.Float.RatUp
 import CORALean.Examples.Oracle.Ops.OpCommon
 
@@ -5,9 +7,12 @@ import CORALean.Examples.Oracle.Ops.OpCommon
 # `global.exactTime`: CORA.cpp's exact time
 
 CORA.cpp's `ExactTime` keeps a sum of doubles as an integer count of `2^-1074`: in Lean a
-rational. The op sums the lists `a` and `b` and replies with `sum`, `diff` (`Σa - Σb`), `times`
-(`k Σa`) as `"N*2^-1074"`, `lt`, `le`, `nearest` and `diffNearest` (to nearest, ties to even),
-`ratUp` and `diffRatUp` (`ratUp`, `0` below `0`). At `nearest` only: `ratUp` is no enclosure.
+rational, so sums, multiples and comparisons are exact. The op sums the lists `a` and `b` and
+replies with `sum`, `diff` (`Σa - Σb`), `times` (`k Σa`) as `"N*2^-1074"`, `lt`, `le`, `nearest`
+and `diffNearest` (`nearestDyadic`, `abs_nearestDyadic_sub_le`), `ratUp` and `diffRatUp` (at least
+the time, `le_ratUp`; `0` below `0`, which a guaranteed dtype refuses).
+
+`global.timeSetdiff`: the intervals `U` without `(t0, t1)`, `LinearSys.verifyTimeSetdiff`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -17,9 +22,9 @@ rational. The op sums the lists `a` and `b` and replies with `sum`, `diff` (`Σa
 * the response fields, or an error message
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       16-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -52,25 +57,24 @@ private def aux_sum (req : Json) (name : String) : Except String ℚ :=
 /-- An exact count of `2^-1074`, as `ExactTime::text` prints it. -/
 private def aux_text (q : ℚ) : String := s!"{(q * 2 ^ 1074).num}*2^-1074"
 
-/-- The exponent `e` of `2^e ≤ |q| < 2^(e+1)`, for `q ≠ 0`. -/
-private def aux_exponent (q : ℚ) : ℤ :=
-  let k : ℤ := (Nat.log2 q.num.natAbs : ℤ) - (Nat.log2 q.den : ℤ)
-  if (2 : ℚ) ^ k ≤ |q| then k else k - 1
-
-/-- The nearest double to the time, ties to even: the 53 bits from the leading one (fewer
-below `2^-1022`, down to `2^-1074`), rounded, as the exact scalar `m * 2^e` that the wire reads. -/
+/-- The nearest double to the time, as the exact scalar `m * 2^e` that the wire reads. -/
 private def aux_nearest (q : ℚ) : String :=
-  if q = 0 then showExactDyadic ⟨0, 0⟩ else
-    -- the unit in the last place, and the count of units
-    let ulp : ℤ := max (aux_exponent q - 52) (-1074)
-    let units : ℚ := |q| / (2 : ℚ) ^ ulp
-    let floor : ℤ := ⌊units⌋
-    let frac : ℚ := units - floor
-    -- ties to even
-    let rounded : ℤ :=
-      if frac < 1 / 2 then floor else if 1 / 2 < frac then floor + 1
-      else if floor % 2 = 0 then floor else floor + 1
-    showExactDyadic ⟨if q < 0 then -rounded else rounded, ulp⟩
+  let d := nearestDyadic q
+  showExactDyadic ⟨d.mantissa, d.exponent⟩
+
+/-- `ratUp`; refused at a guaranteed dtype where it is not certainly at least the time. -/
+private def aux_ratUp (dops : DtypeOps 𝕋) (q : ℚ) : Except String Json :=
+  if dops.guaranteed ∧ !ratUpHolds 𝕋 q then
+    throw "exactTime: `ratUp` of a negative time, or of one whose denominator does not fit"
+  else pure (Json.str (dops.showExact (ratUp (𝕋 := 𝕋) q)))
+
+
+/-- An interval of times, a list of two. -/
+private def aux_pair (j : Json) : Except String (ℚ × ℚ) := do
+  let #[a, b] ← (match j.getArr? with | .ok a => pure a | .error _ => throw "timeSetdiff: a pair")
+    | throw "timeSetdiff: an interval of `U` is a list of two times"
+  pure (← aux_rat (← scalarField (Json.mkObj [("t", a)]) "t"),
+    ← aux_rat (← scalarField (Json.mkObj [("t", b)]) "t"))
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -79,9 +83,6 @@ private def aux_nearest (q : ℚ) : String :=
 roundings to a scalar. -/
 def handleExactTime (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "exactTime" req ["a", "b", "k"]
-  if dops.guaranteed then
-    throw s!"exactTime: not served at the guaranteed dtype `{dops.label}`: `ratUp` is no \
-      enclosure; use dtype `nearest`"
   -- the times: Σa, Σb, their difference and k times Σa
   let a ← aux_sum req "a"
   let b ← aux_sum req "b"
@@ -93,8 +94,17 @@ def handleExactTime (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     ("times", Json.str (aux_text (k * a))), ("lt", Json.bool (decide (a < b))),
     ("le", Json.bool (decide (a ≤ b))), ("nearest", Json.str (aux_nearest a)),
     ("diffNearest", Json.str (aux_nearest d)),
-    ("ratUp", Json.str (dops.showExact (ratUp (𝕋 := 𝕋) a))),
-    ("diffRatUp", Json.str (dops.showExact (ratUp (𝕋 := 𝕋) d)))]
+    ("ratUp", ← aux_ratUp dops a), ("diffRatUp", ← aux_ratUp dops d)]
+
+/-- `global.timeSetdiff`: the parts of the intervals `U` outside of `(t0, t1)`, exactly. -/
+def handleTimeSetdiff (req : Json) : Resp := do
+  checkFields "timeSetdiff" req ["U", "t0", "t1"]
+  let U ← (← arrField req "U").toList.mapM aux_pair
+  let t₀ ← aux_rat (← scalarField req "t0")
+  let t₁ ← aux_rat (← scalarField req "t1")
+  let out := LinearSys.verifyTimeSetdiff U t₀ t₁
+  pure [("U", Json.arr (out.toArray.map fun iv =>
+    Json.arr #[Json.str (aux_text iv.1), Json.str (aux_text iv.2)]))]
 
 end CORALean.Oracle
 

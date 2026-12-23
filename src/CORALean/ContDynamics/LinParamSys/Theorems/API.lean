@@ -19,9 +19,15 @@ public import CORALean.ContDynamics.LinParamSys.Theorems.InputReachSubsetInputSo
 public import CORALean.ContDynamics.LinParamSys.Theorems.InputReachSubsetParticularSolution
 public import CORALean.ContDynamics.LinParamSys.Theorems.InputSolutionOuter
 public import CORALean.ContDynamics.LinParamSys.Theorems.InputSolutionZonoOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.IsTrajectoryShift
+public import CORALean.ContDynamics.LinParamSys.Theorems.LengthZonoStepsFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.PeanoBakerInputMemInputSolutionZonoFloat
 public import CORALean.ContDynamics.LinParamSys.Theorems.ReachOrderAdmissible
 public import CORALean.ContDynamics.LinParamSys.Theorems.ReachStepkOuter
 public import CORALean.ContDynamics.LinParamSys.Theorems.ReachUnionOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.ReachZonoOrderFloatSpec
+public import CORALean.ContDynamics.LinParamSys.Theorems.ReachZonoUnboundedFloatOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.ReachZonoVaryingFloatOuter
 public import CORALean.ContDynamics.LinParamSys.Theorems.TimeIntervalOuter
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsTrajectoryNormDriftLe
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsTrajectoryNormLe
@@ -66,6 +72,7 @@ public import CORALean.ContDynamics.LinParamSys.Theorems.IsConstTrajectoryInitRe
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsTrajectoryCanonical
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsConstTrajectoryCanonical
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsTrajectoryMemInputSet
+public import CORALean.ContDynamics.LinParamSys.Theorems.ZonoStepsFloatOuter
 
 /-!
 # What `LinParamSys` gives, collected

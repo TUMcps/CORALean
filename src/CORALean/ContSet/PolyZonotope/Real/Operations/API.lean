@@ -1,5 +1,7 @@
 module
 
+public import CORALean.ContSet.PolyZonotope.Real.Operations.Combinations
+public import CORALean.ContSet.PolyZonotope.Real.Operations.ConvHullSelf
 public import CORALean.ContSet.PolyZonotope.Real.Operations.EvalPolyReal
 public import CORALean.ContSet.PolyZonotope.Real.Operations.Isequal
 public import CORALean.ContSet.PolyZonotope.Real.Operations.IdentE

@@ -256,7 +256,9 @@ deviation from its chord): `LinearSys.standardRtiCora` (`Rti` of step `k+1`, box
 the source, not run).
 ([`LinearSys.standardRtiCora`](../../../src/CORALean/ContDynamics/LinearSys/Counterexamples/ReachCurvatureInputCora.lean),
 [`LinearSys.standardRtiCora_counterexample`](../../../src/CORALean/ContDynamics/LinearSys/Counterexamples/ReachCurvatureInputCora.lean),
-[`LinearSys.decompRtiCora_counterexample`](../../../src/CORALean/ContDynamics/LinearSys/Counterexamples/ReachCurvatureInputCora.lean)).
+[`LinearSys.decompRtiCora_counterexample`](../../../src/CORALean/ContDynamics/LinearSys/Counterexamples/ReachCurvatureInputCora.lean)). The
+float steps `LinearSys.standardStepsFloat` and `LinearSys.wrappingFreeStepsFloat` have the box in the
+first set over a step, which they map.
 
 **`reach` — cora-issue, `decomp`.** CORA's `@linearSys/private/priv_reach_decomp.m` sets
 `V = V + v(:,1)` right after `canonicalForm` (l. 49), and every output set is
@@ -611,6 +613,16 @@ is below `0`. The times are exact rationals, and no unverified interval is dropp
 `true` holds every row over `[0, t_f]` for all of `X₀` and every input, `false` names a time and a
 row that a point of `X₀` and an input violate. Without an accepted energy weight, `Y` overflows where `μ⁺ t_f` is large: those
 runs return no verdict.
+
+**`verify` — the support-function variant, on the states that the outputs see.** The error bound of the rows
+grows with every growing state, also with one that no row of the output sees: for `A = diag(-1, g)`, `x₀ = (1, 0)`
+and `x₁ ≤ 1.01` there is no verdict from `g = 58` on.
+[`LinearSys.verifySupportReducedFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/VerifySupportReducedFloat.lean) runs the passes for the
+system of the states that a row reaches through the nonzeros of `C_s`, `C` and `A`
+([`LinearSys.outputStates`](../../../src/CORALean/ContDynamics/LinearSys/Operations/OutputStates.lean)), and its verdict holds for the whole system
+([`LinearSys.verifySupportReducedFloat_sound`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifySupportReducedFloat.lean)): the outputs are the
+same, since the selection of the states carries runs to runs
+([`LinearSys.inputReach_select`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/InputReachSelect.lean)).
 
 **`verify` — cora-issue, `priv_verifyRA_supportFunc`, the short intervals.** `aux_removeFromUnsat`
 ends with `idxRemove = abs(FGunsat(:,2) - FGunsat(:,1)) < 1e-14` (ll. 1075-1076) and drops those
