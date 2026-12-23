@@ -142,6 +142,7 @@ public import CORALean.HybridDynamics.Theorems.HybridVisitFloatEnclosesStays
 public import CORALean.HybridDynamics.Theorems.HitHessianMatZonoFloatMem
 public import CORALean.HybridDynamics.Theorems.GuardIntersectHyperplaneMapFloatOuter
 public import CORALean.HybridDynamics.Theorems.GuardRegionCutFloatOuter
+public import CORALean.HybridDynamics.Theorems.GuardRegionInwardFloatSound
 public import CORALean.HybridDynamics.Theorems.GuardRegionMissFloatSound
 public import CORALean.HybridDynamics.Theorems.IsRunUntilDwellIsRunAt
 public import CORALean.HybridDynamics.Theorems.TrajectoryErrorFloatOuter
@@ -156,6 +157,9 @@ public import CORALean.HybridDynamics.Theorems.RegionReachFloatOuter
 public import CORALean.HybridDynamics.Theorems.SetCrossingsFloatOuter
 public import CORALean.HybridDynamics.Theorems.SoundQueueFloatOuter
 public import CORALean.HybridDynamics.Theorems.StepTimeFloatMem
+public import CORALean.HybridDynamics.Theorems.LevelSetFunHanFloatMem
+public import CORALean.HybridDynamics.Theorems.LevelSetContainsBoxFloatSound
+public import CORALean.HybridDynamics.Theorems.LevelSetIsIntersectingBoxFloatOuter
 
 /-!
 # What a hybrid run guarantees, collected

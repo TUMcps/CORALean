@@ -17,7 +17,7 @@ the jumps leads to the target, holds the reset of `z`, and its times hold `T`.
 ## Inputs
 * `trans` – transitions of the location
 * `final` – locations that are not entered
-* `miss` – whether a set is certainly outside of a guard
+* `miss` – whether no jump leaves a set through a guard
 * `cut` – the part of the sets of a crossing in a guard
 * `image` – image of a set under the reset
 * `den` – set that a guard stands for
@@ -30,7 +30,7 @@ the jumps leads to the target, holds the reset of `z`, and its times hold `T`.
 * `e` – transition of the jump
 
 ## Hypotheses
-* `hmiss` – a set outside of a guard has no state in it
+* `hmiss` – a set with the state in it is not left out at the guard
 * `hcut` – a cut holds the states of the sets in the guard
 * `himage` – the image holds the resets
 * `hB` – the times of the steps grow
@@ -118,7 +118,7 @@ theorem setCrossingsFloat_outer {trans : List (Transition G L 𝕋 n)} {final : 
     {miss : G n → S → Bool} {cut : G n → S → List S → Option (Option S)}
     {image : Transition G L 𝕋 n → S → S} {den : G n → Set (Vec ℝ n)}
     {ws : List (FlowWindow S 𝕋)} {B : ℕ → ℝ} {H : ℝ} {i : ℕ} {T : ℝ} {z : Vec ℝ n}
-    {e : Transition G L 𝕋 n} (hmiss : ∀ g R, miss g R = true → Disjoint (toSet R) (den g))
+    {e : Transition G L 𝕋 n} (hmiss : ∀ R, z ∈ toSet R → z ∈ den e.guard → miss e.guard R = false)
     (hcut : ∀ g R₀ Rs, ∀ R ∈ R₀ :: Rs, z ∈ toSet R → z ∈ den g → ∀ r ∈ cut g R₀ Rs,
       ∃ R', r = some R' ∧ z ∈ toSet R')
     (himage : ∀ e R, z ∈ toSet R → e.reset z ∈ toSet (image e R)) (hB : Monotone B)
@@ -135,10 +135,7 @@ theorem setCrossingsFloat_outer {trans : List (Transition G L 𝕋 n)} {final : 
   -- the window is a hit of the guard
   obtain ⟨g, hglt, hge⟩ := List.mem_iff_getElem.mp he
   have hhit : (g, i) ∈ step_setHits trans final miss ws := by
-    have hnd : miss e.guard ws[i].set = false := by
-      cases hd : miss e.guard ws[i].set
-      · rfl
-      · exact absurd hg (Set.disjoint_left.mp (hmiss _ _ hd) hz)
+    have hnd : miss e.guard ws[i].set = false := hmiss _ hz hg
     unfold step_setHits
     refine List.mem_flatMap.mpr ⟨(e, g), List.mem_zipIdx_iff_getElem?.mpr
       (by simp [List.getElem?_eq_getElem hglt, hge]), ?_⟩

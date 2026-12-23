@@ -131,7 +131,8 @@ The visit is [`ExprLocation.soundVisitFloat`](../../../src/CORALean/HybridDynami
 same queue over polynomial zonotopes, for an automaton ([`RegionAutomaton`](../../../src/CORALean/HybridDynamics/Definitions/RegionAutomaton.lean), its runs
 [`RegionAutomaton.system`](../../../src/CORALean/HybridDynamics/Operations/RegionAutomatonSystem.lean), the flow of a location [`RegionLocation.sys`](../../../src/CORALean/HybridDynamics/Operations/RegionLocationSystem.lean))
 whose guards and invariants are polytopes or level sets ([`GuardRegion`](../../../src/CORALean/HybridDynamics/Definitions/GuardRegion.lean)).
-[`RegionAutomaton.reachFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/RegionReachFloatOuter.lean) says of it what the two theorems above say: every
+[`RegionAutomaton.reachFloat_outer`](../../../src/CORALean/HybridDynamics/Theorems/RegionReachFloatOuter.lean) says of it (with the option
+`checkFlow` for stays of positive length before a jump) what the two theorems above say: every
 run up to `tFinal`, at its time. The options are [`RegionOptions`](../../../src/CORALean/HybridDynamics/Definitions/RegionOptions.lean). Its parts:
 
 * a stay: [`NonlinearSys.FloatHessModel.polyTubeFloat`](../../../src/CORALean/HybridDynamics/Operations/PolyTubeFloat.lean),

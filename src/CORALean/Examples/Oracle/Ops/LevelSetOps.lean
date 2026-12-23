@@ -1,5 +1,7 @@
 import CORALean.ContSet.LevelSet.Float.Operations.IntersectFloat
+import CORALean.HybridDynamics.Operations.LevelSetContainsBoxFloat
 import CORALean.HybridDynamics.Operations.LevelSetIntersectSound
+import CORALean.HybridDynamics.Operations.LevelSetIsIntersectingBoxFloat
 import CORALean.HybridDynamics.Operations.LevelSetTightenDomain
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.ContSet.PolyZonotope.Float.Operations.Construct
@@ -14,7 +16,8 @@ import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 `gens`, `g`, `tol`, `lo`, `hi`, `f`, `grad`, `hess`, `third_lo`, `third_hi`. `intersectSound` and
 `tightenDomain` (`intersectSoundFloat`, `tightenDomainFloat`, every dtype): `f` or `constraints`
 as trees without inputs, with `S`, `tol` or `lo`, `hi`, tunings `p`, `k`, `steps`. The reply is
-`empty`, `box` (then `lo`, `hi`) or the set (the README has every field).
+`empty`, `box` (then `lo`, `hi`) or the set. `decideBox`: the values, containment and intersection
+of a box (the README has every field).
 
 ## Inputs
 * `dops` – dtype operations
@@ -137,8 +140,37 @@ def handleLevelSetIntersectSound (dops : DtypeOps 𝕋) (req : Json) : Resp := d
   | some (.inr P) => pure [("empty", Json.bool false), ("box", Json.bool false),
       ("Z", printPolyZonotope dops.showExact P)]
 
+/-- The comparison `le`, `lt` or `eq` of a constraint. -/
+private def aux_compOp (j : Json) : Except String CORALean.Real.CompOp := do
+  match (← field j "op").getStr? with
+  | .ok "le" => pure .le
+  | .ok "lt" => pure .lt
+  | .ok "eq" => pure .eq
+  | _ => throw "levelSet.decideBox: `op` must be \"le\", \"lt\" or \"eq\""
+
+/-- `levelSet.decideBox`: `LevelSet.funHanFloat`, `LevelSet.containsBoxFloat` and
+`LevelSet.isIntersectingBoxFloat`. -/
+def handleLevelSetDecideBox (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "decideBox" req ["n", "constraints", "lo", "hi", "tol", "p"]
+  let n ← natField req "n"
+  let cs ← (← arrField req "constraints").toList.mapM fun j => do
+    pure (← parseDynExpr dops n 0 (← field j "f"), ← aux_compOp j)
+  let B : Interval (Vec 𝕋 n) := ⟨← parseVecFixed dops.readExact n (← field req "lo"),
+    ← parseVecFixed dops.readExact n (← field req "hi")⟩
+  let tol ← aux_scalar dops req "tol"
+  if le zero tol = false then throw "levelSet.decideBox: `tol` must not be negative"
+  let p ← natOrDefault req "p" 20
+  let values := cs.map fun c => match LevelSet.funHanFloat p c.1 B with
+    | none => Json.null
+    | some r => Json.mkObj [("lo", printVec dops.showExact r.inf),
+        ("hi", printVec dops.showExact r.sup)]
+  pure [("values", Json.arr values.toArray),
+    ("contains", Json.bool (LevelSet.containsBoxFloat p cs B)),
+    ("isIntersecting", Json.bool (LevelSet.isIntersectingBoxFloat p tol cs B))]
+
 /-- Every op of `levelSet.`, without the prefix. -/
-def levelSetOpNames : List String := [ "intersect", "intersectSound", "tightenDomain" ]
+def levelSetOpNames : List String :=
+  [ "intersect", "intersectSound", "tightenDomain", "decideBox" ]
 
 /-- `op` of `levelSet.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -147,6 +179,7 @@ def handleLevelSetOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "intersect" => some (handleLevelSetIntersect dops req)
   | "intersectSound" => some (handleLevelSetIntersectSound dops req)
   | "tightenDomain" => some (handleLevelSetTighten dops req)
+  | "decideBox" => some (handleLevelSetDecideBox dops req)
   | _ => none
 
 end CORALean.Oracle

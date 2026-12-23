@@ -88,6 +88,35 @@ private def aux_spec (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
       pure (some (ratOfScalar (← scalarField w "lo"), ratOfScalar (← scalarField w "hi")))
   pure ⟨window, ⟨P, kind⟩⟩
 
+/-- The step sizes `name` of the request, a column. -/
+private def aux_steps (dops : DtypeOps 𝕋) (req : Json) (name : String) :
+    Except String (List 𝕋) := do
+  pure (List.ofFn (← parseVecDyn dops.readExact (← field req name)).2)
+
+/-- `dt`, `tFinal`, the step sizes of a whole period and those of the rest of the horizon, as
+`Reach.periods` accepts them. Without `timeSteps`, `dt / timeStep` equal steps; without `dt` and
+`tFinal`, `periods` whole periods; no rest without `lastSteps`. -/
+private def aux_grid (dops : DtypeOps 𝕋) (req : Json) :
+    Except String (ℚ × ℚ × List 𝕋 × List 𝕋) := do
+  let rat := fun name => do pure (ratOfScalar (← scalarField req name))
+  let given := (fieldOpt req "timeSteps").isSome
+  let Δts ← if given then aux_steps dops req "timeSteps" else do
+    let Δt ← dops.readExact "timeStep" (← scalarField req "timeStep")
+    match Reach.steps 0 (← rat "dt") (ToRat.toRat Δt) with
+    | none => throw "`dt` / `timeStep` is not a natural number"
+    | some k => pure (List.replicate k Δt)
+  if Δts.isEmpty then throw "`timeSteps` needs at least one step size"
+  let dt ← if (fieldOpt req "dt").isSome then rat "dt" else pure (Δts.map ToRat.toRat).sum
+  let tFinal ← if (fieldOpt req "tFinal").isSome then rat "tFinal"
+    else pure ((← natField req "periods") * dt)
+  let last ← if (fieldOpt req "lastSteps").isSome then aux_steps dops req "lastSteps" else pure []
+  if (Reach.periods dt tFinal Δts last).isNone then
+    if dt ≤ 0 then throw "`dt` must be positive"
+    if given || !last.isEmpty then
+      throw "`timeSteps` must sum to `dt` and `lastSteps` to the rest of `tFinal`, exactly"
+    throw "`tFinal` / `dt` is not a natural number"
+  pure (dt, tFinal, Δts, last)
+
 /-- The cuts of the request, one per box that is cut, depth first. -/
 private def aux_cut {n : Nat} (cuts : List Nat) (_ _ : Vec 𝕋 n) : Nat × List Nat :=
   (cuts.headD 0, cuts.tail)
@@ -101,10 +130,11 @@ private def aux_splitRun (dops : DtypeOps 𝕋) {n : Nat}
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- `neurNetContrSys.reach`: `NeurNetContrSys.reachTreesFloat` over `tFinal / dt` periods. -/
+/-- `neurNetContrSys.reach`: `NeurNetContrSys.reachTreesFloat` over the periods of `tFinal`. -/
 def handleNeurNetContrSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reach" req ["n", "m", "mExt", "f", "p", "layers", "poly_method", "X0", "U", "dt",
-    "tFinal", "timeStep", "taylorTerms", "zonotopeOrder", "linearStep", "enlarge", "fuel", "sets",
+    "tFinal", "timeStep", "timeSteps", "lastSteps", "taylorTerms", "zonotopeOrder", "linearStep",
+    "enlarge", "fuel", "sets",
     "regression_error"]
   let n ← natField req "n"
   let m ← natField req "m"
@@ -114,15 +144,11 @@ def handleNeurNetContrSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let ⟨k, net⟩ ← parseControlNet dops "neurNetContrSys.reach" req n
   if k ≠ m then throw s!"the network gives {k} outputs, `m` is {m}"
   if h : fs.size = n then
-    -- the step, the period and the horizon, as natural numbers of steps
-    let Δt ← dops.readExact "timeStep" (← scalarField req "timeStep")
+    -- the period and the horizon, whole sums of the step sizes
+    let (dt, tFinal, Δts, last) ← aux_grid dops req
     let options : LinearSys.ReachFloatOptions 𝕋 :=
-      { Δt := Δt, η := ← natField req "taylorTerms", ρ := ← natField req "zonotopeOrder" }
-    let dt := ratOfScalar (← scalarField req "dt")
-    let tFinal := ratOfScalar (← scalarField req "tFinal")
-    if (Reach.steps 0 dt (ToRat.toRat Δt)).isNone then
-      throw "`dt` / `timeStep` is not a natural number"
-    if (Reach.steps 0 tFinal dt).isNone then throw "`tFinal` / `dt` is not a natural number"
+      { Δt := FloatOps.zero, η := ← natField req "taylorTerms",
+        ρ := ← natField req "zonotopeOrder" }
     let X0 ← parseZonotopeFixed dops.readExact n (← field req "X0")
     let U ← match fieldOpt req "U" with
       | some j => parseZonotopeFixed dops.readExact e j
@@ -131,7 +157,7 @@ def handleNeurNetContrSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     let fuel ← natOrDefault req "fuel" 10000
     -- the sets of every step, a list per period
     match NeurNetContrSys.reachTreesFloat (← natField req "p") (fun i => fs[i.val]'(h ▸ i.isLt)) net
-        U options dt tFinal enlarge fuel (← parseLinearStep req) X0 with
+        U options dt tFinal Δts last enlarge fuel (← parseLinearStep req) X0 with
     | none => throw "the network or a step failed, or a box of the run left the domain of the \
         dynamics"
     | some Ws =>
@@ -145,11 +171,12 @@ def handleNeurNetContrSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       else pure [ends]
   else throw s!"`f` has {fs.size} components, expected n = {n}"
 
-/-- `neurNetContrSys.reachPoly`: `NeurNetContrSys.reachPolyTreesFloat` over `periods` periods, each
-of the steps `timeSteps`; the sets of every step, one after the other. -/
+/-- `neurNetContrSys.reachPoly`: `NeurNetContrSys.reachPolyTreesFloat` over whole periods of the
+steps `timeSteps` and a rest of the steps `lastSteps`; the sets of every step in turn. -/
 def handleNeurNetContrSysReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachPoly" req ["n", "m", "mExt", "f", "p", "layers", "poly_method",
-    "regression_error", "X0", "U", "timeSteps", "periods", "taylorTerms", "zonotopeOrder",
+    "regression_error", "X0", "U", "dt", "tFinal", "timeSteps",
+    "lastSteps", "periods", "taylorTerms", "zonotopeOrder",
     "tensorOrder", "errorOrder", "intermediateOrder", "enlarge", "fuel"]
   let n ← natField req "n"
   let m ← natField req "m"
@@ -160,8 +187,7 @@ def handleNeurNetContrSysReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp :=
   if k ≠ m then throw s!"the network gives {k} outputs, `m` is {m}"
   if h : fs.size = n then
     -- the step sizes of a period, the sets and the options
-    let Δts ← parseVecDyn dops.readExact (← field req "timeSteps")
-    if Δts.1 = 0 then throw "`timeSteps` needs at least one step size"
+    let (dt, tFinal, Δts, last) ← aux_grid dops req
     let X0 ← parsePolyZonotopeFixed dops.readExact n (← field req "X0")
     let U ← match fieldOpt req "U" with
       | some j => parseZonotopeFixed dops.readExact e j
@@ -170,8 +196,8 @@ def handleNeurNetContrSysReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp :=
     let fuel ← natOrDefault req "fuel" 10000
     -- the sets of every step, a list per period
     match NeurNetContrSys.reachPolyTreesFloat (← natField req "p")
-        (fun i => fs[i.val]'(h ▸ i.isLt)) net U (List.ofFn Δts.2) (← natField req "taylorTerms")
-        (← natField req "zonotopeOrder") (← natField req "periods") enlarge fuel
+        (fun i => fs[i.val]'(h ▸ i.isLt)) net U dt tFinal Δts last
+        (← natField req "taylorTerms") (← natField req "zonotopeOrder") enlarge fuel
         (hashedColumnOrder #[]) (← parseTensor3 req) X0 with
     | none => throw "the error loop of a step or the step failed (a step size must be positive), \
         or a box of the run left the domain of the dynamics"
@@ -219,8 +245,8 @@ def handleNeurNetContrSysVerify (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 set and the check of the specifications computed here. -/
 def handleNeurNetContrSysVerifyReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifyReach" req ["n", "m", "mExt", "f", "p", "layers", "poly_method", "X0", "U",
-    "dt", "tFinal", "timeStep", "taylorTerms", "zonotopeOrder", "linearStep", "enlarge", "fuel",
-    "specs", "depth", "cuts"]
+    "dt", "tFinal", "timeStep", "timeSteps", "lastSteps", "taylorTerms", "zonotopeOrder",
+    "linearStep", "enlarge", "fuel", "specs", "depth", "cuts"]
   -- the plant, the network and the options, as for the reach
   let n ← natField req "n"
   let m ← natField req "m"
@@ -230,15 +256,10 @@ def handleNeurNetContrSysVerifyReach (dops : DtypeOps 𝕋) (req : Json) : Resp 
   let ⟨k, net⟩ ← parseControlNet dops "neurNetContrSys.reach" req n
   if k ≠ m then throw s!"the network gives {k} outputs, `m` is {m}"
   if h : fs.size = n then
-    let Δt ← dops.readExact "timeStep" (← scalarField req "timeStep")
+    let (dt, tFinal, Δts, last) ← aux_grid dops req
     let options : LinearSys.ReachFloatOptions 𝕋 :=
-      { Δt := Δt, η := ← natField req "taylorTerms", ρ := ← natField req "zonotopeOrder" }
-    let dt := ratOfScalar (← scalarField req "dt")
-    let tFinal := ratOfScalar (← scalarField req "tFinal")
-    if dt ≤ 0 then throw "`dt` must be positive"
-    if (Reach.steps 0 dt (ToRat.toRat Δt)).isNone then
-      throw "`dt` / `timeStep` is not a natural number"
-    if (Reach.steps 0 tFinal dt).isNone then throw "`tFinal` / `dt` is not a natural number"
+      { Δt := FloatOps.zero, η := ← natField req "taylorTerms",
+        ρ := ← natField req "zonotopeOrder" }
     let X0 ← parseZonotopeFixed dops.readExact n (← field req "X0")
     let U ← match fieldOpt req "U" with
       | some j => parseZonotopeFixed dops.readExact e j
@@ -249,7 +270,7 @@ def handleNeurNetContrSysVerifyReach (dops : DtypeOps 𝕋) (req : Json) : Resp 
     let specs ← (← arrField req "specs").toList.mapM (aux_spec dops n)
     let cuts ← (← arrField req "cuts").toList.mapM fun j => j.getNat?
     pure (aux_splitRun dops (NeurNetContrSys.verifyTreesFloat (← natField req "p")
-      (fun i => fs[i.val]'(h ▸ i.isLt)) net U options dt tFinal enlarge fuel
+      (fun i => fs[i.val]'(h ▸ i.isLt)) net U options dt tFinal Δts last enlarge fuel
       (← parseLinearStep req) specs aux_cut (← natField req "depth") X0 cuts))
   else throw s!"`f` has {fs.size} components, expected n = {n}"
 
@@ -257,7 +278,8 @@ def handleNeurNetContrSysVerifyReach (dops : DtypeOps 𝕋) (req : Json) : Resp 
 polynomial zonotopes. -/
 def handleNeurNetContrSysVerifyReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifyReachPoly" req ["n", "m", "mExt", "f", "p", "layers", "poly_method",
-    "regression_error", "X0", "U", "timeSteps", "periods", "taylorTerms", "zonotopeOrder",
+    "regression_error", "X0", "U", "dt", "tFinal", "timeSteps",
+    "lastSteps", "periods", "taylorTerms", "zonotopeOrder",
     "tensorOrder", "errorOrder", "intermediateOrder", "enlarge", "fuel", "specs", "depth", "cuts"]
   -- the plant, the network and the options, as for the reach
   let n ← natField req "n"
@@ -267,8 +289,7 @@ def handleNeurNetContrSysVerifyReachPoly (dops : DtypeOps 𝕋) (req : Json) : R
   let ⟨k, net⟩ ← parseControlNet dops "neurNetContrSys.reachPoly" req n
   if k ≠ m then throw s!"the network gives {k} outputs, `m` is {m}"
   if h : fs.size = n then
-    let Δts ← parseVecDyn dops.readExact (← field req "timeSteps")
-    if Δts.1 = 0 then throw "`timeSteps` needs at least one step size"
+    let (dt, tFinal, Δts, last) ← aux_grid dops req
     let X0 ← parsePolyZonotopeFixed dops.readExact n (← field req "X0")
     let U ← match fieldOpt req "U" with
       | some j => parseZonotopeFixed dops.readExact e j
@@ -279,8 +300,8 @@ def handleNeurNetContrSysVerifyReachPoly (dops : DtypeOps 𝕋) (req : Json) : R
     let specs ← (← arrField req "specs").toList.mapM (aux_spec dops n)
     let cuts ← (← arrField req "cuts").toList.mapM fun j => j.getNat?
     pure (aux_splitRun dops (NeurNetContrSys.verifyPolyTreesFloat (← natField req "p")
-      (fun i => fs[i.val]'(h ▸ i.isLt)) net U (List.ofFn Δts.2) (← natField req "taylorTerms")
-      (← natField req "zonotopeOrder") (← natField req "periods") enlarge fuel
+      (fun i => fs[i.val]'(h ▸ i.isLt)) net U dt tFinal Δts last
+      (← natField req "taylorTerms") (← natField req "zonotopeOrder") enlarge fuel
       (hashedColumnOrder #[]) (← parseTensor3 req) specs aux_cut (← natField req "depth") X0 cuts))
   else throw s!"`f` has {fs.size} components, expected n = {n}"
 

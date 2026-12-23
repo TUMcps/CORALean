@@ -11,14 +11,15 @@ public import CORALean.HybridDynamics.Operations.GuardGroups
 # `setCrossingsFloat`: the jumps out of a location, for any class of sets and guards
 
 `Location.guardCrossingsFloat` without the parts that are special to a linear flow and a hyperplane.
-A window may meet a guard unless certainly outside of it; the hits of a guard are grouped into
-crossings of consecutive steps (`Location.guardGroups`), a crossing is cut by the guard, and the cut
-is mapped by the reset. Its times are the start of its first step and the latest end of its steps.
+A window may be left through a guard unless `miss` rules it out; the hits of a guard are grouped
+into crossings of consecutive steps (`Location.guardGroups`), a crossing is cut by the guard, and
+the cut is mapped by the reset. Its times are the start of its first step and the latest end of its
+steps.
 
 ## Inputs
 * `trans` – transitions of the location
 * `final` – locations that are not entered
-* `miss` – whether a set is certainly outside of a guard
+* `miss` – whether certainly no jump leaves a set through a guard
 * `cut` – the part of the sets of a crossing in a guard; none for an empty one, none at the outer
   level on failure
 * `image` – image of a set under the reset

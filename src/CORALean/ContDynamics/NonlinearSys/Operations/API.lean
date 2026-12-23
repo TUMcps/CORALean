@@ -106,7 +106,9 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprDiff
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprEncloseFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprIsRegularCheck
 public import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprSame
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.FlowUpFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.StatesToInputsFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.AffinePullbackFloat
 

@@ -1,3 +1,4 @@
+import CORALean.ContDynamics.Reach.Operations.Horizon
 import CORALean.ContDynamics.NonlinearSys.Operations.LinReachFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.ReachAlgFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.LinReachLoopFloat
@@ -297,7 +298,9 @@ def handleNonlinearReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     | some _ => pure (aux_ratOf (← scalarField req "tStart"))
   let params : Reach.InputParams (Zonotope (Vec 𝕋 n)) (Zonotope (Vec 𝕋 m)) ℚ :=
     { X₀ := X0, U := ← aux_input dops req m, tStart := tStart,
-      tFinal := aux_ratOf (← scalarField req "tFinal") }
+      -- whole steps that cover the final time
+      tFinal := Reach.horizon tStart (aux_ratOf (← scalarField req "tFinal"))
+        (ToRat.toRat options.Δt) }
   let step ← aux_linearStep req
   -- the windows by the loop, or by the checked region
   let res ← if ← aux_errorLoop req then
@@ -310,7 +313,7 @@ def handleNonlinearReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   -- every window, unless a step failed
   match res with
   | none => throw (aux_failMsg fm X0.interval params.U
-        "reach: a step failed, or (tFinal - tStart)/timeStep is not a natural number")
+        "reach: a step failed, or `timeStep` is not positive, or `tFinal` before `tStart`")
   | some Rs =>
     if !noNaN (𝕋 := 𝕋) Rs then throw aux_nanMsg
     else pure [("timeInterval", Json.arr (Rs.toArray.map (printZonotope dops.showExact)))]

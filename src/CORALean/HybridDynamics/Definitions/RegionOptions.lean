@@ -28,6 +28,7 @@ public import CORALean.HybridDynamics.Definitions.GuardMethod
 * `order` – order of equal exponent columns
 * `tFinal` – final time
 * `final` – locations whose entry is not followed (`finalLoc`)
+* `checkFlow` – whether sets the flow does not carry through a guard are left out (`checkFlow`)
 * `method` – intersection with a polytope guard (`guardIntersect`, `intervalMethod`)
 * `basis` – bases of a crossing of a polytope guard (`enclose`)
 * `fuel` – number of queue entries at most
@@ -72,6 +73,7 @@ structure RegionOptions (L 𝕋 : Type) [FloatOps 𝕋] (n : ℕ) where
   order : ℕ → Array (Array ℕ) → Array ℕ
   tFinal : 𝕋
   final : L → Bool
+  checkFlow : Bool
   method : GuardMethod
   basis : L → Option (Vec 𝕋 n) → List (ZonoBundle (Vec 𝕋 n)) → List (Mat 𝕋 n n)
   fuel : ℕ

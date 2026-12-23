@@ -18,7 +18,7 @@ run without a step.
 
 ## Inputs
 * `specs` – the specifications, all of which must hold
-* `δ` – the durations of the steps of one period
+* `δs` – the durations of the steps, a list per period
 * `X₀` – the set at time `0`
 * `Ws` – per period the sets over and at the end of every step
 
@@ -26,9 +26,9 @@ run without a step.
 * `true` if every specification is certified on every step
 -/
 
--- Authors:       Claude Sonnet 5.6
+-- Authors:       Claude Sonnet 5.6, Claude Opus 5.6
 -- Written:       23-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -53,12 +53,12 @@ def NeurNetContrSys.step_timedPeriod :
 
 /-- The steps of every period from the time `t`. -/
 @[step_of NeurNetContrSys.checkReachFloat]
-def NeurNetContrSys.step_timed (δ : List ℚ) :
-    ℚ → List (List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n))) →
+def NeurNetContrSys.step_timed :
+    ℚ → List (List ℚ) → List (List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n))) →
       List (ℚ × ℚ × Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n))
-  | _, [] => []
-  | t, W :: Ws =>
-    NeurNetContrSys.step_timedPeriod t δ W ++ NeurNetContrSys.step_timed δ (t + δ.sum) Ws
+  | t, δ :: δs, W :: Ws =>
+    NeurNetContrSys.step_timedPeriod t δ W ++ NeurNetContrSys.step_timed (t + δ.sum) δs Ws
+  | _, _, _ => []
 
 /-- One step against one specification; `P` is the set at the step's start. -/
 @[step_of NeurNetContrSys.checkReachFloat]
@@ -93,11 +93,12 @@ def NeurNetContrSys.step_covered (s : NeurNetContrSys.VerifySpec 𝕋 n)
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- Every specification on the sets of every step of the run, from time `0`. -/
-def NeurNetContrSys.checkReachFloat (specs : List (NeurNetContrSys.VerifySpec 𝕋 n)) (δ : List ℚ)
+def NeurNetContrSys.checkReachFloat (specs : List (NeurNetContrSys.VerifySpec 𝕋 n))
+    (δs : List (List ℚ))
     (X₀ : Zonotope (Vec 𝕋 n))
     (Ws : List (List (Zonotope (Vec 𝕋 n) × Zonotope (Vec 𝕋 n)))) : Bool :=
   -- 1. the steps with their windows
-  let steps := NeurNetContrSys.step_timed δ 0 Ws
+  let steps := NeurNetContrSys.step_timed 0 δs Ws
   -- 2. every specification met by a step and certified on each
   !steps.isEmpty && specs.all fun s =>
     NeurNetContrSys.step_covered s steps && NeurNetContrSys.step_checkSteps s X₀ steps

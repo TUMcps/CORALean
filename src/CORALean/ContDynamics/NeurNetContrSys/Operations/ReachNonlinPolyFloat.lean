@@ -14,16 +14,16 @@ public import CORALean.Global.StepOf
 
 `reachClosedLoopFloat` with polynomial zonotopes, as CORA.cpp's `NeurNetContrSys::reach`: each
 control period joins the state set with the network's image (`jt`), runs one `linReachPolyFloat` of
-the augmented plant per step size of `Δts`, each handing its abstraction error to the next, the
+the augmented plant per step size of the period, each handing its abstraction error to the next, the
 first guessing from zero, and projects the sets to the plant's states in the constructor's normal
-form; the next period starts from the last end set. The step sizes are one period's, so the last may
-be shorter: the sampling time is their sum. `none` is returned where `jt` or a step fails.
+form; the next period starts from the last end set. The step sizes are given per period, so that
+they can add up to it and to the horizon exactly (`Reach.periods`). `none` is returned where `jt` or
+a step fails.
 
 ## Inputs
 * `fm` – float Hessian model of the augmented plant
 * `jt` – joint enclosure of a state and the network's output
 * `U_ext` – external input zonotope
-* `Δts` – step sizes of one control period
 * `η` – Taylor order
 * `ρ` – zonotope order
 * `enlarge` – enlargement of the error, CORA's `1.1`
@@ -42,7 +42,7 @@ be shorter: the sampling time is their sum. `none` is returned where `jt` or a s
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -89,17 +89,18 @@ def step_periodEndPoly (X : PolyZonotope (Vec 𝕋 n))
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- [1, Alg. 2] over a number of control periods from a state set, at the augmented plant `fm` of
-`n` states and `m` network outputs: the plant's sets of every step, period by period, or `none`. -/
+/-- [1, Alg. 2] over the control periods of the steps `Δtss` from a state set, at the augmented
+plant `fm` of `n` states and `m` network outputs: the plant's sets of every step, period by period,
+or `none`. -/
 def NonlinearSys.FloatHessModel.reachClosedLoopPolyFloat
     (fm : NonlinearSys.FloatHessModel 𝕋 (n + m) e)
     (jt : PolyZonotope (Vec 𝕋 n) → Option (PolyZonotope (Vec 𝕋 (n + m))))
-    (U_ext : Zonotope (Vec 𝕋 e)) (Δts : List 𝕋) (η ρ : ℕ) (enlarge : 𝕋) (fuel : ℕ)
+    (U_ext : Zonotope (Vec 𝕋 e)) (η ρ : ℕ) (enlarge : 𝕋) (fuel : ℕ)
     (order : ℕ → Array (Array ℕ) → Array ℕ) (tensor3 : Option (ℕ × ℕ)) :
-    ℕ → PolyZonotope (Vec 𝕋 n) →
+    List (List 𝕋) → PolyZonotope (Vec 𝕋 n) →
       Option (List (List (PolyZonotope (Vec 𝕋 n) × PolyZonotope (Vec 𝕋 n))))
-  | 0, _ => some []
-  | i + 1, X => do
+  | [], _ => some []
+  | Δts :: Δtss, X => do
     -- 3-4. the joint set of `X` and the network's image `Y`, `R̂(tᵢ) ← R(tᵢ) × Y`
     let J ← jt X
     -- 6. `R̂(tᵢ₊₁)` by the reachable-set step, one loop step per step size
@@ -107,7 +108,7 @@ def NonlinearSys.FloatHessModel.reachClosedLoopPolyFloat
     -- 7. project back, `R(tᵢ₊₁) ← proj(R̂(tᵢ₊₁))`
     let W := Ŵ.map fun S => (step_plantStatesPoly order S.1, step_plantStatesPoly order S.2)
     -- the periods after it, from the set at its end
-    let rest ← fm.reachClosedLoopPolyFloat jt U_ext Δts η ρ enlarge fuel order tensor3 i
+    let rest ← fm.reachClosedLoopPolyFloat jt U_ext η ρ enlarge fuel order tensor3 Δtss
       (step_periodEndPoly X W)
     pure (W :: rest)
 

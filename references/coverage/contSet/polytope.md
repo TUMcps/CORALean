@@ -76,6 +76,13 @@ In a hull of points, weights solved exactly prove membership:
 and dropping the proved points keeps the hull:
 [`LinProg.extremePointsCertified_exact`](../../../src/CORALean/Global/LinProg/Certify/Theorems/ExtremePointsCertifiedExact.lean).
 
+**`compact_` — dropping rows, certified.** CORA and CORA.cpp drop an inequality row whose program over
+the others stays below its offset up to a tolerance, which can enlarge the set.
+[`LinProg.keepRowsCertified`](../../../src/CORALean/Global/LinProg/Certify/Operations/KeepRowsCertified.lean)
+takes any proposal of the rows to keep and accepts it only if a certified bound proves every other row
+from them, without a tolerance; then both have the same points
+([`LinProg.keepRowsCertified_exact`](../../../src/CORALean/Global/LinProg/Certify/Theorems/KeepRowsCertifiedExact.lean)).
+
 **`cartProd_` — cora-issue account.** CORA's `@polytope/cartProd_.m`,
 `aux_cartProd_polytope_properties` (l. 167-174), sets `P_out.bounded.val = true` if EITHER factor
 has `bounded.val` true (and `false` if both are false). A Cartesian product of non-empty sets is

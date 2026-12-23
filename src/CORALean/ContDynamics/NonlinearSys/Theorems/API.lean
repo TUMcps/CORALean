@@ -172,6 +172,9 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.VarInputsFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.VarInputsMono
 public import CORALean.ContDynamics.NonlinearSys.Theorems.VarInputsOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.ZonotopeRadiusAttained
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularAtEventually
+public import CORALean.ContDynamics.NonlinearSys.Theorems.FlowUpFloatSound
+public import CORALean.ContDynamics.NonlinearSys.Theorems.IsFlowNotInward
 
 /-!
 # What `NonlinearSys` guarantees

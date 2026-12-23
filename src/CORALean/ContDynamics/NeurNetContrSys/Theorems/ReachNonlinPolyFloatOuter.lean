@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.NeurNetContrSys.Definitions.IsTrajectoryTo
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachNonlinPolyFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.AugmentNonlinFlow
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachPolyFloatOuter
@@ -28,20 +29,20 @@ only drops zeros and adds equal monomials.
 * `jt` – joint enclosure of a state and the network's output
 * `π` – controller function
 * `U_ext` – external input zonotope
-* `Δts` – step sizes of one control period
 * `η` – Taylor order
 * `ρ` – zonotope order
 * `enlarge` – enlargement of the error
 * `fuel` – iteration bound
 * `order` – the order of equal exponent columns
 * `tensor3` – the orders of the error at tensor order 3, if any
-* `H` – number of periods
+* `T` – horizon
+* `Δtss` – step sizes, a list per control period
 * `X₀` – initial polynomial zonotope
 
 ## Hypotheses
 * `hfm` – model encloses the augmented plant
 * `hjt` – the joint set holds every state stacked with the controller's output
-* `hdt` – the period is the sum of the step sizes
+* `hΔ` – every period starts before the horizon, its step sizes sum to its length
 
 ## Conclusion
 * every run is in the set over each step in its window, and in the set at each step's end
@@ -54,7 +55,7 @@ only drops zeros and adds equal monomials.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -141,7 +142,7 @@ private theorem aux_plantStatesPoly_mem {order : ℕ → Array (Array ℕ) → A
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-/-- Every zero-order-hold run of `H` control periods from `X₀` is, wherever
+/-- Every zero-order-hold run on `[0, T]` from `X₀` is, wherever
 `reachClosedLoopPolyFloat` returns sets, in the set of every step over its window and in the set at
 its end, for a joint set that holds `[x; π(x)]`. -/
 theorem NeurNetContrSys.reachClosedLoopPolyFloat_outer {M : ℕ}
@@ -150,51 +151,62 @@ theorem NeurNetContrSys.reachClosedLoopPolyFloat_outer {M : ℕ}
     {jt : PolyZonotope (Vec 𝕋 n) → Option (PolyZonotope (Vec 𝕋 (n + sys.m)))}
     {π : Vec ℝ n → Vec ℝ sys.m}
     (hjt : ∀ X, ∀ J ∈ jt X, ∀ x ∈ X.toSet, (Fin.append x (π x) : Vec ℝ (n + sys.m)) ∈ J.toSet)
-    {U_ext : Zonotope (Vec 𝕋 sys.nExt)} {Δts : List 𝕋} {η ρ : ℕ} {enlarge : 𝕋} {fuel : ℕ}
+    {U_ext : Zonotope (Vec 𝕋 sys.nExt)} {η ρ : ℕ} {enlarge : 𝕋} {fuel : ℕ}
     {order : ℕ → Array (Array ℕ) → Array ℕ} {tensor3 : Option (ℕ × ℕ)}
-    (hdt : sys.dt = (Δts.map toReal).sum) {H : ℕ}
+    {T : ℝ} {Δtss : List (List 𝕋)}
+    (hΔ : ∀ (i : ℕ) (hi : i < Δtss.length), (i : ℝ) * sys.dt < T ∧
+      (Δtss[i].map toReal).sum = min sys.dt (T - (i : ℝ) * sys.dt))
     {X₀ : PolyZonotope (Vec 𝕋 n)} : -- --- CONCL ---
-    ∀ Ws ∈ fm.reachClosedLoopPolyFloat jt U_ext Δts η ρ enlarge fuel order tensor3 H X₀,
-      Ws.length = H ∧ (∀ W ∈ Ws, W.length = Δts.length) ∧
+    ∀ Ws ∈ fm.reachClosedLoopPolyFloat jt U_ext η ρ enlarge fuel order tensor3 Δtss X₀,
+      Ws.length = Δtss.length ∧
+      (∀ (i : ℕ) (hi : i < Ws.length) (hi' : i < Δtss.length), Ws[i].length = Δtss[i].length) ∧
       ∀ {W : Set (Vec ℝ (ContDynamics.nrOfDisturbances sys.plant))}
         {x : ℝ → Vec ℝ n} {v : ℝ → Vec ℝ sys.nExt}
         {w : ℝ → Vec ℝ (ContDynamics.nrOfDisturbances sys.plant)},
-        sys.IsTrajectory π H X₀ (toSet U_ext) W x v w →
-        ∀ (i : ℕ) (hi : i < Ws.length) (j : ℕ) (hj : j < Ws[i].length),
-          (∀ t ∈ Set.Icc ((i : ℝ) * sys.dt + ((Δts.map toReal).take j).sum)
-              ((i : ℝ) * sys.dt + ((Δts.map toReal).take (j + 1)).sum), x t ∈ toSet Ws[i][j].1) ∧
-            x ((i : ℝ) * sys.dt + ((Δts.map toReal).take (j + 1)).sum) ∈
+        sys.IsTrajectoryTo π T X₀ (toSet U_ext) W x v w →
+        ∀ (i : ℕ) (hi : i < Ws.length) (hi' : i < Δtss.length) (j : ℕ) (hj : j < Ws[i].length),
+          (∀ t ∈ Set.Icc ((i : ℝ) * sys.dt + ((Δtss[i].map toReal).take j).sum)
+              ((i : ℝ) * sys.dt + ((Δtss[i].map toReal).take (j + 1)).sum),
+              x t ∈ toSet Ws[i][j].1) ∧
+            x ((i : ℝ) * sys.dt + ((Δtss[i].map toReal).take (j + 1)).sum) ∈
               toSet Ws[i][j].2 := by -- --- PROOF ---
   -- the periods from the `i₀`-th on, from any set that holds the state at its start
-  suffices key : ∀ (k i₀ : ℕ) (X : PolyZonotope (Vec 𝕋 n)), ∀ Ws ∈ fm.reachClosedLoopPolyFloat
-      jt U_ext Δts η ρ enlarge fuel order tensor3 k X,
-      Ws.length = k ∧ (∀ W ∈ Ws, W.length = Δts.length) ∧
+  suffices key : ∀ (Δtss : List (List 𝕋)) (i₀ : ℕ)
+      (_ : ∀ (i : ℕ) (hi : i < Δtss.length), ((i₀ + i : ℕ) : ℝ) * sys.dt < T ∧
+        (Δtss[i].map toReal).sum = min sys.dt (T - ((i₀ + i : ℕ) : ℝ) * sys.dt))
+      (X : PolyZonotope (Vec 𝕋 n)), ∀ Ws ∈ fm.reachClosedLoopPolyFloat
+      jt U_ext η ρ enlarge fuel order tensor3 Δtss X,
+      Ws.length = Δtss.length ∧
+      (∀ (i : ℕ) (hi : i < Ws.length) (hi' : i < Δtss.length), Ws[i].length = Δtss[i].length) ∧
       ∀ {W : Set (Vec ℝ (ContDynamics.nrOfDisturbances sys.plant))}
         {x : ℝ → Vec ℝ n} {v : ℝ → Vec ℝ sys.nExt}
         {w : ℝ → Vec ℝ (ContDynamics.nrOfDisturbances sys.plant)},
-        sys.IsTrajectory π H X₀ (toSet U_ext) W x v w → i₀ + k ≤ H →
-        x ((i₀ : ℝ) * sys.dt) ∈ toSet X →
-        ∀ (i : ℕ) (hi : i < Ws.length) (j : ℕ) (hj : j < Ws[i].length),
-          (∀ t ∈ Set.Icc (((i₀ + i : ℕ) : ℝ) * sys.dt + ((Δts.map toReal).take j).sum)
-              (((i₀ + i : ℕ) : ℝ) * sys.dt + ((Δts.map toReal).take (j + 1)).sum),
+        sys.IsTrajectoryTo π T X₀ (toSet U_ext) W x v w →
+        (Δtss ≠ [] → x ((i₀ : ℝ) * sys.dt) ∈ toSet X) →
+        ∀ (i : ℕ) (hi : i < Ws.length) (hi' : i < Δtss.length) (j : ℕ) (hj : j < Ws[i].length),
+          (∀ t ∈ Set.Icc (((i₀ + i : ℕ) : ℝ) * sys.dt + ((Δtss[i].map toReal).take j).sum)
+              (((i₀ + i : ℕ) : ℝ) * sys.dt + ((Δtss[i].map toReal).take (j + 1)).sum),
                 x t ∈ toSet Ws[i][j].1) ∧
-            x (((i₀ + i : ℕ) : ℝ) * sys.dt + ((Δts.map toReal).take (j + 1)).sum) ∈
+            x (((i₀ + i : ℕ) : ℝ) * sys.dt + ((Δtss[i].map toReal).take (j + 1)).sum) ∈
               toSet Ws[i][j].2 by
+    -- the statement is that of the first period
     intro Ws hWs
-    obtain ⟨h1, h2, h3⟩ := key H 0 X₀ Ws hWs
-    refine ⟨h1, h2, fun {W x v w} traj i hi j hj => ?_⟩
-    simpa using h3 traj (by simp) (by simpa using traj.init) i hi j hj
+    obtain ⟨h1, h2, h3⟩ := key Δtss 0 (by simpa using hΔ) X₀ Ws hWs
+    refine ⟨h1, h2, fun {W x v w} traj i hi hi' j hj => ?_⟩
+    simpa using h3 traj (fun _ => by simpa using traj.init) i hi hi' j hj
   -- induction on the periods left
-  intro k
-  induction k with
-  | zero =>
-    intro i₀ X Ws hWs
+  clear hΔ Δtss
+  intro Δtss
+  induction Δtss with
+  | nil =>
+    intro i₀ _ X Ws hWs
     simp only [NonlinearSys.FloatHessModel.reachClosedLoopPolyFloat, Option.mem_def,
       Option.some.injEq] at hWs
     subst hWs
-    exact ⟨rfl, by simp, fun _ _ _ i hi => absurd hi (Nat.not_lt_zero i)⟩
-  | succ k ih =>
-    intro i₀ X Ws hWs
+    exact ⟨rfl, fun i hi => absurd hi (Nat.not_lt_zero i),
+      fun _ _ i hi => absurd hi (Nat.not_lt_zero i)⟩
+  | cons Δts Δtss ih =>
+    intro i₀ hΔ X Ws hWs
     simp only [NonlinearSys.FloatHessModel.reachClosedLoopPolyFloat, Option.mem_def,
       Option.bind_eq_bind, Option.bind_eq_some_iff] at hWs
     -- the joint set, the sets of the first period and those of the rest
@@ -202,18 +214,23 @@ theorem NeurNetContrSys.reachClosedLoopPolyFloat_outer {M : ℕ}
     simp only [pure, Option.some.injEq] at hpure
     subst hpure
     obtain ⟨hlen, -, hstep⟩ := hfm.aux_periodPoly_outer Δts hŴ
-    obtain ⟨hr1, hr2, hr3⟩ := ih (i₀ + 1) _ rest hrest
-    refine ⟨by simp [hr1], fun W hW => ?_, fun {W x v w} traj hH hX => ?_⟩
-    · rcases List.mem_cons.mp hW with rfl | hW
-      · simp [hlen]
-      · exact hr2 W hW
+    obtain ⟨hr1, hr2, hr3⟩ := ih (i₀ + 1) (fun i hi => by
+      have h := hΔ (i + 1) (by simpa using hi)
+      rw [show i₀ + (i + 1) = i₀ + 1 + i by omega] at h
+      simpa only [List.getElem_cons_succ] using h) _ rest hrest
+    obtain ⟨hT, hsum⟩ := hΔ 0 (by simp)
+    simp only [add_zero, List.getElem_cons_zero] at hT hsum
+    refine ⟨by simp [hr1], fun i hi hi' => ?_, fun {W x v w} traj hX => ?_⟩
+    · cases i with
+      | zero => simp [hlen]
+      | succ i => simpa using hr2 i (by simpa using hi) (by simpa using hi')
     -- the period is a run of the augmented system, started in the joint set
-    obtain ⟨-, haug⟩ := sys.augmentNonlin_flow (traj.flow i₀ (by omega))
-    have hstart := hjt X J hJ _ hX
+    obtain ⟨-, haug⟩ := sys.augmentNonlin_flow (traj.flow i₀ hT)
+    have hstart := hjt X J hJ _ (hX (by simp))
     have run := haug (toSet J) (by simp only [add_zero]; exact hstart)
     have hsets := hstep (x := fun t => Fin.append (x ((i₀ : ℝ) * sys.dt + t))
       (π (x ((i₀ : ℝ) * sys.dt)))) (u := fun t => v ((i₀ : ℝ) * sys.dt + t))
-      (y := fun _ i => i.elim0) (by rw [← hdt]; exact run)
+      (y := fun _ i => i.elim0) (by rw [hsum]; exact run)
     -- the plant's sets of the period hold the state over the steps and at their ends
     have hper : ∀ (j : ℕ) (hj : j < Ŵ.length),
         (∀ t ∈ Set.Icc ((i₀ : ℝ) * sys.dt + ((Δts.map toReal).take j).sum)
@@ -227,13 +244,19 @@ theorem NeurNetContrSys.reachClosedLoopPolyFloat_outer {M : ℕ}
       have := h1 (t - (i₀ : ℝ) * sys.dt) ⟨by linarith [ht.1], by linarith [ht.2]⟩
       have hx := aux_plantStatesPoly_mem (order := order) this
       rwa [add_sub_cancel] at hx
-    -- so the set at its end holds the state the next period starts from
-    have hend : x (((i₀ + 1 : ℕ) : ℝ) * sys.dt) ∈ toSet (step_periodEndPoly X
+    -- so the set at its end holds the state the next period starts from, if there is one
+    have hend : Δtss ≠ [] → x (((i₀ + 1 : ℕ) : ℝ) * sys.dt) ∈ toSet (step_periodEndPoly X
         (Ŵ.map fun S => (step_plantStatesPoly order S.1, step_plantStatesPoly order S.2))) := by
+      intro hne
+      -- a period before another one is whole
+      have hdt : sys.dt = (Δts.map toReal).sum := by
+        have h := (hΔ 1 (by simpa using List.length_pos_iff.2 hne)).1
+        push_cast at h
+        rw [hsum, min_eq_left (by linarith)]
       rcases Nat.eq_zero_or_pos Δts.length with h0 | hN
       · have hnil : Ŵ = [] := List.length_eq_zero_iff.mp (hlen.trans h0)
         have hdt0 : sys.dt = 0 := by rw [hdt, List.length_eq_zero_iff.mp h0]; simp
-        simpa [step_periodEndPoly, hnil, hdt0] using hX
+        simpa [step_periodEndPoly, hnil, hdt0] using hX (by simp)
       · have hj : Δts.length - 1 < Ŵ.length := by omega
         -- the end of the last step is the end of the period
         have hlast := (hper (Δts.length - 1) hj).2
@@ -246,11 +269,11 @@ theorem NeurNetContrSys.reachClosedLoopPolyFloat_outer {M : ℕ}
           exact List.getElem?_eq_getElem hj
         simpa [step_periodEndPoly, List.getLast?_map, hget] using hlast
     -- the first period, or one of the rest
-    intro i hi j hj
+    intro i hi hi' j hj
     cases i with
     | zero => simpa using hper j (by simpa using hj)
     | succ i =>
-      have h := hr3 traj (by omega) hend i (by simpa using hi) j (by simpa using hj)
+      have h := hr3 traj hend i (by simpa using hi) (by simpa using hi') j (by simpa using hj)
       rw [show i₀ + (i + 1) = i₀ + 1 + i by omega]
       exact h
 

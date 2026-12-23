@@ -1,3 +1,4 @@
+import CORALean.ContDynamics.Reach.Operations.Horizon
 import CORALean.ContDynamics.LinParamSys.Operations.ReachFloat
 import CORALean.ContDynamics.LinParamSys.Operations.ReachFloatInput
 import CORALean.Examples.Oracle.Ops.LinParamInputOps
@@ -97,14 +98,15 @@ def handleLinParamSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     let tStart ← match fieldOpt req "tStart" with
       | none => pure tStart
       | some _ => pure (aux_ratOf (← scalarField req "tStart"))
-    let tFinal := aux_ratOf (← scalarField req "tFinal")
     let Δt ← dops.readExact "timeStep" (← scalarField req "timeStep")
+    -- whole steps that cover the final time
+    let tFinal := Reach.horizon tStart (aux_ratOf (← scalarField req "tFinal")) (ToRat.toRat Δt)
     let options : LinearSys.ReachFloatOptions 𝕋 :=
       { Δt := Δt, η := ← natField req "taylorTerms", ρ := ← natField req "zonotopeOrder" }
     let hasInput := (fieldOpt req "U").isSome || (fieldOpt req "B").isSome ||
       (fieldOpt req "c").isSome
-    let fail := "reach: no admissible Taylor order was found, or (tFinal - tStart)/timeStep is \
-      not a nonnegative integer"
+    let fail := "reach: no admissible Taylor order was found, or `timeStep` is not positive, \
+      or `tFinal` before `tStart`"
     -- an input set, `B` or an offset `c` is the input variant
     if hasInput then
       let U ← match fieldOpt req "U" with
