@@ -10,7 +10,11 @@ public import CORALean.ContSet.Interval.Float.Theorems.MatMulOuter
 public import CORALean.ContSet.Interval.Float.Theorems.MemPoint
 public import CORALean.ContSet.Interval.Float.Theorems.SmulOuter
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.Basic
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.AbsSubSupLeWidth
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.Basic
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.NormLeOfSumAbsLe
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.NormScaleConjLeScaledNormUpFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ScaleConjMul
 public import CORALean.Global.Float.SoundFloatArithmetic
 
 @[expose] public section
@@ -59,46 +63,10 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- The similarity is multiplicative. -/
-private theorem MatExp.aux_scaleConj_mul {s : Fin n → ℝ} (hs : ∀ i, s i ≠ 0)
-    (M N : Mat ℝ n n) : -- --- CONCL ---
-    Real.MatExp.scaleConj s (M * N)
-      = Real.MatExp.scaleConj s M * Real.MatExp.scaleConj s N := by -- --- PROOF ---
-  have h1 : diagonal s * diagonal (fun i => (s i)⁻¹) = 1 := by
-    rw [diagonal_mul_diagonal, ← diagonal_one]
-    exact congrArg diagonal (funext fun i => mul_inv_cancel₀ (hs i))
-  unfold Real.MatExp.scaleConj
-  calc diagonal (fun i => (s i)⁻¹) * (M * N) * diagonal s
-      = diagonal (fun i => (s i)⁻¹) * M * (diagonal s * diagonal (fun i => (s i)⁻¹)) * N
-          * diagonal s := by rw [h1, Matrix.mul_one]; simp only [Matrix.mul_assoc]
-    _ = _ := by simp only [Matrix.mul_assoc]
-
-/-- The float scaled norm of `M` bounds the balanced norm of a matrix below `|M|`. -/
-private theorem MatExp.aux_norm_scaleConj_le_step_scaledNormUpFloat {s : Vec 𝕋 n}
-    (hs : ∀ i, 0 < toReal (s i)) (M : Mat 𝕋 n n) {X : Mat ℝ n n}
-    (hX : ∀ j k, |X j k| ≤ |toReal (M j k)|) : -- --- CONCL ---
-    ‖Real.MatExp.scaleConj (toRealVec s) X‖
-      ≤ toReal (MatExp.step_scaledNormUpFloat s M) := by -- --- PROOF ---
-  set f : Fin n → 𝕋 := fun j => sumUp fun k => divUp (mulUp (absolute (M j k)) (s k)) (s j)
-    with hf
-  have hnn : 0 ≤ toReal (MatExp.step_scaledNormUpFloat s M) := by
-    unfold MatExp.step_scaledNormUpFloat; rw [toReal_maximum, toReal_zero]; exact le_max_left _ _
-  refine Real.MatExp.norm_le_of_sum_abs_le _ hnn fun j => ?_
-  have hrow : ∑ k, |Real.MatExp.scaleConj (toRealVec s) X j k| ≤ toReal (f j) := by
-    refine le_trans (Finset.sum_le_sum fun k _ => ?_) (sum_le_sumUp _)
-    have hsj := hs j
-    have hsk := hs k
-    have happ : Real.MatExp.scaleConj (toRealVec s) X j k
-        = X j k * toReal (s k) / toReal (s j) := by
-      simp [Real.MatExp.scaleConj, Matrix.mul_diagonal, Matrix.diagonal_mul, toRealVec]; ring
-    rw [happ, abs_div, abs_mul, abs_of_pos hsk, abs_of_pos hsj]
-    have h1 := mul_le_mulUp (absolute (M j k)) (s k)
-    rw [toReal_absolute] at h1
-    refine le_trans (div_le_div_of_nonneg_right ?_ hsj.le) (div_le_divUp _ _ hsj)
-    exact le_trans (mul_le_mul_of_nonneg_right (hX j k) hsk.le) h1
-  refine le_trans hrow (le_trans (le_maximumOver f j) ?_)
-  unfold MatExp.step_scaledNormUpFloat; rw [toReal_maximum]; exact le_max_right _ _
-
+/-- The similarity commutes with subtraction. -/
+private theorem MatExp.aux_scaleConj_sub (s : Fin n → ℝ) (M N : Mat ℝ n n) :
+    Real.MatExp.scaleConj s (M - N) = Real.MatExp.scaleConj s M - Real.MatExp.scaleConj s N := by
+  simp only [Real.MatExp.scaleConj, Matrix.mul_sub, Matrix.sub_mul]
 
 /-- `σ` halvings divide by `2^σ`, exactly. -/
 private theorem MatExp.aux_toReal_half_iterate (x : 𝕋) (σ : ℕ) :
@@ -106,18 +74,6 @@ private theorem MatExp.aux_toReal_half_iterate (x : 𝕋) (σ : ℕ) :
   induction σ with
   | zero => simp
   | succ σ ih => rw [Function.iterate_succ_apply', toReal_half, ih, pow_succ, div_div]
-
-/-- The similarity commutes with subtraction. -/
-private theorem MatExp.aux_scaleConj_sub (s : Fin n → ℝ) (M N : Mat ℝ n n) :
-    Real.MatExp.scaleConj s (M - N)
-      = Real.MatExp.scaleConj s M - Real.MatExp.scaleConj s N := by
-  simp only [Real.MatExp.scaleConj, Matrix.mul_sub, Matrix.sub_mul]
-
-/-- The similarity is additive. -/
-private theorem MatExp.aux_scaleConj_add (s : Fin n → ℝ) (M N : Mat ℝ n n) :
-    Real.MatExp.scaleConj s (M + N)
-      = Real.MatExp.scaleConj s M + Real.MatExp.scaleConj s N := by
-  simp only [Real.MatExp.scaleConj, Matrix.mul_add, Matrix.add_mul]
 
 /-- The similarity commutes with scaling. -/
 private theorem MatExp.aux_scaleConj_smul (s : Fin n → ℝ) (c : ℝ) (M : Mat ℝ n n) :
@@ -133,7 +89,7 @@ private theorem MatExp.aux_scaleConj_pow {s : Fin n → ℝ} (hs : ∀ i, s i �
     simp only [pow_zero, Real.MatExp.scaleConj, diagonal_mul_diagonal,
       ← diagonal_one]
     exact congrArg diagonal (funext fun i => by rw [mul_one]; exact inv_mul_cancel₀ (hs i))
-  | succ i ih => rw [pow_succ, MatExp.aux_scaleConj_mul hs, ih, pow_succ]
+  | succ i ih => rw [pow_succ, Real.MatExp.scaleConj_mul hs, ih, pow_succ]
 
 /-- The similarity of the Taylor sum is the Taylor sum of the similarity. -/
 private theorem MatExp.aux_scaleConj_expTaylor {s : Fin n → ℝ} (hs : ∀ i, s i ≠ 0)
@@ -147,16 +103,6 @@ private theorem MatExp.aux_scaleConj_expTaylor {s : Fin n → ℝ} (hs : ∀ i, 
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [MatExp.aux_scaleConj_smul, MatExp.aux_scaleConj_pow hs]
 
-/-- A real matrix inside a box is within the box's width of its upper end, entry by entry. -/
-private theorem MatExp.aux_abs_sub_sup_le {I : Interval (Mat 𝕋 n n)} {X : Mat ℝ n n}
-    (hX : X ∈ I.toSet) (j k : Fin n) : -- --- CONCL ---
-    |(X - toRealMat I.sup) j k| ≤ |toReal (subUp (I.sup j k) (I.inf j k))| := by -- --- PROOF ---
-  obtain ⟨h1, h2⟩ := (Interval.mem_mat_iff.mp hX) j k
-  have h3 := sub_le_subUp (I.sup j k) (I.inf j k)
-  rw [Matrix.sub_apply, abs_of_nonpos (by simp only [toRealMat]; linarith)]
-  simp only [toRealMat]
-  exact le_trans (by linarith) (le_abs_self _)
-
 /-- One squaring keeps the radius. -/
 private theorem MatExp.aux_square {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i)) {E : Mat ℝ n n}
     (B : Mat 𝕋 n n × 𝕋)
@@ -166,16 +112,16 @@ private theorem MatExp.aux_square {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i)
   have hs0 : ∀ i, toRealVec s i ≠ 0 := fun i => (hs i).ne'
   set Q := (Interval.matMul (Interval.point B.1) (Interval.point B.1)).materialiseMat with hQ
   set P := toRealMat B.1 with hPdef
-  set pf := MatExp.step_scaledNormUpFloat s B.1 with hpf
-  set wf := MatExp.step_scaledNormUpFloat s fun j k => subUp (Q.sup j k) (Q.inf j k) with hwf
+  set pf := MatExp.scaledNormUpFloat s B.1 with hpf
+  set wf := MatExp.scaledNormUpFloat s fun j k => subUp (Q.sup j k) (Q.inf j k) with hwf
   -- the balanced norms of `D̃` and of the rounding of `D̃ D̃`
   have hPP : P * P ∈ Q.toSet := by
     rw [hQ, Interval.materialiseMat_eq]
     exact Interval.matMul_outer _ _ (Interval.mem_point B.1) (Interval.mem_point B.1)
-  have hp := MatExp.aux_norm_scaleConj_le_step_scaledNormUpFloat hs B.1 (X := P) fun j k => le_rfl
-  have hw := MatExp.aux_norm_scaleConj_le_step_scaledNormUpFloat hs
+  have hp := MatExp.norm_scaleConj_le_scaledNormUpFloat hs B.1 (X := P) fun j k => le_rfl
+  have hw := MatExp.norm_scaleConj_le_scaledNormUpFloat hs
     (fun j k => subUp (Q.sup j k) (Q.inf j k)) (X := P * P - toRealMat Q.sup)
-    (MatExp.aux_abs_sub_sup_le hPP)
+    (MatExp.abs_sub_sup_le_width hPP)
   have hr0 : 0 ≤ toReal B.2 := le_trans (norm_nonneg _) hB
   set p := toReal pf with hpdef
   set r := toReal B.2 with hrdef
@@ -188,14 +134,14 @@ private theorem MatExp.aux_square {s : Vec 𝕋 n} (hs : ∀ i, 0 < toReal (s i)
       rw [MatExp.aux_scaleConj_sub]; abel
     rw [this]; exact le_trans (norm_add_le _ _) (add_le_add hp hB)
   have h1 : ‖Real.MatExp.scaleConj (toRealVec s) (E * (E - P))‖ ≤ (p + r) * r := by
-    rw [MatExp.aux_scaleConj_mul hs0]
+    rw [Real.MatExp.scaleConj_mul hs0]
     exact le_trans (norm_mul_le _ _) (mul_le_mul hE hB (norm_nonneg _)
       (le_trans (norm_nonneg _) hE))
   have h2 : ‖Real.MatExp.scaleConj (toRealVec s) ((E - P) * P)‖ ≤ r * p := by
-    rw [MatExp.aux_scaleConj_mul hs0]
+    rw [Real.MatExp.scaleConj_mul hs0]
     exact le_trans (norm_mul_le _ _) (mul_le_mul hB hp (norm_nonneg _) hr0)
   show ‖Real.MatExp.scaleConj (toRealVec s) (E * E - toRealMat Q.sup)‖ ≤ _
-  rw [hsplit, MatExp.aux_scaleConj_add, MatExp.aux_scaleConj_add]
+  rw [hsplit, Real.MatExp.scaleConj_add, Real.MatExp.scaleConj_add]
   refine le_trans (norm_add_le _ _) (le_trans (add_le_add (norm_add_le _ _) hw) ?_)
   -- the float radius `(2p + r) r + w`, each operation rounded up
   have ha1 := add_le_addUp pf pf
@@ -222,7 +168,7 @@ theorem MatExp.norm_scaleConj_exp_sub_le_expBallFloat (A : Mat 𝕋 n n) {s : Ve
   have hs0 : ∀ i, toRealVec s i ≠ 0 := fun i => (hs i).ne'
   unfold MatExp.expBallFloat at hP
   dsimp only at hP
-  set ν := mulUp (MatExp.step_scaledNormUpFloat s A) Δt with hν
+  set ν := mulUp (MatExp.scaledNormUpFloat s A) Δt with hν
   rcases hσ : (List.range 1100).find? (fun σ => le (half^[σ] ν) (nsmulDown 4 one)) with _ | σ
   · rw [hσ] at hP
     simp only [Option.bind_eq_bind, Option.bind_none, reduceCtorEq] at hP
@@ -246,7 +192,7 @@ theorem MatExp.norm_scaleConj_exp_sub_le_expBallFloat (A : Mat 𝕋 n n) {s : Ve
     Interval.smul_outer (le_of_eq hh) (le_of_eq hh.symm) _ (Interval.mem_point A)
   have hT : Real.MatExp.expTaylor X K ∈ T.toSet := MatExp.expTaylor_mem_expIntervalTaylor _ hX K
   -- `‖S⁻¹ X S‖ ≤ ν / 2^σ ≤ 4`, and the order at least `6`
-  have hnA := MatExp.aux_norm_scaleConj_le_step_scaledNormUpFloat hs A (X := toRealMat A)
+  have hnA := MatExp.norm_scaleConj_le_scaledNormUpFloat hs A (X := toRealMat A)
     fun _ _ => le_rfl
   have hnX : ‖Real.MatExp.scaleConj (toRealVec s) X‖ ≤ toReal (half^[σ] ν) := by
     rw [MatExp.aux_scaleConj_smul, norm_smul, Real.norm_eq_abs, abs_of_nonneg hh0,
@@ -277,22 +223,22 @@ theorem MatExp.norm_scaleConj_exp_sub_le_expBallFloat (A : Mat 𝕋 n n) {s : Ve
   have hτ := MatExp.expRemainderBound_le K hnX hnn hε
   have hreal := Real.norm_exp_sub_expTaylor_le (Real.MatExp.scaleConj (toRealVec s) X) K hε'
   -- the start: `e^{X}` within `r₀` of `T`'s upper end
-  have hw := MatExp.aux_norm_scaleConj_le_step_scaledNormUpFloat hs
+  have hw := MatExp.norm_scaleConj_le_scaledNormUpFloat hs
     (fun j k => subUp (T.sup j k) (T.inf j k)) (X := Real.MatExp.expTaylor X K - toRealMat T.sup)
-    (MatExp.aux_abs_sub_sup_le hT)
+    (MatExp.abs_sub_sup_le_width hT)
   have h0 : ‖Real.MatExp.scaleConj (toRealVec s) (exp X - toRealMat T.sup)‖
       ≤ toReal (addUp (MatExp.expRemainderBound (half^[σ] ν) K)
-          (MatExp.step_scaledNormUpFloat s fun j k => subUp (T.sup j k) (T.inf j k))) := by
+          (MatExp.scaledNormUpFloat s fun j k => subUp (T.sup j k) (T.inf j k))) := by
     have hsplit : exp X - toRealMat T.sup
         = (exp X - Real.MatExp.expTaylor X K) + (Real.MatExp.expTaylor X K - toRealMat T.sup) := by
       abel
-    rw [hsplit, MatExp.aux_scaleConj_add, MatExp.aux_scaleConj_sub, Real.MatExp.scaleConj_exp hs0,
+    rw [hsplit, Real.MatExp.scaleConj_add, MatExp.aux_scaleConj_sub, Real.MatExp.scaleConj_exp hs0,
       MatExp.aux_scaleConj_expTaylor hs0]
     refine le_trans (norm_add_le _ _) (le_trans (add_le_add (le_trans hreal hτ) hw) ?_)
     exact add_le_addUp _ _
   -- every squaring keeps the radius
   set B₀ : Mat 𝕋 n n × 𝕋 := (T.sup, addUp (MatExp.expRemainderBound (half^[σ] ν) K)
-    (MatExp.step_scaledNormUpFloat s fun j k => subUp (T.sup j k) (T.inf j k))) with hB₀
+    (MatExp.scaledNormUpFloat s fun j k => subUp (T.sup j k) (T.inf j k))) with hB₀
   have hinv : ∀ j : ℕ, ‖Real.MatExp.scaleConj (toRealVec s)
       (exp (((2 : ℝ) ^ j) • X) - toRealMat ((MatExp.step_expBallSquareFloat s)^[j] B₀).1)‖
       ≤ toReal ((MatExp.step_expBallSquareFloat s)^[j] B₀).2 := by

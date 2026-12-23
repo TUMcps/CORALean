@@ -60,6 +60,10 @@ CORA methods of `contSet/@taylm/`, one row each, and where CORALean answers them
 
 ## Details
 
+**A dynamics tree on models.** CORA applies the function handle to `taylm` objects; CORA.cpp's `Taylm::evaluate` walks the
+expression. [`DynExpr.evalTaylm`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/DynExprEvalTaylm.lean) is that walk, a function by the range of its operand, with
+[`DynExpr.evalTaylm_encloses`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprEvalTaylmEncloses.lean).
+
 **`asin` — cora-issue account.** CORA's `@taylm/asin.m`, `aux_s_asin` (l. 89-91), adds the remainder
 `1/(k+1)! * remPow .* asin(interval(0,1).*rem).^(k+1)`, with `remPow` the interval of `T^(k+1)` and
 `rem` the interval of `T`. The Lagrange remainder of `asin` at order `k` needs its `(k+1)`-th

@@ -1,8 +1,9 @@
 module
 
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopePassFloat
-public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoLevelFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoLevelAnyFloatSound
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoStepFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoToSetAtAppend
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachInputBoxes
 public import CORALean.ContDynamics.LinearSys.Theorems.IsVerifyZonoInit
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifySpecHoldsFloat
@@ -115,7 +116,7 @@ private theorem LinearSys.aux_steps (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
     rename_i r hr
     simp only [Option.some.injEq, Prod.mk.injEq] at hstep
     obtain ⟨ho, rfl⟩ := hstep
-    obtain ⟨hLt, hL⟩ := LinearSys.verifyZonoLevelFloat_sound sys hs hu hM g.Δt g.full speed L hL
+    obtain ⟨hLt, hL⟩ := LinearSys.verifyZonoLevelAnyFloat_sound sys hs hu hM g.Δt g.full speed L hL
     obtain ⟨hinv', hwt', -, hsets⟩ :=
       LinearSys.verifyZonoStepFloat_sound sys hs C hL hinv cert hwt g.budget r hr
     rw [hLt] at hinv' hwt' hsets
@@ -131,7 +132,10 @@ private theorem LinearSys.aux_steps (sys : LinearSys 𝕋 n) {s : Vec 𝕋 n}
       obtain ⟨⟨Z, Y', Ye⟩, hS, hYe⟩ := Option.map_eq_some_iff.mp (ho.trans hY)
       simp only [Prod.mk.injEq] at hYe
       obtain ⟨rfl, rfl⟩ := hYe
-      exact ⟨rfl, fun b hb τ h0 h1 y hy => (hsets Z Y' Ye hS b hb τ h0 h1 y hy).1⟩
+      exact ⟨rfl, fun b hb τ h0 h1 y hy => by
+        have hbl : ∀ β ∈ List.ofFn b, |β| ≤ 1 := by simpa [List.mem_ofFn] using hb
+        exact LinearSys.VerifyZono.toSetAt_append_subset _ [] hbl
+          (hsets Z Y' Ye hS b hb τ h0 h1 y hy).1⟩
     obtain ⟨outs, rfl, hlen, hall⟩ := ih _ (o :: acc) (t + toReal g.Δt) out hinv' hwt' h
     refine ⟨o :: outs, by simp, by simp [hlen], fun j g' o' hg ho => ?_⟩
     -- this step's output, then the later ones from `t + Δt`

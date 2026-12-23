@@ -34,6 +34,7 @@ public import CORALean.ContDynamics.NonlinDASys.Operations.AlgModel
 public import CORALean.ContDynamics.NonlinDASys.Operations.LinReachLoopFloat
 public import CORALean.ContDynamics.NonlinDASys.Operations.ReachLoopFloat
 public import CORALean.ContDynamics.NonlinDASys.Operations.AlgSet
+public import CORALean.ContDynamics.NonlinDASys.Operations.NewtonTestTrees
 
 /-!
 # What `NonlinDASys` computes

@@ -429,6 +429,24 @@ maps no set twice, so it takes the place of `standard` and `wrapping-free`. Its 
 output over each step and at its end
 ([`LinearSys.reachStandardSoundFloat_outer`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/ReachStandardSoundFloatOuter.lean)).
 
+**`reach` — `standard`, from a polynomial zonotope.**
+[`LinearSys.reachStandardPolySoundFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/ReachStandardPolySoundFloat.lean)
+is the run from the zonotope of all generators, its sets read over the factors of the initial set: the
+dependent generators are carried and never reduced
+([`LinearSys.VerifyZono.toSetAt_subset_fiber`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonoPolyZonotopeFiber.lean)
+reads a set at given factors). Each set holds the outputs at the factors of their initial
+state
+([`LinearSys.reachStandardPolySoundFloat_outer`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/ReachStandardPolySoundFloatOuter.lean)).
+
+**`reach` — `standard`, a step of any norm.**
+The series of a step's enclosures need a moderate `‖AΔt‖`. Where they are refused,
+[`LinearSys.verifyZonoLevelSubstepsFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/VerifyZonoLevelSubstepsFloat.lean)
+composes them from `2ᵏ` substeps with balanced norm at most 1: the exponentials at the substeps, the
+chord between them, and the mean of the input
+([`LinearSys.verifyZonoLevelSubstepsFloat_sound`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonoLevelSubstepsFloatSound.lean)).
+The standard reach, the stays of a hybrid automaton and the pass of `verify` by zonotopes use it. A
+step that the series take is unchanged. The adaptive reach halves a refused step, as before.
+
 **`reach` — `adaptive`, a proved run.**
 [`LinearSys.reachAdaptiveSoundFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/ReachAdaptiveSoundFloat.lean)
 replaces the tuning run: it takes its steps `T / 2^i` from one dyadic grid and computes its own

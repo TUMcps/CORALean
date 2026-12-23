@@ -1,3 +1,4 @@
+import CORALean.ContSet.HPolytope.Float.Operations.SelectCols
 import CORALean.ContSet.HPolytope.Float.Theorems.ContainsPointSound
 import CORALean.ContSet.HPolytope.Float.Theorems.SelectRowsOuter
 import CORALean.ContSet.Conversion.Float.Operations.Basic
@@ -324,7 +325,7 @@ def polytopeOpNames : List String :=
     "lift", "minus", "mtimes", "or", "origin", "plus", "project", "projectHighDim", "representsa",
     "supportFunc", "zonotope", "ellipsoid", "zonoBundle", "not", "normalizeConstraints",
     "normalizeConstraintsCora", "reduceOverDomain", "minkDiff", "minkDiffCora", "selectRows",
-    "stackRows", "rescaleCols" ]
+    "stackRows", "rescaleCols", "selectCols" ]
 
 /-- `op` of `polytope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -361,6 +362,12 @@ def handlePolytopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
       let b ← aux_hNoBox op dops req "P2"
       if h : b.n = a.n then pure [aux_hSet dops (HPolytope.stackRows a.P (h ▸ b.P))]
       else throw s!"stackRows: the polytopes have dimensions {a.n} and {b.n}")
+  -- the rows at some of the coordinates
+  | "selectCols" => some (do
+      checkFields op req ["P", "cols"]
+      let d ← aux_hNoBox op dops req "P"
+      let ⟨_, cols⟩ ← indexArrField req "cols" d.n
+      pure [aux_hSet dops (HPolytope.selectCols d.P cols)])
   -- the substitution, a center and a radius per column
   | "rescaleCols" => some (do
       checkFields op req ["P", "c", "r"]

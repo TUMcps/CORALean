@@ -208,6 +208,9 @@ public import CORALean.ContDynamics.LinearSys.Operations.VerifyGirardReduceFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifySpecHoldsFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoSupportUpFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoLevelFloat
+public import CORALean.ContDynamics.LinearSys.Operations.SubstepNodesFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoLevelSubstepsFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoLevelAnyFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoStepFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopePassFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopeWitnessFloat
@@ -219,7 +222,9 @@ public import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachKrylovSoundFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachStandardSoundFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ReachAdaptiveSoundFloat
+public import CORALean.ContDynamics.LinearSys.Operations.ReachStandardPolySoundFloat
 public import CORALean.ContDynamics.LinearSys.Operations.StandardReduceFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoPolyZonotope
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoToZonotope
 
 /-!

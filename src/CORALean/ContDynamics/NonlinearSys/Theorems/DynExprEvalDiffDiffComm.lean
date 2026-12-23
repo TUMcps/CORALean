@@ -71,7 +71,7 @@ private theorem aux_hasFDerivAt {e : DynExpr 𝕋} {z : Vec ℝ n × Vec ℝ m}
     (h : e.IsRegularAt z.1 z.2) : -- --- CONCL ---
     HasFDerivAt (fun y : Vec ℝ n × Vec ℝ m => e.eval y.1 y.2)
       (∑ v : Fin (n + m), (e.diff n v).eval z.1 z.2 • aux_proj v) z := by -- --- PROOF ---
-  have hF := (h.contDiffAt.differentiableAt one_ne_zero).hasFDerivAt
+  have hF := ((h.contDiffAt (k := 1)).differentiableAt one_ne_zero).hasFDerivAt
   refine hF.congr_fderiv (ContinuousLinearMap.ext fun w => ?_)
   -- the derivative along the line through `z` in the direction `w`, computed both ways
   have hline : HasDerivAt (fun s : ℝ => z + s • w) w 0 := by

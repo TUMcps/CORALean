@@ -1,3 +1,4 @@
+import CORALean.ContDynamics.NonlinDASys.Operations.NewtonTestTrees
 import CORALean.ContDynamics.NonlinDASys.Operations.LinErrorFloat
 import CORALean.ContDynamics.NonlinDASys.Operations.AlgSet
 import CORALean.ContDynamics.NonlinDASys.Operations.ReachLoopFloat
@@ -214,14 +215,32 @@ def handleNonlinDASysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   else throw s!"`g` has {gs.size} components, expected p = {p}"
   else throw s!"`f` has {fs.size} components, expected n = {n}"
 
+/-- `nonlinDASys.newtonTest`: `NonlinDASys.newtonTestTrees` of the stacked trees `(f, g)` over the
+stacked variables: `value = true` proves exactly one steady state within `r` of `z`. -/
+def handleNonlinDASysNewtonTest (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "newtonTest" req ["n", "p", "m", "f", "g", "tuning", "u", "z", "r"]
+  let k := (← natField req "n") + (← natField req "p")
+  let m ← natField req "m"
+  let fs ← (← arrField req "f").mapM (parseDynExpr dops k m)
+  let gs ← (← arrField req "g").mapM (parseDynExpr dops k m)
+  let hs := fs ++ gs
+  if h : hs.size = k then
+    let f : Fin k → DynExpr 𝕋 := fun i => hs[i.val]'(lt_of_lt_of_eq i.isLt h.symm)
+    pure [("value", Json.bool (NonlinDASys.newtonTestTrees (← natField req "tuning") f
+      (← parseVecFixed dops.readExact m (← field req "u"))
+      (← parseVecFixed dops.readExact k (← field req "z"))
+      (← dops.readExact "r" (← scalarField req "r"))))]
+  else throw s!"newtonTest: `f` and `g` have {hs.size} components, expected {k}"
+
 /-- Every op of this file, without the `nonlinDASys.` prefix. -/
-def nonlinDASysOpNames : List String := [ "linError", "reach" ]
+def nonlinDASysOpNames : List String := [ "linError", "newtonTest", "reach" ]
 
 /-- `op` of `nonlinDASys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleNonlinDASysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "linError" => some (handleNonlinDASysLinError dops req)
+  | "newtonTest" => some (handleNonlinDASysNewtonTest dops req)
   | "reach" => some (handleNonlinDASysReach dops req)
   | _ => none
 

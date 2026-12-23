@@ -157,6 +157,8 @@ public import CORALean.ContSet.Zonotope.Float.Operations.BoundaryRatioAt
 public import CORALean.ContSet.Zonotope.Float.Operations.ZonotopeNorm
 public import CORALean.ContSet.Zonotope.Float.Operations.BoundaryRatio
 public import CORALean.ContSet.Zonotope.Float.Operations.BoundaryPoint
+public import CORALean.ContSet.Zonotope.Float.Operations.IsIntersectingBox
+public import CORALean.ContSet.Zonotope.Float.Operations.IsIntersectingExact
 public import CORALean.ContSet.Zonotope.Float.Operations.Materialise
 public import CORALean.ContSet.Zonotope.Float.Operations.MaterialiseMat
 public import CORALean.ContSet.Zonotope.Float.Operations.Mpower

@@ -261,12 +261,16 @@ point argument.
 direction `y` along which the sets are certified apart, whoever proposed it:
 [`Zonotope.separates`](../../../src/CORALean/ContSet/Zonotope/Float/Operations/Separates.lean),
 [`Zonotope.separates_sound`](../../../src/CORALean/ContSet/Zonotope/Float/Theorems/SeparatesSound.lean).
+The whole test, from the solver's norm and its two directions, is `Zonotope.isIntersectingExact`; a `false` is
+proved whatever the solver gave
+([`isIntersectingExact_sound`](../../../src/CORALean/ContSet/Zonotope/Float/Theorems/IsIntersectingExactSound.lean)).
 
 **`isIntersecting_` — the oracle's form.** The oracle op `zonotope.isIntersectingApprox` is this
 box test as CORA.cpp computes it, with CORA's `tol`: the box of `S` (a zonotope or an interval) is
 widened by `tol` (`addUp`, `subDown`), and the answer is `false` only if, in some coordinate, one
-box lies strictly beyond the other (`ltStrict`). `Zonotope.interval_contains` and
-`toReal_lt_of_ltStrict` make a `false` a proof of disjointness.
+box lies strictly beyond the other (`ltStrict`). It is `Zonotope.isIntersectingBox`, and a `false` proves the
+sets apart
+([`isIntersectingBox_sound`](../../../src/CORALean/ContSet/Zonotope/Float/Theorems/IsIntersectingBoxSound.lean)).
 
 **`isIntersecting_` — cora-issue account.** `scalingToggle` is then undefined where `contains_` uses
 it, l. 176 (interval-shaped `Z`, rethrown at l. 187-192) and l. 215 (every other `Z` that is not a

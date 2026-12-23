@@ -3,7 +3,7 @@ module
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.LyapunovCertificateFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.BalanceScalesFloat
 public import CORALean.ContDynamics.LinearSys.Operations.StandardReduceFloat
-public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoLevelFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoLevelAnyFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoStepFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoToZonotope
 public import CORALean.ContSet.ZonoBundle.Float.Operations.Basic
@@ -111,7 +111,7 @@ def LinearSys.tubeFloat (A : Mat 𝕋 n n) (V : Zonotope (Vec 𝕋 n))
   let V' := V.absorbRoundingIfAny.materialise
   if !(List.finRange n).all fun i => ltStrict zero (s i) then none else
   -- 2. the enclosures of the step size
-  let level := fun h : 𝕋 => LinearSys.verifyZonoLevelFloat A s (Interval.point fun i _ => V'.c i)
+  let level := fun h : 𝕋 => LinearSys.verifyZonoLevelAnyFloat A s (Interval.point fun i _ => V'.c i)
     (Interval.point fun i j => V'.G j i) h true speed
   match level Δt with
   | none => none

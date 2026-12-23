@@ -56,11 +56,12 @@ its bench reaches it, whether or not the axiom itself is true. Twelve questions:
    proved to enclose the dynamics with no hypothesis (`dynModelFloat_encloses`, required to exist),
    and for each algorithm `X` on the model that it or its private helpers name (`FloatModel.X`,
    `FloatHessModel.X`, but for the domain check `domHull`) the theorem `dynModelFloat_X_outer`
-   exists. Five entries are listed by hand: the closed loops with a network, `reachTreesFloat` and
+   exists. Six algorithms are listed by hand: the closed loops with a network, `reachTreesFloat` and
    `reachPolyTreesFloat`, the hybrid reaches, `ExprAutomaton.reachSoundFloat` and
-   `RegionAutomaton.reachFloat`, and that of a differential-algebraic system,
-   `NonlinDASys.reachLoopFloat`, build their models from the trees themselves (the last at
-   `dynModelFloat`) and must have their `_outer` theorems, whose statements must name them.
+   `RegionAutomaton.reachFloat`, and those of a differential-algebraic system,
+   `NonlinDASys.reachLoopFloat` and the Newton test `newtonTestTrees`, build their models from the
+   trees themselves (the last two at `dynModelFloat`) and must have their theorems (`_outer`,
+   `newtonTestTrees_root`), whose statements must name them.
    The positive control is the set of handlers found: it must not be empty, and each is shown.
 
 10. Does every oracle handler that runs CORA.cpp's simplex solver (`linprogFloat`, untrusted: it
@@ -97,9 +98,9 @@ its bench reaches it, whether or not the axiom itself is true. Twelve questions:
    handler that reaches `LinearSys.reachAdaptiveTuningFloat`, `standardStepsFloat`,
    `wrappingFreeStepsFloat` or `blockStepFloat` (exponentials and corrections supplied, no theorem)
    must reach `DtypeOps.requireUnguaranteed`; one that reaches only
-   `LinearSys.reachAdaptiveSoundFloat` or `LinearSys.reachStandardSoundFloat` serves every dtype,
-   so `reachAdaptiveSoundFloat_outer` and `reachStandardSoundFloat_outer` must exist and avoid both
-   axioms. The positive control: the ops' handlers by name must be among the handlers found.
+   `LinearSys.reachAdaptiveSoundFloat`, `LinearSys.reachStandardSoundFloat` or
+   `LinearSys.reachStandardPolySoundFloat` serves every dtype, so their `_outer` theorems must exist
+   and avoid both axioms. The positive control: the ops' handlers by name must be among the handlers found.
 
 Every failure is an error, so `lean` exits nonzero.
 -/
@@ -353,7 +354,8 @@ run_cmd do
     (`CORALean.ExprAutomaton.reachSoundFloat, `CORALean.ExprAutomaton.reachSoundFloat_outer),
     (`CORALean.RegionAutomaton.reachFloat, `CORALean.RegionAutomaton.reachFloat_outer),
     (`CORALean.NonlinDASys.reachLoopFloat,
-      `CORALean.NonlinDASys.dynModelFloat_reachLoopFloat_outer)]
+      `CORALean.NonlinDASys.dynModelFloat_reachLoopFloat_outer),
+    (`CORALean.NonlinDASys.newtonTestTrees, `CORALean.NonlinDASys.newtonTestTrees_root)]
   for t in [model, `CORALean.NonlinearSys.dynModelFloat_encloses] ++
       loops.flatMap fun l => [l.1, l.2] do
     unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
@@ -515,7 +517,9 @@ run_cmd do
     `CORALean.LinearSys.blockStepFloat]
   let sound : List (Name × Name) := [(`CORALean.LinearSys.reachAdaptiveSoundFloat,
       `CORALean.LinearSys.reachAdaptiveSoundFloat_outer),
-    (`CORALean.LinearSys.reachStandardSoundFloat, `CORALean.LinearSys.reachStandardSoundFloat_outer)]
+    (`CORALean.LinearSys.reachStandardSoundFloat, `CORALean.LinearSys.reachStandardSoundFloat_outer),
+    (`CORALean.LinearSys.reachStandardPolySoundFloat,
+      `CORALean.LinearSys.reachStandardPolySoundFloat_outer)]
   for t in unguarded :: models ++ sound.map Prod.fst ++ sound.map Prod.snd do
     unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
   for (_, t) in sound do

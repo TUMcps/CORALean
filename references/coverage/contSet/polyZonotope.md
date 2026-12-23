@@ -218,6 +218,12 @@ box nonempty). `false` refutes nothing.
 represents a zonotope). Its `'approx'` branches (zonotope enclosure test then a contractor, or
 support-function bounds against a polytope) are replaced by the box test, which is weaker.
 
+**`isIntersecting_` — against a polytope.** CORA.cpp bounds every row of the polytope over the enclosing
+zonotope:
+[`PolyZonotope.isIntersectingHPolytope`](../../../src/CORALean/ContSet/PolyZonotope/Float/Operations/IsIntersectingHPolytope.lean).
+A `false` proves the sets apart
+([`isIntersectingHPolytope_sound`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/IsIntersectingHPolytopeSound.lean)).
+
 **`isIntersecting_` — cora-issue account.** CORA's `@polyZonotope/isIntersecting_.m:95` handles an
 `interval` `S` by `aux_isIntersecting_polytope(pZ,polytope(S),tol)`, three arguments where the
 subfunction (l. 106) declares `(pZ,P,type,tol)` (the `polytope` branch at l. 91 passes four). `tol`

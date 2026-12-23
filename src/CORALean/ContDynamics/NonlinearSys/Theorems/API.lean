@@ -28,9 +28,11 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.ConfinementOfSubset
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprDiffHasDerivAt
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseFloatEqStored
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEvalDiffDiffComm
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEvalTaylmEncloses
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseFloatMemOfIsInDomain
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularAtContDiffAt
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularCheckSound
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprThirdEncloseFloatMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatEncloses
 public import CORALean.ContDynamics.NonlinearSys.Theorems.StatesToInputsFloatEncloses
 public import CORALean.ContDynamics.NonlinearSys.Theorems.AffinePullbackFloatEncloses

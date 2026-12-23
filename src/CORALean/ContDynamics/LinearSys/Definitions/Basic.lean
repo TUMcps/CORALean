@@ -1,7 +1,7 @@
 module
 
 public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZono
-public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoGenSet
+public import CORALean.ContDynamics.LinearSys.Definitions.VerifyZonoGenAt
 public import CORALean.Global.Float.SoundFloatArithmetic
 
 @[expose] public section
@@ -33,6 +33,18 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {q : ℕ}
 /-- `{c + y + e | y ∈ ⟨0, G⟩, |eᵢ| ≤ rᵢ}`: every float of the zonotope `Z` read as a real. -/
 def LinearSys.VerifyZono.toSet (Z : LinearSys.VerifyZono 𝕋 q) : Set (Vec ℝ q) :=
   {x | ∃ y ∈ LinearSys.verifyZonoGenSet (Z.G.map toRealVec), ∃ e : Vec ℝ q,
+    (∀ i, |e i| ≤ toReal (Z.r i)) ∧ x = toRealVec Z.c + y + e}
+
+
+-- ==============================  `LinearSys.VerifyZono.toSetAt`  ============================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       23-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The points of `Z` whose first generators have the coefficients `b`. -/
+def LinearSys.VerifyZono.toSetAt (Z : LinearSys.VerifyZono 𝕋 q) (b : List ℝ) : Set (Vec ℝ q) :=
+  {x | ∃ y ∈ LinearSys.verifyZonoGenAt b (Z.G.map toRealVec), ∃ e : Vec ℝ q,
     (∀ i, |e i| ≤ toReal (Z.r i)) ∧ x = toRealVec Z.c + y + e}
 
 end CORALean

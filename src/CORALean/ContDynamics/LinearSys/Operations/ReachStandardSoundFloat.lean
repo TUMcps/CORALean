@@ -4,7 +4,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Operations.BalanceScalesFlo
 public import CORALean.ContDynamics.LinearSys.Operations.Basic
 public import CORALean.ContDynamics.LinearSys.Operations.StandardReduceFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyBoxOutFloat
-public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoLevelFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoLevelAnyFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoStepFloat
 public import CORALean.Global.StepOf
 
@@ -20,7 +20,7 @@ at its start, and the varying input's solution grows by its image under `e^{A t_
 mapped again, so no set wraps: the reach is CORA's `standard` and its `wrapping-free` in one.
 After a step the varying input's generators are reduced: all but the `(ρ - 1) n` of largest metric
 join the box, which counts for the last `n` of the order `ρ`. The sets of a step still hold the
-generators that it added.
+generators that it added. A step whose series are refused takes its enclosures from substeps.
 
 ## Inputs
 * `A` – float system matrix
@@ -96,7 +96,7 @@ def LinearSys.reachStandardSoundFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : M
   let MU : Interval (Mat 𝕋 n p) := (⟨matMulDown Bm GU, matMulUp Bm GU⟩ : Interval _).materialiseMat
   if !(List.finRange n).all fun i => ltStrict zero (s i) then none else
   -- 2. the enclosures of the step size, once
-  match LinearSys.verifyZonoLevelFloat A s u₀ MU Δt true speed with
+  match LinearSys.verifyZonoLevelAnyFloat A s u₀ MU Δt true speed with
   | none => none
   | some L =>
   -- 3. the steps, `⟨c, G⟩` and `Φ = I` at `t = 0`; the box counts as `n` of the `ρ n` generators
