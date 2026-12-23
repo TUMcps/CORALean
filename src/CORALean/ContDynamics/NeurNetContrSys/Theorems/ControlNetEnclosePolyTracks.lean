@@ -9,7 +9,6 @@ public import CORALean.ContSet.Interval.Float.Theorems.MemPoint
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.TracksMtimesPlus
 public import CORALean.NN.Layers.Theorems.OfAffineConjEncloses
 public import CORALean.NN.Layers.Theorems.ReluRelaxationEncloses
-public import CORALean.NN.Layers.Theorems.SigmoidRegressionExactRelaxationEncloses
 public import CORALean.NN.Layers.Theorems.TanhRegressionRelaxationEncloses
 public import CORALean.NN.Layers.Theorems.TanhSinghRelaxationEncloses
 

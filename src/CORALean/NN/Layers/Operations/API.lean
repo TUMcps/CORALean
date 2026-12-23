@@ -157,6 +157,14 @@ public import CORALean.NN.Layers.Operations.LinearFolded
 public import CORALean.NN.Layers.Operations.AvgPoolStencil
 public import CORALean.NN.Layers.Operations.BatchNormFold
 public import CORALean.NN.Layers.Operations.LipConstrLinearFold
+public import CORALean.NN.Layers.Operations.FloorEnclosure
+public import CORALean.NN.Layers.Operations.FloorRelaxation
+public import CORALean.NN.Layers.Operations.ProductPlane
+public import CORALean.NN.Layers.Operations.ProductSetPlane
+public import CORALean.NN.Layers.Operations.SoftmaxUpperLine
+public import CORALean.NN.Layers.Operations.SigmoidExtremumRelaxation
+public import CORALean.NN.Layers.Operations.SigmoidSecantRelaxation
+public import CORALean.NN.Layers.Operations.TanhSecantRelaxation
 
 /-!
 # The standard layers, collected

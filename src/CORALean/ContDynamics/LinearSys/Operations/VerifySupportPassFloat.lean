@@ -24,12 +24,12 @@ public import CORALean.Global.StepOf
 
 `N` steps of `Δt` for `ẋ = Ax + u`, `u(t) ∈ u₀ + M [-1, 1]^p`, from `X₀ = ⟨c, G⟩` against
 `ℓ_q x ≤ d_q`. CORA's `ℓ_{k+1} = ℓ_k e^{AΔt}` uses a point `expm`; here `ℓ̃_{k+1} = ℓ̃_k D̃`
-(`MatExp.expBallFloat`) errs by at most `Y (E₀ + Σ_{j<k} δ_j)`, `Y ≥ κ e^{μ⁺NΔt}`. A time point
-gets CORA's distance from above and below, a step the larger end plus the curvature term.
-The input (`LinearSys.verifyInputSolutionFloat`) adds along `ℓ̃_i`, `i < k`, the constant part's
-`w` (`Pu`) from above and below, the varying part's outer support (`overPU`) over the step, its
-inner one (`underPU`) to the falsification, and `G u₀` to the curvature term. A step below `0` is
-verified; a time point within `T` above `0` falsifies, the first in CORA's scan order.
+(`MatExp.expBallFloat`) errs by at most `Y acc_k`, `acc_0 = E₀`, `acc_{k+1} = f acc_k + δ_k`, with
+`Y ≥ κ`, `f ≥ e^{μ⁺Δt}`. A time point gets CORA's distance from above and below, a step the larger
+end plus the curvature. The input (`LinearSys.verifyInputSolutionFloat`) adds along `ℓ̃_i`, `i < k`,
+the constant part's `w` (`Pu`) from above and below, the varying part's outer support (`overPU`)
+over the step, its inner one (`underPU`) to the falsification, `G u₀` to the curvature. A step below
+`0` is verified, a time point within `T` above `0` falsifies, the first in CORA's scan order.
 
 ## Inputs
 * `A` – float system matrix
@@ -86,7 +86,7 @@ steps so far (latest first). -/
 def LinearSys.step_verifySupportStepsFloat (s c : Vec 𝕋 n) (G : Mat 𝕋 n m) (βX : 𝕋)
     (wc : Interval (Vec 𝕋 n)) (WG : Interval (Mat 𝕋 n m)) (wr : Vec 𝕋 n) (βF : 𝕋)
     (I : LinearSys.VerifyInputSolution 𝕋 n p) (g : Interval (Mat 𝕋 n 1)) (βw βg βU : 𝕋)
-    (D : Mat 𝕋 n n) (rD Y : 𝕋) (d : Vec 𝕋 r) (Δt : 𝕋) (T : ℚ) :
+    (D : Mat 𝕋 n n) (rD Y f : 𝕋) (d : Vec 𝕋 r) (Δt : 𝕋) (T : ℚ) :
     ℕ → ℕ → Mat 𝕋 r n → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r →
       List (Fin r → Bool) → LinearSys.VerifySupportOutcome r
   | _, 0, _, _, _, _, _, _, _, flags => .decided flags.reverse
@@ -102,7 +102,8 @@ def LinearSys.step_verifySupportStepsFloat (s c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     let ℓDn := fun q j => dotDown (ℓ q) fun i => D i j                   -- ℓ̃_k D̃ from below
     let gap := fun q => sumUp fun j => mulUp (subUp (ℓUp q j) (ℓDn q j)) (s j)
     let δ := fun q => addUp (mulUp (sumUp fun j => mulUp (absolute (ℓ q j)) (s j)) rD) (gap q)
-    let acc' := (Interval.point fun q => addUp (acc q) (δ q)).materialise.sup  -- acc_{k+1}
+    -- the error of ℓ̃_{k+1}: the one before grown over the step, and the step's own
+    let acc' := (Interval.point fun q => addUp (mulUp f (acc q)) (δ q)).materialise.sup
     let E' := fun q => mulUp Y (acc' q)
     let aff' := (Interval.point fun q =>                                 -- the distances at t_{k+1}
       subUp (addUp (LinearSys.verifySupportUpFloat c G βX (ℓUp q) (E' q)) (cw' q)) (d
@@ -114,10 +115,17 @@ def LinearSys.step_verifySupportStepsFloat (s c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     match (List.finRange r).find? fun q => ltStrict zero (low q) with
     | some q =>
       if ((k + 1 : ℕ) : ℚ) * ToRat.toRat Δt ≤ T then .falsified (k + 1) q
-      else LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y d Δt T
+      else LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt T
         (k + 1) fuel ℓUp acc' aff' cw' cwd' cov' cin' (flag :: flags)
-    | none => LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y d Δt T
+    | none =>
+      LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt T
         (k + 1) fuel ℓUp acc' aff' cw' cwd' cov' cin' (flag :: flags)
+
+/-- The growth of an error over one step, `≥ e^{μ⁺Δt}` for `a ≥ μ⁺Δt`: exactly one where the rate
+is not positive. -/
+@[step_of LinearSys.verifySupportPassFloat]
+def LinearSys.step_verifySupportGrowthStepFloat (μ a : 𝕋) : 𝕋 :=
+  if le μ zero then one else expUp 30 a
 
 /-- The input's boxes at `Δt`: none without an input, else `LinearSys.verifyInputSolutionFloat`,
 and the box of `G u₀` (none without a constant input). -/
@@ -142,7 +150,8 @@ def LinearSys.step_verifySupportInputBoxesFloat (A : Mat 𝕋 n n) (s : Vec 𝕋
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- One pass: the correction matrix, the exponential and the input's boxes at `Δt`, the growth
-bound `Y` over `N Δt`, the curvature data, then the `N` steps from `ℓ₀`. -/
+bound's factor `Y` and its growth `f` over a step, the curvature data, then the `N`
+steps from `ℓ₀`. -/
 def LinearSys.verifySupportPassFloat (A : Mat 𝕋 n n) (s c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (v : Vec 𝕋 n) (βX κ μ : 𝕋) (u₀ : Interval (Mat 𝕋 n 1)) (MU : Interval (Mat 𝕋 n p))
     (ℓ₀ : Mat 𝕋 r n) (E₀ d : Vec 𝕋 r) (Δt : 𝕋) (N : ℕ) (T : ℚ) :
@@ -170,13 +179,14 @@ def LinearSys.verifySupportPassFloat (A : Mat 𝕋 n n) (s c : Vec 𝕋 n) (G : 
   let βg := maximum zero (maximumOver fun l => divUp (sumUp fun c => g.magnitudeMat l c) (s l))
   let βU := maximum zero (maximumOver fun l => divUp (addUp (I.V.foldl (fun acc X =>
     addUp acc (sumUp fun c => X.magnitudeMat l c)) zero) (I.ρ l)) (s l))  -- the varying input's
-  let a := mulUp (maximum μ zero) (mulUp (nsmulUp N one) Δt)            -- ≥ μ⁺ N Δt
+  let a := mulUp (maximum μ zero) Δt                                    -- ≥ μ⁺ Δt
   if ltStrict zero Δt && le a ((fun x => addDown x x)^[29] one) then
-    let Y := maximum one (mulUp κ (expUp 30 a))                          -- ≥ κ e^{μ⁺ N Δt}
+    let Y := maximum one κ
+    let f := LinearSys.step_verifySupportGrowthStepFloat μ a             -- ≥ e^{μ⁺ Δt}
     let aff₀ := (Interval.point fun q =>                                 -- the distances at t_0
       subUp (addUp (LinearSys.verifySupportUpFloat c G βX (ℓ₀ q) (mulUp Y (E₀ q))) zero)
         (d q)).materialise.sup
-    LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y d Δt T 0 N
+    LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt T 0 N
       ℓ₀ E₀ aff₀ (fun _ => zero) (fun _ => zero) (fun _ => zero) (fun _ => zero) []
   else .noBound
 

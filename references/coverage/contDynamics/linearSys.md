@@ -546,14 +546,15 @@ The particular solutions of an input are in the input's step below.
 
 **`verify` — the support-function variant, sound.**
 [`LinearSys.verifySupportFuncFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/VerifySupportFuncFloat.lean)
-runs CORA's passes for `ẋ = Ax + Bu`, `u ∈ u_c + G_U[-1, 1]^k`: the step `t_f / ⌈t_f / (t_f/100)⌉`, shrunk by `0.2` until every
-row is verified or a time point falsified. `e^{AΔt}` is a float matrix `D̃` with a bound `r` on
+runs CORA's passes for `ẋ = Ax + Bu`, `u ∈ u_c + G_U[-1, 1]^k`: the step `t_f / 128`, shrunk by `1/4` until every
+row is verified or a time point falsified (CORA: `100` and `0.2`, whose steps can end past `t_f` in floats; both
+are parameters of the run). `e^{AΔt}` is a float matrix `D̃` with a bound `r` on
 `‖S⁻¹(e^{AΔt} − D̃)S‖` in the balanced scales `S`
 ([`MatExp.expBallFloat`](../../../src/CORALean/ContDynamics/LinearSys/MatExp/Operations/ExpBallFloat.lean)).
 The rows `ℓ̃_k = ℓ̃_{k−1} D̃` are kept as computed; the weighted error of each against
-`ℓ e^{kΔtA}` grows by its step's error
+`ℓ e^{kΔtA}` is at most `Y acc_k`, `acc_{k+1} = f acc_k + δ_k` with the step's error `δ_k`
 ([`MatExp.weightedSum_vecMul_le`](../../../src/CORALean/ContDynamics/LinearSys/MatExp/Theorems/WeightedSumVecMulLe.lean))
-times `Y ≥ κ e^{μ⁺NΔt}`, a bound of `‖S⁻¹e^{tA}S‖`: `κ = 1` and `μ` the balanced log norm
+and `Y ≥ κ`, `f ≥ e^{μ⁺Δt}` from a bound `κ e^{μt}` of `‖S⁻¹e^{tA}S‖`: `κ = 1` and `μ` the balanced log norm
 ([`MatExp.logNormUpFloat`](../../../src/CORALean/ContDynamics/LinearSys/MatExp/Operations/LogNormUpFloat.lean)),
 or an energy weight's where it is accepted.
 

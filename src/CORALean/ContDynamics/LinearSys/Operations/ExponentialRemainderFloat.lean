@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.LinearSys.Operations.CanonicalFloat
 public import CORALean.ContDynamics.LinearSys.Operations.ExpRemainderSquaringFloat
+public import CORALean.ContDynamics.LinearSys.Operations.ExpRemainderStoredFloat
 public import CORALean.ContDynamics.LinearSys.Operations.HalvingsFloat
 
 @[expose] public section
@@ -48,8 +49,8 @@ def MatExp.exponentialRemainder (A : Interval (Mat 𝕋 n n)) (η : ℕ) :
   let sys := LinearSys.canonicalFloat M                                   -- the system of `M`
   let sysM : LinearSys 𝕋 n := { sys with A := Interval.magnitudeMat (Interval.point sys.A) }
   let s ← sysM.halvingsFloat one                                          -- halvings of `M`
-  let W := sys.expRemainderSquaringFloat one η s                          -- `e^M - Σ Mⁱ/i!`
-  pure ⟨-W, W⟩                                        -- `[-W, W]`
+  let W := sys.expRemainderStoredFloat one η s                            -- `e^M - Σ Mⁱ/i!`
+  pure ⟨-W.sup, W.sup⟩                                        -- `[-W, W]`
 
 end CORALean.Float
 

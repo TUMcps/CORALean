@@ -1,6 +1,7 @@
 import CORALean.ContDynamics.Reach.Operations.Horizon
 import CORALean.ContDynamics.LinParamSys.Operations.ReachFloat
 import CORALean.ContDynamics.LinParamSys.Operations.ReachFloatInput
+import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoFloat
 import CORALean.Examples.Oracle.Ops.LinParamInputOps
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Specification.Instances
@@ -12,6 +13,8 @@ Thin adapters over `LinParamSys.reachFloat` and `.reachFloatInput`, the float de
 `references/coverage/contDynamics/linParamSys.md` links; the wire shape is in
 `experiments/oracle/README.md`. `A` stays an interval matrix and window `k` comes from the first
 by `[e^{[A] t_k}]`, not from CORA's `post`; the Taylor order is raised until admissible.
+`reachZono` is `LinParamSys.reachZonoFloat`: `A` a matrix zonotope of one generator, stepped as
+CORA's `post`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -21,9 +24,9 @@ by `[e^{[A] t_k}]`, not from CORA's `post`; the Taylor order is raised until adm
 * response fields or an error message
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       09-November-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -125,14 +128,47 @@ def handleLinParamSysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       | some Rti => pure [("timeInterval", aux_zs dops Rti)]
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
 
+/-- `linParamSys.reachZono`: `LinParamSys.reachZonoFloat` at a point input matrix `B`. -/
+def handleLinParamSysReachZono (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reachZono" req ["A", "B", "c", "X0", "U", "tStart", "tFinal", "timeStep",
+    "taylorTerms", "zonotopeOrder"]
+  -- the system: a square matrix zonotope, a point input matrix, an optional offset
+  let ⟨n, cols, A⟩ ← parseMatZonotope dops.readExact (← field req "A")
+  let dU ← parseZonotope dops.readExact (← field req "U")
+  if hA : cols = n then
+    let A : Zonotope (Mat 𝕋 n n) := hA ▸ A
+    let ⟨rows, B⟩ ← parseMatColsFixed dops.readExact dU.n (← field req "B")
+    if hB : rows = n then
+      let c : Vec 𝕋 n ← match fieldOpt req "c" with
+        | none => pure fun _ => FloatOps.zero
+        | some j => parseVecFixed dops.readExact n j
+      let sys : LinParamSys 𝕄𝒵[𝕋] n := ⟨A, dU.n, ⟨0, hB ▸ B, Fin.elim0,
+        Interval.point fun _ _ => FloatOps.zero⟩, fun _ => 0⟩
+      let X0 ← parseZonotopeFixed dops.readExact n (← field req "X0")
+      -- the time grid and the options
+      let tStart ← match fieldOpt req "tStart" with
+        | none => pure (0 : ℚ)
+        | some _ => pure (aux_ratOf (← scalarField req "tStart"))
+      let options : LinearSys.ReachFloatOptions 𝕋 :=
+        { Δt := ← dops.readExact "timeStep" (← scalarField req "timeStep"),
+          η := ← natField req "taylorTerms", ρ := ← natField req "zonotopeOrder" }
+      match sys.reachZonoFloat c ⟨X0, dU.Z, tStart, aux_ratOf (← scalarField req "tFinal")⟩
+          options with
+      | none => throw "reachZono: `A` must have one generator, (tFinal - tStart)/timeStep be a \
+          nonnegative integer, and an admissible Taylor order exist"
+      | some Rti => pure [("timeInterval", aux_zs dops Rti)]
+    else throw s!"`B` has {rows} rows, expected {n}"
+  else throw s!"`A` must be square, not {n}×{cols}"
+
 /-- Every op of this file, without the `linParamSys.` prefix. -/
-def linParamSysOpNames : List String := [ "reach", "inputSeries" ]
+def linParamSysOpNames : List String := [ "reach", "reachZono", "inputSeries" ]
 
 /-- `op` of `linParamSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleLinParamSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "reach" => some (handleLinParamSysReach dops req)
+  | "reachZono" => some (handleLinParamSysReachZono dops req)
   | "inputSeries" => some (handleInputSeries dops req)
   | _ => none
 

@@ -178,6 +178,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.OneParamPowEq
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.OneParamSumPowEq
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpTaylorMemExpmOneParam
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpMemExpmOneParam
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpmOneParamFloatOuter
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.InputOneParamContains
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.AdaptiveRemainderSubsetIntervalInputRemainder
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.AdaptiveIntegralOuterRefines

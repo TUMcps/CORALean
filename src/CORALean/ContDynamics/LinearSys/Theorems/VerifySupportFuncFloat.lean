@@ -42,6 +42,8 @@ verified (`LinearSys.verifySupportPassFloat_sound`).
 * `minStep` – smallest step
 * `fuel` – passes at most
 * `cands` – any rates and weights to try for the growth bound
+* `steps` – any number of steps of the first pass
+* `shrink` – any factor of the step size
 
 ## Hypotheses
 * `htf` – the horizon is nonnegative
@@ -222,7 +224,7 @@ private theorem LinearSys.aux_reach_compose (sys : LinearSys 𝕋 n) (L : Vec �
 /-- The passes: what a verdict claims holds as long as every time outside `U` holds every row. -/
 private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n} {G : Mat 𝕋 n m}
     {v : Vec 𝕋 n} {βX κ μ : 𝕋} {u₀ : Interval (Mat 𝕋 n 1)} {MU : Interval (Mat 𝕋 n k)}
-    {ℓ₀ : Mat 𝕋 r n} {E₀ d : Vec 𝕋 r} {T : ℚ} {minStep : 𝕋}
+    {ℓ₀ : Mat 𝕋 r n} {E₀ d : Vec 𝕋 r} {T : ℚ} {minStep shrink : 𝕋}
     {Lr : Fin r → Vec ℝ n} {u0r : Mat ℝ n 1} {Mr : Mat ℝ n k} (hs : ∀ i, 0 < toReal (s i))
     (hv : ∀ i, |toReal (c i)| + ∑ j, |toReal (G i j)| ≤ toReal (v i)) (hβX0 : 0 ≤ toReal βX)
     (hβX : ∀ i, toReal (v i) ≤ toReal βX * toReal (s i))
@@ -236,8 +238,8 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n} {
       ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) → ∀ y ∈ sys.inputReach (S := ExactSet) Uset t,
       Lr q ⬝ᵥ (exp (t • toRealMat sys.A) *ᵥ (toRealVec c + toRealMat G *ᵥ b) + y)
         < toReal (d q)) →
-    ∀ R, R = LinearSys.step_verifySupportLoop sys.A s c G v βX κ μ u₀ MU ℓ₀ E₀ d T minStep fuel Δt
-      U tf it →
+    ∀ R, R = LinearSys.step_verifySupportLoop sys.A s c G v βX κ μ u₀ MU ℓ₀ E₀ d T minStep
+      shrink fuel Δt      U tf it →
     (R.verdict = some true → ∀ q (t : ℝ), 0 ≤ t → t ≤ T → ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) →
       ∀ y ∈ sys.inputReach (S := ExactSet) Uset t,
       Lr q ⬝ᵥ (exp (t • toRealMat sys.A) *ᵥ (toRealVec c + toRealMat G *ᵥ b) + y)
@@ -310,10 +312,11 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n} {
 theorem LinearSys.verifySupportFuncFloat_sound (sys : LinearSys 𝕋 n) (c : Vec 𝕋 n)
     (G : Mat 𝕋 n m) (Bm : Mat 𝕋 n q) (uc : Vec 𝕋 q) (GU : Mat 𝕋 q k) (Cs : Mat 𝕋 r p)
     (Cm : Mat 𝕋 p n) (d : Vec 𝕋 r) {tFinal : 𝕋} (minStep : 𝕋) (fuel : ℕ)
-    (cands : List (𝕋 × Option (Mat 𝕋 n n))) (htf : 0 ≤ toReal tFinal) : -- --- CONCL ---
+    (cands : List (𝕋 × Option (Mat 𝕋 n n))) (steps : ℕ) (shrink : 𝕋)
+    (htf : 0 ≤ toReal tFinal) : -- --- CONCL ---
     let U := (fun β => toRealMat Bm *ᵥ (toRealVec uc + toRealMat GU *ᵥ β)) '' Set.Icc (-1) 1
     let res := LinearSys.verifySupportFuncFloat sys.A c G Bm uc GU Cs Cm d tFinal minStep fuel
-      cands
+      cands steps shrink
     (res.verdict = some true →
       ∀ q (t : ℝ), 0 ≤ t → t ≤ toReal tFinal → ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) →
       ∀ y ∈ sys.inputReach (S := ExactSet) U t,
@@ -412,7 +415,7 @@ theorem LinearSys.verifySupportFuncFloat_sound (sys : LinearSys 𝕋 n) (c : Vec
     rw [abs_sub_comm, abs_of_nonneg (by simp only [Lr]; linarith)]
     simp only [Lr]; linarith
   have hloop := LinearSys.aux_loop sys hs hv hβX0 hβX hμ hE₀ hu hM (minStep := minStep)
-    (T := ToRat.toRat tFinal) (d := d)
+    (shrink := shrink) (T := ToRat.toRat tFinal) (d := d)
   split
   · -- `X₀` itself violates a row, with the input held at zero time
     next q hfind =>

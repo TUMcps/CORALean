@@ -33,7 +33,7 @@ public import CORALean.NN.Layers.Theorems.Real.TanhEqSigmoid
 public import CORALean.NN.Layers.Theorems.SigmoidRelaxationEncloses
 public import CORALean.NN.Layers.Theorems.SigmoidEnclosureEncloses
 public import CORALean.NN.Layers.Theorems.SigmoidPolyRelaxationEncloses
-public import CORALean.NN.Layers.Theorems.SigmoidRegressionExactRelaxationEncloses
+public import CORALean.NN.Layers.Theorems.SigmoidExtremumRelaxationEncloses
 public import CORALean.NN.Layers.Theorems.SigmoidRegressionRelaxationEncloses
 public import CORALean.NN.Layers.Theorems.SigmoidSinghRelaxationEncloses
 public import CORALean.NN.Layers.Theorems.SquareRelaxationEncloses
@@ -182,6 +182,18 @@ and `Real.sqrt` is monotone. -/
 theorem rootRelaxation_encloses (p : ℕ) : (rootRelaxation (𝕋 := 𝕋) p).Encloses Real.sqrt :=
   Relaxation.ofMonotone_encloses (fun _ _ h => Real.sqrt_le_sqrt h)
     ⟨fun a => sqrtDown_le p a, fun a => le_sqrtUp p a⟩
+
+
+-- =======================  `sigmoidRegressionExactRelaxation_encloses`  ======================== --
+-- Authors:       Claude Sonnet 5.5
+-- Written:       13-November-2026
+-- Last update:   23-December-2026
+-- Reviewed:      ---
+
+/-- `sigmoidExtremumRelaxation_encloses` at the regression slope. -/
+theorem sigmoidRegressionExactRelaxation_encloses (k : ℕ) :
+    (sigmoidRegressionExactRelaxation (𝕋 := 𝕋) k).Encloses Real.sigmoid :=
+  sigmoidExtremumRelaxation_encloses k _
 
 
 -- ================================  `tanhRelaxation_encloses`  ================================= --

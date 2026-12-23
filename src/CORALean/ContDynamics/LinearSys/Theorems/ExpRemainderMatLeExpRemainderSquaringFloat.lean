@@ -80,7 +80,8 @@ theorem LinearSys.expRemainderMat_le_expRemainderSquaringFloat
   have hsub := sub_le_subUp
     ((({ sys with A := M } : LinearSys 𝕋 n).expSquaringFloat Δt Δt 16 s).sup j k)
     ((MatExp.expIntervalTaylor B η).inf j k)
-  simp only [LinearSys.expRemainderSquaringFloat, ← hM, ← hB, Interval.materialiseMat_eq]
+  simp only [LinearSys.expRemainderSquaringFloat, LinearSys.expRemainderStoredFloat, ← hM, ← hB,
+    Interval.materialiseMat_eq]
   simp only [Real.MatExp.expRemainderMat, Matrix.sub_apply]
   have e2 : Scalar.toRealMat M = Real.MatExp.absMat (toRealMat sys.A) := e
   rw [e2] at hsq

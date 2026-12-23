@@ -285,6 +285,23 @@ for the graph with no further hypothesis
 [`SetBasedNet.verifyCrownBab_graph_verified`](../../../src/CORALean/NN/Theorems/VerifyCrownBabGraphVerified.lean),
 [`SetBasedNet.verifyReluBab_graph_verified`](../../../src/CORALean/NN/Theorems/VerifyReluBabGraphVerified.lean)).
 
+**`verify` — a box without an input on its sides.** A box that remembers a split neuron's side can lie wholly on
+the other side. The check then verifies it
+([`SetBasedNet.dropEmpty`](../../../src/CORALean/NN/Operations/SetBasedNetDropEmpty.lean)): no input of the box is on its
+sides ([`ReluLayer.sidesEmpty_sound`](../../../src/CORALean/NN/Theorems/ReluLayerSidesEmptySound.lean)), so nothing it excludes
+is reached ([`SetBasedNet.dropEmpty_keepsReached`](../../../src/CORALean/NN/Theorems/SetBasedNetDropEmptyKeepsReached.lean)).
+
+**`verify` — the root by its moved inputs.** CORA.cpp's `lean_root_check` bounds a case's box once by the zonotope of the
+inputs with a positive radius, on a graph with any activations. A box it verifies has no unsafe input
+([`GraphNet.rootSafe_sound`](../../../src/CORALean/NN/Theorems/GraphNetRootSafeSound.lean)).
+
+**`verify` — lines of further layers.** CORA.cpp's verification bounds a floor layer by
+[`floorRelaxation`](../../../src/CORALean/NN/Layers/Theorems/FloorRelaxationEncloses.lean), a product `a b` on a row by a mix of
+its set's line and McCormick's planes
+([`productSetPlane_holds`](../../../src/CORALean/NN/Layers/Theorems/ProductSetPlaneHolds.lean)), and a softmax from above by a line
+in the inputs of its exponentials
+([`softmaxUpperLine_holds`](../../../src/CORALean/NN/Layers/Theorems/SoftmaxUpperLineHolds.lean)). CORA has none of these.
+
 **`verify` — max pooling and windows.** A max pooling is such a graph, ReLUs of differences and additions
 ([`Real.GraphNet.maxPool_eval`](../../../src/CORALean/NN/Theorems/GraphNetMaxPoolEval.lean)), and a convolution a matrix. CROWN's
 windows (`relu_bab_crown_windows`) leave out exact zeros of the pass on such matrices, so the bounds are the
