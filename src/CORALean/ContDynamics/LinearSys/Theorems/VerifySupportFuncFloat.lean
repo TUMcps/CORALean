@@ -179,7 +179,7 @@ private theorem LinearSys.aux_reach_decomp (sys : LinearSys 𝕋 n) (L : Vec ℝ
     rw [← LinearSys.aux_expIntegral_steps (Scalar.toRealMat sys.A) hh u0v i, ←
         LinearSys.aux_exp_pow',
       ← Real.MatExp.expIntegral_add_mulVec (Scalar.toRealMat sys.A) u0v (by linarith) hi0]
-    congr 1; ring
+    congr 1; ring_nf
   have hz' : y₀ = ∑ j ∈ Finset.range (i + 1), exp (h • (Scalar.toRealMat sys.A)) ^ j *ᵥ zs j := by
     rw [hzeq]
     exact Finset.sum_congr rfl fun j _ => by rw [LinearSys.aux_exp_pow']

@@ -9,6 +9,7 @@ public import CORALean.ContDynamics.LinearSys.Operations.ReachOrderFloat
 public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_HPolytope
 public import CORALean.ContSet.Interval.Float.Operations.MatPlus
 public import CORALean.ContSet.PolyZonotope.Float.Instances
+public import CORALean.ContSet.PolyZonotope.Float.Operations.EncloseShared
 public import CORALean.ContSet.PolyZonotope.Float.Operations.ExactPlusAlign
 public import CORALean.ContSet.PolyZonotope.Float.Operations.MtimesIntervalMat
 public import CORALean.ContSet.PolyZonotope.Float.Operations.OfZonotope
@@ -24,11 +25,11 @@ public import CORALean.Global.StepOf
 # The window of a linear step from a polynomial zonotope, in floats
 
 CORA's `initReach_adaptive` and `aux_deltaReach_adaptive` of `linearSys` with the start set a
-polynomial zonotope: `[e^{AΔt}] X₀` keeps the dependency of `X₀` on its factors, the input
-solutions are zonotopes added as independent generators (CORA's `pZ + zonotope`). The input `V`
-is time-varying, its center held through `hull(0, ũ)`, so the window covers every time of the step.
-As CORA does, the homogeneous solution and the solutions of the inputs are reduced adaptively at
-`ζ` before they are added, which keeps the independent part small. The input solutions stay term
+polynomial zonotope: `[e^{AΔt}] X₀` keeps the factors of `X₀`, and so does the enclosure of the two
+(`encloseShared`), CORA's `enclose` of sets with the same `id`, no wider than the ends. The input
+solutions are added as independent generators (CORA's `pZ + zonotope`). The input `V` varies in
+time, its center held through `hull(0, ũ)`, so the window covers every time of the step. As CORA
+does, the pieces are reduced adaptively at `ζ` before they are added. The input solutions stay term
 by term sums (a summed series matrix bounds only a constant input), of the varying input `Ũ` itself,
 whose generators the adaptive reduction at `ζ` then keeps in check.
 
@@ -79,7 +80,7 @@ def LinearSys.polyWindowFloat (sys : LinearSys 𝕋 n) (Δt : 𝕋) (η : ℕ) (
   let PU := (sys.inputSolutionFloat Δt η' Ũ).reduceAdaptive ζ p    -- reduce(P^R(Δt))
   let FX := PolyZonotope.mtimesIntervalMat F X₀                     -- [F] X₀
   let O := (Interval.point fun _ : Fin n => (zero : 𝕋)).zonotope.ofIndep    -- the origin
-  let hom := (LinComb.linComb X₀ (PolyZonotope.mtimesIntervalMat eAΔt X₀) ⊞ FX).reduceAdaptive
+  let hom := (X₀.encloseShared (PolyZonotope.mtimesIntervalMat eAΔt X₀) rfl ⊞ FX).reduceAdaptive
     ζ p                                                             -- reduce(enclose + [F] X₀)
   let dhom := (LinComb.linComb O (PolyZonotope.mtimesIntervalMat eAΔtI X₀) ⊞ FX).reduceAdaptive
     ζ p                                                             -- the same for the differences

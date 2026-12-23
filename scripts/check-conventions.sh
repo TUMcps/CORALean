@@ -167,6 +167,7 @@ COUNTEREXAMPLE_EXCEPTIONS="
 src/CORALean/ContSet/ConPolyZono/Real/Operations/IsFullDimCora.lean | IsFullDimRank proves CORA's rank test necessary for a set with an interior point (the same test, via the polynomial zonotope's): a theorem about CORA's own test, on purpose, so no other version can take its place
 src/CORALean/ContSet/PolyZonotope/Real/Operations/IsFullDimCora.lean | IsFullDimRank proves CORA's rank test necessary for a set with an interior point (the test is necessary): a theorem about CORA's own test, on purpose, so no other version can take its place
 src/CORALean/ContSet/PolyZonotope/Float/Operations/ReduceCora.lean | CORA's reduce(pZ, 'girard', o) on a polynomial zonotope, not a refutation: the name says whose algorithm it is, as the other CORA-named operations
+src/CORALean/ContSet/PolyZonotope/Float/Theorems/ReduceCoraOuter.lean | the enclosure theorem of ReduceCora, not a refutation
 src/CORALean/ContSet/PolyZonotope/Float/Operations/QuadMapCora.lean | CORA's quadMap(pZ, Q) in CORA.cpp's order, not a refutation: the name says whose algorithm it is, as ReduceCora
 src/CORALean/ContSet/PolyZonotope/Float/Theorems/QuadMapCoraOuter.lean | the enclosure theorem of QuadMapCora, not a refutation
 src/CORALean/ContSet/Zonotope/Float/Theorems/ReduceCombastelCoraOuter.lean | the enclosure theorem of ReduceCombastelCora, not a refutation

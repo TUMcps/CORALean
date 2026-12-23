@@ -2,6 +2,8 @@ import CORALean.ContDynamics.LinearSys.Operations.ReachFloatInput
 import CORALean.ContSet.ZonoBundle.Float.Instances
 import CORALean.Examples.Oracle.Ops.LinearSysOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
+import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
+import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.HybridDynamics.Operations.CalcBasisBox
 import CORALean.HybridDynamics.Operations.CalcBasisPcaFloat
@@ -19,6 +21,7 @@ import CORALean.HybridDynamics.Operations.LocationPotInt
 import CORALean.HybridDynamics.Operations.LocationReachFloat
 import CORALean.HybridDynamics.Operations.ReachQueueFloat
 import CORALean.HybridDynamics.Operations.ReachSoundFloat
+import CORALean.HybridDynamics.Operations.RegionReachFloat
 import CORALean.Specification.Instances
 
 /-!
@@ -39,7 +42,7 @@ needed by these steps. Indices are 0-based. A field an op does not list is refus
 
 -- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       09-November-2026
--- Last update:   22-December-2026
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -554,8 +557,104 @@ def handleHybridAutomatonReachSoundNonlinear (dops : DtypeOps 𝕋) (req : Json)
         zonotope, or the queue did not empty in `fuel` passes"
     | some bs => aux_showBranches dops bs
 
+/-- A guard or an invariant: a polytope, or `constraints`, a list of `{f, op}` with the tree `f` and
+`op` `"eq"` for `f(x) = 0` or `"le"` for `f(x) ≤ 0`. -/
+private def aux_region (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
+    Except String (GuardRegion 𝕋 n) := do
+  if (fieldOpt j "constraints").isNone then
+    pure (.polytope (← parseHPolytopeFixed dops.readExact n j))
+  else
+    checkFields "reachSoundPoly" j ["constraints"]
+    let cs ← (← arrField j "constraints").toList.mapM fun c => do
+      checkFields "reachSoundPoly" c ["f", "op"]
+      let f ← parseDynExpr dops n 0 (← field c "f")
+      match ← strField c "op" with
+      | "eq" => pure (f, true)
+      | "le" => pure (f, false)
+      | s => throw s!"reachSoundPoly: `op` is \"eq\" or \"le\", not \"{s}\""
+    pure (.level cs)
+
+/-- A location of `reachSoundPoly`: `m`, the trees `f`, the input set `U` (the origin when absent),
+the invariant and the transitions `guard`, `W`, `w`, `target`. -/
+private def aux_regionLocation (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
+    Except String (RegionLocation Nat 𝕋 n) := do
+  let m ← aux_natOr j "m" 0
+  let fs ← (← arrField j "f").mapM (parseDynExpr dops n m)
+  if h : fs.size = n then
+    let U ← match fieldOpt j "U" with
+      | some u => parseZonotopeFixed dops.readExact m u
+      | none => pure (Zonotope.origin m)
+    let trans ← (← arrField j "transitions").toList.mapM fun t => do
+      let ⟨r, W⟩ ← parseMatColsFixed dops.readExact n (← field t "W")
+      if hr : r = n then
+        pure ({ guard := ← aux_region dops n (← field t "guard"), W := hr ▸ W,
+                w := ← parseVecFixed dops.readExact n (← field t "w"),
+                target := ← natField t "target" } : Transition (GuardRegion 𝕋) Nat 𝕋 n)
+      else throw s!"`W` has {r} rows, expected {n}"
+    pure ⟨m, fun i => fs[i.val]'(h ▸ i.isLt), U, ← aux_region dops n (← field j "invariant"), trans⟩
+  else throw s!"`f` has {fs.size} components, expected n = {n}"
+
+/-- How a flow is stepped: `alg` `"lin"` (with `tensorOrder` and its orders) or `"poly"` (with
+`redFactor` and `rootSteps`). -/
+private def aux_polyStepMethod (dops : DtypeOps 𝕋) (req : Json) :
+    Except String (NonlinearSys.PolyStepMethod 𝕋) := do
+  match ← strField req "alg" with
+  | "lin" => pure (.lin (← parseTensor3 req))
+  | "poly" => pure (.poly (← dops.readExact "redFactor" (← scalarField req "redFactor"))
+      (← aux_natOr req "rootSteps" 8))
+  | s => throw s!"reachSoundPoly: `alg` is \"lin\" or \"poly\", not \"{s}\""
+
+/-- `hybridAutomaton.reachSoundPoly`: `RegionAutomaton.reachFloat`, the reach over polynomial
+zonotopes with polytopes and level sets as guards and invariants, that holds every run up to
+`tFinal`; `branches` as `reachSound`, the sets polynomial zonotopes. -/
+def handleHybridAutomatonReachSoundPoly (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reachSoundPoly" req ["n", "locations", "startLoc", "R0", "tStart", "tFinal", "alg",
+    "tensorOrder", "errorOrder", "intermediateOrder", "redFactor", "rootSteps", "taylorTerms",
+    "zonotopeOrder", "p", "piSteps", "steps", "tol", "enlarge", "rounds", "finalLoc",
+    "guardIntersect", "enclose", "guardOrder", "box", "fmPasses", "fuel", "k"]
+  let n ← natField req "n"
+  -- every location with its own time step
+  let ls ← (← arrField req "locations").mapM fun j => do
+    pure (← aux_regionLocation dops n j,
+      ← dops.readExact "timeStep" (← scalarField j "timeStep"))
+  match ls.toList with
+  | [] => throw "reachSoundPoly: no location"
+  | (ℓ₀, Δ₀) :: _ =>
+    let HA : RegionAutomaton Nat 𝕋 n := ⟨fun i => (ls[i]?.map (·.1)).getD ℓ₀⟩
+    -- the options, `enlarge` CORA's double 1.1 and `tol` 0 when absent
+    let finalLoc ← aux_natOr req "finalLoc" ls.size
+    let basis ← aux_encloseBases n req
+    let scalarOr := fun (name : String) (a e : Int) => match fieldOpt req name with
+      | some _ => do dops.readExact name (← scalarField req name)
+      | none => dops.readExact name (.dy ⟨a, e⟩)
+    let options : RegionOptions Nat 𝕋 n :=
+      { Δt := fun i => (ls[i]?.map (·.2)).getD Δ₀, η := ← natField req "taylorTerms",
+        ρ := ← natField req "zonotopeOrder", step := ← aux_polyStepMethod dops req,
+        enlarge := ← scalarOr "enlarge" 2476979795053773 (-51),
+        rounds := ← aux_natOr req "rounds" 100, p := ← natField req "p",
+        k := ← aux_natOr req "piSteps" 8, roots := ← aux_natOr req "steps" 60,
+        tol := ← scalarOr "tol" 0 0, order := hashedColumnOrder #[],
+        tFinal := ← dops.readExact "tFinal" (← scalarField req "tFinal"),
+        final := fun i => i == finalLoc, method := ← aux_guardMethod req,
+        basis := fun _ => basis, fuel := ← aux_natOr req "fuel" 1000 }
+    let X₀ ← parsePolyZonotopeFixed dops.readExact n (← field req "R0")
+    let tStart ← dops.readExact "tStart" (← scalarField req "tStart")
+    -- the queue, and its branches
+    match HA.reachFloat options tStart (← natField req "startLoc") X₀ with
+    | none => throw "reachSoundPoly: a step failed (its error loop, or a box left the domain of \
+        the flow), a polytope guard was not cut, or the queue did not empty in `fuel` passes"
+    | some bs =>
+      let time := fun t => Json.str (dops.showExact t)
+      pure [("branches", Json.arr (bs.toArray.map fun b => Json.mkObj [("loc", Lean.toJson b.loc),
+        ("parent", match b.parent with | some i => Lean.toJson i | none => Json.null),
+        ("sets", Json.arr (b.windows.toArray.map fun w =>
+          printPolyZonotope dops.showExact w.set)),
+        ("times", Json.arr (b.windows.toArray.map fun w =>
+          Json.arr #[time w.tlo, time w.thi]))]))]
+
 /-- Every op of `hybridAutomaton.`. -/
-def hybridAutomatonOpNames : List String := [ "reach", "reachSound", "reachSoundNonlinear" ]
+def hybridAutomatonOpNames : List String :=
+  [ "reach", "reachSound", "reachSoundNonlinear", "reachSoundPoly" ]
 
 /-- `op` of `hybridAutomaton.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -564,6 +663,7 @@ def handleHybridAutomatonOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
   | "reach" => some (handleHybridAutomatonReach dops req)
   | "reachSound" => some (handleHybridAutomatonReachSound dops req)
   | "reachSoundNonlinear" => some (handleHybridAutomatonReachSoundNonlinear dops req)
+  | "reachSoundPoly" => some (handleHybridAutomatonReachSoundPoly dops req)
   | _ => none
 
 end CORALean.Oracle

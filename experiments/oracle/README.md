@@ -777,6 +777,23 @@ nonlinear flows. Fields: `n`, `locations` (each with the trees `f` of `nonlinear
 "loop"` and `linearStep: "closedForm"` from the last step's error, both sets reduced to `zonotopeOrder`; no crossing is pinned and
 `checkFlow` is not applied.
 
+`hybridAutomaton.reachSoundPoly`: `RegionAutomaton.reachFloat` (`RegionAutomaton.reachFloat_outer`), the same over polynomial
+zonotopes, with level sets. `R0` and the `sets` of a branch are polynomial zonotopes. A guard or an invariant is a polytope or
+`{"constraints": [{"f": tree, "op": "eq" | "le"}]}`, the states with `f(x) = 0` or `f(x) <= 0` for every constraint. `alg` is
+`"lin"` (`nonlinearSys.linReachPoly` with the error loop, `tensorOrder`, `errorOrder`, `intermediateOrder`) or `"poly"` (one pass of
+`nonlinearSys.linReachPolyAdaptive` at `timeStep`, with `redFactor` and `rootSteps`). Further optional fields: `piSteps` (8), `steps`
+(60) and `tol` (0) of the level set ops, `rounds` (100). The other fields are as above.
+
+Order of a step of `reachSoundPoly`: the step from the end set of the last one, its guess the last error (`lin`) or `enlarge` times
+it rounded up (`poly`), 0 at first; then both sets by `reduceCora` to `zonotopeOrder`. A set misses a level set if for one
+constraint the range over the box of its zonotope lies above 0 (below 0 for `eq`), or `tightenDomain` leaves nothing (`eq`). The cut
+by a level set joins the boxes of the sets, applies `levelSet.tightenDomain` with every `eq` and `levelSet.intersectSound` with the
+first; the cut by a polytope is `Location.guardCutFloat` on the zonotopes, its first member. A reset is `W S + w`.
+
+Every op that cuts by `Location.guardCutFloat` swaps the ends of a box that cross by at most `2^-40` of its largest entry
+(`step_cutClose`) before it asks whether the box is empty: along the normal of a hyperplane the box is a point, whose ends rounding to
+nearest may cross, and the crossing was lost. Fixtures 14980-14983, at `nearest` 14990-14995; 14995 is a loop without a round.
+
 `linParamSys.` (`Ops/LinParamSysOps.lean`). `A` is an interval matrix `{"inf","sup"}`, a plain matrix is the point
 interval, and a matrix zonotope is not read. `B` is likewise optional, and so is `c`:
 
@@ -2085,6 +2102,26 @@ order its box (`x`, `y`, `u` of `{lo, hi}`, not read) and `f`, `g`: an entry `(i
 row `i` is `null` (zero) or `[lo, hi]`. Reply: `set`, `bound`, `boundX`, `boundY`, `algebraic`, and
 `boxes`, the boxes the oracle asks the derivatives for (to compare with the recorded ones).
 `nearest` only.
+
+## `nonlinDASys.reach`
+
+The proven reach of a differential-algebraic system, `NonlinDASys.reachLoopFloat`, at every dtype
+(`dynModelFloat_reachLoopFloat_outer`). The request holds the sizes `n`, `p`, `m` and the trees `f`
+and `g` (those of `nonlinearSys.reach`, `{"x": n + j}` being the algebraic variable `y_j`), `tuning`
+(of the elementary functions), the zonotopes `X0` and `U`, `timeStep`, `taylorTerms`,
+`zonotopeOrder` and `points`, one per step: `xStar`, `yStar`, and the matrices `M` (`C F⁻¹`), `N`
+(`F⁻¹`) and `S` (`F⁻¹ D`) as computed by the caller. Any values are sound; poor ones fail.
+
+The start of the algebraic variables is the box `Y0` (`lo`, `hi`), or the `relation` of an earlier
+step (`xStar`, `yStar`, `S`, `lo`, `hi`): the sets hold the solutions that start there with `y`
+continuous. Optional: `abstrerrX`, `abstrerrY` (the last step's bounds, default 0), `enlarge`
+(default 1.1), `floor` (added to the guess of the deviation, default 2^-40) and `fuel` (default
+100).
+
+Reply: `steps`, each with `timeInterval`, `timePoint`, `algebraicInterval`, `algebraicPoint`, the
+box `lo`, `hi` of the deviation `y - yStar + S (x - xStar)`, `abstrerrX` and `abstrerrY`. An error
+where a box leaves the domain or a guess is never confirmed. Fixtures 14960-14963, at `nearest`
+14970-14973; 14963 and 14973 start from both branches of a circle and are refused.
 
 ## `global.expr`
 

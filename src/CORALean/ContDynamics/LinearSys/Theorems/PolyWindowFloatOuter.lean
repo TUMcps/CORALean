@@ -14,6 +14,9 @@ public import CORALean.ContSet.Conversion.Float.Theorems.NegIdentityMatMulVec
 public import CORALean.ContSet.Interval.Float.Theorems.MatPlusOuter
 public import CORALean.ContSet.Interval.Float.Theorems.MemPoint
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.Basic
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.EncloseSharedOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.MtimesIntervalMatE
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.MtimesIntervalMatFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MtimesIntervalMatOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceAdaptiveOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceAdaptiveOuter
@@ -26,9 +29,9 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceAdaptiveOuter
 A run of `ẋ = Ax + u`, `u(t) ∈ V`, from a point of the polynomial zonotope `X₀` is at time `t` the
 free motion `e^{At} x₀`, the constant `ũ`'s share, and the rest, which `sub_mem_inputReach_recenter`
 places in `Ũ`'s input reach. The free motion is the straight line `(1 - t/Δt) x₀ + (t/Δt) e^{AΔt}
-x₀` and `[F] x₀` (the correction matrix), each in its summand by `mtimesIntervalMat_outer`; the
-constant's share is in `P̃^R([0, ũ])` and the rest in `P^R(Ũ)`. The same split with `e^{At} x₀ - x₀`
-in place of `e^{At} x₀` gives the difference.
+x₀`, both ends at one value of the factors (`encloseShared_outer`), and `[F] x₀` (the correction
+matrix); the constant's share is in `P̃^R([0, ũ])` and the rest in `P^R(Ũ)`. The same split with
+`e^{At} x₀ - x₀` in place of `e^{At} x₀` gives the difference.
 
 ## Inputs
 * `sys` – linear system
@@ -192,10 +195,17 @@ theorem LinearSys.IsCanonicalTrajectory.polyWindowFloat_outer {sys : LinearSys �
       smul_sub]
     abel
   -- the line is in the combination of the start set and its image
-  have hcomb : ((1 - t / r) • x 0 + (t / r) • (exp (r • A) *ᵥ x 0)) ∈ (LinComb.linComb X₀
-      (PolyZonotope.mtimesIntervalMat (sys.expSquaringFloat Δt Δt 16 s) X₀)).toSet := by
-    refine LinComb.linComb_outer (S := PolyZonotope (Vec 𝕋 n)) _ _ ?_
-    exact ⟨x 0, hx0, _, hE, 1 - t / r, ⟨by linarith, by linarith⟩, by rw [sub_sub_cancel]⟩
+  have hcomb : ((1 - t / r) • x 0 + (t / r) • (exp (r • A) *ᵥ x 0)) ∈ (X₀.encloseShared
+      (PolyZonotope.mtimesIntervalMat (sys.expSquaringFloat Δt Δt 16 s) X₀) rfl).toSet := by
+    -- both ends at one value of the factors
+    obtain ⟨a, ha, hxa⟩ := (PolyZonotope.mem_toSet_iff_fiber X₀ _).mp hx0
+    have hEa := PolyZonotope.mtimesIntervalMat_fiber _ X₀ hexp ha hxa
+    have := (PolyZonotope.encloseShared_outer X₀ (PolyZonotope.mtimesIntervalMat
+      (sys.expSquaringFloat Δt Δt 16 s) X₀) rfl rfl (PolyZonotope.mtimesIntervalMat_E _ X₀)
+      (by obtain ⟨_, _, e, he, _⟩ := hxa; exact ⟨e, he⟩)
+      (by obtain ⟨_, _, e, he, _⟩ := hEa; exact ⟨e, he⟩)).2 ha hxa hEa
+      (show 1 - t / r ∈ Set.Icc (0 : ℝ) 1 from ⟨by linarith, by linarith⟩)
+    rwa [sub_sub_cancel] at this
   have hdcomb : ((1 - t / r) • (0 : Vec ℝ n) + (t / r) • ((exp (r • A) - 1) *ᵥ x 0)) ∈
       (LinComb.linComb (Interval.point fun _ : Fin n => (FloatOps.zero : 𝕋)).zonotope.ofIndep
         (PolyZonotope.mtimesIntervalMat (Interval.matPlus (sys.expSquaringFloat Δt Δt 16 s)

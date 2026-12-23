@@ -141,13 +141,19 @@ public import CORALean.HybridDynamics.Theorems.GuardCutFloatOuter
 public import CORALean.HybridDynamics.Theorems.HybridVisitFloatEnclosesStays
 public import CORALean.HybridDynamics.Theorems.HitHessianMatZonoFloatMem
 public import CORALean.HybridDynamics.Theorems.GuardIntersectHyperplaneMapFloatOuter
+public import CORALean.HybridDynamics.Theorems.GuardRegionCutFloatOuter
+public import CORALean.HybridDynamics.Theorems.GuardRegionMissFloatSound
 public import CORALean.HybridDynamics.Theorems.IsRunUntilDwellIsRunAt
 public import CORALean.HybridDynamics.Theorems.TrajectoryErrorFloatOuter
 public import CORALean.HybridDynamics.Theorems.IsTrajectoryOfHasDerivWithinAt
 public import CORALean.HybridDynamics.Theorems.LinearTubeFloatOuter
 public import CORALean.HybridDynamics.Theorems.LocationSoundVisitFloatEnclosesStays
 public import CORALean.HybridDynamics.Theorems.PinCrossingFloatOuter
+public import CORALean.HybridDynamics.Theorems.PolyTubeFloatOuter
 public import CORALean.HybridDynamics.Theorems.ReachSoundFloatOuter
+public import CORALean.HybridDynamics.Theorems.RegionLocationVisitFloatEnclosesStays
+public import CORALean.HybridDynamics.Theorems.RegionReachFloatOuter
+public import CORALean.HybridDynamics.Theorems.SetCrossingsFloatOuter
 public import CORALean.HybridDynamics.Theorems.SoundQueueFloatOuter
 public import CORALean.HybridDynamics.Theorems.StepTimeFloatMem
 

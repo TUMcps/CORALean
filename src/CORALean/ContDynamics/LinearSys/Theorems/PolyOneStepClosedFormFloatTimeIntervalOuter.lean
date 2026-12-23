@@ -13,6 +13,8 @@ public import CORALean.ContDynamics.LinearSys.Theorems.InputReachMono
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachSubsetInputSolutionEntrywiseFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.IsTrajectorySubMemInputReachShift
 public import CORALean.ContSet.ContSet.Theorems.Basic
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.MtimesIntervalMatE
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.PlusOfIndepE
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ConstructOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.EncloseSharedOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemFiberOfIndep
@@ -92,41 +94,14 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-omit [SoundFloatArithmetic 𝕋] in
-/-- Adding a zonotope as independent generators leaves the exponents alone. -/
-private theorem aux_plus_ofIndep_E (P : PolyZonotope (Vec 𝕋 n))
-    (Z : Zonotope (Vec 𝕋 n)) : -- --- CONCL ---
-    (P.plus Z.ofIndep).E = P.E := by -- --- PROOF ---
-  have key : ∀ (k : Fin P.p) (l : Fin P.h), Real.PolyZonotope.plusE P.E (Zonotope.ofIndep Z).E
-      (Fin.castAdd (Zonotope.ofIndep Z).p k) (Fin.castAdd (Zonotope.ofIndep Z).h l)
-      = P.E k l := fun k l => by
-    unfold Real.PolyZonotope.plusE
-    rw [Fin.append_left (u := fun k => Fin.append (P.E k) fun _ => (0 : ℕ)), Fin.append_left]
-  funext k l
-  exact key k l
-
-/-- The same for the stored sum `⊞`. -/
+/-- Adding a zonotope with `⊞` leaves the exponents alone. -/
 private theorem aux_plusM_ofIndep_E (P : PolyZonotope (Vec 𝕋 n))
     (Z : Zonotope (Vec 𝕋 n)) : -- --- CONCL ---
     HEq (Plus.plus P Z.ofIndep : PolyZonotope (Vec 𝕋 n)).E P.E := by -- --- PROOF ---
   apply heq_of_eq
   funext k l
   show (P.plus Z.ofIndep).materialise.E k l = P.E k l
-  refine Eq.trans ?_ (congrFun (congrFun (aux_plus_ofIndep_E P Z) k) l)
-  simp [PolyZonotope.materialise]
-
-omit [SoundFloatArithmetic 𝕋] in
-/-- An interval matrix times a polynomial zonotope has its exponents. -/
-private theorem aux_mtimesIntervalMat_E {m : ℕ} (IM : Interval (Mat 𝕋 m n))
-    (P : PolyZonotope (Vec 𝕋 n)) : -- --- CONCL ---
-    HEq (PolyZonotope.mtimesIntervalMat IM P).E P.E := by -- --- PROOF ---
-  apply heq_of_eq
-  funext k l
-  show ((PolyZonotope.mtimes (Interval.centerMat IM) P).plus _).materialise.E k l = P.E k l
-  have := congrFun (congrFun (aux_plus_ofIndep_E (PolyZonotope.mtimes (Interval.centerMat IM) P)
-    (Interval.mtimesIntervalMat (Interval.matResidual IM.inf IM.sup (Interval.centerMat IM))
-      P.zonotope.interval).zonotope) k) l
-  refine Eq.trans ?_ this
+  refine Eq.trans ?_ (congrFun (congrFun (PolyZonotope.plus_ofIndep_E P Z) k) l)
   simp [PolyZonotope.materialise]
 
 
@@ -204,7 +179,7 @@ theorem LinearSys.IsCanonicalTrajectory.polyOneStepClosedFormFloat_timeInterval_
     (PolyZonotope.mtimesIntervalMat (sys.expSquaringFloat Δt Δt 16 s) X)
     Pu.ofIndep : PolyZonotope (Vec 𝕋 n)) rfl rfl
     ((aux_plusM_ofIndep_E (PolyZonotope.mtimesIntervalMat
-      (sys.expSquaringFloat Δt Δt 16 s) X) _).trans (aux_mtimesIntervalMat_E _ X))
+      (sys.expSquaringFloat Δt Δt 16 s) X) _).trans (PolyZonotope.mtimesIntervalMat_E _ X))
     (by obtain ⟨_, _, e, he, _⟩ := hx0; exact ⟨e, he⟩)
     (by obtain ⟨_, _, e, he, _⟩ := hHtpf; exact ⟨e, he⟩)).2 ha hx0 hHtpf
     (show 1 - lam ∈ Set.Icc (0 : ℝ) 1 from ⟨by linarith, by linarith⟩)

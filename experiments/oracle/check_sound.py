@@ -121,9 +121,9 @@ arithmetic -- never floats:
   zonotope, one input switching in every window, for `linReachPolyAdaptivePass`,
   `linReachPolyAdaptive` and `reachPolyAdaptive`; the tree at a run's points also takes a
   division, `tan`, `atan`, `log` and `sqrt`, whose domain the oracle checks.
-* `hybridAutomaton.reachSound`, `reachSoundNonlinear`: runs of the automaton, their jumps located by
-  bisection, are at every step and after every jump in a window of a branch at their location whose
-  times hold the time (`check_hybrid_reach`).
+* `hybridAutomaton.reachSound`, `reachSoundNonlinear`, `reachSoundPoly`: runs of the automaton,
+  their jumps located by bisection, are at every step and after every jump in a window of a branch
+  at their location whose times hold the time (`check_hybrid_reach`).
 * `neurNetContrSys.reachSwitched`: runs of the switched loop under the exact networks take its
   advisories and lie in the hulls of its sets;
 * `neurNetContrSys.reach`, `reachPoly`: zero-order-hold runs under the exact network lie in the hulls of its
@@ -2202,10 +2202,10 @@ def outside(y, H, slack):
 
 
 def check_hybrid_reach(req, resp, fails):
-    """`hybridAutomaton.reachSound(Nonlinear)`: runs of the automaton from the center and corners of
-    the start bundle's first member that lie in the others, at constant inputs, by RK4 in 60 digits,
-    that jump at the first crossing of a hyperplane guard (located by bisection) or at the first step
-    inside another guard. At every step up to `tFinal`, and at every jump, some window of a branch at
+    """`hybridAutomaton.reachSound(Nonlinear|Poly)`: runs of the automaton from the center and corners
+    of the start bundle's first member that lie in the others (points of a polynomial zonotope), at
+    constant inputs, by RK4 in 60 digits, that jump at the first crossing of a guard with an equality
+    (located by bisection) or at the first step inside another guard. At every step up to `tFinal`, and at every jump, some window of a branch at
     the run's location holds the state in all its members and the time in its bounds (a necessary
     condition: the sets are outer approximations)."""
     import itertools
@@ -2215,13 +2215,23 @@ def check_hybrid_reach(req, resp, fails):
     def rows(P, a, b):
         _, k, A = parse_mat(P[a]) if a in P else (0, 0, [])
         d = parse_vec(P[b]) if b in P else []
-        return [([dec(v) for v in A[i]], dec(d[i])) for i in range(len(d))]
+        return [lambda x, a=[dec(v) for v in A[i]], e=dec(d[i]): dot(a, x) - e
+                for i in range(len(d))]
+
+    def region(P):
+        """The functions a region bounds by 0 and those it sets to 0: a polytope or a level set."""
+        if "constraints" not in P:
+            return rows(P, "A", "b"), rows(P, "Ae", "be")
+        return tuple([lambda x, f=c["f"]: eval_field(f, x, []) for c in P["constraints"]
+                      if c["op"] == o] for o in ("le", "eq"))
 
     dot = lambda a, x: sum((p * q for p, q in zip(a, x)), Decimal(0))
-    poly = lambda P: (rows(P, "A", "b"), rows(P, "Ae", "be"))
     n = req["n"] if "n" in req else parse_mat(locs[0]["A"])[1]
-    members = [with_box_corners(Z, n) for Z in req["R0"]["Zs"]]
-    branches = [(b["loc"], [([zono_box(Z, n) for Z in s["Zs"]], dec(parse_scalar(t[0])),
+    pz = op.endswith("Poly")
+    others = [] if pz else req["R0"]["Zs"][1:]
+    starts = [[dec(v) for v in x] for x in itertools.islice(pz_points(req["R0"]), 0, None, 5)] \
+        if pz else with_box_corners(req["R0"]["Zs"][0], n)
+    branches = [(b["loc"], [([pz_hull(s)] if pz else [zono_box(Z, n) for Z in s["Zs"]], dec(parse_scalar(t[0])),
                              dec(parse_scalar(t[1]))) for s, t in zip(b["sets"], b["times"])])
                 for b in resp["branches"]]
     t_end, t_start = dec(parse_scalar(req["tFinal"])), dec(parse_scalar(req["tStart"]))
@@ -2245,9 +2255,9 @@ def check_hybrid_reach(req, resp, fails):
                 c = [c[i] + dot([dec(v) for v in r], p) for i, r in enumerate(parse_mat(ell[M])[2])]
         return lambda x: [dot(A[i], x) + c[i] for i in range(n)]
 
-    guards = [[(poly(e["guard"]), e) for e in ell["transitions"]] for ell in locs]
-    for x0, corner in itertools.product(members[0], (0, 1)):
-        if not all(outside(x0, zono_box(Z, n), Decimal(0)) is None for Z in req["R0"]["Zs"][1:]):
+    guards = [[(region(e["guard"]), e) for e in ell["transitions"]] for ell in locs]
+    for x0, corner in itertools.product(starts, (0, 1)):
+        if not all(outside(x0, zono_box(Z, n), Decimal(0)) is None for Z in others):
             continue
         loc, t, x, jumps = req["startLoc"], t_start, list(x0), 0
         while t < t_end and loc != final and jumps < 20:
@@ -2260,19 +2270,18 @@ def check_hybrid_reach(req, resp, fails):
             y, jump = rk4(f, x, hh), None
             for (le, eq), e in guards[loc]:
                 if eq:
-                    a, b = eq[0]
-                    side = dot(a, x) - b
-                    if side == 0 or side * (dot(a, y) - b) > 0:
+                    side = eq[0](x)
+                    if side == 0 or side * eq[0](y) > 0:
                         continue                              # no crossing within the step
                     lo, hi = Decimal(0), hh
                     for _ in range(100):
                         mid = (lo + hi) / 2
-                        same = (dot(a, rk4(f, x, mid)) - b) * side > 0
+                        same = eq[0](rk4(f, x, mid)) * side > 0
                         lo, hi = (mid, hi) if same else (lo, mid)
                     z = rk4(f, x, lo)
                 else:
                     lo, z = hh, y
-                if all(dot(a, z) <= b for a, b in le) and (jump is None or lo < jump[0]):
+                if all(g(z) <= 0 for g in le) and (jump is None or lo < jump[0]):
                     jump = (lo, z, e)
             if jump is None:
                 t, x = t + hh, y
@@ -2281,7 +2290,7 @@ def check_hybrid_reach(req, resp, fails):
                 W, w = parse_mat(e["W"])[2], parse_vec(e["w"])
                 t, loc, jumps = t + h, e["target"], jumps + 1
                 x = [dot([dec(v) for v in W[i]], z) + dec(w[i]) for i in range(n)]
-            if jump is None and not all(dot(a, x) <= b for a, b in poly(locs[loc]["invariant"])[0]):
+            if jump is None and not all(g(x) <= 0 for g in region(locs[loc]["invariant"])[0]):
                 break                                         # the run leaves the invariant: it ends
 
 
@@ -3484,7 +3493,8 @@ def main() -> int:
                         "nonlinearSys.reachAdaptive", "nonlinearSys.linReachPolyAdaptivePass",
                         "nonlinearSys.linReachPolyAdaptive", "nonlinearSys.reachPolyAdaptive"):
                 check_nonlinear_runs(req, resp, fails)
-            elif op in ("hybridAutomaton.reachSound", "hybridAutomaton.reachSoundNonlinear"):
+            elif op in ("hybridAutomaton.reachSound", "hybridAutomaton.reachSoundNonlinear",
+                        "hybridAutomaton.reachSoundPoly"):
                 check_hybrid_reach(req, resp, fails)
             elif op == "neurNetContrSys.reachSwitched":
                 check_switched_loop(req, resp, fails)

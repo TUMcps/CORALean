@@ -44,7 +44,7 @@ the set `Rᵈ(t_k)` is the new initial set, and the step's soundness is about th
 
 -- Authors:       Claude Opus 5.5
 -- Written:       11-October-2026
--- Last update:   18-October-2026
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -55,21 +55,21 @@ namespace CORALean
 open CORALean.Real ContSet ContSetLike MeasureTheory
 
 variable {n p m : ℕ}
+variable {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)]
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 /-- The run from `a` on, with time counted from `a`, is a run on `[0, b]` from any set holding
 `x(a)`. -/
-theorem NonlinDASys.IsTrajectory.shift {sys : NonlinDASys n p m} {T : ℝ} {R₀ : Zonotope (Vec ℝ n)}
-    {U : Zonotope (Vec ℝ m)} {x : ℝ → Vec ℝ n} {y : ℝ → Vec ℝ p} {u : ℝ → Vec ℝ m}
-    {z : ℝ → Vec ℝ sys.q} (traj : sys.IsTrajectory (S := 𝒵) (Set.Icc 0 T) R₀ U x y u z) {a b : ℝ}
-    (ha : 0 ≤ a)
-    (hab : a + b ≤ T) {Z : Zonotope (Vec ℝ n)} (hx : x a ∈ Z.toSet) :
-    sys.IsTrajectory (S := 𝒵) (Set.Icc 0 b) Z U (fun s => x (a + s)) (fun s => y (a + s))
+theorem NonlinDASys.IsTrajectory.shift {sys : NonlinDASys n p m} {T : ℝ} {R₀ : S n} {U : S m}
+    {x : ℝ → Vec ℝ n} {y : ℝ → Vec ℝ p} {u : ℝ → Vec ℝ m} {z : ℝ → Vec ℝ sys.q}
+    (traj : sys.IsTrajectory (Set.Icc 0 T) R₀ U x y u z) {a b : ℝ} (ha : 0 ≤ a)
+    (hab : a + b ≤ T) {Z : S n} (hx : x a ∈ toSet Z) :
+    sys.IsTrajectory (Set.Icc 0 b) Z U (fun s => x (a + s)) (fun s => y (a + s))
       (fun s => u (a + s)) (fun s => z (a + s)) where
   init := by
-    show x (a + 0) ∈ Z.toSet
+    show x (a + 0) ∈ toSet Z
     rw [add_zero]
     exact hx
   input s hs := traj.input (a + s) ⟨by linarith [hs.1], by linarith [hs.2]⟩

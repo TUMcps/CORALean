@@ -113,7 +113,10 @@ and
 [`linReachPolyAdaptiveFloat_outer`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/LinReachPolyAdaptiveFloatOuter.lean)
 and
 [`reachPolyAdaptiveFloat_outer`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/ReachPolyAdaptiveFloatOuter.lean),
-under `Encloses` alone. At the model of a dynamics tree nothing is left to assume
+under `Encloses` alone, the pass and the loop of `alg` `'lin'` also for a run shorter than the step, which a hybrid stay needs
+([`linReachPolyAdaptivePassFloat_outer_of_le`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/LinReachPolyAdaptivePassFloatOuterOfLe.lean),
+[`linReachPolyLoopFloat_outer_of_le`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/LinReachPolyLoopFloatOuterOfLe.lean),
+over [`IsTrajectory.extend_linearized`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/IsTrajectoryExtendLinearized.lean)). At the model of a dynamics tree nothing is left to assume
 ([`dynModelFloat_reachPolyAdaptiveFloat_outer`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynModelFloatReachPolyAdaptiveFloatOuter.lean),
 and the same for the step and the pass).
 
@@ -143,6 +146,12 @@ factors appended) and
 [`sub_depPoint_mem_indepZonotope`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/SubDepPointMemIndepZonotope.lean) and
 [`depPoint_mem_fiber_depPart`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/DepPointMemFiberDepPart.lean)
 telling the dependent part (constant in time) from the independent one (varying).
+
+**`poly-adaptive` — window.** An interval matrix keeps the exponents
+([`mtimesIntervalMat_E`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/MtimesIntervalMatE.lean)), so the window
+of a step encloses the start set and its image at one value of the factors
+([`encloseShared_outer`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/EncloseSharedOuter.lean)), as CORA's `enclose` does for two sets
+with one `id`: it is no wider than the ends.
 
 **`poly-adaptive` — CORA's step, repaired.** As at `'lin'`, the Hessian region joins the box with
 `p.x`; here `p.x = center + ½Δt f` is not in the start set, so `Rmax` need not hold it. `RallError`

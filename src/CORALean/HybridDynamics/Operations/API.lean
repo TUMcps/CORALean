@@ -101,6 +101,8 @@ public import CORALean.HybridDynamics.Operations.HybridAutomatonSystem
 public import CORALean.HybridDynamics.Operations.HybridVisitFloat
 public import CORALean.HybridDynamics.Operations.HitHessianMatZonoFloat
 public import CORALean.HybridDynamics.Operations.GuardIntersectHyperplaneMapFloat
+public import CORALean.HybridDynamics.Operations.GuardRegionCutFloat
+public import CORALean.HybridDynamics.Operations.GuardRegionMissFloat
 public import CORALean.HybridDynamics.Operations.LinearTubeFloat
 public import CORALean.HybridDynamics.Operations.LocationSoundVisitFloat
 public import CORALean.HybridDynamics.Operations.TrajectoryErrorFloat
@@ -108,20 +110,25 @@ public import CORALean.HybridDynamics.Operations.MatlabLinspace
 public import CORALean.HybridDynamics.Operations.SimulateRandomTimes
 public import CORALean.HybridDynamics.Operations.NonlinearResetSecondOrderBound
 public import CORALean.HybridDynamics.Operations.PinCrossingFloat
+public import CORALean.HybridDynamics.Operations.PolyTubeFloat
 public import CORALean.HybridDynamics.Operations.ReachSoundFloat
+public import CORALean.HybridDynamics.Operations.RegionAutomatonSystem
+public import CORALean.HybridDynamics.Operations.RegionLocationSystem
+public import CORALean.HybridDynamics.Operations.RegionLocationVisitFloat
+public import CORALean.HybridDynamics.Operations.RegionReachFloat
+public import CORALean.HybridDynamics.Operations.SetCrossingsFloat
 public import CORALean.HybridDynamics.Operations.SoundQueueFloat
 public import CORALean.HybridDynamics.Operations.StepTimeFloat
 
 /-!
 # What a hybrid automaton computes, collected
 
-`InputSet` (`InputSetFloat`) is the combined input `B U ⊕ c ⊕ E W` the flow enclosures read.
-`Jump` propagates the reset over a set already cut to the guard; `JumpIntersection` cuts it
-there itself, at a representation with an `Intersection` instance. The flow
-enclosure is `LinearSys`'s, named again so that a statement about it reads its representation off
-the location; `TimeIntervalInv` cuts it to the invariant the same way, and
-`TimeIntervalSplit` computes its input contribution without asking the
-location's input set to hold the origin; `…Float` are the two at float zonotopes.
+`InputSet` (`InputSetFloat`) is the combined input `B U ⊕ c ⊕ E W` the flow enclosures read. `Jump`
+propagates the reset over a set already cut to the guard; `JumpIntersection` cuts it there itself,
+at a representation with an `Intersection` instance. The flow enclosure is `LinearSys`'s, named
+again so that a statement about it reads its representation off the location; `TimeIntervalInv` cuts
+it to the invariant the same way, and `TimeIntervalSplit` computes its input contribution without
+asking the location's input set to hold the origin; `…Float` are the two at float zonotopes.
 
 `JumpOfPoint`/`JumpIntersectionOfPoint` are the same pair at `OfPoint`, the weaker class
 the offset actually needs — what lets `ConPolyZono`, having no `OfInterval`
@@ -135,5 +142,6 @@ At float zonotopes, which have no `Intersection` and no `Real.OfInterval`: the
 cuts go through a box, `TimeIntervalInvFloat` to the invariant and
 `GuardIntersectFloat` to a guard; `JumpFloat` resets; `LocationReachFloat` is a
 stay's time-interval sets, and `ReachFloat` the automaton's, CORA's `reach`. `ReachGuard` is a
-stay's sets up to leaving the invariant and their enclosure at a guard, its operators passed in.
+stay's sets up to leaving the invariant and their enclosure at a guard. `RegionReachFloat` is the
+reach over polynomial zonotopes, with level sets as guards (`GuardRegionCutFloat`).
 -/

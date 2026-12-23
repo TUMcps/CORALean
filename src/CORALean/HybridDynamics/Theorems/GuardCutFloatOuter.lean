@@ -68,18 +68,34 @@ private theorem aux_nonempty {I : Interval (Vec 𝕋 n)} {y : Vec ℝ n} (hy : y
   exact hy
 
 omit [ToRat 𝕋] in
+/-- Swapping crossed ends keeps the box of a point, whose ends do not cross. -/
+private theorem aux_close {I : Interval (Vec 𝕋 n)} {y : Vec ℝ n}
+    (hy : y ∈ I.toSet) : -- --- CONCL ---
+    y ∈ (Location.step_cutClose I).toSet := by -- --- PROOF ---
+  unfold Location.step_cutClose
+  rw [Interval.materialise_eq]
+  refine Interval.mem_vec_iff.mpr fun i => ?_
+  have h := Interval.mem_vec_iff.mp hy i
+  have hn : FloatOps.ltStrict (I.sup i) (I.inf i) = false := by
+    by_contra hc
+    exact absurd (toReal_lt_of_ltStrict (by simpa using hc)) (not_lt.mpr (h.1.trans h.2))
+  simpa [hn] using h
+
+omit [ToRat 𝕋] in
 /-- A point of one of the boxes is in the join, which exists. -/
 private theorem aux_join {Is : List (Interval (Vec 𝕋 n))} {I : Interval (Vec 𝕋 n)} (hI : I ∈ Is)
     {y : Vec ℝ n} (hy : y ∈ I.toSet) : -- --- CONCL ---
     ∃ J, Location.step_cutJoin Is = some J ∧ y ∈ J.toSet := by -- --- PROOF ---
-  have hmem : I ∈ Is.filter fun I => !I.representsa_emptySet :=
-    List.mem_filter.mpr ⟨hI, by simp [aux_nonempty hy]⟩
+  have hy' := aux_close hy
+  have hmem : Location.step_cutClose I ∈
+      (Is.map Location.step_cutClose).filter fun I => !I.representsa_emptySet :=
+    List.mem_filter.mpr ⟨List.mem_map_of_mem hI, by simp [aux_nonempty hy']⟩
   unfold Location.step_cutJoin
   split
   · rename_i h; rw [h] at hmem; simp at hmem
   · rename_i J Js h
     rw [h] at hmem
-    exact ⟨_, rfl, Interval.mem_orList hmem hy⟩
+    exact ⟨_, rfl, Interval.mem_orList hmem hy'⟩
 
 omit [ToRat 𝕋] in
 /-- A state with its coordinates in the box is in the member of the basis. -/
@@ -138,7 +154,7 @@ private theorem aux_basis (method : GuardMethod) {guard : HPolytope 𝕋 (Vec �
       (ZonoBundle.mem_boxMeet _ hk fun i =>
         Zonotope.interval_contains _ (Mtimes.mtimes_outer (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) Bᵀ (R.Z i)
           (Set.mem_biUnion rfl (Set.mem_image_of_mem _ (hZ i)))))
-    have hc := aux_box m B (Zonotope.conZonotope_contains _ (aux_member B hX hb)) hg
+    have hc := aux_close (aux_box m B (Zonotope.conZonotope_contains _ (aux_member B hX hb)) hg)
     simp only [hbox]
     rw [if_neg (by simp [aux_nonempty hc])]
     exact ⟨_, rfl, aux_member B hX hc⟩
