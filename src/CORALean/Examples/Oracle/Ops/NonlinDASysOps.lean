@@ -1,17 +1,23 @@
 import CORALean.ContDynamics.NonlinDASys.Operations.LinErrorFloat
+import CORALean.ContDynamics.NonlinDASys.Operations.AlgSet
+import CORALean.ContDynamics.NonlinDASys.Operations.ReachLoopFloat
+import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
+import CORALean.Examples.Oracle.Ops.NonlinearSysOps
+import CORALean.Global.Float.NoNaN
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.SetCodec
 
 /-!
 # The differential-algebraic ops: CORA.cpp's `nonlinDASys` steps
 
-`linError` is `NonlinDASys.linErrorFloat`, the linearization error of CORA.cpp's DAE step
-(`priv_dae_lin_error`) in its order. The request holds the linearization (`xStar`, `yStar`,
-`uStar`, `gStar` columns; `D`, `E`, `Finv`, `CFinv`), the sets `R`, `Vy` and `U0` (none without
-inputs), `decomposition` (`vGen`, `subsystems` of `{X, Y, Uv, Uy, Uu}`; none for the whole
-system), `errorOrder`, `zonotopeOrder`, and `hessians`: per call of `hessian_enclosure` in order,
-`f` and `g`, an entry `null` (zero) or `[lo, hi]`. The reply is the error and the boxes the
-derivatives were asked for (`boxes`, `{x, y, u}` of `{lo, hi}`). At `nearest` only.
+`linError` is `NonlinDASys.linErrorFloat`, the error of CORA.cpp's DAE step (`priv_dae_lin_error`)
+in its order. The request holds the linearization (`xStar`, `yStar`, `uStar`, `gStar` columns; `D`,
+`E`, `Finv`, `CFinv`), the sets `R`, `Vy` and `U0` (none without inputs), `decomposition` (`vGen`,
+`subsystems` of `{X, Y, Uv, Uy, Uu}`; none for the whole system), `errorOrder`, `zonotopeOrder`,
+and `hessians`: per call of `hessian_enclosure` in order, `f` and `g`, an entry `null` (zero) or
+`[lo, hi]`. The reply is the error and the boxes the derivatives were asked for (`boxes`, `{x, y,
+u}` of `{lo, hi}`). At `nearest` only. `reach` is `NonlinDASys.reachLoopFloat`
+(`dynModelFloat_reachLoopFloat_outer`), at every dtype.
 
 ## Inputs
 * `dops` – dtype operations
@@ -21,9 +27,9 @@ derivatives were asked for (`boxes`, `{x, y, u}` of `{lo, hi}`). At `nearest` on
 * the response fields, or an error message
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       16-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -124,14 +130,99 @@ def handleNonlinDASysLinError (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       ("algebraic", printZonotope dops.showExact e.algebraic),
       ("boxes", Json.arr (e.boxes.toArray.map (aux_box dops)))]
 
+/-- The point and the matrices of a step, `{xStar, yStar, M, N, S}`. -/
+private def aux_point (dops : DtypeOps 𝕋) (n p : Nat) (j : Json) :
+    Except String (NonlinDASys.LoopPoint 𝕋 n p) := do
+  checkFields "reach" j ["xStar", "yStar", "M", "N", "S"]
+  pure { xs := ← parseVecFixed dops.readExact n (← field j "xStar")
+         ys := ← parseVecFixed dops.readExact p (← field j "yStar")
+         M := ← aux_mat dops n p "M" j
+         N := ← aux_mat dops p p "N" j
+         S := ← aux_mat dops p n "S" j }
+
+/-- The relation at the start: `relation`, `{xStar, yStar, S, lo, hi}`, or the box `Y0`. -/
+private def aux_relation (dops : DtypeOps 𝕋) (n p : Nat) (req : Json) :
+    Except String (NonlinDASys.AlgRelation 𝕋 n p) := do
+  match fieldOpt req "relation", fieldOpt req "Y0" with
+  | some j, none =>
+    checkFields "reach" j ["xStar", "yStar", "S", "lo", "hi"]
+    pure { xs := ← parseVecFixed dops.readExact n (← field j "xStar")
+           ys := ← parseVecFixed dops.readExact p (← field j "yStar")
+           S := ← aux_mat dops p n "S" j
+           W := ⟨← parseVecFixed dops.readExact p (← field j "lo"),
+             ← parseVecFixed dops.readExact p (← field j "hi")⟩ }
+  | none, some j =>
+    pure { xs := fun _ => zero, ys := fun _ => zero, S := fun _ _ => zero,
+           W := ⟨← parseVecFixed dops.readExact p (← field j "lo"),
+             ← parseVecFixed dops.readExact p (← field j "hi")⟩ }
+  | _, _ => throw "reach: give one of `Y0` and `relation`"
+
+/-- A vector of the request, zero when absent. -/
+private def aux_vecOr (dops : DtypeOps 𝕋) (k : Nat) (req : Json) (name : String) :
+    Except String (Vec 𝕋 k) :=
+  match fieldOpt req name with
+  | some j => parseVecFixed dops.readExact k j
+  | none => pure fun _ => zero
+
+/-- `nonlinDASys.reach`: `NonlinDASys.reachLoopFloat` on the trees of the request. -/
+def handleNonlinDASysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reach" req ["n", "p", "m", "f", "g", "tuning", "X0", "Y0", "relation", "U",
+    "timeStep", "taylorTerms", "zonotopeOrder", "points", "abstrerrX", "abstrerrY", "enlarge",
+    "floor", "fuel"]
+  -- the system: `f` and `g` over the stacked state `(x, y)`
+  let n ← natField req "n"
+  let p ← natField req "p"
+  let m ← natField req "m"
+  let fs ← (← arrField req "f").mapM (parseDynExpr dops (n + p) m)
+  let gs ← (← arrField req "g").mapM (parseDynExpr dops (n + p) m)
+  if hf : fs.size = n then
+  if hg : gs.size = p then
+    let f : Fin n → DynExpr 𝕋 := fun i => fs[i.val]'(hf ▸ i.isLt)
+    let g : Fin p → DynExpr 𝕋 := fun i => gs[i.val]'(hg ▸ i.isLt)
+    let fm := NonlinearSys.dynModelFloat (← natField req "tuning") (n + p) m (Fin.append f g)
+    -- the sets, the options and the guesses
+    let U ← match fieldOpt req "U" with
+      | some j => parseZonotopeFixed dops.readExact m j
+      | none => pure (Zonotope.origin m)
+    let options : LinearSys.ReachFloatOptions 𝕋 := {
+      Δt := ← dops.readExact "timeStep" (← scalarField req "timeStep")
+      η := ← natField req "taylorTerms"
+      ρ := ← natField req "zonotopeOrder" }
+    let scalarOr := fun (name : String) (a e : Int) => match fieldOpt req name with
+      | some _ => do dops.readExact name (← scalarField req name)
+      | none => dops.readExact name (.dy ⟨a, e⟩)
+    let points ← (← arrField req "points").toList.mapM (aux_point dops n p)
+    -- the steps: 1.1 as a double, and the floor 2^-40
+    match NonlinDASys.reachLoopFloat fm U options (← scalarOr "enlarge" 2476979795053773 (-51))
+        (← scalarOr "floor" 1 (-40)) (← match fieldOpt req "fuel" with
+          | some _ => natField req "fuel"
+          | none => pure 100) points
+        (← parseZonotopeFixed dops.readExact n (← field req "X0")) (← aux_relation dops n p req)
+        (← aux_vecOr dops n req "abstrerrX") (← aux_vecOr dops p req "abstrerrY") with
+    | none => throw "reach: a step failed: a box left the domain, or a guess was never confirmed"
+    | some Ss =>
+      if !noNaN (𝕋 := 𝕋) (Ss.map fun S => (S.Rti, S.Rtp, S.rel.W.inf, S.rel.W.sup)) then
+        throw "a float of the result is NaN (an overflow in the run)"
+      pure [("steps", Json.arr (Ss.toArray.map fun S => Json.mkObj [
+        ("timeInterval", printZonotope dops.showExact S.Rti),
+        ("timePoint", printZonotope dops.showExact S.Rtp),
+        ("algebraicInterval", printZonotope dops.showExact (S.rel.algSet S.Rti)),
+        ("algebraicPoint", printZonotope dops.showExact (S.rel.algSet S.Rtp)),
+        ("lo", printVec dops.showExact S.rel.W.inf), ("hi", printVec dops.showExact S.rel.W.sup),
+        ("abstrerrX", printVec dops.showExact S.errX),
+        ("abstrerrY", printVec dops.showExact S.errY)]))]
+  else throw s!"`g` has {gs.size} components, expected p = {p}"
+  else throw s!"`f` has {fs.size} components, expected n = {n}"
+
 /-- Every op of this file, without the `nonlinDASys.` prefix. -/
-def nonlinDASysOpNames : List String := [ "linError" ]
+def nonlinDASysOpNames : List String := [ "linError", "reach" ]
 
 /-- `op` of `nonlinDASys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleNonlinDASysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "linError" => some (handleNonlinDASysLinError dops req)
+  | "reach" => some (handleNonlinDASysReach dops req)
   | _ => none
 
 end CORALean.Oracle

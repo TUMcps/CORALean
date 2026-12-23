@@ -50,6 +50,7 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.VarInputsFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.HessRemainder
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachLoopFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachLoopAtFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachPolyLoopFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachPolyFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.OneStepFloat
@@ -106,6 +107,8 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprEncloseFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprIsRegularCheck
 public import CORALean.ContDynamics.NonlinearSys.Operations.DomHull
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.StatesToInputsFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.AffinePullbackFloat
 
 /-!
 # What a linearization computes

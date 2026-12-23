@@ -158,6 +158,9 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsAtMtimes
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsAtPlusOfIndep
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.DropZeroIndepFromTracks
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemToSetIffContainsAt
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.MtimesIntervalMatE
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.PlusOfIndepE
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceCoraOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.TracksMtimesPlus
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.TracksTrans
 

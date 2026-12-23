@@ -35,6 +35,9 @@ public import CORALean.HybridDynamics.Definitions.HitEnclosure
 public import CORALean.HybridDynamics.Definitions.HybridSoundOptions
 public import CORALean.HybridDynamics.Definitions.HybridSystem
 public import CORALean.HybridDynamics.Definitions.EnclosesStays
+public import CORALean.HybridDynamics.Definitions.GuardRegion
+public import CORALean.HybridDynamics.Definitions.RegionAutomaton
+public import CORALean.HybridDynamics.Definitions.RegionOptions
 public import CORALean.HybridDynamics.Definitions.SoundQueue
 
 /-!
@@ -44,4 +47,7 @@ A location is an invariant, `LinearSys` dynamics with their whole equation, the 
 disturbance sets they draw from, and a list of outgoing transitions; a transition is a guard, an
 affine reset and a target. `IsInvariant`/`IsInvariantOn` state that a family of sets holds it, the
 latter per jump count; `ReachSetExact` names what a run quantifies over.
+
+`RegionAutomaton` has flows given by expressions and a `GuardRegion`, a polytope or a level set, for
+every invariant and guard; `RegionOptions` are the options of its reach over polynomial zonotopes.
 -/

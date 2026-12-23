@@ -2,8 +2,7 @@ module
 
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachPolyFloat
 public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachPolyLoopFloatOuter
-public import CORALean.ContSet.PolyZonotope.Float.Theorems.CompactFactorsNominal
-public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceSplitOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceCoraOuter
 
 @[expose] public section
 
@@ -49,19 +48,6 @@ open CORALean.Float FloatOps SoundFloatArithmetic ContSet ContSetLike Matrix
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] {n m : ℕ}
 
 
--- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
-omit [ToRat 𝕋] in
-/-- The polynomial zonotope lies in its reduction. -/
-private theorem aux_reduceCora_outer (pZ : PolyZonotope (Vec 𝕋 n)) (o : ℕ)
-    (order : ℕ → Array (Array ℕ) → Array ℕ) :
-    pZ.toSet ⊆ (pZ.reduceCora o order).1.toSet := by
-  unfold PolyZonotope.reduceCora
-  split_ifs
-  · exact PolyZonotope.reduceSplit_outer _ _ _ _ _ _
-  · exact PolyZonotope.compactFactors_outer pZ
-
-
 -- =======================================  MAIN THEOREM  ======================================= --
 
 /-- After `post`'s reduction the sets still hold every run. -/
@@ -86,8 +72,8 @@ theorem NonlinearSys.FloatHessModel.Encloses.linReachPolyFloat_outer
   obtain ⟨hΔt, hout⟩ := h.linReachPolyLoopFloat_outer _ _ _ hS
   refine ⟨hΔt, fun {x u y} traj => ?_⟩
   obtain ⟨h1, h2⟩ := hout traj
-  exact ⟨fun t ht => aux_reduceCora_outer _ _ _ (h1 t ht),
-    aux_reduceCora_outer _ _ _ h2⟩
+  exact ⟨fun t ht => PolyZonotope.reduceCora_outer _ _ _ (h1 t ht),
+    PolyZonotope.reduceCora_outer _ _ _ h2⟩
 
 end CORALean
 

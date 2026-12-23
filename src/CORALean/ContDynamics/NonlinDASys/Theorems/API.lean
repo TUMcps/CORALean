@@ -41,6 +41,12 @@ public import CORALean.ContDynamics.NonlinDASys.Theorems.ComposeSubsystemsEqPrei
 public import CORALean.ContDynamics.NonlinDASys.Theorems.ReachNextCompositionalSpec
 public import CORALean.ContDynamics.NonlinDASys.Theorems.IsTrajectoryOfHasDerivWithinAt
 public import CORALean.ContDynamics.NonlinDASys.Theorems.OutputSetLinearFloatOuter
+public import CORALean.ContDynamics.NonlinDASys.Theorems.AlgBoundFloatMem
+public import CORALean.ContDynamics.NonlinDASys.Theorems.AlgModelEncloses
+public import CORALean.ContDynamics.NonlinDASys.Theorems.LinReachLoopFloatOuter
+public import CORALean.ContDynamics.NonlinDASys.Theorems.ReachLoopFloatOuter
+public import CORALean.ContDynamics.NonlinDASys.Theorems.MemAlgSet
+public import CORALean.ContDynamics.NonlinDASys.Theorems.DynModelFloatReachLoopFloatOuter
 
 /-!
 # What `NonlinDASys` guarantees
@@ -55,4 +61,8 @@ reachable set, and `ReachUnionOuter` what `reachUnion` guarantees through it,
 `ComposeSubsystemsExact` and `ComposeSubsystemsEqPreimage` are the join of subsystem sets,
 `ReachNextCompositionalSpec` what the compositional loop certifies, and
 `CompositionalLocalError` that local `C F⁻¹` blocks miss the coupling.
+
+`LinReachLoopFloatOuter` is the float step's guarantee for every given solution, resting on
+`AlgBoundFloatMem`, `ReachLoopFloatOuter` that of the steps in a row, and
+`DynModelFloatReachLoopFloatOuter` the same for a system given by expressions.
 -/

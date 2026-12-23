@@ -29,6 +29,11 @@ public import CORALean.ContDynamics.NonlinDASys.Operations.ComposeSubsystems
 public import CORALean.ContDynamics.NonlinDASys.Operations.ReachNextCompositional
 public import CORALean.ContDynamics.NonlinDASys.Operations.OutputSetLinearFloat
 public import CORALean.ContDynamics.NonlinDASys.Operations.LinErrorFloat
+public import CORALean.ContDynamics.NonlinDASys.Operations.AlgBoundFloat
+public import CORALean.ContDynamics.NonlinDASys.Operations.AlgModel
+public import CORALean.ContDynamics.NonlinDASys.Operations.LinReachLoopFloat
+public import CORALean.ContDynamics.NonlinDASys.Operations.ReachLoopFloat
+public import CORALean.ContDynamics.NonlinDASys.Operations.AlgSet
 
 /-!
 # What `NonlinDASys` computes
@@ -39,4 +44,8 @@ the reduced system's re-linearization loop. `ConsistentInitialStateFloat` and
 `NewtonTestFloat` certifies a zero near it; `FloatModelStackRes` and `FloatModelStackJac` read a
 float model on the stacked state `(x, y)`. `EnlargeInterfaceInput`, `ComposeSubsystems` and
 `ReachNextCompositional` are the compositional step of Althoff's power-system analysis.
+
+`LinReachLoopFloat` is the float step that needs no reduced model: the constraint is added to the
+flow, and what is left of the algebraic variables, bounded by `AlgBoundFloat`, is an input.
+`ReachLoopFloat` repeats it.
 -/

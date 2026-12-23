@@ -17,6 +17,9 @@ public import CORALean.ContDynamics.NonlinDASys.Definitions.FloatModel
 public import CORALean.ContDynamics.NonlinDASys.Definitions.CompositionalState
 public import CORALean.ContDynamics.NonlinDASys.Definitions.OutputFloatModel
 public import CORALean.ContDynamics.NonlinDASys.Definitions.LinErrorInFloat
+public import CORALean.ContDynamics.NonlinDASys.Definitions.LoopStep
+public import CORALean.ContDynamics.NonlinDASys.Definitions.Stacked
+public import CORALean.ContDynamics.NonlinDASys.Definitions.ReducedAt
 
 /-!
 # What `NonlinDASys` means beyond the system itself
@@ -25,4 +28,5 @@ public import CORALean.ContDynamics.NonlinDASys.Definitions.LinErrorInFloat
 variable solved for, as data; `WithSteps` bundles the system, a reduced model and the
 `NonlinearSys.WithSteps` data of the reduced system; `ReachUnionExact` is the reachable set
 that run encloses. `FloatModel` is what a float run evaluates in place of `f` and `g`.
+`LoopStep` holds the records of the float step, and `ReducedAt` the field it steps.
 -/

@@ -21,7 +21,7 @@ public import CORALean.HybridDynamics.Operations.ZonoGirardBoxFloat
 CORA's `guardIntersect` for the bundles of one crossing: the part of their union in the guard, one
 member per basis `B`, `B box` plus the box of `(I - B Bᵀ) x` (`Location.orthDefectFloat`). In a
 basis, a set is boxed by the intersection of its members' boxes, and these boxes are joined, the
-certainly empty ones left out. A certainly empty member makes the crossing empty. By `GuardMethod`:
+empty ones left out (ends crossed by rounding are swapped); an empty member empties the crossing:
 * `zonoGirard`: the members cut by the guard's hyperplane, by duality; for a guard with more rows
   the result is cut by all of them, its factors bounded once (`ConZonotope.rescaleIterFloat`).
 * `nondet`: the sets boxed, the member cut by the guard and boxed again.
@@ -41,7 +41,7 @@ certainly empty ones left out. A certainly empty member makes the crossing empty
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -56,10 +56,20 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
 
+/-- A box whose ends cross by no more than `2⁻⁴⁰` of its largest entry, these ends swapped: at
+rounding to nearest a degenerate direction may end so, and must not make the cut empty. -/
+@[step_of Location.guardCutFloat]
+def Location.step_cutClose (I : Interval (Vec 𝕋 n)) : Interval (Vec 𝕋 n) :=
+  let tol := mulUp (half^[40] FloatOps.one)
+    (maximumOver fun i => maximum (absolute (I.inf i)) (absolute (I.sup i)))
+  let swap := fun i => ltStrict (I.sup i) (I.inf i) && le (subUp (I.inf i) (I.sup i)) tol
+  (⟨fun i => if swap i then I.sup i else I.inf i,
+    fun i => if swap i then I.inf i else I.sup i⟩ : Interval (Vec 𝕋 n)).materialise
+
 /-- The boxes of the sets joined, those that are certainly empty left out; none if all are. -/
 @[step_of Location.guardCutFloat]
 def Location.step_cutJoin (Is : List (Interval (Vec 𝕋 n))) : Option (Interval (Vec 𝕋 n)) :=
-  match Is.filter fun I => !I.representsa_emptySet with
+  match (Is.map Location.step_cutClose).filter fun I => !I.representsa_emptySet with
   | [] => none
   | I :: Is => some (Interval.orList I Is)
 
@@ -102,7 +112,8 @@ def Location.step_cutBasis (method : GuardMethod) (guard : HPolytope 𝕋 (Vec �
         (Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) Bᵀ Z).interval)) with
     | none => none
     | some box =>
-      let cut := Location.step_cutBox m B guard (Location.step_cutMember B X box).conZonotope
+      let cut := Location.step_cutClose
+        (Location.step_cutBox m B guard (Location.step_cutMember B X box).conZonotope)
       if cut.representsa_emptySet then none else some (Location.step_cutMember B X cut)
   | .conZonotope order m =>
     (Location.step_cutJoin (Rs.map fun R => if hk : 0 < R.k then

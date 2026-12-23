@@ -56,9 +56,11 @@ its bench reaches it, whether or not the axiom itself is true. Twelve questions:
    proved to enclose the dynamics with no hypothesis (`dynModelFloat_encloses`, required to exist),
    and for each algorithm `X` on the model that it or its private helpers name (`FloatModel.X`,
    `FloatHessModel.X`, but for the domain check `domHull`) the theorem `dynModelFloat_X_outer`
-   exists. Three entries are listed by hand: the closed loops with a network, `reachTreesFloat` and
-   `reachPolyTreesFloat`, and the hybrid reach, `ExprAutomaton.reachSoundFloat`, build their models
-   from the trees themselves and must have their `_outer` theorems, whose statements must name them.
+   exists. Five entries are listed by hand: the closed loops with a network, `reachTreesFloat` and
+   `reachPolyTreesFloat`, the hybrid reaches, `ExprAutomaton.reachSoundFloat` and
+   `RegionAutomaton.reachFloat`, and that of a differential-algebraic system,
+   `NonlinDASys.reachLoopFloat`, build their models from the trees themselves (the last at
+   `dynModelFloat`) and must have their `_outer` theorems, whose statements must name them.
    The positive control is the set of handlers found: it must not be empty, and each is shown.
 
 10. Does every oracle handler that runs CORA.cpp's simplex solver (`linprogFloat`, untrusted: it
@@ -348,7 +350,10 @@ run_cmd do
     (`CORALean.NeurNetContrSys.reachTreesFloat, `CORALean.NeurNetContrSys.reachTreesFloat_outer),
     (`CORALean.NeurNetContrSys.reachPolyTreesFloat,
       `CORALean.NeurNetContrSys.reachPolyTreesFloat_outer),
-    (`CORALean.ExprAutomaton.reachSoundFloat, `CORALean.ExprAutomaton.reachSoundFloat_outer)]
+    (`CORALean.ExprAutomaton.reachSoundFloat, `CORALean.ExprAutomaton.reachSoundFloat_outer),
+    (`CORALean.RegionAutomaton.reachFloat, `CORALean.RegionAutomaton.reachFloat_outer),
+    (`CORALean.NonlinDASys.reachLoopFloat,
+      `CORALean.NonlinDASys.dynModelFloat_reachLoopFloat_outer)]
   for t in [model, `CORALean.NonlinearSys.dynModelFloat_encloses] ++
       loops.flatMap fun l => [l.1, l.2] do
     unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
