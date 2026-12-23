@@ -65,6 +65,7 @@ public import CORALean.ContSet.HPolytope.Float.Operations.CompactAtoAe
 public import CORALean.ContSet.HPolytope.Float.Operations.ExcludesPoint
 public import CORALean.ContSet.HPolytope.Float.Operations.FirstEquality
 public import CORALean.ContSet.HPolytope.Float.Operations.Materialise
+public import CORALean.ContSet.HPolytope.Float.Operations.SelectRows
 
 /-!
 # What the float `HPolytope` computes

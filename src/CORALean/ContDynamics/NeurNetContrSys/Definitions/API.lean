@@ -6,6 +6,8 @@ public import CORALean.ContDynamics.NeurNetContrSys.Definitions.ReachSetExact
 public import CORALean.ContDynamics.NeurNetContrSys.Definitions.ReachUnionExact
 public import CORALean.ContDynamics.NeurNetContrSys.Definitions.VerifyRunFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Definitions.Linear
+public import CORALean.ContDynamics.NeurNetContrSys.Definitions.VerifySpec
+public import CORALean.ContDynamics.NeurNetContrSys.Definitions.SplitRun
 
 /-!
 # What `NeurNetContrSys` means

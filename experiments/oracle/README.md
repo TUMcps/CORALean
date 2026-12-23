@@ -1589,7 +1589,7 @@ and step 5 is `Zonotope.ofIndep` of it summed in. So `GI' = [GI scaled by diag(l
 `D` has one column per neuron, also where the radius is zero, where CORA drops the column.
 The next linear layer then maps the generators and not a box. A zonotope has no error box: `errorForm` on `Z` is an error.
 
-`neurNetContrSys.` (`Ops/NeurNetContrSysOps.lean`), `reach`, `reachPoly` and `reachSwitched` at every dtype, `verify` at `nearest` only:
+`neurNetContrSys.` (`Ops/NeurNetContrSysOps.lean`), `reach`, `reachPoly`, `reachSwitched`, `verifyReach` and `verifyReachPoly` at every dtype, `verify` at `nearest` only:
 
 | op | fields | float definition |
 |---|---|---|
@@ -1870,6 +1870,7 @@ guaranteed dtype `lower` (at most the cost of every feasible point), `x` (a feas
 | `sparseMatrix.ops` | `rows`, `cols`, `i`, `j`, `v`, `x`, `u` | `matrix`, `dense`, `transpose`, `matvec`, `matvecDown`, and for a square matrix `augmented` and `quadBoundUp` (`SparseMatrix`; fixtures 11550-11552). Proved in `SparseMatrixFloat.lean`: stored entries are the coordinate sums rounded up and exact without repeats (`sparseMatrixFloat_entry`), the products bound the stored matrix's from above, `dense`, `transpose` and `augmented` are exact, `xᵀ M x ≤ quadBoundUp · ‖x‖²` |
 | `polytope.boxPrograms` | `P`, `lb`, `ub`, `costs` | `empty`, per cost `ranges` and `maxima`, `bounds`, `chebyshev` (`Polytope::linear_programs`). Guaranteed dtypes: `ranges` and `bounds` outer bounds, a maximum an upper bound `value` and a feasible point `x`, `empty` as `isEmpty`, `chebyshev` `null`; `null` where unproved |
 | `polytope.compactRows` | `P`, `f` (`normalizeOffsets`, `normalizeRows`, `equalityToInequality`, `compactZeros`, `compactToEquality`), `tol` | the rows `A`, `b` (and `Ae`, `be` but for `equalityToInequality`), for `compactZeros` `empty` (`priv_compact.cpp`, `HalfspaceCompact.lean`; fixtures 11702-11705, 13000-13002). `equalityToInequality` and `compactToEquality` (exactly opposite rows only) keep the set (`…_exact`), `compactZeros` keeps every point and answers `empty` only for a row that is exactly zero (`…_outer`); the two normalizations round and have no theorem |
+| `polytope.selectRows` | `P`, `rows`, `eqRows` (positions from 0, any order, repeats allowed) | `P`, the rows at these positions with their slacks (`HPolytope.selectRows`, `Polytope::select_rows`; every dtype; fixtures 14750-14753). Every choice keeps every point (`selectRows_outer`) |
 
 ## `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`
 
@@ -2027,6 +2028,22 @@ the pieces). `sens` is the network's sensitivity (outputs by states) at the cent
 then of each piece. Reply: `violation` (`[sample, step]` or `[]`), `falsified`, `verified` (neither:
 unknown), `reached`, `verified_pieces`, `max_splits`, `boxes` and `leaves` (`{lo, hi}` each) and
 `cuts`. `nearest` only.
+
+## `neurNetContrSys.verifyReach` and `neurNetContrSys.verifyReachPoly`
+
+The proven `verified` of `NeurNetContrSys::verify`: every verdict is computed here, at every dtype.
+`verifyReach`: the fields of `reach` without `sets`; `verifyReachPoly`: those of `reachPoly`. Both
+take `specs` (an array of `{set: {A, b}, kind, window?: {lo, hi}}`, `kind` of `specification.check`),
+`depth` and `cuts` (the dimension of every cut, depth first, the lower half first; any choice is
+sound, a missing entry is dimension 0). `NeurNetContrSys.verifyTreesFloat` and
+`verifyPolyTreesFloat` (`verifyTreesFloat_sound`, `verifyPolyTreesFloat_sound`): the initial set
+is reached and checked; else its box is split, each half reached and checked, up to `depth - 1`
+cuts in a row, stopping at the first failing piece. A step is checked against a specification if
+their windows meet (exact rationals, no tolerance): on the set over the step, at an instant that is
+the step's start or end on the set at that time. A specification no step meets, a run without a step
+and a reach that fails give `verified: false`. Reply: `verified` (else unknown; nothing is claimed
+violated), `reached` (sets reached, the initial one among them), `leaves` (the boxes of the pieces
+that verified).
 
 ## `levelSet.intersect`
 
