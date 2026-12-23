@@ -1,9 +1,8 @@
 module
 
 public import CORALean.NN.Layers.Operations.TanhRegressionExact
-public import CORALean.NN.Layers.Theorems.SigmoidRegressionExactRelaxationEncloses
-public import CORALean.NN.Layers.Theorems.OfAffineConjEncloses
 public import CORALean.NN.Layers.Theorems.Basic
+public import CORALean.NN.Layers.Theorems.OfAffineConjEncloses
 
 @[expose] public section
 

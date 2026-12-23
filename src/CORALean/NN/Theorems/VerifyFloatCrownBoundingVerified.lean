@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Theorems.SetBasedNetDropEmptyKeepsReached
 public import CORALean.NN.Theorems.ReluLayerEnclosuresEncloses
 public import CORALean.NN.Theorems.VerifyFloatVerified
 public import CORALean.NN.Theorems.SetBasedNetCrownBoundingKeepsReached
@@ -59,7 +60,7 @@ weights read exactly) lies in a polytope of that case, up to the margin:
 
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -85,7 +86,8 @@ theorem SetBasedNet.verify_crownBounding_verified (n : ℕ) (L : List (ReluLayer
     (o : SetBasedNet.VerifyOptions 𝕋) (s : SetBasedNet.SlopeOptions 𝕋)
     (hv : (SetBasedNet.verify
       (ReluLayer.enclosures n L gens slots openGens openSlots openNeurons splits)
-      (SetBasedNet.crownBounding n L gens slots A b pc o.margin s) Φ round32 lo hi A b pc
+      (SetBasedNet.dropEmpty n L gens slots
+        (SetBasedNet.crownBounding n L gens slots A b pc o.margin s)) Φ round32 lo hi A b pc
       o).verified = true)
     {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}
     (hz : ∀ j, toReal (l j) ≤ z j ∧ z j ≤ toReal (u j)) {p : Fin P}
@@ -94,7 +96,8 @@ theorem SetBasedNet.verify_crownBounding_verified (n : ℕ) (L : List (ReluLayer
       ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j - toReal (b p i) :=
   SetBasedNet.verify_verified (ReluLayer.enclosures_encloses n L gens slots openGens
       openSlots openNeurons splits)
-    (SetBasedNet.crownBounding_keepsReached n L gens slots A b pc o.margin s) Φ round32 lo hi hv
+    (SetBasedNet.dropEmpty_keepsReached L gens slots
+      (SetBasedNet.crownBounding_keepsReached n L gens slots A b pc o.margin s)) Φ round32 lo hi hv
     hl hu hz hpc
 
 end CORALean.Float

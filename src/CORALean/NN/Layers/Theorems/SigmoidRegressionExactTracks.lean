@@ -2,7 +2,7 @@ module
 
 public import CORALean.NN.Layers.Operations.SigmoidRegressionExact
 public import CORALean.NN.Layers.Theorems.ActivationTracks
-public import CORALean.NN.Layers.Theorems.SigmoidRegressionExactRelaxationEncloses
+public import CORALean.NN.Layers.Theorems.Basic
 
 @[expose] public section
 

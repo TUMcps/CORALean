@@ -15,13 +15,13 @@ public import CORALean.Global.Float.IntRound
 # `LinearSys.verifySupportFuncFloat`, CORA's `priv_verifyRA_supportFunc`, made sound
 
 Reach-avoid verification of `ẋ = Ax + B u`, `u(t) ∈ ⟨u_c, G_U⟩`, `y = C x` from `X₀ = ⟨c, G⟩`
-against `(C_s y)_q ≤ d_q` over `[0, t_f]`. CORA's loop: the step starts at
-`t_f / ⌈t_f / (t_f/100)⌉`; a pass (`LinearSys.verifySupportPassFloat`) that cannot enclose its
-matrices shrinks it by `0.2`; one that falsifies stops; otherwise the horizon shrinks to the last
-unverified time and the step by `0.2`, until none is left or the step is below `minStep`.
-Departures for soundness: `C_s C`, `B u_c` and `B G_U` come from brackets (the rows' error is
-`E₀`); the times are exact, no unverified time is dropped (`LinearSys.verifyTimeSetdiff`), the
-initial set is checked from below, and with an input set the horizon shrinks as without one.
+against `(C_s y)_q ≤ d_q` over `[0, t_f]`. The step starts at `t_f / steps`; a pass
+(`LinearSys.verifySupportPassFloat`) that cannot enclose its matrices shrinks it by `shrink`; one
+that falsifies stops; otherwise the horizon shrinks to the last unverified time and the step by
+`shrink`, down to `minStep`. CORA's `100` and `0.2` round, and steps that end past `t_f` accept no
+violation there; the defaults `128` and `1/4` are exact.
+For soundness `C_s C`, `B u_c` and `B G_U` are bracketed (the rows' error is `E₀`), the times exact,
+no unverified time is dropped (`LinearSys.verifyTimeSetdiff`), `X₀` is checked from below.
 
 ## Inputs
 * `A` – float system matrix
@@ -37,6 +37,8 @@ initial set is checked from below, and with an input set the horizon shrinks as 
 * `minStep` – float smallest step size
 * `fuel` – largest number of passes
 * `cands` – rates to try for the growth bound, each with a weight or none; default: `1/t_f`
+* `steps` – number of steps of the first pass
+* `shrink` – factor of the step size from pass to pass
 
 ## Output
 * the verdict and CORA's statistics of the run
@@ -83,15 +85,14 @@ def LinearSys.step_verifySupportGrowth (A : Mat 𝕋 n n) (s : Vec 𝕋 n) (tFin
 @[step_of LinearSys.verifySupportFuncFloat]
 def LinearSys.step_verifySupportLoop (A : Mat 𝕋 n n) (s c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (v : Vec 𝕋 n) (βX κ μ : 𝕋) (u₀ : Interval (Mat 𝕋 n 1)) (MU : Interval (Mat 𝕋 n k))
-    (ℓ₀ : Mat 𝕋 r n) (E₀ d : Vec 𝕋 r) (T : ℚ) (minStep : 𝕋) :
+    (ℓ₀ : Mat 𝕋 r n) (E₀ d : Vec 𝕋 r) (T : ℚ) (minStep shrink : 𝕋) :
     ℕ → 𝕋 → (Fin r → List (ℚ × ℚ)) → ℚ → ℕ → LinearSys.VerifySupportResult 𝕋 r
   | 0, Δt, _, _, it => ⟨none, it, Δt, 0, none⟩
   | fuel + 1, Δt, U, tf, it =>
-    let shrink := divUp one (nsmulUp 5 one)                              -- 0.2
     let N := ⌈tf / ToRat.toRat Δt⌉₊                                      -- the steps to tf
     match LinearSys.verifySupportPassFloat A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt N T with
     | .notConverged => LinearSys.step_verifySupportLoop A s c G v βX κ μ u₀ MU ℓ₀ E₀ d T minStep
-        fuel
+        shrink fuel
         (mulUp Δt shrink) U tf (it + 1)
     | .noBound => ⟨none, it + 1, Δt, N, none⟩
     | .falsified k q => ⟨some false, it + 1, Δt, N, some ((k : ℚ) * ToRat.toRat Δt, q)⟩
@@ -102,8 +103,8 @@ def LinearSys.step_verifySupportLoop (A : Mat 𝕋 n n) (s c : Vec 𝕋 n) (G : 
         let tf' := (List.finRange r).foldl (fun t q => (U' q).foldl (fun t iv => max t iv.2) t) 0
         let Δt' := mulUp Δt shrink
         if ltStrict Δt' minStep then ⟨none, it + 1, Δt, N, none⟩
-        else LinearSys.step_verifySupportLoop A s c G v βX κ μ u₀ MU ℓ₀ E₀ d T minStep fuel Δt' U'
-          tf' (it + 1)
+        else LinearSys.step_verifySupportLoop A s c G v βX κ μ u₀ MU ℓ₀ E₀ d T minStep shrink fuel
+          Δt' U' tf' (it + 1)
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -112,7 +113,8 @@ def LinearSys.step_verifySupportLoop (A : Mat 𝕋 n n) (s c : Vec 𝕋 n) (G : 
 check, the first step size, then the passes. -/
 def LinearSys.verifySupportFuncFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (Bm : Mat 𝕋 n q) (uc : Vec 𝕋 q) (GU : Mat 𝕋 q k) (Cs : Mat 𝕋 r p) (Cm : Mat 𝕋 p n) (d : Vec 𝕋
-        r) (tFinal minStep : 𝕋) (fuel : ℕ) (cands : List (𝕋 × Option (Mat 𝕋 n n)) := []) :
+        r) (tFinal minStep : 𝕋) (fuel : ℕ) (cands : List (𝕋 × Option (Mat 𝕋 n n)) := [])
+    (steps : ℕ := 128) (shrink : 𝕋 := half (half one)) :
     LinearSys.VerifySupportResult 𝕋 r :=
   let s := MatExp.balanceScalesFloat A                                   -- the scales
   let g := LinearSys.step_verifySupportGrowth A s tFinal cands                 -- κ e^{tμ}
@@ -132,9 +134,8 @@ def LinearSys.verifySupportFuncFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Ma
       ltStrict zero (subDown (LinearSys.verifySupportDownFloat c G βX (ℓ₀ q) (E₀ q)) (d q)) with
   | some q => ⟨some false, 0, zero, 0, some (0, q)⟩
   | none =>
-    let Δt₀ := divUp tFinal (nsmulUp 100 one)                            -- t_f / 100
-    let Δt := divUp tFinal (intUp ⌈ToRat.toRat (divUp tFinal Δt₀)⌉)      -- t_f / ⌈t_f / Δt₀⌉
-    LinearSys.step_verifySupportLoop A s c G v βX g.1 g.2 u₀ MU ℓ₀ E₀ d T minStep fuel Δt
+    let Δt := divUp tFinal (nsmulUp steps one)                           -- t_f / steps
+    LinearSys.step_verifySupportLoop A s c G v βX g.1 g.2 u₀ MU ℓ₀ E₀ d T minStep shrink fuel Δt
       (fun _ => [(0, T)]) T 0
 
 end CORALean

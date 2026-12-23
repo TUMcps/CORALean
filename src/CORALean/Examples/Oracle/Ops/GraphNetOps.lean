@@ -2,6 +2,9 @@ import CORALean.NN.Operations.EvaluateGraph
 import CORALean.NN.Layers.Operations.ReluRelaxation
 import CORALean.NN.Layers.Operations.ReluSlope
 import CORALean.NN.Layers.Operations.SignRelaxation
+import CORALean.NN.Layers.Operations.FloorRelaxation
+import CORALean.NN.Layers.Operations.TanhSecantRelaxation
+import CORALean.NN.Operations.GraphNetRootSafe
 import CORALean.NN.Layers.Operations.SquareChordTangentRelaxation
 import CORALean.Examples.Oracle.Ops.GraphSource
 import CORALean.Examples.Oracle.Ops.OpCommon
@@ -60,6 +63,16 @@ private def aux_act (dops : DtypeOps 𝕋) (k m : ℕ) (j : Json) :
   | none | some "identity" => pure ⟨m, ⟨rfl⟩, .identity⟩
   | some "relu" => pure ⟨m, ⟨rfl⟩, .elementwise (fun _ => reluRelaxation reluSlope) slots⟩
   | some "sign" => pure ⟨m, ⟨rfl⟩, .elementwise (fun _ => signRelaxation) slots⟩
+  | some "floor" => pure ⟨m, ⟨rfl⟩, .elementwise (fun _ => floorRelaxation) slots⟩
+  -- CORA's `poly_method` bounds, at CORA.cpp's margin 16 eps
+  | some "sigmoid" =>
+    let d ← natField j "k"
+    pure ⟨m, ⟨rfl⟩, .elementwise
+      (fun _ => sigmoidSecantRelaxation d (FloatOps.half^[48] FloatOps.one)) slots⟩
+  | some "tanh" =>
+    let d ← natField j "k"
+    pure ⟨m, ⟨rfl⟩, .elementwise
+      (fun _ => tanhSecantRelaxation d (FloatOps.half^[48] FloatOps.one)) slots⟩
   | some "square" => pure ⟨m, ⟨rfl⟩,
       .elementwise (fun _ => squareChordTangentRelaxation (FloatOps.half^[49] FloatOps.one))
         slots⟩
@@ -72,8 +85,8 @@ private def aux_act (dops : DtypeOps 𝕋) (k m : ℕ) (j : Json) :
       pure ⟨m / 2 + m / 2, ⟨by omega⟩, .product (m / 2) p τ (FloatOps.half^[48] FloatOps.one)
         (fun q => aux_epsOf dops (2 * (q + 2) + 16)) slots⟩
     else throw s!"evaluateGraph: the product of layer {k} needs an even width, not {m}"
-  | some a => throw s!"evaluateGraph: `activation` must be identity, relu, sign, square or \
-      product, not `{a}`"
+  | some a => throw s!"evaluateGraph: `activation` must be identity, relu, sign, floor, \
+      sigmoid, tanh, square or product, not `{a}`"
 
 /-- The layers from the `k`-th on, after the outputs `Γ`. -/
 private def aux_build (dops : DtypeOps 𝕋) :
@@ -82,7 +95,7 @@ private def aux_build (dops : DtypeOps 𝕋) :
   | m :: _, _, [] => pure ⟨m, .done⟩
   | Γ, k, layer :: rest => do
     checkFields "evaluateGraph" layer
-      ["W", "b", "source", "residuals", "activation", "slots", "p", "tiny"]
+      ["W", "b", "source", "residuals", "activation", "slots", "p", "tiny", "k"]
     let src ← graphSource "evaluateGraph" Γ k layer
     let ⟨m, W⟩ ← parseMatColsFixed dops.readExact (Γ.get src) (← field layer "W")
     let b ← parseVecFixed dops.readExact m (← field layer "b")
@@ -102,6 +115,28 @@ def evaluateGraphOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let dz ← parseZonotope dops.readExact (← field req "Z")
   let ⟨_, net⟩ ← aux_build dops [dz.n] 0 (← arrField req "layers").toList
   pure [("Z", printZonotope dops.showExact (net.evaluateGraph dz.Z))]
+
+/-- The root check of the box `[lo, hi]` on the graph network of `layers`: whether each polytope
+`A_p y ≤ b_p` (`K` rows each) has a row above `verified_margin` on the zonotope of the moved
+inputs. -/
+def rootCheckOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "rootCheck" req ["layers", "lo", "hi", "A", "b", "K", "verified_margin"]
+  let ⟨n, lo⟩ ← parseVecDyn dops.readExact (← field req "lo")
+  let hi ← parseVecFixed dops.readExact n (← field req "hi")
+  let ⟨k, net⟩ ← aux_build dops [n] 0 (← arrField req "layers").toList
+  let K ← natField req "K"
+  let ⟨r, A⟩ ← parseMatColsFixed dops.readExact k (← field req "A")
+  let b ← parseVecFixed dops.readExact r (← field req "b")
+  if K = 0 ∨ r = 0 ∨ r % K ≠ 0 then throw s!"rootCheck: `A` needs `K` > 0 rows per polytope"
+  let margin ← dops.readExact "verified_margin" (← scalarField req "verified_margin")
+  if !FloatOps.le FloatOps.zero margin then
+    throw "rootCheck: `verified_margin` must be at least zero"
+  -- rows `p K, …, p K + K - 1` are polytope `p`'s
+  let row {α : Type} (v : Fin r → α) (d : α) (p : Fin (r / K)) (i : Fin K) : α :=
+    if h : p.val * K + i.val < r then v ⟨_, h⟩ else d
+  let safe := net.rootSafe (K := K) (row A fun _ => FloatOps.zero) (row b FloatOps.zero)
+    (fun _ => 0) margin lo hi 0
+  pure [("verified", Json.bool safe)]
 
 end CORALean.Oracle
 

@@ -5,7 +5,7 @@ import CORALean.NN.Layers.Theorems.PadToEncloses
 import CORALean.NN.Layers.Theorems.ReluRelaxationEncloses
 import CORALean.NN.Layers.Theorems.SigmoidSinghRelaxationEncloses
 import CORALean.NN.Layers.Theorems.SigmoidRegressionRelaxationEncloses
-import CORALean.NN.Layers.Theorems.SigmoidRegressionExactRelaxationEncloses
+import CORALean.NN.Layers.Theorems.Basic
 import CORALean.NN.Layers.Theorems.TanhSinghRelaxationEncloses
 import CORALean.NN.Layers.Theorems.TanhRegressionRelaxationEncloses
 import CORALean.Examples.Oracle.Ops.OpCommon

@@ -33,7 +33,9 @@ arithmetic -- never floats:
   `CHECKS_ZONOTOPE`); `minkDiff` is an inner approximation and is checked the other way round.
 * `nnLayer.relaxation`: the exact activation at a grid of every box lies within the error of the
   line (`exp` in 60-digit `decimal`); `nnLayer.productLine`: the products at the factors' corners
-  lie within the error of the line; `nnLayer.softmaxSumBounds`: the sums of the exponentials at a
+  lie within the error of the line, and on the right side of `nnLayer.productPlanes`' planes;
+  `nnLayer.softmaxUpperLine`: `1 / s` is below its line; `neuralNetwork.rootCheck`: no corner of a
+  verified box is unsafe; `nnLayer.softmaxSumBounds`: the sums of the exponentials at a
   grid of the box lie in the box; `conZonotope.dualBound`: `h <= w' beta` at the feasible points of a grid of the box;
   `neuralNetwork.backwardBound`: `lower <= C N(x)` at the corners and the center of the input box,
   where every ReLU's input lies in its box `[l, u]` (else the fixture itself is wrong).
@@ -53,6 +55,7 @@ arithmetic -- never floats:
 * `linearSys.reachAdaptiveSound`: the steps cover the grid without a gap, their errors are within
   the bound, and the same runs lie in the hulls of their steps' sets (`check_adaptive_reach`).
 * `linearSys.reachStandardSound`: the same runs over its fixed steps (`check_standard_reach`).
+* `linParamSys.reachZono`: the same runs at five values of the parameter (`check_param_reach`).
 * `neuralNetwork.verifyPgd`, `neurNetContrSys.verify`, `levelSet.intersect`,
   `linearSys.reachKrylov`, `nonlinDASys.linError`, `global.expr`, `global.trajectory`,
   `polytope.compactRows`, `polytope.hullPrograms`, `conZonotope.factorPrograms`,
@@ -900,6 +903,12 @@ def graph_apply(layers, x):
             z = [max(v, F(0)) for v in z]
         elif act == "sign":
             z = [F((v > 0) - (v < 0)) for v in z]
+        elif act == "floor":
+            z = [F(v.numerator // v.denominator) for v in z]
+        elif act == "sigmoid":
+            z = [F(1 / (1 + (-dec(v)).exp())) for v in z]
+        elif act == "tanh":
+            z = [F(2 / (1 + (-2 * dec(v)).exp()) - 1) for v in z]
         elif act == "square":
             z = [v * v for v in z]
         elif act == "product":
@@ -925,6 +934,8 @@ def nn_apply(layer, x):
         return [max(a * v, v) for v in x]
     if kind == "sign":
         return [F((v > 0) - (v < 0)) for v in x]
+    if kind == "floor":
+        return [F(v.numerator // v.denominator) for v in x]
     if kind == "square":
         return [v * v for v in x]
     if kind == "conv":
@@ -1029,8 +1040,10 @@ def check_nn_relaxation(req, resp, fails):
          "exp": lambda t: dec(t).exp(), "cube": lambda t: t ** 3, "inverse": lambda t: 1 / t,
          "sin": lambda t: decimal_trig(dec(t), True), "cos": lambda t: decimal_trig(dec(t), False),
          "softplus": lambda t: (1 + dec(t).exp()).ln(), "root": lambda t: dec(t).sqrt(),
-         "invSqrt": lambda t: 1 / dec(t).sqrt()}[kind]
-    decimal_kind = kind in ("exp", "sin", "cos", "softplus", "root", "invSqrt")
+         "invSqrt": lambda t: 1 / dec(t).sqrt(), "floor": lambda t: F(t.numerator // t.denominator),
+         "sigmoid": lambda t: 1 / (1 + (-dec(t)).exp()),
+         "tanh": lambda t: 2 / (1 + (-2 * dec(t)).exp()) - 1}[kind]
+    decimal_kind = kind in ("exp", "sin", "cos", "softplus", "root", "invSqrt", "sigmoid", "tanh")
     lo, hi = parse_vec(req["l"]), parse_vec(req["u"])
     m, o, e = parse_vec(resp["slope"]), parse_vec(resp["offset"]), parse_vec(resp["error"])
     for i, (a, b) in enumerate(zip(lo, hi)):
@@ -1050,6 +1063,15 @@ def check_nn_relaxation(req, resp, fails):
             ts += [t for t in (1 / (4 * m[i] * m[i]),) if a <= t <= b]
         if kind == "invSqrt" and m[i] < 0:
             ts += [t for t in (F((1 / (-2 * dec(m[i]))) ** (dec(2) / 3)),) if a <= t <= b]
+        # +-2 artanh sqrt(1 - 4 m) for the sigmoid, +-artanh sqrt(1 - m) for tanh
+        top = {"sigmoid": F(1, 4), "tanh": F(1)}.get(kind, F(0))
+        if 0 < m[i] <= top:
+            r = (1 - dec(m[i]) / dec(top)).sqrt()
+            t0 = F(((1 + r) / (1 - r)).ln()) * (1 if kind == "sigmoid" else F(1, 2))
+            ts += [t for t in (t0, -t0) if a <= t <= b]
+        if kind == "floor":
+            z = b.numerator // b.denominator
+            ts += [t for t in (F(z), F(z) - F(1, 2 ** 60)) if a <= t <= b]
         if kind in ("sin", "cos"):
             # the extrema: the multiples of pi / 2 in the box
             half_pi = F(decimal_pi() / 2)
@@ -1087,6 +1109,75 @@ def check_product_line(req, resp, fails):
                     fails.append(f"id {req.get('id')}: nnLayer.productLine: neuron {i} leaves the "
                                  "band")
                     return
+
+
+def check_product_planes(req, resp, fails):
+    """`nnLayer.productPlanes`: at the corners and the center of the factors and of the interval
+    center, where the operands are within their bounds, `slopeA a + slopeB b + offset` is on the
+    asked side of `a b`, exactly (`Fraction`)."""
+    import itertools
+    c, q, G, _, _ = parse_zonotope(req["Z"])
+    m = len(c)
+    n = m // 2
+    dr = parse_vec(req["dr"]) if "dr" in req else [F(0)] * m
+    lo, hi = parse_vec(req["l"]), parse_vec(req["u"])
+    sA, sB, o = (parse_vec(resp[k]) for k in ("slopeA", "slopeB", "offset"))
+    for beta in itertools.product([F(-1), F(-1, 3), F(0), F(1)], repeat=min(q, 5)):
+        beta = list(beta) + [F(0)] * (q - len(beta))
+        for i in range(n):
+            for sa, sb in itertools.product((-dr[i], F(0), dr[i]), (-dr[n + i], F(0), dr[n + i])):
+                a = c[i] + sum(G[i][j] * beta[j] for j in range(q)) + sa
+                b = c[n + i] + sum(G[n + i][j] * beta[j] for j in range(q)) + sb
+                if not (lo[i] <= a <= hi[i] and lo[n + i] <= b <= hi[n + i]):
+                    continue
+                gap = sA[i] * a + sB[i] * b + o[i] - a * b
+                if (gap < 0) if req["up"] else (gap > 0):
+                    fails.append(f"id {req.get('id')}: nnLayer.productPlanes: pair {i} is on the "
+                                 "wrong side of its plane")
+                    return
+
+
+def check_softmax_line(req, resp, fails):
+    """`nnLayer.softmaxUpperLine`: at a grid of the arguments' box, where a row's sum
+    `s = W exp(d) + b` is within its bounds, `1 / s <= offset - scale W Diag(e) d` (60-digit
+    `Decimal`)."""
+    import itertools
+    m, n, W = parse_mat(req["W"])
+    b, lo, hi = parse_vec(req["b"]), parse_vec(req["l"]), parse_vec(req["u"])
+    ld, ud = parse_vec(req["ld"]), parse_vec(req["ud"])
+    o, g, e = (parse_vec(resp[k]) for k in ("offset", "scale", "e"))
+    for t in itertools.product(range(5 if n <= 3 else 3), repeat=n):
+        top = 4 if n <= 3 else 2
+        d = [ld[j] + (ud[j] - ld[j]) * F(t[j], top) for j in range(n)]
+        x = [dec(v).exp() for v in d]
+        for i in range(m):
+            s = sum(dec(W[i][j]) * x[j] for j in range(n)) + dec(b[i])
+            if not resp["exists"][i] or not dec(lo[i]) <= s <= dec(hi[i]):
+                continue
+            line = o[i] - sum(g[i] * W[i][j] * e[j] * d[j] for j in range(n))
+            if 1 / s > dec(line):
+                fails.append(f"id {req.get('id')}: nnLayer.softmaxUpperLine: row {i} is above its "
+                             "line")
+                return
+
+
+def check_root_check(req, resp, fails):
+    """`neuralNetwork.rootCheck`: a verified box has at its corners and center an output with a row
+    above the margin in each polytope."""
+    import itertools
+    if not resp["verified"]:
+        return
+    lo, hi, K = parse_vec(req["lo"]), parse_vec(req["hi"]), req["K"]
+    r, k, A = parse_mat(req["A"])
+    bv, margin = parse_vec(req["b"]), parse_scalar(req["verified_margin"])
+    for t in itertools.product((F(0), F(1, 2), F(1)), repeat=len(lo)):
+        y = graph_apply(req["layers"], [a + (b - a) * v for a, b, v in zip(lo, hi, t)])
+        for p in range(r // K):
+            if not any(sum(A[i][j] * y[j] for j in range(k)) - bv[i] > margin
+                       for i in range(p * K, (p + 1) * K)):
+                fails.append(f"id {req.get('id')}: rootCheck: verified, yet an output of the box "
+                             f"is in polytope {p}")
+                return
 
 
 def check_softmax_sums(req, resp, fails):
@@ -1632,6 +1723,15 @@ def check_nn_op(op, req, resp, fails):
         return
     if op == "nnLayer.softmaxSumBounds":
         check_softmax_sums(req, resp, fails)
+        return
+    if op == "nnLayer.productPlanes":
+        check_product_planes(req, resp, fails)
+        return
+    if op == "nnLayer.softmaxUpperLine":
+        check_softmax_line(req, resp, fails)
+        return
+    if op == "neuralNetwork.rootCheck":
+        check_root_check(req, resp, fails)
         return
     if op == "neuralNetwork.backwardBound":
         check_backward_bound(req, resp, fails)
@@ -3408,6 +3508,34 @@ def check_standard_reach(req, resp, fails):
     check_linear_runs("reachStandardSound", req, [dt] * N, hulls, fails)
 
 
+def check_param_reach(req, resp, fails):
+    """`linParamSys.reachZono` (`LinParamSys.reachZonoFloat_outer`): at five values of the one
+    parameter, kept constant, the runs of `linear_runs` lie in the hulls of their windows."""
+    dt = parse_scalar(req["timeStep"])
+    hulls = [2 * zono_box(Z, len(parse_vec(Z["c"]))) for Z in resp["timeInterval"]]
+    N = (parse_scalar(req["tFinal"]) - parse_scalar(req.get("tStart", "0"))) / dt
+    if len(hulls) != N:
+        fails.append(f"id {req.get('id')}: reachZono: {len(hulls)} windows, expected {N}")
+        return
+    n, _, C = parse_mat(req["A"]["c"])
+    G = parse_mat(req["A"]["G"][0])[2]
+    # the offset as a further input held at one
+    m, B = parse_mat(req["B"])[1:]
+    c = parse_vec(req["c"]) if "c" in req else [F(0)] * n
+    uc, (_, h, GU) = parse_vec(req["U"]["c"]), parse_mat(req["U"]["G"])
+
+    def wire(rows, cols):
+        return {"rows": len(rows), "cols": cols, "data": [
+            f"{v.numerator}*2^-{v.denominator.bit_length() - 1}" for r in rows for v in r]}
+
+    for beta in (F(-1), F(-1, 2), F(0), F(3, 4), F(1)):
+        run = {"id": req.get("id"), "x0": req["X0"]["c"], "G0": req["X0"]["G"],
+               "A": wire([[C[i][j] + beta * G[i][j] for j in range(n)] for i in range(n)], n),
+               "B": wire([B[i] + [c[i]] for i in range(n)], m + 1),
+               "uc": wire([[v] for v in uc + [F(1)]], 1), "GU": wire(GU + [[F(0)] * h], h)}
+        check_linear_runs("reachZono", run, [dt] * len(hulls), hulls, fails)
+
+
 def check_adaptive_reach(req, resp, fails):
     """`linearSys.reachAdaptiveSound` (`LinearSys.reachAdaptiveSoundFloat_outer`): the steps cover
     the cells `0` to `2^levels` without a gap, each of the size of its cells, with errors within
@@ -3529,6 +3657,8 @@ def main() -> int:
                 check_krylov_reach(req, resp, fails)
             elif op == "linearSys.reachAdaptiveSound":
                 check_adaptive_reach(req, resp, fails)
+            elif op == "linParamSys.reachZono":
+                check_param_reach(req, resp, fails)
             elif op == "linearSys.reachStandardSound":
                 check_standard_reach(req, resp, fails)
             elif op.startswith("interval."):

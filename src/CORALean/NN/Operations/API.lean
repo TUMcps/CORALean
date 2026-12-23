@@ -164,6 +164,9 @@ public import CORALean.NN.Operations.SetBasedNetScoreSplits
 public import CORALean.NN.Operations.SetBasedNetZonotopeBounding
 public import CORALean.NN.Operations.VerifyCrownBab
 public import CORALean.NN.Operations.ZonotopeOfRadii
+public import CORALean.NN.Operations.ReluLayerSidesEmpty
+public import CORALean.NN.Operations.SetBasedNetDropEmpty
+public import CORALean.NN.Operations.GraphNetRootSafe
 
 /-!
 # What a network does, collected

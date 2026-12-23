@@ -41,6 +41,7 @@ public import CORALean.ContDynamics.LinParamSys.Theorems.InputReachIUnionSubsetI
 public import CORALean.ContDynamics.LinParamSys.Theorems.SquaringsFloatSpec
 public import CORALean.ContDynamics.LinParamSys.Theorems.InputReachSubsetParticularSolutionFloat
 public import CORALean.ContDynamics.LinParamSys.Theorems.ReachFloatInputOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.ReachZonoFloatOuter
 public import CORALean.ContDynamics.LinParamSys.Theorems.ExpIntegralMemConstInputSolutionFloat
 public import CORALean.ContDynamics.LinParamSys.Theorems.ExpMemExpSquaringFloat
 public import CORALean.ContDynamics.LinParamSys.Theorems.ReachStepkFloatOuter

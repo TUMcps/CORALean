@@ -1,9 +1,6 @@
 module
 
-public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalTaylorFloat
-public import CORALean.ContDynamics.LinearSys.Operations.ExpSquaringFloat
-public import CORALean.ContSet.Interval.Float.Operations.MagnitudeMat
-public import CORALean.ContSet.Interval.Float.Operations.Point
+public import CORALean.ContDynamics.LinearSys.Operations.ExpRemainderStoredFloat
 
 @[expose] public section
 
@@ -28,7 +25,7 @@ step stays `η`: the squarings, not a raised order, keep the enclosure tight for
 
 -- Authors:       Claude Opus 5.5
 -- Written:       16-November-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -46,14 +43,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 /-- `W ≥ E(Δt,η)` entrywise: `e^{|A|Δt}` by scaling and squaring, less the series up to `η`. -/
 def LinearSys.expRemainderSquaringFloat (sys : LinearSys 𝕋 n) (Δt : 𝕋) (η s : ℕ) :
     Mat 𝕋 n n :=
-  let M := Interval.magnitudeMat (Interval.point sys.A)                  -- `|A|`
-  let B := Interval.smul Δt Δt (Interval.point M)                        -- `[|A|Δt]`
-  let T := MatExp.expIntervalTaylor B η                                  -- series up to order `η`
-  let sysM : LinearSys 𝕋 n := { sys with A := M }                        -- the system of `|A|`
-  let X := sysM.expSquaringFloat Δt Δt 16 s                              -- encloses `e^{|A|Δt}`
-  let w : Mat 𝕋 n n := fun j k => subUp (X.sup j k) (T.inf j k)          -- the entries
-  let W : Interval (Mat 𝕋 n n) := ⟨w, w⟩
-  W.materialiseMat.sup                                                   -- stored, read `n²` times
+  (sys.expRemainderStoredFloat Δt η s).sup
 
 end CORALean
 

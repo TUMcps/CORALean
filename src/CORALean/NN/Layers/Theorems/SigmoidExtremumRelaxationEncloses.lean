@@ -1,6 +1,6 @@
 module
 
-public import CORALean.NN.Layers.Operations.SigmoidRegressionExactRelaxation
+public import CORALean.NN.Layers.Operations.SigmoidExtremumRelaxation
 public import CORALean.NN.Layers.Theorems.Real.EqPmArtanhOfSigmoidDeriv
 public import CORALean.NN.Layers.Theorems.Real.ExistsCriticalExtreme
 public import CORALean.NN.Layers.Theorems.Real.HasDerivAtSigmoid
@@ -10,9 +10,9 @@ public import CORALean.NN.Layers.Theorems.SigmoidEnclosureEncloses
 @[expose] public section
 
 /-!
-# The sigmoid relaxation with the exact error is sound
+# The sigmoid relaxation with the error of the extremum is sound
 
-Whatever slope `m` the floats gave, `σ t - m t` on a box has its extremes at an end or where
+Whatever the slope `m`, `σ t - m t` on a box has its extremes at an end or where
 `σ' = m` (Fermat), and there `σ' = m` puts the point at `±2 artanh √(1 - 4 m)` and `m` in
 `(0, 1/4]`. The candidates are boxes: each end, and the float interval around each stationary
 point, on which `σ t - m t` is bounded by monotonicity of `σ`. A stationary point inside the box is
@@ -21,6 +21,7 @@ the error recenter.
 
 ## Inputs
 * `k` – reduction depth of the exponential
+* `s` – the slope on a box
 
 ## Hypotheses
 * none
@@ -265,12 +266,12 @@ private theorem aux_foldl_min_le {α : Type} (f : α → 𝕋) (x : ℝ) :
       · exact Or.inr ⟨d, hd, hx⟩
 
 /-- The upper bound holds at every point of the box. -/
-private theorem aux_extremumHi {E : Enclosure 𝕋} (hE : E.Encloses Real.sigmoid) (k : ℕ) (l u : 𝕋)
+private theorem aux_extremumHi {E : Enclosure 𝕋} (hE : E.Encloses Real.sigmoid) (k : ℕ) (m l u : 𝕋)
     {t : ℝ} (hl : toReal l ≤ t) (hu : t ≤ toReal u) : -- --- CONCL ---
-    Real.sigmoid t - toReal (regressionSlope E l u) * t ≤
-      toReal (step_extremumHi E k l u) := by -- --- PROOF ---
+    Real.sigmoid t - toReal m * t ≤
+      toReal (step_extremumHi E k m l u) := by -- --- PROOF ---
   obtain ⟨⟨_, _, _, _⟩, ⟨q, hq, hmax, hcrit⟩⟩ := Real.exists_critical_extreme Real.sigmoid
-    Real.sigmoidDeriv (toReal (regressionSlope E l u)) (toReal l) (toReal u)
+    Real.sigmoidDeriv (toReal m) (toReal l) (toReal u)
     Real.hasDerivAt_sigmoid (le_trans hl hu)
   refine le_trans (hmax t ⟨hl, hu⟩) ?_
   unfold step_extremumHi
@@ -286,12 +287,12 @@ private theorem aux_extremumHi {E : Enclosure 𝕋} (hE : E.Encloses Real.sigmoi
     exact Or.inr ⟨c, hc, aux_extremumUp hE _ _ _ h1 h2⟩
 
 /-- The lower bound holds at every point of the box. -/
-private theorem aux_extremumMin {E : Enclosure 𝕋} (hE : E.Encloses Real.sigmoid) (k : ℕ) (l u : 𝕋)
+private theorem aux_extremumMin {E : Enclosure 𝕋} (hE : E.Encloses Real.sigmoid) (k : ℕ) (m l u : 𝕋)
     {t : ℝ} (hl : toReal l ≤ t) (hu : t ≤ toReal u) : -- --- CONCL ---
-    toReal (step_extremumMin E k l u) ≤
-      Real.sigmoid t - toReal (regressionSlope E l u) * t := by -- --- PROOF ---
+    toReal (step_extremumMin E k m l u) ≤
+      Real.sigmoid t - toReal m * t := by -- --- PROOF ---
   obtain ⟨⟨q, hq, hmin, hcrit⟩, _⟩ := Real.exists_critical_extreme Real.sigmoid
-    Real.sigmoidDeriv (toReal (regressionSlope E l u)) (toReal l) (toReal u)
+    Real.sigmoidDeriv (toReal m) (toReal l) (toReal u)
     Real.hasDerivAt_sigmoid (le_trans hl hu)
   refine le_trans ?_ (hmin t ⟨hl, hu⟩)
   unfold step_extremumMin
@@ -309,22 +310,23 @@ private theorem aux_extremumMin {E : Enclosure 𝕋} (hE : E.Encloses Real.sigmo
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-theorem sigmoidRegressionExactRelaxation_encloses (k : ℕ) : -- --- CONCL ---
-    (sigmoidRegressionExactRelaxation (𝕋 := 𝕋) k).Encloses Real.sigmoid := by -- --- PROOF ---
+theorem sigmoidExtremumRelaxation_encloses (k : ℕ) (s : 𝕋 → 𝕋 → 𝕋) : -- --- CONCL ---
+    (sigmoidExtremumRelaxation (𝕋 := 𝕋) k s).Encloses Real.sigmoid := by -- --- PROOF ---
   refine ⟨fun {l u t} hl hu => ?_⟩
   -- the bounds of `σ t - m t` over the box, and the names of what the relaxation stores
-  have hH := aux_extremumHi (sigmoidEnclosure_encloses (𝕋 := 𝕋) k) k l u hl hu
-  have hM := aux_extremumMin (sigmoidEnclosure_encloses (𝕋 := 𝕋) k) k l u hl hu
+  have hH := aux_extremumHi (sigmoidEnclosure_encloses (𝕋 := 𝕋) k) k (s l u) l u hl hu
+  have hM := aux_extremumMin (sigmoidEnclosure_encloses (𝕋 := 𝕋) k) k (s l u) l u hl hu
   set E := sigmoidEnclosure (𝕋 := 𝕋) k
-  set c := step_extremumMid E k l u
+  set m := s l u
+  set c := step_extremumMid E k m l u
   -- the error is at least the distance from the offset to either bound
-  have e1 := sub_le_subUp (step_extremumHi E k l u) c
-  have e2 := sub_le_subUp c (step_extremumMin E k l u)
-  have e3 := le_max_left (toReal (subUp (step_extremumHi E k l u) c))
-    (toReal (subUp c (step_extremumMin E k l u)))
-  have e4 := le_max_right (toReal (subUp (step_extremumHi E k l u) c))
-    (toReal (subUp c (step_extremumMin E k l u)))
-  show |Real.sigmoid t - (toReal (regressionSlope E l u) * t + toReal c)| ≤ toReal (maximum _ _)
+  have e1 := sub_le_subUp (step_extremumHi E k m l u) c
+  have e2 := sub_le_subUp c (step_extremumMin E k m l u)
+  have e3 := le_max_left (toReal (subUp (step_extremumHi E k m l u) c))
+    (toReal (subUp c (step_extremumMin E k m l u)))
+  have e4 := le_max_right (toReal (subUp (step_extremumHi E k m l u) c))
+    (toReal (subUp c (step_extremumMin E k m l u)))
+  show |Real.sigmoid t - (toReal m * t + toReal c)| ≤ toReal (maximum _ _)
   rw [toReal_maximum, abs_le]
   constructor <;> linarith
 

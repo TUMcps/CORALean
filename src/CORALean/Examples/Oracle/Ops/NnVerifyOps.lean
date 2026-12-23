@@ -9,6 +9,7 @@ import CORALean.NN.Operations.ReluLayerInputGenerators
 import CORALean.NN.Operations.ReluLayerListedSplits
 import CORALean.NN.Operations.SetBasedNetScoreSplits
 import CORALean.NN.Operations.SetBasedNetZonotopeBounding
+import CORALean.NN.Operations.SetBasedNetDropEmpty
 import CORALean.NN.Operations.SetBasedNetCrownBounding
 import CORALean.NN.Operations.ReluGraphLayers
 import CORALean.Examples.Oracle.Ops.GraphSource
@@ -399,6 +400,8 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let bounding := match slopes with
     | none => SetBasedNet.zonotopeBounding Kr o.margin pc
     | some so => SetBasedNet.crownBounding n layers gens slots A b pc o.margin so
+  -- a box without an input on the sides it remembers is verified
+  let bounding := SetBasedNet.dropEmpty n layers gens slots bounding
   let run := SetBasedNet.verify enclose bounding Φ round32 lo hi A b pc o
   -- CORA's ReLU rows (all ReLU neurons for inf), built for the listed neurons
   let reluAll ← aux_bool req "relu_constraints_all" false

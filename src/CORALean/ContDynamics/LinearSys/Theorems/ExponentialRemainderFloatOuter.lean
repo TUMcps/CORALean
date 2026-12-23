@@ -79,7 +79,8 @@ theorem MatExp.exponentialRemainder_outer (A : Interval (Mat 𝕋 n n)) (η : �
   -- the bound of the exact layer is `E(1,η)` of `abs(intMat)`, which `W` bounds
   have e : (LinearSys.canonicalFloat (Interval.magnitudeMat A)).A = Interval.magnitudeMat A := rfl
   rw [e] at hle
-  simp only [Real.MatExp.expRemainderMat, toReal_one, one_smul, hNabs, Matrix.sub_apply] at hle
+  simp only [LinearSys.expRemainderSquaringFloat, Real.MatExp.expRemainderMat, toReal_one, one_smul,
+    hNabs, Matrix.sub_apply] at hle
   simp only [Real.MatExp.exponentialRemainder, Real.Interval.ofCenterRadius, hN,
     Matrix.sub_apply, zero_sub, zero_add, Matrix.neg_apply] at h
   simp only [Interval.nominal, RealImage.realImage, toRealMat, Matrix.neg_apply, toReal_neg',

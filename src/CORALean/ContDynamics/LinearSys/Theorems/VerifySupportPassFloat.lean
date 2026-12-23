@@ -22,12 +22,12 @@ public import CORALean.Global.Float.Exp
 # One pass of `LinearSys.verifySupportPassFloat` is sound
 
 With `D = e^{AΔt}` and the exact rows `ℓ_q`, the steps keep: the weighted error of `ℓ̃_k` carried
-`m` more steps is at most `Y acc_k` for every `k + m ≤ N`, and the stored upper distance bounds
-`ℓ_q D^k x − d_q` over `X₀`. A step adds `ℓ̃_k (D − D̃) + (ℓ̃_k D̃ − ℓ̃_{k+1})`, of weighted norm
-at most `δ_k` (`MatExp.norm_scaleConj_exp_sub_le_expBallFloat`), carried by `Y ≥ ‖S⁻¹ D^m S‖`.
-Over `[t_k, t_{k+1}]`, `e^{tA} = (1 − λ) D^k + λ D^{k+1} + D^k F_σ` with `F_σ` in `F`
-(`MatExp.expDiff_mem_verifyCorrectionStateFloat`), so a set flag holds `ℓ_q e^{tA} x < d_q`
-there. A falsifying time point has a point of `X₀` above `d_q`.
+`m` more steps is at most `Y f^m acc_k`, `f ≥ e^{μ⁺Δt}` and `Y ≥ κ`, and the stored upper distance
+bounds `ℓ_q D^k x − d_q` over `X₀`. A step adds `ℓ̃_k (D − D̃) + (ℓ̃_k D̃ − ℓ̃_{k+1})`, at most
+`δ_k` (`MatExp.norm_scaleConj_exp_sub_le_expBallFloat`) and carried by `Y f^m ≥ ‖S⁻¹ D^m S‖`, so
+`acc_{k+1} = f acc_k + δ_k`. Over `[t_k, t_{k+1}]`, `e^{tA} = (1 − λ) D^k + λ D^{k+1} + D^k F_σ`
+with `F_σ` in `F` (`MatExp.expDiff_mem_verifyCorrectionStateFloat`), so a set flag holds
+`ℓ_q e^{tA} x < d_q` there. A falsifying time point has a point of `X₀` above `d_q`.
 
 ## Inputs
 * `A` – float system matrix
@@ -110,50 +110,43 @@ private theorem LinearSys.aux_doublings_le (σ : ℕ) : -- --- CONCL ---
     linarith
 
 omit [ToRat 𝕋] in
-/-- `Y = max(1, κ e↑(a))` is at least `1` and bounds the weighted norm of `D^p` for every
-`p ≤ N`. -/
-private theorem LinearSys.aux_growth (A : Mat 𝕋 n n) {s : Vec 𝕋 n} {κ μ Δt a : 𝕋} {N : ℕ}
+/-- `f` bounds `e^{μ⁺Δt}`, so with `Y = max(1, κ)` the weighted norm of `D^p` is at most `Y f^p`. -/
+private theorem LinearSys.aux_growth (A : Mat 𝕋 n n) {s : Vec 𝕋 n} {κ μ Δt a : 𝕋}
     (hΔt : 0 < toReal Δt)
     (hμ : ∀ t : ℝ, 0 ≤ t → ‖Real.MatExp.scaleConj (toRealVec s) (exp (t • toRealMat A))‖ ≤
       toReal κ * Real.exp (t * toReal μ))
-    (hadef : a = mulUp (maximum μ FloatOps.zero) (mulUp (nsmulUp N FloatOps.one) Δt))
+    (hadef : a = mulUp (maximum μ FloatOps.zero) Δt)
     (ha : le a (Nat.iterate (fun x => addDown x x) 29 FloatOps.one) = true) : -- --- CONCL ---
-    1 ≤ toReal (maximum FloatOps.one (mulUp κ (expUp 30 a))) ∧ ∀ p ≤ N,
+    1 ≤ toReal (LinearSys.step_verifySupportGrowthStepFloat μ a) ∧ ∀ p : ℕ,
       ‖Real.MatExp.scaleConj (toRealVec s) (exp (toReal Δt • toRealMat A) ^ p)‖
-        ≤ toReal (maximum FloatOps.one (mulUp κ (expUp 30 a))) := by -- --- PROOF ---
-  have hμ0 : 0 ≤ toReal (maximum μ FloatOps.zero) := by
-    rw [toReal_maximum, toReal_zero]; exact le_max_right _ _
-  have hNt : (N : ℝ) * toReal Δt ≤ toReal (mulUp (nsmulUp N FloatOps.one) Δt) := by
-    have h1 := le_nsmulUp N (FloatOps.one : 𝕋)
-    rw [toReal_one, mul_one] at h1
-    exact le_trans (mul_le_mul_of_nonneg_right h1 hΔt.le) (mul_le_mulUp _ _)
-  have ha' : toReal (maximum μ FloatOps.zero) * ((N : ℝ) * toReal Δt) ≤ toReal a :=
-    hadef ▸ le_trans (mul_le_mul_of_nonneg_left hNt hμ0) (mul_le_mulUp _ _)
-  have hexp : Real.exp (toReal a) ≤ toReal (expUp 30 a) := by
-    refine le_expUp 30 a (le_trans (toReal_le_of_le ha) ?_)
-    refine le_trans (LinearSys.aux_doublings_le 29) (le_of_eq ?_)
-    norm_num
-  -- `κ ≥ ‖I‖ ≥ 0` at `t = 0`
-  have hκ : 0 ≤ toReal κ := by
-    have h := hμ 0 le_rfl
-    rw [zero_mul, Real.exp_zero, mul_one] at h
-    exact (norm_nonneg _).trans h
-  refine ⟨by rw [toReal_maximum, toReal_one]; exact le_max_left _ _, fun p hp => ?_⟩
-  rw [← LinearSys.aux_exp_pow, toReal_maximum]
-  refine le_trans (hμ _ (by positivity)) (le_trans ?_ (le_max_right _ _))
-  refine le_trans (mul_le_mul_of_nonneg_left (le_trans (Real.exp_le_exp.mpr ?_) hexp) hκ)
-    (mul_le_mulUp _ _)
-  have hpN : (p : ℝ) * toReal Δt ≤ (N : ℝ) * toReal Δt :=
-    mul_le_mul_of_nonneg_right (by exact_mod_cast hp) hΔt.le
-  have hμle : toReal μ ≤ toReal (maximum μ FloatOps.zero) := by
-    rw [toReal_maximum]; exact le_max_left _ _
-  -- `p Δt μ ≤ N Δt μ⁺ ≤ a`
-  calc (p : ℝ) * toReal Δt * toReal μ
-      ≤ (p : ℝ) * toReal Δt * toReal (maximum μ FloatOps.zero) :=
-        mul_le_mul_of_nonneg_left hμle (by positivity)
-    _ ≤ (N : ℝ) * toReal Δt * toReal (maximum μ FloatOps.zero) :=
-        mul_le_mul_of_nonneg_right hpN hμ0
-    _ ≤ toReal a := by linarith
+        ≤ toReal (maximum FloatOps.one κ)
+          * toReal (LinearSys.step_verifySupportGrowthStepFloat μ a) ^ p := by -- --- PROOF ---
+  set f := LinearSys.step_verifySupportGrowthStepFloat μ a with hf
+  have hf1 : 1 ≤ toReal f ∧ Real.exp (toReal Δt * toReal μ) ≤ toReal f := by
+    rw [hf, LinearSys.step_verifySupportGrowthStepFloat]
+    split_ifs with h0
+    · -- no growth: `μ ≤ 0`
+      have h := toReal_le_of_le h0
+      rw [toReal_zero] at h
+      rw [toReal_one]
+      exact ⟨le_rfl, Real.exp_le_one_iff.mpr (mul_nonpos_of_nonneg_of_nonpos hΔt.le h)⟩
+    · have hexp : Real.exp (toReal a) ≤ toReal (expUp 30 a) := by
+        refine le_expUp 30 a (le_trans (toReal_le_of_le ha) ?_)
+        refine le_trans (LinearSys.aux_doublings_le 29) (le_of_eq ?_)
+        norm_num
+      have hm := mul_le_mulUp (maximum μ FloatOps.zero) Δt
+      rw [← hadef, toReal_maximum, toReal_zero] at hm
+      -- `0 ≤ μ⁺ Δt ≤ a` and `μ Δt ≤ a`
+      have h1 := mul_le_mul_of_nonneg_right (le_max_left (toReal μ) 0) hΔt.le
+      have h2 := mul_nonneg (le_max_right (toReal μ) 0) hΔt.le
+      exact ⟨(Real.one_le_exp (h2.trans hm)).trans hexp,
+        (Real.exp_le_exp.mpr (by linarith)).trans hexp⟩
+  refine ⟨hf1.1, fun p => ?_⟩
+  rw [← LinearSys.aux_exp_pow]
+  refine le_trans (hμ _ (by positivity)) ?_
+  rw [mul_assoc, Real.exp_nat_mul, toReal_maximum]
+  exact mul_le_mul (le_max_right _ _) (pow_le_pow_left₀ (Real.exp_pos _).le hf1.2 p)
+    (by positivity) (le_trans zero_le_one (by rw [toReal_one]; exact le_max_left _ _))
 
 omit [ToRat 𝕋] in
 /-- The error a step adds: `ℓ̃ (D − D̃)` and the gap of the stored `ℓ̃ D̃` rounded up. -/
@@ -251,10 +244,10 @@ private abbrev LinearSys.aux_violatedAt (Ar : Mat ℝ n n) (c : Vec 𝕋 n) (G :
 /-- What the steps carry to `t_k = k h`: the rows' weighted errors, the upper distances, and the
 input's sums over the steps before (`ℓ' w` up and down, the outer and the inner support). -/
 private abbrev LinearSys.aux_stepsInv (s c : Vec 𝕋 n) (G : Mat 𝕋 n m) (Ar : Mat ℝ n n)
-    (Lr : Fin r → Vec ℝ n) (d : Vec 𝕋 r) (wv : Vec ℝ n) (Z : Set (Vec ℝ n)) (h : ℝ) (Y : 𝕋)
-    (N k : ℕ) (ℓ : Mat 𝕋 r n) (acc aff cw cwd cov cin : Vec 𝕋 r) : Prop :=
-  (∀ q p, k + p ≤ N → ∑ i, |((Lr q ᵥ* exp (h • Ar) ^ k - toRealVec (ℓ q)) ᵥ* exp (h • Ar) ^ p) i|
-      * toReal (s i) ≤ toReal Y * toReal (acc q)) ∧
+    (Lr : Fin r → Vec ℝ n) (d : Vec 𝕋 r) (wv : Vec ℝ n) (Z : Set (Vec ℝ n)) (h : ℝ) (Y f : 𝕋)
+    (k : ℕ) (ℓ : Mat 𝕋 r n) (acc aff cw cwd cov cin : Vec 𝕋 r) : Prop :=
+  (∀ q (p : ℕ), ∑ i, |((Lr q ᵥ* exp (h • Ar) ^ k - toRealVec (ℓ q)) ᵥ* exp (h • Ar) ^ p) i|
+      * toReal (s i) ≤ toReal Y * toReal f ^ p * toReal (acc q)) ∧
   (∀ q (b : Fin m → ℝ), (∀ j, |b j| ≤ 1) → (Lr q ᵥ* exp (h • Ar) ^ k) ⬝ᵥ (toRealVec c
       + toRealMat G *ᵥ b) + ∑ j ∈ Finset.range k, (Lr q ᵥ* exp (h • Ar) ^ j) ⬝ᵥ wv - toReal (d q)
       ≤ toReal (aff q)) ∧
@@ -295,25 +288,27 @@ so far. -/
 private theorem LinearSys.aux_steps {s c : Vec 𝕋 n} {G : Mat 𝕋 n m} {βX : 𝕋}
     {wc : Interval (Vec 𝕋 n)} {WG : Interval (Mat 𝕋 n m)} {wr : Vec 𝕋 n} {βF : 𝕋}
     {I : LinearSys.VerifyInputSolution 𝕋 n p} {g : Interval (Mat 𝕋 n 1)} {βw βg βU : 𝕋}
-    {D : Mat 𝕋 n n} {rD Y : 𝕋} {d : Vec 𝕋 r} {Δt : 𝕋} {T : ℚ} {Ar : Mat ℝ n n}
+    {D : Mat 𝕋 n n} {rD Y f : 𝕋} {d : Vec 𝕋 r} {Δt : 𝕋} {T : ℚ} {Ar : Mat ℝ n n}
     {Lr : Fin r → Vec ℝ n} {N : ℕ} {u0v wv : Vec ℝ n} {Z : Set (Vec ℝ n)}
     (hs : ∀ i, 0 < toReal (s i)) (hβX0 : 0 ≤ toReal βX) (hΔt : 0 < toReal Δt) (hY0 : 0 ≤ toReal Y)
+    (hf0 : 0 ≤ toReal f)
     (hβ : ∀ i, |toReal (c i)| + ∑ j, |toReal (G i j)| ≤ toReal βX * toReal (s i))
-    (hY : ∀ p ≤ N, ‖Real.MatExp.scaleConj (toRealVec s) (exp (toReal Δt • Ar) ^ p)‖ ≤ toReal Y)
+    (hY : ∀ p : ℕ, ‖Real.MatExp.scaleConj (toRealVec s) (exp (toReal Δt • Ar) ^ p)‖
+      ≤ toReal Y * toReal f ^ p)
     (hD : ‖Real.MatExp.scaleConj (toRealVec s) (exp (toReal Δt • Ar) - toRealMat D)‖ ≤ toReal rD)
     (hcurv : LinearSys.aux_curvBound s c G wc WG wr βF Ar (toReal Δt))
     (hinp : LinearSys.aux_inputBound s I g βw βg βU u0v wv Z Ar (toReal Δt))
     (hwv : wv = Real.MatExp.expIntegral Ar (toReal Δt) *ᵥ u0v)
     (fuel k : ℕ) (ℓ : Mat 𝕋 r n) (acc aff cw cwd cov cin : Vec 𝕋 r) (flags : List (Fin r → Bool))
     (hkN : k + fuel = N) (hlen : flags.length = k)
-    (hinv : LinearSys.aux_stepsInv s c G Ar Lr d wv Z (toReal Δt) Y N k ℓ acc aff cw cwd cov cin)
+    (hinv : LinearSys.aux_stepsInv s c G Ar Lr d wv Z (toReal Δt) Y f k ℓ acc aff cw cwd cov cin)
     (hflags : ∀ i (hi : i < flags.reverse.length) q, flags.reverse[i] q = true →
       LinearSys.aux_holdsOn Ar c G Lr d u0v wv Z (toReal Δt) i q) : -- --- CONCL ---
-    (∀ fl, LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y d Δt T
+    (∀ fl, LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt T
         k fuel ℓ acc aff cw cwd cov cin flags = .decided fl → fl.length = N ∧
       ∀ i (hi : i < fl.length) q, fl[i] q = true →
         LinearSys.aux_holdsOn Ar c G Lr d u0v wv Z (toReal Δt) i q)
-    ∧ (∀ k' q, LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y d
+    ∧ (∀ k' q, LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d
         Δt T k fuel ℓ acc aff cw cwd cov cin flags = .falsified k' q →
       (k' : ℚ) * ToRat.toRat Δt ≤ T ∧ 0 ≤ (k' : ℚ) * ToRat.toRat Δt ∧
       LinearSys.aux_violatedAt Ar c G Lr d wv Z (toReal Δt) k' q) := by -- --- PROOF ---
@@ -331,7 +326,7 @@ private theorem LinearSys.aux_steps {s c : Vec 𝕋 n} {G : Mat 𝕋 n m} {βX :
     set ℓUp : Mat 𝕋 r n := fun q j => dotUp (ℓ q) fun i => D i j with hℓUp
     set δ : Vec 𝕋 r := fun q => addUp (mulUp (sumUp fun j => mulUp (absolute (ℓ q j)) (s j)) rD)
       (sumUp fun j => mulUp (subUp (ℓUp q j) (dotDown (ℓ q) fun i => D i j)) (s j)) with hδ
-    set acc' : Vec 𝕋 r := fun q => addUp (acc q) (δ q) with hacc'
+    set acc' : Vec 𝕋 r := fun q => addUp (mulUp f (acc q)) (δ q) with hacc'
     set inp := fun q => LinearSys.step_verifySupportInputFloat I g βw βg βU (ℓ q)
       (mulUp Y (acc q)) with hinpdef
     set cw' : Vec 𝕋 r := fun q => addUp (cw q) (inp q).1 with hcw'
@@ -342,10 +337,10 @@ private theorem LinearSys.aux_steps {s c : Vec 𝕋 n} {G : Mat 𝕋 n m} {βX :
       (mulUp Y (acc' q))) (cw' q)) (d q) with haff'
     set cwr := fun (k' : ℕ) (q : Fin r) => ∑ j ∈ Finset.range k', (Lr q ᵥ* Dr ^ j) ⬝ᵥ wv
     -- the invariant at `k + 1`
-    have hacc1 : ∀ q p, k + 1 + p ≤ N →
+    have hacc1 : ∀ q (p : ℕ),
         ∑ i, |((Lr q ᵥ* Dr ^ (k + 1) - toRealVec (ℓUp q)) ᵥ* Dr ^ p) i| * toReal (s i)
-          ≤ toReal Y * toReal (acc' q) := by
-      intro q p hp
+          ≤ toReal Y * toReal f ^ p * toReal (acc' q) := by
+      intro q p
       have he : (Lr q ᵥ* Dr ^ (k + 1) - toRealVec (ℓUp q)) ᵥ* Dr ^ p
           = (Lr q ᵥ* Dr ^ k - toRealVec (ℓ q)) ᵥ* Dr ^ (p + 1)
             + (toRealVec (ℓ q) ᵥ* Dr - toRealVec (ℓUp q)) ᵥ* Dr ^ p := by
@@ -355,30 +350,34 @@ private theorem LinearSys.aux_steps {s c : Vec 𝕋 n} {G : Mat 𝕋 n m} {βX :
         abel
       rw [he]
       refine le_trans (LinearSys.aux_weighted_add _ (fun i => (hs i).le) _ _) ?_
-      -- the carried error and the step's own, each carried by at most `Y`
-      have h1 := hacc q (p + 1) (by omega)
+      -- the carried error and the step's own, each carried by at most `Y f^p`
+      have h1 := hacc q (p + 1)
       have hη : ∑ j, |(toRealVec (ℓ q) ᵥ* Dr - toRealVec (ℓUp q)) j| * toReal (s j)
           ≤ toReal (δ q) := LinearSys.aux_step_error hs hD (ℓ q)
       have h2 : ∑ j, |((toRealVec (ℓ q) ᵥ* Dr - toRealVec (ℓUp q)) ᵥ* Dr ^ p) j| * toReal (s j)
-          ≤ toReal (δ q) * toReal Y :=
+          ≤ toReal (δ q) * (toReal Y * toReal f ^ p) :=
         le_trans (Real.MatExp.weightedSum_vecMul_le hs _ (Dr ^ p))
-          (mul_le_mul hη (hY p (by omega)) (norm_nonneg _)
+          (mul_le_mul hη (hY p) (norm_nonneg _)
             (le_trans (Finset.sum_nonneg fun i _ => mul_nonneg (abs_nonneg _) (hs i).le) hη))
-      have h4 : toReal Y * (toReal (acc q) + toReal (δ q)) ≤ toReal Y * toReal (acc' q) :=
-        mul_le_mul_of_nonneg_left (add_le_addUp _ _) hY0
+      have h4 : toReal Y * toReal f ^ p * (toReal f * toReal (acc q) + toReal (δ q))
+          ≤ toReal Y * toReal f ^ p * toReal (acc' q) :=
+        mul_le_mul_of_nonneg_left (le_trans (by gcongr; exact mul_le_mulUp _ _)
+          (add_le_addUp _ _)) (by positivity)
+      have h5 : toReal Y * toReal f ^ (p + 1) * toReal (acc q)
+          = toReal Y * toReal f ^ p * (toReal f * toReal (acc q)) := by ring
       linarith
     -- the error of the new rows and of the old ones
     have hE1 : ∀ q, ∑ i, |(Lr q ᵥ* Dr ^ (k + 1)) i - toReal (ℓUp q i)| * toReal (s i)
         ≤ toReal (mulUp Y (acc' q)) := by
       intro q
-      have h := hacc1 q 0 (by omega)
-      rw [pow_zero, Matrix.vecMul_one] at h
+      have h := hacc1 q 0
+      rw [pow_zero, Matrix.vecMul_one, pow_zero, mul_one] at h
       exact le_trans h (mul_le_mulUp _ _)
     have hE0 : ∀ q, ∑ i, |(Lr q ᵥ* Dr ^ k) i - toReal (ℓ q i)| * toReal (s i)
         ≤ toReal (mulUp Y (acc q)) := by
       intro q
-      have h := hacc q 0 (by omega)
-      rw [pow_zero, Matrix.vecMul_one] at h
+      have h := hacc q 0
+      rw [pow_zero, Matrix.vecMul_one, pow_zero, mul_one] at h
       exact le_trans h (mul_le_mulUp _ _)
     -- the input's sums at `k + 1`
     have hcwr : ∀ q, cwr (k + 1) q = cwr k q + (Lr q ᵥ* Dr ^ k) ⬝ᵥ wv := fun q =>
@@ -889,9 +888,10 @@ theorem LinearSys.verifySupportPassFloat_sound (sys : LinearSys 𝕋 n) {s c : V
   obtain ⟨hpos, hle⟩ := Bool.and_eq_true _ _ ▸ hif
   have hΔt := toReal_lt_of_ltStrict hpos
   rw [toReal_zero] at hΔt
-  obtain ⟨hY1, hY⟩ := LinearSys.aux_growth sys.A hΔt hμ rfl hle
-  set Y := maximum FloatOps.one
-    (mulUp κ (expUp 30 (mulUp (maximum μ FloatOps.zero) (mulUp (nsmulUp N FloatOps.one) Δt))))
+  obtain ⟨hf1, hY⟩ := LinearSys.aux_growth sys.A hΔt hμ rfl hle
+  set Y := maximum FloatOps.one κ with hYdef
+  set f := LinearSys.step_verifySupportGrowthStepFloat μ (mulUp (maximum μ FloatOps.zero) Δt)
+  have hY1 : 1 ≤ toReal Y := by rw [hYdef, toReal_maximum, toReal_one]; exact le_max_left _ _
   have hD := MatExp.norm_scaleConj_exp_sub_le_expBallFloat sys.A hs hΔt.le (D, rD)
     (Option.mem_def.mpr hball)
   have hcurv := LinearSys.aux_curvBound_of sys hs hv hΔt hcor
@@ -899,8 +899,9 @@ theorem LinearSys.verifySupportPassFloat_sound (sys : LinearSys 𝕋 n) {s c : V
   have hinp := LinearSys.aux_inputBoxes_bound sys hs hΔt hu hM hbox
   -- the steps from `ℓ₀`, with the initial errors and distances
   have hY0 : 0 ≤ toReal Y := by linarith
-  have h := LinearSys.aux_steps (Ar := toRealMat sys.A) (Lr := Lr) (T := T) (d := d) hs hβX0 hΔt
-      hY0 hβ hY hD hcurv hinp rfl
+  have h := LinearSys.aux_steps (Ar := toRealMat sys.A) (Lr := Lr) (T := T) (d := d) (N := N)
+      hs hβX0 hΔt
+      hY0 (by linarith) hβ hY hD hcurv hinp rfl
     N 0 ℓ₀ E₀ (fun q => subUp (addUp (LinearSys.verifySupportUpFloat c G βX (ℓ₀ q)
       (mulUp Y (E₀ q))) FloatOps.zero) (d q)) (fun _ => FloatOps.zero) (fun _ => FloatOps.zero)
     (fun _ => FloatOps.zero) (fun _ => FloatOps.zero) [] (by omega) rfl
@@ -911,13 +912,13 @@ theorem LinearSys.verifySupportPassFloat_sound (sys : LinearSys 𝕋 n) {s c : V
   · exact ⟨fun fl hfl => ⟨hΔt, (h.1 fl hfl).1, fun i hi q hq => (h.1 fl hfl).2 i hi q hq⟩,
       fun k' q' hf => ⟨hΔt, h.2 k' q' hf⟩⟩
   · -- the errors of the rows carried
-    intro q p hp
+    intro q p
     rw [pow_zero, Matrix.vecMul_one]
     have h := Real.MatExp.weightedSum_vecMul_le hs (Lr q - toRealVec (ℓ₀ q))
       (exp (toReal Δt • toRealMat sys.A) ^ p)
     refine le_trans h ?_
-    rw [mul_comm (toReal Y)]
-    exact mul_le_mul (hE₀ q) (hY p (by omega)) (norm_nonneg _) (hE0 q)
+    rw [mul_comm (toReal Y * _)]
+    exact mul_le_mul (hE₀ q) (hY p) (norm_nonneg _) (hE0 q)
   · -- the distances at `t_0`
     intro q b hb
     rw [pow_zero, Matrix.vecMul_one, Finset.range_zero, Finset.sum_empty, add_zero]

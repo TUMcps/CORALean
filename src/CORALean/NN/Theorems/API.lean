@@ -204,6 +204,9 @@ public import CORALean.NN.Theorems.ReluGraphLayersRow
 public import CORALean.NN.Theorems.VerifyFloatCrownBoundingVerified
 public import CORALean.NN.Theorems.ZonotopeContainsAtOfRadii
 public import CORALean.NN.Theorems.ZonotopeContainsAtPlusExtend
+public import CORALean.NN.Theorems.ReluLayerSidesEmptySound
+public import CORALean.NN.Theorems.SetBasedNetDropEmptyKeepsReached
+public import CORALean.NN.Theorems.GraphNetRootSafeSound
 
 /-!
 # What a network's enclosure guarantees, collected

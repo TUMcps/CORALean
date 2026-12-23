@@ -34,6 +34,7 @@ public import CORALean.ContDynamics.LinParamSys.Operations.ReachFloatChecked
 public import CORALean.ContDynamics.LinParamSys.Operations.TimeIntervalZono
 public import CORALean.ContDynamics.LinParamSys.Operations.ParticularSolutionFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.ReachFloatInput
+public import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.ConstInputSolutionFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.ConstPropagateFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.TimeIntervalZonoFloat

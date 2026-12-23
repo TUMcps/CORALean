@@ -49,7 +49,7 @@ additions that the graph stands for, its weights read as reals:
 
 -- Authors:       Claude Opus 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -76,7 +76,8 @@ theorem SetBasedNet.verify_encloseChain_graph_verified (n : ℕ) {k : ℕ} (G : 
     (o : SetBasedNet.VerifyOptions 𝕋)
     (hv : (SetBasedNet.verify
       (ReluLayer.enclosures n G.layers gens slots openGens openSlots openNeurons splits)
-      (SetBasedNet.zonotopeBounding K o.margin pc) Φ round32 lo hi A b pc o).verified = true)
+      (SetBasedNet.dropEmpty n G.layers gens slots (SetBasedNet.zonotopeBounding K o.margin pc))
+      Φ round32 lo hi A b pc o).verified = true)
     {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}
     (hz : ∀ j, toReal (l j) ≤ z j ∧ z j ≤ toReal (u j)) {p : Fin P}
     (hpc : pc p = c) : -- --- CONCL ---

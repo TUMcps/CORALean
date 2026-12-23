@@ -587,6 +587,7 @@ at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA
 | `reachKrylov` | none of the system's: `C`, `R0`, `RV`, `vectors` (per vector of `R0`, null for zero: windows `{V, H, norm, F, error, steps}`), `inputSpaces` (`{V, H, norm, bound}`, null for zero), `constant` (`{proj, H, V, G, bound, active}`), `times`, `timeStep`, `zonotopeOrder`, `expm` (`{M, E}`: the exponentials CORA.cpp took, matched by `M`'s exact text), `U` and `B` (optional) | `LinearSys.reachKrylovFloat`, the steps of CORA.cpp's `alg::Krylov`; `steps` (`timePoint`, `timeInterval`), with `U` also `V` (`B ⟨0, G_U⟩`) and `uTrans` (`B c_U`); `nearest` only |
 | `reachAdaptiveSound` | `A`, `B`, `C` (optional; none: no input, the identity), `x0`, `G0`, `uc`, `GU` (with `B`), `P`, `L`, `a`, `growth` (optional certificate of `A`; `growth` `0` if absent), `curvature` (optional, below), `tFinal`, `error`, `levels` (the finest step is `tFinal / 2^levels`), `skip` (optional, `[[from, to], …]` in cells `tFinal / 2^levels`: no sets needed), `maxTrials` | `LinearSys.reachAdaptiveSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachAdaptiveSoundFloat_outer`), every dtype. Returns `steps`, each `start`, `width` (in cells), `timeStep`, `budget`, `error`, `errorEnd` and the sets `timeInterval`, `timePoint` of `C x` (`c`, `G` a list of generators, `r` a box; `null` where skipped) |
 | `reachStandardSound` | `A`, `B`, `C`, `x0`, `G0`, `uc`, `GU`, `P`, `L`, `a`, `growth`, `curvature` as `reachAdaptiveSound`, `timeStep`, `steps`, `zonotopeOrder` (of the varying input's solution) | `LinearSys.reachStandardSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachStandardSoundFloat_outer`), every dtype. Returns `steps`, each with the sets `timeInterval` and `timePoint` of `C x` (`c`, `G` a list of generators, `r` a box) |
+| `verifySupportFunc` | `A`, `x0`, `G0`, `B`, `uc`, `GU` (with `B`), `Cs`, `C`, `d`, `tFinal`, `minStep`, `fuel`, `growth` (optional, a list of `{"rate", "P"?}`), `steps` (optional, `128`), `shrink` (optional, `1*2^-2`) | `LinearSys.verifySupportFuncFloat`, proved at every sound dtype (`LinearSys.verifySupportFuncFloat_sound`): `verified`, `falsified` with `falsStep`, `falsSpec`, and `iterations`, `timeStep`, `nrSteps` |
 | `reachKrylovSound` | `A`, `B`, `C` (optional; none: no input, the identity), `x0`, `G0`, `uc`, `GU` (optional), `plans` (per vector: the center, the generators of `G0`, the columns of `B`, each `[[order, steps], …]`), `P`, `L`, `a`, `growth` (optional certificate of `A`), `eps`, `p`, `q`, `timeStep`, `steps`, `zonotopeOrder` | `LinearSys.reachKrylovSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachKrylovSoundFloat_outer`); `steps` (`timePoint`, `timeInterval`) of `C x`; every dtype |
 | `standardSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `order`, `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.standardStepsFloat`, CORA.cpp's `StandardSteps` in its order (`e^{AΔt}`, `F` and the input solution of one step are inputs, `nearest` only); `steps`, each `R` (over the step) and `tp` (at its end) |
 | `wrappingFreeSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.wrappingFreeStepsFloat`, CORA.cpp's `WrappingFreeSteps` in its order (the inputs of `standardSteps`, `nearest` only); `steps`, each `tp` (at its end) and `R` (over the step) |
@@ -802,11 +803,12 @@ statement is then for runs whose stays before a jump have a positive length, as 
 Fixtures 15105, 15106, at `nearest` 15114, 15115.
 
 `linParamSys.` (`Ops/LinParamSysOps.lean`). `A` is an interval matrix `{"inf","sup"}`, a plain matrix is the point
-interval, and a matrix zonotope is not read. `B` is likewise optional, and so is `c`:
+interval; only `reachZono` reads a matrix zonotope. `B` is likewise optional, and so is `c`:
 
 | op | fields | float definition |
 |---|---|---|
 | `reach` | `A`, `B`, `c`, `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder` | `LinParamSys.reachFloat`, with `B`, `c` or `U` `.reachFloatInput`: window `k` from the first by `[e^{[A] t_k}]` (not CORA's `post`), the Taylor order raised until admissible; `timeInterval`; `tFinal` rounded up to a whole number of steps from `tStart` (`Reach.horizon`) |
+| `reachZono` | `A` (a matrix zonotope `c`, `G` a list of ONE generator, `E`), `B` (a matrix), `c` (optional), `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder` | `LinParamSys.reachZonoFloat`, proved an enclosure of every run with a constant parameter at every sound dtype (`LinParamSys.reachZonoFloat_outer`): `e^{A dt}` as a polynomial in the parameter (`MatExp.expmOneParam`), then window by window as CORA's `post`; `timeInterval` |
 | `inputSeries` | `B` (optional), `c`, `U`, `uTrans`, `zonoPowers`, `intPowers`, `rem`, `r`, `fact`, `lowers`, `phi`, `normA`, `holds`, `order` | `LinParamSys.inputSeriesFloat`, CORA.cpp's `priv_input_solution` in its order (the series, the factorials `(j+1)!`, the lower ends of the boxes, Liou's `phi`, `normA` and whether the inputs hold the origin are inputs, `nearest` only); `Z` (the input solution), `trans`, `correction` |
 
 `nonlinearSys.` (`Ops/NonlinearSysOps.lean`). The dynamics are a tree in the request, `f`, a list of `n`
@@ -1254,11 +1256,14 @@ requires them in the output (`check_polyzono_op`).
 | `nnLayer.evaluateZonotope` | `layer`, `Z` (zonotope), `poly_method` | `Layer.linear`, `Layer.relu`, `Layer.leakyRelu`, `Layer.sigmoidSingh`, `Layer.tanhSingh` (or `Layer.sigmoidRegression`, `Layer.tanhRegression`, or `Layer.sigmoid`, `Layer.tanh`) at the zonotope; `Z` |
 | `nnLayer.evaluatePolyZonotope` | `layer`, `P` (polynomial zonotope), `poly_method`, `errorForm` | the same layers at the polynomial zonotope; `P` |
 | `neuralNetwork.evaluate` | `layers`, `Z` or `P`, `poly_method`, `errorForm` | the layers in order, each as above |
-| `nnLayer.relaxation` | `kind`, `l`, `u`, `alpha`, `k`, `p`, `tiny`, `method` | `signRelaxation`, `squareChordTangentRelaxation`, `expChordRelaxation`, `reciprocalRelaxation`, `cubeRelaxation`, `inverseRelaxation`, `softplusLineRelaxation`, `rootLineRelaxation`, `invSqrtRootLineRelaxation`, `trigRelaxation` or `reluRelaxation` per neuron (below); `slope`, `offset`, `error` |
+| `nnLayer.relaxation` | `kind`, `l`, `u`, `alpha`, `k`, `p`, `tiny`, `method` | `signRelaxation`, `floorRelaxation`, `squareChordTangentRelaxation`, `expChordRelaxation`, `reciprocalRelaxation`, `cubeRelaxation`, `inverseRelaxation`, `softplusLineRelaxation`, `rootLineRelaxation`, `invSqrtRootLineRelaxation`, `sigmoidSecantRelaxation`, `tanhSecantRelaxation`, `trigRelaxation` or `reluRelaxation` per neuron (below); `slope`, `offset`, `error` |
 | `nnLayer.productLine` | `Z` (dimension `2 n`), `dr`, `p`, `tiny` | `productLine` (`productLine_encloses`; CORA.cpp's `priv_product_line`) per pair `a_i`, `b_i` (rows `i` and `n + i`); `slope` (`2 n`: `c_b`, then `c_a`), `offset`, `error` (`n`) |
+| `nnLayer.productPlanes` | `Z`, `dr`, `p`, `tiny` (as `productLine`), `l`, `u` (`2 n`), `mix`, `side` (`n`), `up` | `productSetPlane` (`productSetPlane_holds`; CORA.cpp's `priv_product_planes` for one row) per pair; `slopeA`, `slopeB`, `offset` (`n`) |
+| `nnLayer.softmaxUpperLine` | `W`, `b`, `l`, `u` (the sums'), `ld`, `ud` (the arguments'), `k`, `p` | `softmaxUpperLine` (`softmaxUpperLine_holds`; CORA.cpp's `priv_softmax_line`) per row; `exists`, `offset`, `scale`, `e` |
 | `nnLayer.softmaxSumBounds` | `W`, `b`, `l`, `u`, `k` | `softmaxSumBounds` (`softmaxSumBounds_encloses`; CORA.cpp's `aux_box_image` of a softmax's sums); `inf`, `sup` |
 | `neuralNetwork.backwardBound` | `layers` (`linear`; `relu` with `l`, `u`, `alpha`), `x`, `r`, `C` | `Float.CrownNet.backwardBound` (`Float.CrownNet.backwardBound_le`, `crownReluLines_holds`; CROWN, below); `lower`, one per row of `C` |
 | `neuralNetwork.evaluateGraph` | `layers` (`W`, `b`, `source`, `residuals`, `activation`, `slots`, `p`, `tiny`), `Z` | `Float.GraphNet.evaluateGraph` (`GraphNet.evaluateGraph_encloses`; CORA.cpp's `ZonoNet::forward`, below); `Z`, the last output |
+| `neuralNetwork.rootCheck` | `layers` (as `evaluateGraph`), `lo`, `hi`, `A`, `b`, `K`, `verified_margin` | `Float.GraphNet.rootSafe` (`GraphNet.rootSafe_sound`; CORA.cpp's `lean_root_check`); `verified` |
 | `neuralNetwork.evaluateTaylm` | `layers` (`linear`; `relu`, `sigmoid`, `tanh` with `k`; `order`), `x` (Taylor models), `poly_method`, `regression_error` | `SoundLayer.affineTaylm`, `SoundLayer.activationTaylmFit` in turn (`Layer.affineTaylm_encloses`, `Layer.activationTaylmFit_encloses`, `reluSinghQuadRelaxation_encloses`; CORA.cpp's `NeuralNetwork::evaluate_taylm`, below); `Y`, the output models |
 | `nnLayer.mergeBuckets` | `kind` (`relu`, `sigmoid`, `tanh`) | `ActivationKind.mergeValues` (`ActivationKind.mergeValues_iff`; CORA's `getMergeBuckets`); `buckets`, the finite limits of the activation |
 | `nnLayer.groupSort` | `groupSize`, `x` | `groupSortFloat` (`groupSortFloat_perm`, `groupSortFloat_sorted`; CORA's `nnGroupSortLayer`); `y`, each group of `groupSize` consecutive entries sorted ascending (stable), the last one possibly shorter |
@@ -1317,6 +1322,14 @@ zero (`u > 0`, `l < 0`; CORA.cpp's optimized slopes) and CORALean's elsewhere. T
 
 * **Sign**: `sd(a)`, `su(a)` the sign from below and above (`ltStrict`, `le` against 0; at `nearest` both the machine's sign);
   slope 0, offset `half(sd(l) + su(u))`, error `max(su(u) - offset, offset - sd(l))`. Every value is a half, so all are exact.
+* **Floor** (`floorRelaxation`, `floorRelaxation_encloses`): the same with the floors `f(l)`, `f(u)` instead of the signs,
+  decided in exact arithmetic (a format without the integer below `a` takes `[a - 1, a]`). It is a layer kind of
+  `nnLayer.evaluateZonotope` too.
+* **Sigmoid, tanh** at `method` `bounds` (`sigmoidSecantRelaxation`, `tanhSecantRelaxation`, field `k`, CORA's `poly_method`
+  `bounds`): the slope is the secant `(s(u) - s(l)) / (u - l)` clamped into the derivative's bracket (`l < u`; else the
+  bracket's lower end `s(l) s(-u)`), `s` the sigmoid from above and below as in `neuralNetwork.evaluate`. The offset and the
+  error are those of `regression_error` `extremum` at this slope, the error plus `(1 + |m| max(|l|, |u|)) 2^-48` (up). Tanh is
+  the sigmoid's line at `[2 l, 2 u]`: slope times 4, offset times 2 minus 1, error times 2.
 * **Square** (the chord-tangent band): slope `s = l + u` and `m = half(s)`. `P_up = l u + m m` is rounded up, `P_down` the same
   rounded down, and the offset is `half(-P_up)`. The error adds, left to right: `((u - l)(u - l)) / 8`, `max(l l, u u) * 2^-49`
   (CORA.cpp's margin `8 eps`), `(s_up - s_down)(2 max(|l|, |u|) + (s_up - s_down))` and `half(-P_down) - offset`. The last two
@@ -1376,6 +1389,26 @@ Gb_j / k)_up|, |(...)_down|) + (ra k + rb (1 / k))`, `D(k)` the same with `-` (u
 offset)) + (max(hi, -lo) (2 (q + 2) + 16) 2^-52 + |c_a c_b| 2^-48)` (up): CORA.cpp's margin, and the offset's rounding, zero at
 `nearest`. The box `E` of `Z` is not read.
 
+`nnLayer.productPlanes` gives per pair the plane above (`up`) or below `a_i b_i` that mixes the line of `nnLayer.productLine`,
+`Z = c_b a + c_a b + z_o` with `z_o = offset -+ error`, and McCormick's planes at the operands' bounds `l`, `u`:
+`P_1 = b_1 a + l_a b - l_a b_1`, `P_2 = b_2 a + u_a b - u_a b_2` with `(b_1, b_2) = (l_b, u_b)` below and `(u_b, l_b)` above.
+`g`, `t` are `mix`, `side` clamped into `[0, 1]`, and each coefficient is `z + g ((p_2 + t (p_1 - p_2)) - z)`. The offset moves
+outward by `(g ((|l_a| + |u_a|) (|l_b| + |u_b| + |z_a|) + (|l_b| + |u_b|) |z_b| + |z_o|)) 2^-48` and by the gap of the slopes'
+two roundings times the operands, zero at `nearest`. It holds for every `mix` and `side`.
+
+`nnLayer.softmaxUpperLine` bounds `1 / s_i`, `s = W exp(d) + b` in `[l, u]`, `d` in `[ld, ud]`, by
+`offset_i - scale_i sum_t W_it e_t d_t`. Negative weights or biases are an error, and so is a `ud` above `2^k / 2`. In order:
+
+1. `u = max(u, l)`, `y_1 = -log(u)`, `y_2 = -log(l)`, `w = y_2 - y_1`. The chord's slope is
+   `c = max(w > max(1 / l, 1) 2^-48 ? (1 / l - 1 / u) / w : 1 / l, 0)`, its offset
+   `a = max(1 / u - c y_1, 1 / l - c y_2) + (1 / l + c (|y_1| + |y_2|)) 2^-48`.
+2. `d0 = half(ld + ud)`, `e = exp(d0)`, `S = W e + b`, `y = log(S)`, `q = (W (e d0)) / S`, `h = (W (e half(ud - ld))) / S`,
+   `scale = max(c / S, 0)`.
+3. `offset = (a - c (y - q)) + (c (|y| + |q| + h + 1)) (4 (n + 4) 2^-52)`, plus the slopes' rounding at the largest `|d_t|`,
+   zero at `nearest`.
+
+`exists_i` is false, and the row zero, where `l_i` or `S_i` is not above zero.
+
 `nnLayer.softmaxSumBounds` (fields `W`, `b`, `l`, `u`, `k`) bounds `W exp(d) + b` for `l <= d <= u`: `lo = exp(l)` (down),
 `hi = exp(u)` (up), `mid = half(lo + hi)` (down), `rad = half(hi - lo) + half((lo + hi)_up - (lo + hi)_down)` (up),
 `c = W mid + b` (down), `r = |W| rad`, `w = (r + (|W| |mid| + |b| + r) (n + 4) 2^-52) + (c_up - c)` (up); `inf = c - w`,
@@ -1405,8 +1438,9 @@ zonotope per output, whose generators are a prefix of one list of factors, and t
    generators of the output before (`aux_rows_to`).
 2. Each residual (`source`, `R`, the identity without `R`): `mtimes R` of its zonotope, its generators added to the first ones
    (`addDown`, the gaps in `E`; `aux_add_rows`, `Zonotope.exactPlus` at the residual's count) and its `E` to `E`.
-3. The `activation`: `identity`; `relu`, `sign` or `square` as an activation layer (the box, the diagonal slope map, the box
-   `[offset - error, offset + error]` centered: `m = half(lo + hi)`, `r = max(hi - m, m - lo)`); or `product` of the halves
+3. The `activation`: `identity`, or `relu`, `sign`, `floor`, `square`, `sigmoid`, `tanh` as an activation layer (the box, the
+   diagonal slope map, the box `[offset - error, offset + error]` centered: `m = half(lo + hi)`, `r = max(hi - m, m - lo)`).
+   `sigmoid` and `tanh` (`k`) have the lines of `nnLayer.relaxation` at `method` `bounds`. Or `product` of the halves
    `[a; b] -> [a b; 0]` (`p`, `tiny`): the slope map `[diag c_b, diag c_a; 0, 0]` and `nnLayer.productLine` per pair on the set
    itself, with `rho = max(E.sup, -E.inf)` the radii and the margin `(2 (q + 2) + 16) 2^-52` at `q` generators.
    With `slots` `all` (the default) the box becomes one generator per neuron after the others (`Interval.zonotope`); with
@@ -1415,6 +1449,10 @@ zonotope per output, whose generators are a prefix of one list of factors, and t
 The first cut of CORA.cpp's options: no splits, alpha slopes or source ranges, and slots all or none. At `nearest` every
 rounding gap is `+0`, `E` stays zero without an interval center, and the result is CORA.cpp's. A dot product `a . b` is a
 `product` layer followed by a sum, MaxPool `max(a, b)` the layer `relu(a - b)` with `b` as a residual of the next.
+
+`neuralNetwork.rootCheck` bounds the box `[lo, hi]` once by that zonotope, with a generator for each input whose radius is above
+zero and the others in `E`. `verified` is true where each polytope `A_p y <= b_p` of `K` rows has a row whose lower bound over the
+output's zonotope is above `verified_margin` (at least zero): then no input of the box has an output in a polytope.
 
 `neuralNetwork.evaluateTaylm` (fields `layers`, `x`, `poly_method`, `regression_error`; reply `Y`) is CORA.cpp's
 `NeuralNetwork::evaluate_taylm`: the network on one Taylor model per input (`x`, each in the `T` form of `taylm.*`, all over the

@@ -74,7 +74,6 @@ public import CORALean.NN.Layers.Theorems.SampleBoundsOfDeriv
 public import CORALean.NN.Layers.Theorems.SampleDevLoLe
 public import CORALean.NN.Layers.Theorems.SelectMatMulVec
 public import CORALean.NN.Layers.Theorems.SelectMatMulVecAddZero
-public import CORALean.NN.Layers.Theorems.SigmoidRegressionExactRelaxationEncloses
 public import CORALean.NN.Layers.Theorems.SigmoidRegressionExactTracks
 public import CORALean.NN.Layers.Theorems.SigmoidRegressionRelaxationEncloses
 public import CORALean.NN.Layers.Theorems.SigmoidRelaxationEncloses
@@ -135,6 +134,14 @@ public import CORALean.NN.Layers.Theorems.AvgPoolStencilEncloses
 public import CORALean.NN.Layers.Theorems.BatchNormFoldEncloses
 public import CORALean.NN.Layers.Theorems.LipConstrLinearFoldEncloses
 public import CORALean.NN.Layers.Theorems.ActivationTracksPoly
+public import CORALean.NN.Layers.Theorems.FloorEnclosureEncloses
+public import CORALean.NN.Layers.Theorems.FloorRelaxationEncloses
+public import CORALean.NN.Layers.Theorems.ProductPlaneHolds
+public import CORALean.NN.Layers.Theorems.ProductSetPlaneHolds
+public import CORALean.NN.Layers.Theorems.SoftmaxUpperLineHolds
+public import CORALean.NN.Layers.Theorems.SigmoidExtremumRelaxationEncloses
+public import CORALean.NN.Layers.Theorems.SigmoidSecantRelaxationEncloses
+public import CORALean.NN.Layers.Theorems.TanhSecantRelaxationEncloses
 
 /-!
 # What the standard layers enclose, collected

@@ -20,6 +20,10 @@ import CORALean.NN.Layers.Operations.LipConstrLinearFold
 import CORALean.NN.Layers.Operations.ActivationPowers
 import CORALean.NN.Layers.Operations.Activation
 import CORALean.NN.Layers.Operations.SignRelaxation
+import CORALean.NN.Layers.Operations.FloorRelaxation
+import CORALean.NN.Layers.Operations.TanhSecantRelaxation
+import CORALean.NN.Layers.Operations.ProductSetPlane
+import CORALean.NN.Layers.Operations.SoftmaxUpperLine
 import CORALean.NN.Layers.Operations.SquareChordTangentRelaxation
 import CORALean.NN.Layers.Operations.ExpChordRelaxation
 import CORALean.NN.Layers.Operations.ReciprocalRelaxation
@@ -60,7 +64,7 @@ polynomial zonotope, `neuralNetwork.evaluate` a list of layers to either: `linea
 (CORALean's tighter one). `regression_error` of `regression` is `bracket` (the default) or
 `extremum` (CORA's exact error). `errorForm` of a polynomial zonotope is `box` (the default) or
 `GI` (CORA's `add_approx_error_to_GI`). `poly`: order `k`, fit given. `conv` is ONNX's Conv at its
-stencil; `relaxation`, `productLine`, `softmaxSumBounds` are CORA.cpp's lines. See oracle README.
+stencil; `relaxation`, `product*`, `softmax*` are CORA.cpp's lines. See oracle README.
 
 ## Inputs
 * `dops` – dtype operations
@@ -75,7 +79,7 @@ stencil; `relaxation`, `productLine`, `softmaxSumBounds` are CORA.cpp's lines. S
 
 -- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       12-November-2026
--- Last update:   22-December-2026
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -296,6 +300,9 @@ private def aux_runLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContS
   | "sign" =>
     checkFields "sign" layer ["kind"]
     pure ⟨n, (Layer.activation (S := S) (n := n) signRelaxation).enclose X⟩
+  | "floor" =>
+    checkFields "floor" layer ["kind"]
+    pure ⟨n, (Layer.activation (S := S) (n := n) floorRelaxation).enclose X⟩
   | "square" =>
     checkFields "square" layer ["kind"]
     pure ⟨n, (Layer.activation (S := S) (n := n)
@@ -343,7 +350,7 @@ private def aux_runLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContS
     if !FloatOps.ltStrict FloatOps.zero lam then throw "lipLinear: `lambda` must be positive"
     pure ⟨m, (Layer.lipConstrLinearFold (S := S) W b lam).enclose X⟩
   | k => throw s!"a layer's `kind` must be linear, conv, relu, leakyRelu, sigmoid, tanh, sign, \
-      square, exp, reciprocal, cube, inverse, softplus, root, invSqrt, elementwiseAffine, \
+      floor, square, exp, reciprocal, cube, inverse, softplus, root, invSqrt, elementwiseAffine, \
       batchNorm, avgPool or lipLinear, not `{k}` (`poly` only as the one layer of \
       `nnLayer.evaluatePolyZonotope`)"
 
@@ -368,20 +375,29 @@ private def aux_relaxation (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let ⟨n, l⟩ ← parseVecDyn dops.readExact (← field req "l")
   let u ← parseVecFixed dops.readExact n (← field req "u")
   let kind ← strField req "kind"
+  -- the fields a kind does not take
   if kind ≠ "relu" ∧ (fieldOpt req "alpha").isSome then
     throw s!"relaxation: `alpha` is for `relu`, not `{kind}`"
   if kind ≠ "exp" ∧ (fieldOpt req "tiny").isSome then
     throw s!"relaxation: `tiny` is for `exp`, not `{kind}`"
-  if kind ∉ ["exp", "sin", "cos", "softplus", "invSqrt"] ∧ (fieldOpt req "k").isSome then
-    throw s!"relaxation: `k` is for `exp`, `sin`, `cos`, `softplus` and `invSqrt`, not `{kind}`"
+  if kind ∉ ["exp", "sin", "cos", "softplus", "invSqrt", "sigmoid", "tanh"] ∧
+      (fieldOpt req "k").isSome then
+    throw s!"relaxation: `k` is for `exp`, `sin`, `cos`, `softplus`, `invSqrt`, `sigmoid` and \
+      `tanh`, not `{kind}`"
   if kind ∉ ["exp", "reciprocal", "cube", "inverse", "softplus", "root", "invSqrt"] ∧
       (fieldOpt req "p").isSome then
     throw s!"relaxation: `p` is for `exp`, `reciprocal`, `cube`, `inverse`, `softplus`, `root` \
       and `invSqrt`, not `{kind}`"
-  if kind ∉ ["softplus", "root", "invSqrt"] ∧ (fieldOpt req "method").isSome then
-    throw s!"relaxation: `method` is for `softplus`, `root` and `invSqrt`, not `{kind}`"
+  if kind ∈ ["sigmoid", "tanh"] then
+    if (← strField req "method") ≠ "bounds" then
+      throw s!"relaxation: `method` of `{kind}` must be bounds (the others: \
+        `nnLayer.evaluateZonotope`)"
+  else if kind ∉ ["softplus", "root", "invSqrt"] ∧ (fieldOpt req "method").isSome then
+    throw s!"relaxation: `method` is for `softplus`, `root`, `invSqrt`, `sigmoid` and `tanh`, \
+      not `{kind}`"
   -- CORA.cpp's `priv_monotone_line`: the least-squares slope (the default) or Singh's
-  let regression ← match fieldOpt req "method" with
+  let regression ← if kind ∈ ["sigmoid", "tanh"] then pure false else
+    match fieldOpt req "method" with
     | none => pure true
     | some _ => match ← strField req "method" with
       | "regression" => pure true
@@ -390,6 +406,14 @@ private def aux_relaxation (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   -- one relaxation per neuron: the ReLU's slope may differ from neuron to neuron
   let R : Fin n → Relaxation 𝕋 ← match kind with
     | "sign" => pure fun _ => signRelaxation
+    | "floor" => pure fun _ => floorRelaxation
+    -- CORA's `poly_method` bounds: the secant
+    | "sigmoid" => do
+      let k ← natField req "k"
+      pure fun _ => sigmoidSecantRelaxation k aux_bandMargin
+    | "tanh" => do
+      let k ← natField req "k"
+      pure fun _ => tanhSecantRelaxation k aux_bandMargin
     | "square" => pure fun _ => squareChordTangentRelaxation aux_squareMargin
     | "exp" => do
       let k ← natField req "k"
@@ -436,8 +460,8 @@ private def aux_relaxation (dops : DtypeOps 𝕋) (req : Json) : Resp := do
         pure fun i => reluRelaxation fun lo hi =>
           if FloatOps.le hi FloatOps.zero then FloatOps.zero
           else if FloatOps.le FloatOps.zero lo then FloatOps.one else a i
-    | k => throw s!"relaxation: `kind` must be sign, square, exp, reciprocal, cube, inverse, \
-      softplus, root, invSqrt, sin, cos or relu, not `{k}`"
+    | k => throw s!"relaxation: `kind` must be sign, floor, square, exp, reciprocal, cube, \
+      inverse, softplus, root, invSqrt, sigmoid, tanh, sin, cos or relu, not `{k}`"
   pure [("slope", printVec dops.showExact fun i => (R i).slope (l i) (u i)),
     ("offset", printVec dops.showExact fun i => (R i).offset (l i) (u i)),
     ("error", printVec dops.showExact fun i => (R i).error (l i) (u i))]
@@ -474,6 +498,71 @@ private def aux_productLine (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       ("offset", printVec dops.showExact fun i => (line i).1),
       ("error", printVec dops.showExact fun i => (line i).2)]
   else throw "productLine: `Z` has no rows"
+
+/-- `nnLayer.productPlanes`: per pair `a_i b_i`, `a` the first `n` rows of `Z` and `b` the rest, the
+plane above (`up`) or below it that mixes the set's line and McCormick's planes at the bounds `l`,
+`u` of the rows by `mix` and `side`, at CORA.cpp's margins. -/
+private def aux_productPlanes (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "productPlanes" req ["Z", "dr", "p", "tiny", "l", "u", "mix", "side", "up"]
+  let dz ← parseZonotope dops.readExact (← field req "Z")
+  let p ← natField req "p"
+  let τ ← aux_tiny dops req
+  let m := dz.n
+  if m % 2 ≠ 0 then throw s!"productPlanes: `Z` needs an even dimension, not {m}"
+  let n := m / 2
+  let dr : Vec 𝕋 m ← match fieldOpt req "dr" with
+    | none => pure fun _ => FloatOps.zero
+    | some j => parseVecFixed dops.readExact m j
+  -- the operands' bounds, the mix per pair and the plane's side
+  let l ← parseVecFixed dops.readExact m (← field req "l")
+  let u ← parseVecFixed dops.readExact m (← field req "u")
+  let mix ← parseVecFixed dops.readExact n (← field req "mix")
+  let side ← parseVecFixed dops.readExact n (← field req "side")
+  let up ← match fieldOpt req "up" with
+    | some (.bool v) => pure v
+    | _ => throw "productPlanes: `up` must be true or false"
+  let w₁ ← aux_epsTimes dops (2 * (dz.Z.h + 2) + 16)
+  let w₂ := aux_bandMargin (𝕋 := 𝕋)
+  if hm : 0 < m then
+    let row : ℕ → Fin m := fun i => ⟨i % m, Nat.mod_lt _ hm⟩
+    let plane : Fin n → 𝕋 × 𝕋 × 𝕋 := fun i =>
+      let (a, b) := (row i.1, row (n + i.1))
+      productSetPlane p τ w₁ w₂ w₂ up (mix i) (side i) (l a) (u a) (l b) (u b) (dz.Z.c a) (dz.Z.c b)
+        (fun j => dz.Z.G j a) (fun j => dz.Z.G j b) (dr a) (dr b)
+    pure [("slopeA", printVec dops.showExact fun i => (plane i).1),
+      ("slopeB", printVec dops.showExact fun i => (plane i).2.1),
+      ("offset", printVec dops.showExact fun i => (plane i).2.2)]
+  else throw "productPlanes: `Z` has no rows"
+
+/-- `nnLayer.softmaxUpperLine`: per row of `W ≥ 0`, `b ≥ 0`, `1 / (W exp(d) + b)` is at most
+`offset - scale W Diag(e) d` for `d` in `[ld, ud]` and the sum in `[l, u]`, at CORA.cpp's margins;
+`exists` where it does. -/
+private def aux_softmaxUpperLine (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "softmaxUpperLine" req ["W", "b", "l", "u", "ld", "ud", "k", "p"]
+  let ⟨n, ld⟩ ← parseVecDyn dops.readExact (← field req "ld")
+  let ud ← parseVecFixed dops.readExact n (← field req "ud")
+  let ⟨m, W⟩ ← parseMatColsFixed dops.readExact n (← field req "W")
+  let b ← parseVecFixed dops.readExact m (← field req "b")
+  let l ← parseVecFixed dops.readExact m (← field req "l")
+  let u ← parseVecFixed dops.readExact m (← field req "u")
+  let k ← natField req "k"
+  let p ← natField req "p"
+  -- the theorem's hypotheses: the weights, the biases and the range of `exp`
+  if !(List.finRange m).all fun i => FloatOps.le FloatOps.zero (b i) &&
+      (List.finRange n).all fun t => FloatOps.le FloatOps.zero (W i t) then
+    throw "softmaxUpperLine: `W` and `b` must not be negative"
+  if !(List.finRange n).all fun t => FloatOps.le (ud t) (aux_expBound k) then
+    throw "softmaxUpperLine: every `ud` must be at most 2^k / 2"
+  let w₂ ← aux_epsTimes dops (4 * (n + 4))
+  let lines : Vector (Option (𝕋 × 𝕋 × Vec 𝕋 n)) m := Vector.ofFn fun i =>
+    softmaxUpperLine k p aux_bandMargin w₂ (W i) (b i) (l i) (u i) ld ud
+  let line := lines.get
+  let e : Vec 𝕋 n := ((List.finRange m).findSome? fun i => (line i).map (·.2.2)).getD
+    fun _ => FloatOps.zero
+  pure [("exists", Lean.toJson ((List.finRange m).map fun i => (line i).isSome)),
+    ("offset", printVec dops.showExact fun i => ((line i).map (·.1)).getD FloatOps.zero),
+    ("scale", printVec dops.showExact fun i => ((line i).map (·.2.1)).getD FloatOps.zero),
+    ("e", printVec dops.showExact e)]
 
 /-- `nnLayer.softmaxSumBounds`: the box of `W e + b` for the exponentials `e` of `[l, u]`, at
 CORA.cpp's margin `(n + 4) eps`. -/
@@ -569,12 +658,13 @@ def parseControlNet (dops : DtypeOps 𝕋) (name : String) (req : Json) (n : ℕ
 
 /-- Every op of `nnLayer.`, without the prefix. -/
 def nnLayerOpNames : List String :=
-  [ "evaluateZonotope", "evaluatePolyZonotope", "relaxation", "productLine", "softmaxSumBounds" ] ++
+  [ "evaluateZonotope", "evaluatePolyZonotope", "relaxation", "productLine",
+    "productPlanes", "softmaxSumBounds", "softmaxUpperLine" ] ++
     nnFormLayerOpNames ++ [ "backpropZonotopeBatch" ] ++ nnRegionOpNames
 
 /-- Every op of `neuralNetwork.`, without the prefix. -/
 def neuralNetworkOpNames : List String :=
-  [ "evaluate", "backwardBound", "evaluateGraph", "evaluateTaylm", "normalForm",
+  [ "evaluate", "backwardBound", "evaluateGraph", "rootCheck", "evaluateTaylm", "normalForm",
     "propagateBounds", "backpropIntervalBatch", "backprop", "sensitivity", "backpropZonotopeBatch",
     "computeFGSMAttack", "getInputNeuronOrder", "verifyZonotack",
     "verifyHeuristic", "verifyPgd", "verifyCrownBab",
@@ -585,6 +675,8 @@ def neuralNetworkOpNames : List String :=
 def handleNnLayerOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "relaxation" => some (aux_relaxation dops req)
+  | "productPlanes" => some (aux_productPlanes dops req)
+  | "softmaxUpperLine" => some (aux_softmaxUpperLine dops req)
   | "productLine" => some (aux_productLine dops req)
   | "softmaxSumBounds" => some (aux_softmaxSumBounds dops req)
   | "evaluateZonotope" | "evaluatePolyZonotope" => some (do
@@ -616,6 +708,7 @@ def handleNeuralNetworkOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
       (← arrField req "layers").toList)
   | "backwardBound" => some (crownBackwardBoundOp dops req)
   | "evaluateGraph" => some (evaluateGraphOp dops req)
+  | "rootCheck" => some (rootCheckOp dops req)
   | "evaluateTaylm" => some (evaluateTaylmOp dops req)
   | "normalForm" => some (normalFormOp dops req)
   | "propagateBounds" => some (propagateBoundsOp dops req)

@@ -102,6 +102,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Operations.MatZonoCorrectio
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.OneParamD
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.OneParamF
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpmOneParam
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpmOneParamFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.InputOneParam
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ParticularCoeffSumFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.AdaptiveIntegralFloat
