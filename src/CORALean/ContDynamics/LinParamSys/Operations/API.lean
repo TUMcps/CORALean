@@ -47,6 +47,9 @@ public import CORALean.ContDynamics.LinParamSys.Operations.DependentHomSol
 public import CORALean.ContDynamics.LinParamSys.Operations.InitReachInputDependence
 public import CORALean.ContDynamics.LinParamSys.Operations.Canonical
 public import CORALean.ContDynamics.LinParamSys.Operations.ZonoStepsFloat
+public import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoBalancedFloat
+public import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoStateFloat
+public import CORALean.ContDynamics.LinParamSys.Operations.TimeIntervalOneParamFloat
 
 /-!
 # What a continuous-time linear system with a set-valued matrix computes

@@ -9,6 +9,7 @@ import CORALean.ContSet.ConZonotope.Float.Operations.CubMap
 import CORALean.ContSet.ConZonotope.Float.Operations.DualBound
 import CORALean.ContSet.ConZonotope.Float.Operations.Empty
 import CORALean.ContSet.ConZonotope.Float.Operations.IntersectHPolytope
+import CORALean.ContSet.ConZonotope.Float.Operations.IntersectHPolytopeFactors
 import CORALean.ContSet.ConZonotope.Float.Operations.IntersectStrip
 import CORALean.ContSet.ConZonotope.Float.Operations.KsiIterativeFloat
 import CORALean.ContSet.ConZonotope.Float.Operations.ContainsPoint
@@ -159,6 +160,16 @@ def handleConZonoIntersectHPolytope (dops : DtypeOps 𝕋) (req : Json) : Resp :
   let d ← parseConZonotope dops.readExact (← field req "cZ")
   let P ← parseHPolytopeFixed dops.readExact d.n (← field req "P")
   pure [aux_set dops "cZ" (d.cZ.intersectHPolytope P)]
+
+/-- `conZonotope.intersectHPolytopeFactors`: the same points, an inequality with a factor of its
+own, `ConZonotope.intersectHPolytopeFactors`; `isEmpty` and no `cZ` if proved to be none. -/
+def handleConZonoIntersectHPolytopeFactors (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "intersectHPolytopeFactors" req ["cZ", "P"]
+  let d ← parseConZonotope dops.readExact (← field req "cZ")
+  let P ← parseHPolytopeFixed dops.readExact d.n (← field req "P")
+  match d.cZ.intersectHPolytopeFactors P with
+  | none => pure [("isEmpty", Json.bool true)]
+  | some R => pure [("isEmpty", Json.bool false), aux_set dops "cZ" R]
 
 /-- `conZonotope.supportFunc`: the upper bound of `dir · x`, `ConZonotope.boundDot`. -/
 def handleConZonoSupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -377,8 +388,8 @@ def handleConZonoIntervalCert (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 /-- Every op of this file, without the `conZonotope.` prefix. -/
 def conZonotopeOpNames : List String :=
   [ "and", "cartProd", "compact", "conIntersect", "contains", "convHull", "cubMap", "dim",
-    "dualBound", "empty", "enclose", "fourierMotzkinBounds", "intersectHPolytope", "intersectStrip",
-    "isBounded",
+    "dualBound", "empty", "enclose", "fourierMotzkinBounds", "intersectHPolytope",
+    "intersectHPolytopeFactors", "intersectStrip", "isBounded",
     "isFullDim", "isIntersecting", "isequal", "ksiIterative", "lift", "mtimes", "origin", "plus",
     "project", "quadMap", "reduce", "representsa", "rescale", "rescaleIter", "split",
     "supportFunc", "vertices",
@@ -410,6 +421,7 @@ def handleConZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
   | "enclose" => some (handleConZonoEnclose dops req)
   | "fourierMotzkinBounds" => some (handleConZonoFourierMotzkin dops req)
   | "intersectHPolytope" => some (handleConZonoIntersectHPolytope dops req)
+  | "intersectHPolytopeFactors" => some (handleConZonoIntersectHPolytopeFactors dops req)
   | "intersectStrip" => some (handleConZonoIntersectStrip dops req)
   | "isBounded" => some (do
       checkFields op req ["cZ", "tol"]

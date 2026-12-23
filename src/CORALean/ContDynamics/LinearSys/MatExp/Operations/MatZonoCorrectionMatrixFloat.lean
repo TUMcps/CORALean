@@ -19,6 +19,7 @@ once, not per entry, so a read costs a lookup.
 
 ## Inputs
 * `M` – float matrix zonotope
+* `P` – float interval matrices of its powers
 * `r` – float step length
 * `η` – Taylor order
 
@@ -44,13 +45,13 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- The `F` of `priv_tie` at a matrix zonotope: `Σᵢ [min(Tᵢ, 0), max(Tᵢ, 0)] ⊕ [-E, E]`,
-orders `2` through `η`, for a nonnegative `r`. -/
-def MatExp.matZonoCorrectionMatrix (M : Zonotope (Mat 𝕋 n n)) (r : 𝕋) (η : ℕ) :
-    Interval (Mat 𝕋 n n) :=
+orders `2` through `η`, for a nonnegative `r`; `P i` is the box of the `i`-th power. -/
+def MatExp.matZonoCorrectionMatrix (M : Zonotope (Mat 𝕋 n n)) (P : ℕ → Interval (Mat 𝕋 n n))
+    (r : 𝕋) (η : ℕ) : Interval (Mat 𝕋 n n) :=
   let E := MatExp.expRemainderBound                                  -- E(r), at the box
     (MatExp.normUpperBound (Interval.smul r r M.matInterval)) η
   let T : Vector (Interval (Mat 𝕋 n n)) (η - 1) :=                  -- T₂ … T_η
-    Vector.ofFn fun i => MatExp.matZonoCorrTerm M r (i + 2)
+    Vector.ofFn fun i => MatExp.matZonoCorrTerm (P (i + 2)) r (i + 2)
   (⟨fun j k => subDown (sumDown fun i : Fin (η - 1) => minimum (T[i].inf j k) zero) E,
     fun j k => addUp (sumUp fun i : Fin (η - 1) => maximum (T[i].sup j k) zero) E⟩ :
       Interval (Mat 𝕋 n n)).materialiseMat

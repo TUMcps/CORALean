@@ -31,6 +31,8 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsPointSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsMatSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeWitnessSound
+public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeBoxSound
+public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeFacetsSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.Convex
 public import CORALean.ContSet.Zonotope.Float.Theorems.ConvexHullSubsetLinComb
 public import CORALean.ContSet.Zonotope.Float.Theorems.DeviationBound
@@ -61,6 +63,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.MatZonotopeContains
 public import CORALean.ContSet.Zonotope.Float.Theorems.MemGeneratorError
 public import CORALean.ContSet.Zonotope.Float.Theorems.MemInterior
 public import CORALean.ContSet.Zonotope.Float.Theorems.MemNominalSet
+public import CORALean.ContSet.Zonotope.Float.Theorems.MemNominalSetOfAxes
 public import CORALean.ContSet.Zonotope.Float.Theorems.MemToSetIffContainsAt
 public import CORALean.ContSet.Zonotope.Float.Theorems.MemPointMat
 public import CORALean.ContSet.Zonotope.Float.Theorems.MidpointMemResidual
@@ -118,6 +121,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceSubsetAddBox
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceUnderApproxInner
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReindexExact
+public import CORALean.ContSet.Zonotope.Float.Theorems.RepresentsaIntervalSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.RepresentsaOriginSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.RepresentsaPointSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.RightInvQBound
@@ -172,6 +176,9 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.CenterMemNominalSet
 public import CORALean.ContSet.Zonotope.Float.Theorems.IsIntersectingBoxSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.IsIntersectingExactSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.PickOuter
+public import CORALean.ContSet.Zonotope.Float.Theorems.DivRowsOuter
+public import CORALean.ContSet.Zonotope.Float.Theorems.ExistsMemOneParam
+public import CORALean.ContSet.Zonotope.Float.Theorems.OfOneParamPolyOuter
 
 /-!
 # What `Zonotope` guarantees

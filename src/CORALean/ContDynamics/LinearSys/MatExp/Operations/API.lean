@@ -129,6 +129,9 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Operations.EnergyGrowthFloa
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.EnergyGrowthOfWeightFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.EnergyWeightFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.LogNormUpFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.OneParamPowerBoxesFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.OneParamPowersFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ScaleConjMatZonoFloat
 
 /-!
 # What enclosing a matrix exponential computes

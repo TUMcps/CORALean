@@ -91,10 +91,12 @@ theorem LinParamSys.timeIntervalZonoFloat_outer
   -- the interpolation error lies in `F R`
   have hF : (exp (s • A) - 1 - (s / r) • (exp (r • A) - 1)) *ᵥ x ∈ toSet
       (Mtimes.mtimes (𝕄 := ℐ[𝕋]) (ContSet := 𝒵[𝕋])
-        (MatExp.matZonoCorrectionMatrix sys.A Δt (m + 2)) R) :=
+        (MatExp.matZonoCorrectionMatrix sys.A (fun i => (sys.A.matPow i).matInterval)
+          Δt (m + 2)) R) :=
     Mtimes.mtimes_outer (𝕄 := ℐ[𝕋])
       (ContSet := 𝒵[𝕋]) _ R
-      (Set.mem_biUnion (MatExp.expDiff_mem_matZonoCorrectionMatrix _ hΔt hεF hA hs0 hs)
+      (Set.mem_biUnion (MatExp.expDiff_mem_matZonoCorrectionMatrix _ hΔt hεF hA (fun i _ =>
+          Zonotope.matInterval_contains _ (Zonotope.matPow_outer sys.A hA i)) hs0 hs)
         (Set.mem_image_of_mem _ hx))
   rw [hdecomp]
   refine Plus.plus_outer _ _ (Set.add_mem_add (LinComb.linComb_outer _ _ ?_) hF)

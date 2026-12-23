@@ -31,6 +31,7 @@ public import CORALean.Global.DropIdx
 public import CORALean.Global.TakeThrough
 public import CORALean.Global.FoldInduction
 public import CORALean.Global.CrossProduct
+public import CORALean.Global.DetLaplace
 public import CORALean.Global.Cost
 public import CORALean.Global.StepOf
 public import CORALean.Global.BoxDiameter

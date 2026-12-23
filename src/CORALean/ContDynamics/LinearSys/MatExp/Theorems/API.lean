@@ -217,6 +217,9 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.LogNormUpFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.NormLeOfSumAbsLe
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ScaleConjExp
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.WeightedSumVecMulLe
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.OneParamPowersFloatMem
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.PowMemOneParamPowerBoxesFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ScaleConjMatZonoFloatMem
 
 /-!
 # What the exponential enclosures guarantee

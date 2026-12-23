@@ -73,6 +73,9 @@ public import CORALean.ContDynamics.LinParamSys.Theorems.IsTrajectoryCanonical
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsConstTrajectoryCanonical
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsTrajectoryMemInputSet
 public import CORALean.ContDynamics.LinParamSys.Theorems.ZonoStepsFloatOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.ReachZonoBalancedFloatOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.ReachZonoStateFloatOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.TimeIntervalOneParamFloatOuter
 
 /-!
 # What `LinParamSys` gives, collected

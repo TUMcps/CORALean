@@ -8,8 +8,8 @@ public import CORALean.ContSet.Zonotope.Real.Complexity.Time.Operations.BilinCos
 /-!
 # `Zonotope.mtimesMatZonotopeCost`
 
-Asserted, not proved: `Operations/MtimesMatZonotope.lean` is `Zonotope.bilin` at
-matrix-vector application, one `Cost.matVec m n` per application.
+Asserted, not proved: `Operations/MtimesMatZonotope.lean` applies `Zonotope.bilin`'s
+products at matrix-vector application, one `Cost.matVec m n` per application.
 
 ## Inputs
 * `m` – matrix row count

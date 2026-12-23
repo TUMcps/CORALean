@@ -130,12 +130,14 @@ private theorem aux_correction (Z : Zonotope (Mat 𝕋 n n)) {r : 𝕋} (hr : 0 
       (MatExp.normUpperBound (Interval.smul r r Z.matInterval)) (m + 2))) : -- --- CONCL ---
     ∑ i ∈ Finset.range (m + 1), ((lam ^ (i + 2) - lam) *
         (toReal r ^ (i + 2) / (Nat.factorial (i + 2) : ℝ))) • N (i + 2) + E
-      ∈ (MatExp.matZonoCorrectionMatrix Z r (m + 2)).toSet := by -- --- PROOF ---
+      ∈ (MatExp.matZonoCorrectionMatrix Z (fun i => (Z.matPow i).matInterval) r
+        (m + 2)).toSet := by -- --- PROOF ---
   set Cf : ℕ → Mat ℝ n n := fun i => ((lam ^ (i + 2) - lam) *
     (toReal r ^ (i + 2) / (Nat.factorial (i + 2) : ℝ))) • N (i + 2) with hCfdef
+  let T := fun i : ℕ => MatExp.matZonoCorrTerm (Z.matPow (i + 2)).matInterval r (i + 2)
   -- one order: the weight is in `[κ r^i/i!, 0]`, the member in the box of the power
-  have hCf : ∀ i j k, toReal ((MatExp.matZonoCorrTerm Z r (i + 2)).inf j k) ≤ Cf i j k ∧
-      Cf i j k ≤ toReal ((MatExp.matZonoCorrTerm Z r (i + 2)).sup j k) := fun i j k => by
+  have hCf : ∀ i j k, toReal ((T i).inf j k) ≤ Cf i j k ∧
+      Cf i j k ≤ toReal ((T i).sup j k) := fun i j k => by
     have hi : 2 ≤ i + 2 := by omega
     obtain ⟨-, hhi⟩ := MatExp.taylorCoeffBounds_mem hr.le (i + 2)
     set ρk := toReal r ^ (i + 2) / (Nat.factorial (i + 2) : ℝ) with hρk
@@ -154,6 +156,7 @@ private theorem aux_correction (Z : Zonotope (Mat 𝕋 n n)) {r : 𝕋} (hr : 0 
     have hmem := Real.Interval.mem_mat_iff.mp (Interval.smul_outer hlo hhi' _
       (Zonotope.matInterval_contains _ (hN (i + 2)))) j k
     simp only [Interval.nominal, RealImage.realImage, toRealMat] at hmem
+    simp only [T]
     rw [MatExp.matZonoCorrTerm, Interval.materialiseMat_eq]
     exact hmem
   -- the stored entry is the rounded sums of these, widened by the remainder's bound
@@ -161,7 +164,7 @@ private theorem aux_correction (Z : Zonotope (Mat 𝕋 n n)) {r : 𝕋} (hr : 0 
   set b := MatExp.expRemainderBound
     (MatExp.normUpperBound (Interval.smul r r Z.matInterval)) (m + 2)
   have hlo : toReal (sumDown fun i : Fin (m + 1) =>
-        minimum ((MatExp.matZonoCorrTerm Z r (i + 2)).inf j k) zero)
+        minimum ((T i).inf j k) zero)
       ≤ ∑ i ∈ Finset.range (m + 1), Cf i j k := by
     refine le_trans (sumDown_le_sum _) ?_
     rw [← Fin.sum_univ_eq_sum_range (fun i => Cf i j k)]
@@ -170,7 +173,7 @@ private theorem aux_correction (Z : Zonotope (Mat 𝕋 n n)) {r : 𝕋} (hr : 0 
     exact (min_le_left _ _).trans (hCf i j k).1
   have hhi : ∑ i ∈ Finset.range (m + 1), Cf i j k
       ≤ toReal (sumUp fun i : Fin (m + 1) =>
-        maximum ((MatExp.matZonoCorrTerm Z r (i + 2)).sup j k) zero) := by
+        maximum ((T i).sup j k) zero) := by
     refine le_trans ?_ (sum_le_sumUp _)
     rw [← Fin.sum_univ_eq_sum_range (fun i => Cf i j k)]
     refine Finset.sum_le_sum fun i _ => ?_
@@ -179,9 +182,9 @@ private theorem aux_correction (Z : Zonotope (Mat 𝕋 n n)) {r : 𝕋} (hr : 0 
   -- the remainder's bound on either side
   have hEjk := abs_le.mp (hE j k)
   set sLo := sumDown fun i : Fin (m + 1) =>
-    minimum ((MatExp.matZonoCorrTerm Z r (i + 2)).inf j k) zero
+    minimum ((T i).inf j k) zero
   set sHi := sumUp fun i : Fin (m + 1) =>
-    maximum ((MatExp.matZonoCorrTerm Z r (i + 2)).sup j k) zero
+    maximum ((T i).sup j k) zero
   simp only [MatExp.matZonoCorrectionMatrix, Interval.materialiseMat_eq, Interval.nominal,
     RealImage.realImage, toRealMat, Fin.getElem_fin, Vector.getElem_ofFn]
   show toReal (subDown sLo b) ≤ _ ∧ _ ≤ toReal (addUp sHi b)
@@ -228,7 +231,8 @@ theorem MatExp.exists_mem_expMatZonoEnclosure_of_remainder (Z : Zonotope (Mat �
     (∀ t, 0 ≤ t → t ≤ toReal r → ‖ρ‖ ≤ ‖x₀‖ * Real.MatExp.expRemainderBound
         (Real.Interval.smul t Z.matInterval.nominal).absMax (m + 2) →
       ∃ Φ ∈ (MatExp.expMatZonoEnclosure (Zonotope.matSmul r r Z) (m + 2)).toSet,
-        ∃ F ∈ (MatExp.matZonoCorrectionMatrix Z r (m + 2)).toSet,
+        ∃ F ∈ (MatExp.matZonoCorrectionMatrix Z (fun i => (Z.matPow i).matInterval) r
+            (m + 2)).toSet,
           ∑ k ∈ Finset.range (m + 2 + 1), Real.MatExp.peanoBakerTerm Â k t *ᵥ x₀ + ρ
             = ((1 - t / toReal r) • x₀ + (t / toReal r) • (Φ *ᵥ x₀)) + F *ᵥ x₀) ∧
     (‖ρ‖ ≤ ‖x₀‖ * Real.MatExp.expRemainderBound
