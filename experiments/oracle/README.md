@@ -241,6 +241,7 @@ Zonotope ops (fields besides `Z`; result `Z` unless said):
 | `contains` | `Z2`, `tol` | `Zonotope.containsZonotope` at `Zonotope.rightInvCandidate`; `contains` |
 | `containsWitness` | `Z2`, `Gamma` (`Z.h x Z2.h`), `beta` (`Z.h`) | `Zonotope.containsZonotopeWitness` (`containsZonotopeWitness_sound`): `Z2.G = Z.G Gamma`, `Z2.c - Z.c = Z.G beta`, row sums of `[beta, Gamma]` at most 1 and nested error boxes, all decided exactly in Q, at every dtype; `contains`; fixtures 13500-13505 |
 | `isIntersecting` | `Z2`, `tol` | `IsDisjoint` (`isDisjointBoxBoxOuter`); `disjoint` |
+| `separates` | `Z2`, `y` (`n`), `tol` (0) | `Zonotope.separates` (`separates_sound`), CORA.cpp's `aux_separates` in its order: `y'(c2 - c1)` rounded down is above the sum of `\|y'g\|` over `[G1 G2 tol I]` rounded up, plus `\|y\|` times the radii of the error boxes; `disjoint`. `true` proves that no two points of the sets are within `tol` of each other in every coordinate; every dtype; fixtures 14900-14904, 14920-14923 |
 | `cubMap` | `T` (array of arrays of `n x n` matrices) | `Zonotope.cubMap` |
 | `quadMap` | `Q` | `Zonotope.quadMap` |
 | `quadMapTri` | `Q` | `Zonotope.quadMapTri` (CORA's `quadMap.m`: `N + N(N+1)/2` generators; below) |
@@ -1825,8 +1826,11 @@ With the field
 a rational becomes a scalar by checked candidates, the last the rational cut to 53 bits, which a
 round-to-nearest scalar meets. `nearest` has the infinities, so there the bounds stay `lb`, `ub` as
 the solver reads them (`boxPrograms`: `ofHalfspaces` of the polytope with the box as `lb`, `ub`).
-`hullPrograms` with `certify` (`nearest` only) puts a point in a hull only with weights that hold
-exactly and drops an extreme point only then (`inHullCertified`, `extremePointsCertified`).
+
+`hullPrograms` with `certify` (`nearest` only) puts a point in a hull only with weights solved
+exactly on the solver's support (`inHullCertified_sound`) and drops an extreme point only then, which
+keeps the hull (`extremePointsCertified_exact`). Fixture 14932 is a small cloud far from the origin.
+
 Fixtures 12400-12408 (`oracle-unsound`) are linprog of `{3x <= 1, -x <= 0, 0 <= y <= 1}`, whose
 largest `x` is 1/3, with bounds, a Farkas certificate and an unbounded cost, then programs,
 boxPrograms and hullPrograms (an interior point `(0.2, 0.2)` whose weights no double holds).
@@ -1871,6 +1875,8 @@ guaranteed dtype `lower` (at most the cost of every feasible point), `x` (a feas
 | `polytope.boxPrograms` | `P`, `lb`, `ub`, `costs` | `empty`, per cost `ranges` and `maxima`, `bounds`, `chebyshev` (`Polytope::linear_programs`). Guaranteed dtypes: `ranges` and `bounds` outer bounds, a maximum an upper bound `value` and a feasible point `x`, `empty` as `isEmpty`, `chebyshev` `null`; `null` where unproved |
 | `polytope.compactRows` | `P`, `f` (`normalizeOffsets`, `normalizeRows`, `equalityToInequality`, `compactZeros`, `compactToEquality`), `tol` | the rows `A`, `b` (and `Ae`, `be` but for `equalityToInequality`), for `compactZeros` `empty` (`priv_compact.cpp`, `HalfspaceCompact.lean`; fixtures 11702-11705, 13000-13002). `equalityToInequality` and `compactToEquality` (exactly opposite rows only) keep the set (`…_exact`), `compactZeros` keeps every point and answers `empty` only for a row that is exactly zero (`…_outer`); the two normalizations round and have no theorem |
 | `polytope.selectRows` | `P`, `rows`, `eqRows` (positions from 0, any order, repeats allowed) | `P`, the rows at these positions with their slacks (`HPolytope.selectRows`, `Polytope::select_rows`; every dtype; fixtures 14750-14753). Every choice keeps every point (`selectRows_outer`) |
+| `polytope.containsPoint` | `P`, `point` (`n`) | `contains`: every row decided exactly in ℚ (`HPolytope.containsPoint`, `containsPoint_sound`), at every dtype and without a tolerance. `true` proves the point in `P`, `false` proves it outside, `null` only for a polytope with an error box; fixtures 14905-14908, 14925-14927 |
+| `polytope.hullWeights` | `points`, `x`, `support` (positions from 0) | `inHull`: whether weights solved exactly on the points of the support are a convex combination that is `x` (`LinProg.hullWeights`, `hullWeights_sound`, CORA.cpp's `aux_weights_proved`). No solver, every dtype; fixtures 14909-14911, 14929-14931 |
 
 ## `neuralNetwork.verifyZonotack`, `neuralNetwork.verifyHeuristic`
 

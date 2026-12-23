@@ -4,6 +4,9 @@ public import CORALean.Global.LinProg.Certify.Theorems.CertifyAffineSound
 public import CORALean.Global.LinProg.Certify.Theorems.CertifyExactRounded
 public import CORALean.Global.LinProg.Certify.Theorems.CertifyExactSound
 public import CORALean.Global.LinProg.Certify.Theorems.CertifySound
+public import CORALean.Global.LinProg.Certify.Theorems.ExtremePointsCertifiedExact
+public import CORALean.Global.LinProg.Certify.Theorems.HullWeightsSound
+public import CORALean.Global.LinProg.Certify.Theorems.InHullCertifiedSound
 public import CORALean.Global.LinProg.Certify.Theorems.OfHalfspacesFeasible
 public import CORALean.Global.LinProg.Certify.Theorems.WithBoundRowsFeasible
 

@@ -380,12 +380,29 @@ private def aux_verifyZonoInput (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
     let GU ← parseMatRowsFixed dops.readExact B.1 (← field req "GU")
     pure ⟨B.1, B.2, uc, GU⟩
 
+/-- The candidates of a growth bound, field `growth`: a list of `{"rate", "P"}`, the weight `P`
+optional; none without the field. -/
+private def aux_growthCandidates (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
+    Except String (List (𝕋 × Option (Mat 𝕋 n n))) := do
+  match fieldOpt req "growth" with
+  | none => pure []
+  | some _ =>
+    (← arrField req "growth").toList.mapM fun j => do
+      let ρ ← aux_scalar dops j "rate"
+      let P ← match fieldOpt j "P" with
+        | none => pure none
+        | some jP => do
+          let ⟨r, P⟩ ← parseMatColsFixed dops.readExact n jP
+          if h : r = n then pure (some fun i k => P (Fin.cast h.symm i) k)
+          else throw s!"growth: `P` must be {n}×{n}, not {r}×{n}"
+      pure (ρ, P)
+
 /-- `linearSys.verifySupportFunc`: `LinearSys.verifySupportFuncFloat` of `ẋ = Ax + Bu`,
 `u ∈ ⟨uc, GU⟩` (no input without `B`), from `⟨x0, G0⟩` against `(Cs C x)_q ≤ d_q`; the verdict,
-CORA's statistics, a falsification's step and row. -/
+CORA's statistics, a falsification's step and row. `growth`: `aux_growthCandidates`. -/
 def handleLinearSysVerifySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifySupportFunc" req
-    ["A", "x0", "G0", "B", "uc", "GU", "Cs", "C", "d", "tFinal", "minStep", "fuel"]
+    ["A", "x0", "G0", "B", "uc", "GU", "Cs", "C", "d", "tFinal", "minStep", "fuel", "growth"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -399,7 +416,7 @@ def handleLinearSysVerifySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp 
     let d ← parseVecFixed dops.readExact Cs.1 (← field req "d")
     let res := LinearSys.verifySupportFuncFloat A x0 G0.2 inp.2.1 inp.2.2.1 inp.2.2.2.2 Cs.2
       C.2 d (← aux_scalar dops req "tFinal") (← aux_scalar dops req "minStep")
-      (← natField req "fuel")
+      (← natField req "fuel") (← aux_growthCandidates dops n req)
     -- the falsifying time as a count of the last step size
     let fals := match res.falsification with
       | none => [("falsStep", Json.null), ("falsSpec", Json.null)]

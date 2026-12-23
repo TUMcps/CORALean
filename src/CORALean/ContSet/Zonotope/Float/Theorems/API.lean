@@ -117,6 +117,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.RightInvQBound
 public import CORALean.ContSet.Zonotope.Float.Theorems.RightInvGainSolve
 public import CORALean.ContSet.Zonotope.Float.Theorems.RotMatMem
 public import CORALean.ContSet.Zonotope.Float.Theorems.RotateOuter
+public import CORALean.ContSet.Zonotope.Float.Theorems.SeparatesSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.ShiftBracketsMid
 public import CORALean.ContSet.Zonotope.Float.Theorems.SplitFirstGenOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.SplitLongestGenOuter

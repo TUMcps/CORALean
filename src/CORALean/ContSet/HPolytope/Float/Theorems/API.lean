@@ -8,6 +8,7 @@ public import CORALean.ContSet.HPolytope.Float.Theorems.MemRescaleColsNominal
 public import CORALean.ContSet.HPolytope.Float.Theorems.MemKeepColsNominal
 public import CORALean.ContSet.HPolytope.Float.Theorems.MemSelectColsNominalIff
 public import CORALean.ContSet.HPolytope.Float.Theorems.ContainsOriginSound
+public import CORALean.ContSet.HPolytope.Float.Theorems.ContainsPointSound
 public import CORALean.ContSet.HPolytope.Float.Theorems.IneqsContainBallSound
 public import CORALean.ContSet.HPolytope.Float.Theorems.ToSetCongr
 public import CORALean.ContSet.HPolytope.Float.Theorems.ToSetEqNominal

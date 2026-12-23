@@ -1,20 +1,21 @@
 import CORALean.Global.LinProg.HalfspacePrograms
 import CORALean.Global.LinProg.HalfspaceCompact
 import CORALean.Global.LinProg.Certify.Operations.Certify
+import CORALean.Global.LinProg.Certify.Theorems.ExtremePointsCertifiedExact
 import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
 import CORALean.Examples.Oracle.Ops.WireScalars
 
 /-!
 # `polytope.programs`, `polytope.hullPrograms`, `polytope.boxPrograms`: CORA.cpp's linear programs
 
-CORA.cpp's `priv_linear_programs.cpp` and `linear_programs.cpp` on `linprogFloat`; `P` is
-`{"n", "A", "b", "Ae", "be"}`. `programs` (`directions`), `hullPrograms` (`points`, `queries`),
-`boxPrograms` (`lb`, `ub`, `costs`), `compactRows` (`f`, `tol`). At a guaranteed dtype, or with
-`certify` true at `nearest` (the box as `lb`, `ub`), `programs` and `boxPrograms` answer from the
-checked answers (`LinProg.certify_sound`), `null` where unproved: a support `{"upper", "lower"}`
-bounds the largest and least value, so do `boxBounds`, `bounds`, `ranges`; emptiness is `true` by
-Farkas, `false` by a point; `isBounded` where every coordinate has both bounds; a maximum is a
-bound and a point; `chebyshev` `null`. `hullPrograms` (`nearest`) with `certify`: proved weights.
+CORA.cpp's linear programs on `linprogFloat`; `P` is `{"n", "A", "b", "Ae", "be"}`. `programs`
+(`directions`), `hullPrograms` (`points`, `queries`), `boxPrograms` (`lb`, `ub`, `costs`),
+`compactRows` (`f`, `tol`). At a guaranteed dtype, or with `certify` at `nearest`, `programs` and
+`boxPrograms` answer only what is proved (`LinProg.certify_sound`), else `null`: a support
+`{"upper", "lower"}` bounds the values, so do `boxBounds`, `bounds`, `ranges`; emptiness is `true`
+by Farkas, `false` by a point; `isBounded` where every coordinate has both bounds; a maximum: bound
+and point; `chebyshev` `null`. `hullPrograms` (`nearest`) with `certify`: proved weights;
+`hullWeights` (`points`, `x`, `support`): the same on a given support, no solver.
 
 ## Inputs
 * `dops` – dtype operations
@@ -168,14 +169,24 @@ def handlePolytopeHullPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   -- checked at `nearest`: a membership only with weights that hold exactly
   if ← certifyField req then
     let inHull ← (← aux_points dops req "queries").mapM fun x => do
-      pure (Json.bool (← inHullCertified points x))
+      pure (Json.bool (← LinProg.inHullCertified points x))
+    let extreme ← LinProg.extremePointsCertified points
     return [("inHull", Json.arr inHull),
-      ("extreme", Json.arr ((← extremePointsCertified points).map fun i => Json.num (i : Nat)))]
+      ("extreme", Json.arr (extreme.map fun i => Json.num (i : Nat)))]
   let inHull ← (← aux_points dops req "queries").mapM fun x => do
     pure (Json.bool (← inHullFloat points x))
   let extreme ← extremePointsFloat points
   pure [("inHull", Json.arr inHull),
     ("extreme", Json.arr (extreme.map fun i => Json.num (i : Nat)))]
+
+/-- `polytope.hullWeights`: whether exact weights on the points at the positions `support` prove the
+point `x` in the hull of the points (`LinProg.hullWeights`); no solver runs. -/
+def handlePolytopeHullWeights (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "hullWeights" req ["points", "x", "support"]
+  let x ← readFloatScalars dops req "x"
+  let support ← (← arrField req "support").toList.mapM fun j => j.getNat?
+  pure [("inHull",
+    Json.bool (LinProg.hullWeights (← aux_points dops req "points") x support).isSome)]
 
 /-- `polytope.boxPrograms`: `Polytope::linear_programs`, the programs over a polytope and a box. -/
 def handlePolytopeBoxPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -244,13 +255,14 @@ def handlePolytopeCompactRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- The ops of this file, without the `polytope.` prefix. -/
 def polytopeProgramOpNames : List String :=
-  ["programs", "hullPrograms", "boxPrograms", "compactRows"]
+  ["programs", "hullPrograms", "hullWeights", "boxPrograms", "compactRows"]
 
 /-- `op` of `polytope.`, run; `none` for a name this file does not serve. -/
 def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "programs" => some (handlePolytopePrograms dops req)
   | "hullPrograms" => some (handlePolytopeHullPrograms dops req)
+  | "hullWeights" => some (handlePolytopeHullWeights dops req)
   | "boxPrograms" => some (handlePolytopeBoxPrograms dops req)
   | "compactRows" => some (handlePolytopeCompactRows dops req)
   | _ => none

@@ -32,6 +32,7 @@ public import CORALean.ContSet.HPolytope.Float.Operations.RescaleCols
 public import CORALean.ContSet.HPolytope.Float.Operations.KeepCols
 public import CORALean.ContSet.HPolytope.Float.Operations.SelectCols
 public import CORALean.ContSet.HPolytope.Float.Operations.ContainsOrigin
+public import CORALean.ContSet.HPolytope.Float.Operations.ContainsPoint
 public import CORALean.ContSet.HPolytope.Float.Operations.IneqsContainBall
 public import CORALean.ContSet.HPolytope.Float.Operations.IneqMargin
 public import CORALean.ContSet.HPolytope.Float.Operations.EqsWithin

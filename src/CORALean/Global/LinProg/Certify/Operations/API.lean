@@ -4,7 +4,11 @@ public import CORALean.Global.LinProg.Certify.Operations.Basic
 public import CORALean.Global.LinProg.Certify.Operations.Certify
 public import CORALean.Global.LinProg.Certify.Operations.CertifyAffine
 public import CORALean.Global.LinProg.Certify.Operations.CertifyExact
+public import CORALean.Global.LinProg.Certify.Operations.ExtremePointsCertified
+public import CORALean.Global.LinProg.Certify.Operations.HullWeights
+public import CORALean.Global.LinProg.Certify.Operations.InHullCertified
 public import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
+public import CORALean.Global.LinProg.Certify.Operations.SolveQ
 public import CORALean.Global.LinProg.Certify.Operations.WithBoundRows
 
 /-!

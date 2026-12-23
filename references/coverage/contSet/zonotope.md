@@ -257,6 +257,11 @@ the claimed optimality is lost.
 intersection and an emptiness test) is not covered: this row is `'approx'` only. Not covered: a
 point argument.
 
+**`isIntersecting_` — apart, proved by a direction.** CORA.cpp's `'exact'` answers `false` only with a
+direction `y` along which the sets are certified apart, whoever proposed it:
+[`Zonotope.separates`](../../../src/CORALean/ContSet/Zonotope/Float/Operations/Separates.lean),
+[`Zonotope.separates_sound`](../../../src/CORALean/ContSet/Zonotope/Float/Theorems/SeparatesSound.lean).
+
 **`isIntersecting_` — the oracle's form.** The oracle op `zonotope.isIntersectingApprox` is this
 box test as CORA.cpp computes it, with CORA's `tol`: the box of `S` (a zonotope or an interval) is
 widened by `tol` (`addUp`, `subDown`), and the answer is `false` only if, in some coordinate, one

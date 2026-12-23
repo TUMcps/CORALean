@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.LinProg.Certify.Operations.SolveQ
 public import CORALean.Global.LinProg.Certify.Operations.WithBoundRows
 public import CORALean.Global.LinProg.LinprogFloat
 public import CORALean.Global.Float.RatUp
@@ -129,33 +130,6 @@ def step_isFeasiblePoint (lp : LinProg 𝕋) (p : Array 𝕋) : Bool :=
 def step_costAt (lp : LinProg 𝕋) (q : ℕ → ℚ) (p : Array 𝕋) : ℚ :=
   ∑ j : Fin lp.n, q j * ToRat.toRat (p.getD j zero)
 
-/-- A solution of `M δ = t` over ℚ (`M` by rows, `cols` unknowns), the free unknowns zero; none if
-the system has none. Gauss-Jordan elimination, untrusted. -/
-@[step_of certifyExact]
-def step_solveQ (M : Array (Array ℚ)) (t : Array ℚ) (cols : ℕ) : Option (Array ℚ) := Id.run do
-  -- the augmented rows, reduced column by column
-  let mut rows : Array (Array ℚ) := (List.range M.size).toArray.map fun i =>
-    ((List.range cols).toArray.map fun c => (M.getD i #[]).getD c 0).push (t.getD i 0)
-  let mut pivots : Array (ℕ × ℕ) := #[]
-  for c in List.range cols do
-    let r := pivots.size
-    match (List.range rows.size).find? (fun k => r ≤ k && (rows.getD k #[]).getD c 0 != 0) with
-    | none => pure ()
-    | some p =>
-      rows := rows.swapIfInBounds r p
-      let pr := rows.getD r #[]
-      let pr := pr.map (· / pr.getD c 1)
-      rows := rows.mapIdx fun i row =>
-        if i = r then pr else
-          let f := row.getD c 0
-          if f = 0 then row else (row.zip pr).map fun (a, b) => a - f * b
-      pivots := pivots.push (r, c)
-  -- consistent only if every row left without a pivot reads `0 = 0`
-  if (List.range rows.size).any (fun i => pivots.size ≤ i && (rows.getD i #[]).getD cols 0 != 0)
-  then return none
-  return some (pivots.foldl (fun δ (i, c) => δ.set! c ((rows.getD i #[]).getD cols 0))
-    (Array.replicate cols 0))
-
 /-- The multipliers `y` (clamped at `0`) on the rows `act` and `z` moved so that the residual is
 zero on the columns not bounded on both sides (else on those without a minimum); none where the
 system has no solution. Untrusted. -/
@@ -163,7 +137,7 @@ system has no solution. Untrusted. -/
 def step_repairOn (lp : LinProg 𝕋) (q : ℕ → ℚ) (y z : Array ℚ) (act : List ℕ) :
     Option (Array ℚ × Array ℚ) :=
   -- the system of the columns `cols` on the rows `act` and the equalities
-  let solve := fun (cols : List ℕ) => step_solveQ
+  let solve := fun (cols : List ℕ) => solveQ
     (cols.toArray.map fun j => (act.toArray.map fun i => ToRat.toRat (lp.ineqAt i j)) ++
       (List.range lp.rowsEq).toArray.map fun k => ToRat.toRat (lp.eqAt k j))
     (cols.toArray.map fun j => -lp.step_residual q y z j) (act.length + lp.rowsEq)

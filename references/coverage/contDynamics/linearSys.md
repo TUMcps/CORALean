@@ -570,6 +570,12 @@ certified positive semi-definite by a Cholesky factor (`Ellipsoid.psdCheck`), wh
 ([`MatExp.norm_scaleConj_exp_le_energyGrowthFloat`](../../../src/CORALean/ContDynamics/LinearSys/MatExp/Theorems/EnergyGrowthFloat.lean)).
 Once per run; the passes keep the balanced scales `s`.
 
+**`verify` — the support-function variant, given candidates.** A system of another form, undamped or
+growing, needs a weight of its own: a run takes a list of rates, each with a weight or none, and
+uses the first that is accepted. Any weight at any rate is checked the same way
+([`MatExp.energyGrowthOfWeightFloat`](../../../src/CORALean/ContDynamics/LinearSys/MatExp/Operations/EnergyGrowthOfWeightFloat.lean),
+[`MatExp.norm_scaleConj_exp_le_energyGrowthOfWeightFloat`](../../../src/CORALean/ContDynamics/LinearSys/MatExp/Theorems/EnergyGrowthOfWeightFloat.lean)).
+
 **`verify` — the support-function variant, the input.** One step's input is CORA's
 `aux_Pu`/`aux_overPU`/`aux_underPU` for `u₀ = Bu_c` and `M = BG_U`:
 [`LinearSys.verifyInputSolutionFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/VerifyInputSolutionFloat.lean)
