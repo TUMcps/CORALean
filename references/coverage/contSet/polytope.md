@@ -67,6 +67,15 @@ CORA methods of `contSet/@polytope/`, one row each, and where CORALean answers t
 
 ## Details
 
+**`contains_` — a point.** Decided exactly on the rows, without a tolerance, right in both answers:
+[`HPolytope.containsPoint`](../../../src/CORALean/ContSet/HPolytope/Float/Operations/ContainsPoint.lean),
+[`HPolytope.containsPoint_sound`](../../../src/CORALean/ContSet/HPolytope/Float/Theorems/ContainsPointSound.lean).
+In a hull of points, weights solved exactly prove membership:
+[`LinProg.hullWeights_sound`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HullWeightsSound.lean),
+[`LinProg.inHullCertified_sound`](../../../src/CORALean/Global/LinProg/Certify/Theorems/InHullCertifiedSound.lean),
+and dropping the proved points keeps the hull:
+[`LinProg.extremePointsCertified_exact`](../../../src/CORALean/Global/LinProg/Certify/Theorems/ExtremePointsCertifiedExact.lean).
+
 **`cartProd_` — cora-issue account.** CORA's `@polytope/cartProd_.m`,
 `aux_cartProd_polytope_properties` (l. 167-174), sets `P_out.bounded.val = true` if EITHER factor
 has `bounded.val` true (and `false` if both are false). A Cartesian product of non-empty sets is

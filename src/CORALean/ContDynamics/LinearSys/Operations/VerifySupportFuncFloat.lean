@@ -36,14 +36,15 @@ initial set is checked from below, and with an input set the horizon shrinks as 
 * `tFinal` – float time horizon
 * `minStep` – float smallest step size
 * `fuel` – largest number of passes
+* `cands` – rates to try for the growth bound, each with a weight or none; default: `1/t_f`
 
 ## Output
 * the verdict and CORA's statistics of the run
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       17-November-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -66,14 +67,17 @@ def LinearSys.step_verifySupportUnsat (Δt : ℚ) (flags : List (Fin r → Bool)
     if f.1 q then LinearSys.verifyTimeSetdiff W (f.2 * Δt) ((f.2 + 1) * Δt) else W) (U q)
   fun q => V[q.val]'q.isLt
 
-/-- The growth bound `‖S⁻¹e^{tA}S‖ ≤ κ e^{tμ}`: the energy weight's at the rate `1/t_f` if it is
-accepted (`MatExp.energyGrowthFloat`), else `κ = 1` and the log norm. -/
+/-- The growth bound `‖S⁻¹e^{tA}S‖ ≤ κ e^{tμ}`: that of the first accepted candidate, a rate with a
+weight or, without one, the energy weight's; `κ = 1` and the log norm if none is. No candidates
+stand for the rate `1/t_f` alone. -/
 @[step_of LinearSys.verifySupportFuncFloat]
-def LinearSys.step_verifySupportGrowth (A : Mat 𝕋 n n) (s : Vec 𝕋 n) (tFinal : 𝕋) : 𝕋 × 𝕋 :=
-  let ρ := divUp one tFinal
-  match MatExp.energyGrowthFloat A s ρ with
-  | some κ => (κ, ρ)
-  | none => (one, MatExp.logNormUpFloat A s)
+def LinearSys.step_verifySupportGrowth (A : Mat 𝕋 n n) (s : Vec 𝕋 n) (tFinal : 𝕋)
+    (cands : List (𝕋 × Option (Mat 𝕋 n n))) : 𝕋 × 𝕋 :=
+  let cands := if cands.isEmpty then [(divUp one tFinal, none)] else cands
+  let accepted := cands.findSome? fun (ρ, P) => (match P with
+    | some P => MatExp.energyGrowthOfWeightFloat A s ρ n P
+    | none => MatExp.energyGrowthFloat A s ρ).map fun κ => (κ, ρ)
+  accepted.getD (one, MatExp.logNormUpFloat A s)
 
 /-- The passes from `Δt` while `fuel` lasts, with the unverified times `U` up to `tf`. -/
 @[step_of LinearSys.verifySupportFuncFloat]
@@ -108,10 +112,10 @@ def LinearSys.step_verifySupportLoop (A : Mat 𝕋 n n) (s c : Vec 𝕋 n) (G : 
 check, the first step size, then the passes. -/
 def LinearSys.verifySupportFuncFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (Bm : Mat 𝕋 n q) (uc : Vec 𝕋 q) (GU : Mat 𝕋 q k) (Cs : Mat 𝕋 r p) (Cm : Mat 𝕋 p n) (d : Vec 𝕋
-        r) (tFinal minStep : 𝕋) (fuel : ℕ) :
+        r) (tFinal minStep : 𝕋) (fuel : ℕ) (cands : List (𝕋 × Option (Mat 𝕋 n n)) := []) :
     LinearSys.VerifySupportResult 𝕋 r :=
   let s := MatExp.balanceScalesFloat A                                   -- the scales
-  let g := LinearSys.step_verifySupportGrowth A s tFinal                 -- κ e^{tμ}
+  let g := LinearSys.step_verifySupportGrowth A s tFinal cands                 -- κ e^{tμ}
   let v := (Interval.point fun i =>                                      -- ≥ |c| + Σⱼ |gⱼ|
     addUp (absolute (c i)) (sumUp fun j => absolute (G i j))).materialise.sup
   let βX := maximum zero (maximumOver fun i => divUp (v i) (s i))      -- ≥ |xᵢ|/sᵢ over X₀

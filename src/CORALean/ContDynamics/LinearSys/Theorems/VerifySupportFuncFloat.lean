@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.LinearSys.Operations.VerifySupportFuncFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.EnergyGrowthFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.EnergyGrowthOfWeightFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.LogNormUpFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifySupportPassFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.ExpIntegralAddMulVec
@@ -40,6 +41,7 @@ verified (`LinearSys.verifySupportPassFloat_sound`).
 * `tFinal` – horizon
 * `minStep` – smallest step
 * `fuel` – passes at most
+* `cands` – any rates and weights to try for the growth bound
 
 ## Hypotheses
 * `htf` – the horizon is nonnegative
@@ -49,9 +51,9 @@ verified (`LinearSys.verifySupportPassFloat_sound`).
   `X₀` and an input violate the returned row at the returned time
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       17-November-2026
--- Last update:   ---
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -308,9 +310,10 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n} {
 theorem LinearSys.verifySupportFuncFloat_sound (sys : LinearSys 𝕋 n) (c : Vec 𝕋 n)
     (G : Mat 𝕋 n m) (Bm : Mat 𝕋 n q) (uc : Vec 𝕋 q) (GU : Mat 𝕋 q k) (Cs : Mat 𝕋 r p)
     (Cm : Mat 𝕋 p n) (d : Vec 𝕋 r) {tFinal : 𝕋} (minStep : 𝕋) (fuel : ℕ)
-    (htf : 0 ≤ toReal tFinal) : -- --- CONCL ---
+    (cands : List (𝕋 × Option (Mat 𝕋 n n))) (htf : 0 ≤ toReal tFinal) : -- --- CONCL ---
     let U := (fun β => toRealMat Bm *ᵥ (toRealVec uc + toRealMat GU *ᵥ β)) '' Set.Icc (-1) 1
     let res := LinearSys.verifySupportFuncFloat sys.A c G Bm uc GU Cs Cm d tFinal minStep fuel
+      cands
     (res.verdict = some true →
       ∀ q (t : ℝ), 0 ≤ t → t ≤ toReal tFinal → ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) →
       ∀ y ∈ sys.inputReach (S := ExactSet) U t,
@@ -380,16 +383,24 @@ theorem LinearSys.verifySupportFuncFloat_sound (sys : LinearSys 𝕋 n) (c : Vec
     exact le_trans (le_maximumOver (fun i => divUp (v i) (s i)) i) (le_max_right _ _)
   -- the growth rate, and the rows' bracket with its error
   have hμ : ∀ t : ℝ, 0 ≤ t → ‖Real.MatExp.scaleConj (toRealVec s) (exp (t • toRealMat sys.A))‖ ≤
-      toReal (LinearSys.step_verifySupportGrowth sys.A s tFinal).1 *
-        Real.exp (t * toReal (LinearSys.step_verifySupportGrowth sys.A s tFinal).2) := by
+      toReal (LinearSys.step_verifySupportGrowth sys.A s tFinal cands).1 *
+        Real.exp (t * toReal (LinearSys.step_verifySupportGrowth sys.A s tFinal cands).2) := by
     intro t ht
     unfold LinearSys.step_verifySupportGrowth
     dsimp only
-    -- the log norm, or an accepted energy weight
-    rcases hκ : MatExp.energyGrowthFloat sys.A s (divUp FloatOps.one tFinal) with _ | κ
-    · rw [toReal_one, one_mul]
+    -- the log norm, or the first accepted candidate
+    rcases hκ : List.findSome? _ _ with _ | ⟨κ, ρ⟩
+    · rw [Option.getD_none, toReal_one, one_mul]
       exact MatExp.norm_scaleConj_exp_le_logNormUpFloat sys.A hs ht
-    · exact MatExp.norm_scaleConj_exp_le_energyGrowthFloat sys.A _ hs κ (Option.mem_def.mpr hκ) t ht
+    · obtain ⟨⟨ρ', P⟩, _, hP⟩ := List.exists_of_findSome?_eq_some hκ
+      obtain ⟨κ', hκ', heq⟩ := Option.map_eq_some_iff.mp hP
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq
+      rcases P with _ | P
+      · exact MatExp.norm_scaleConj_exp_le_energyGrowthFloat sys.A _ hs κ'
+          (Option.mem_def.mpr hκ') t ht
+      · exact MatExp.norm_scaleConj_exp_le_energyGrowthOfWeightFloat sys.A _ n P hs κ'
+          (Option.mem_def.mpr hκ') t ht
+  -- the rows, with their error
   have hL : toRealMat Cs * toRealMat Cm ∈ L.toSet :=
     Interval.matMul_outer _ _ (Interval.mem_point Cs) (Interval.mem_point Cm)
   have hE₀ : ∀ q, ∑ i, |Lr q i - toReal (L.sup q i)| * toReal (s i) ≤ toReal (E₀ q) := by

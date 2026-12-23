@@ -3,6 +3,7 @@ import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_VPolytope
 import CORALean.ContSet.HPolytope.Real.Operations.RowLin
 import CORALean.ContSet.Zonotope.Float.Operations.Abs
+import CORALean.ContSet.Zonotope.Float.Theorems.SeparatesSound
 import CORALean.ContSet.Zonotope.Float.Operations.And
 import CORALean.ContSet.ContSet.Operations.EnlargeScalar
 import CORALean.ContSet.ContSet.Operations.MinusScalar
@@ -218,6 +219,17 @@ def handleZonoContainsWitness (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     let Γ : Mat 𝕋 Z.h Z2.h := fun i j => dm.M (Fin.cast h.1.symm i) (Fin.cast h.2.symm j)
     pure [("contains", Json.bool (Zonotope.containsZonotopeWitness Z Z2 Γ β))]
   else throw s!"`Gamma` must be {Z.h}×{Z2.h}, got {dm.r}×{dm.c}"
+
+/-- `zonotope.separates`: whether the direction `y` proves that no point of `Z` is within `tol`
+(default 0) of a point of `Z2` in every coordinate. -/
+def handleZonoSeparates (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "separates" req ["Z", "Z2", "y", "tol"]
+  let ⟨n, Z, Z2⟩ ← aux_pair dops req
+  let y ← parseVecFixed dops.readExact n (← field req "y")
+  let tol ← match fieldOpt req "tol" with
+    | none => pure FloatOps.zero
+    | some _ => dops.readExact "tol" (← scalarField req "tol")
+  pure [("disjoint", Json.bool (Zonotope.separates Z Z2 tol y))]
 
 /-- `zonotope.isFullDim`: `Zonotope.isFullDim`, that is `Zonotope.isFullDimWith` at the library's
 right inverse `Zonotope.rightInvCandidate`, here tabulated once: the candidate is a function whose
@@ -696,9 +708,9 @@ def zonotopeOpNames : List String :=
     "isFullDim", "isIntersecting", "isIntersectingApprox",
     "isequal", "lift", "minnorm", "norm", "origin", "project", "projectHighDim", "quadMap",
     "quadMapTri",
-    "radius", "radiusCora", "representsa", "rotate", "split", "splitFirstGen", "splitLongestGen",
-    "supportFunc", "tensorMultiplication", "tensorMultiplication_zono", "underapproximate",
-    "vertices", "zonotopeNorm", "or", "minkDiff", "reduceUnderApprox",
+    "radius", "radiusCora", "representsa", "rotate", "separates", "split", "splitFirstGen",
+    "splitLongestGen", "supportFunc", "tensorMultiplication", "tensorMultiplication_zono",
+    "underapproximate", "vertices", "zonotopeNorm", "or", "minkDiff", "reduceUnderApprox",
     "reduceUnderApproxSum" ]
 
 /-- `op` of `zonotope.`, run; `none` for a name this file does not serve. -/
@@ -752,6 +764,7 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "isFullDim" => some (handleZonoIsFullDim dops req)
   | "isIntersecting" => some (handleZonoIsIntersecting dops req)
   | "isIntersectingApprox" => some (handleZonoIsIntersectingApprox dops req)
+  | "separates" => some (handleZonoSeparates dops req)
   | "isequal" => some (do
       checkFields op req ["Z", "Z2", "tol"]
       checkTol op req

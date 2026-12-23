@@ -1,7 +1,6 @@
 module
 
 public import CORALean.Global.LinProg.LinprogFloat
-public import CORALean.Global.LinProg.Certify.Operations.Certify
 public import CORALean.Global.LinProg.HalfspaceRows
 public import CORALean.Global.Float.Sqrt
 
@@ -15,9 +14,8 @@ in its order: the support function, emptiness, boundedness, the box of the coord
 Chebyshev center, membership in a hull and its extreme points (rows `A x ≤ b`, `Ae x = be`, free
 variables), and the programs over such rows cut by a box. A norm is the format's machine root
 (`sqrtUp 0`): meaningful at the round-to-nearest scalar. The one-dimensional emptiness and
-boundedness (CORA.cpp reads the vertices) are not here. `inHullCertified` and
-`extremePointsCertified` keep a membership only where the hull program's weights hold exactly
-(`LinProg.certify`), CORA.cpp's checked `priv_in_hull` and `priv_extreme_points`.
+boundedness (CORA.cpp reads the vertices) are not here. The checked membership and extreme points
+are `LinProg.inHullCertified` and `LinProg.extremePointsCertified`.
 
 ## Inputs
 * `H` – the rows of the polytope
@@ -29,7 +27,7 @@ boundedness (CORA.cpp reads the vertices) are not here. `inHullCertified` and
 
 -- Authors:       Claude Sonnet 5.5, Claude Opus 5.5
 -- Written:       16-December-2026
--- Last update:   21-December-2026
+-- Last update:   23-December-2026
 -- Reviewed:      ---
 
 
@@ -145,22 +143,6 @@ def step_chebyshevProgramFloat (H : HalfspaceRows 𝕋) : LinProg 𝕋 :=
   { n := H.n + 1, f := (Array.replicate H.n zero).push (neg one),
     Aineq := step_flattenFloat rows, bineq := H.b, Aeq := step_flattenFloat eqRows, beq := H.be,
     lb := (Array.replicate H.n (neg inf)).push zero, ub := #[] }
-
-/-- The feasibility program of the hull: `∑ λ_k v_k = x`, `∑ λ_k = 1`, `λ ≥ 0`. -/
-@[step_of inHullFloat]
-def step_hullProgramFloat (points : Array (Array 𝕋)) (x : Array 𝕋) : LinProg 𝕋 :=
-  let p := points.size
-  { n := p, f := Array.replicate p zero,
-    Aeq := (List.range x.size).foldl (fun a i => a ++ points.map fun v => v.getD i zero) #[] ++
-      Array.replicate p one,
-    beq := x.push one, Aineq := #[], bineq := #[], lb := Array.replicate p zero, ub := #[] }
-
-/-- The points still kept, except the point `i`. -/
-@[step_of extremePointsFloat]
-def step_othersFloat (points : Array (Array 𝕋)) (keep : Array Bool) (i : ℕ) : Array (Array 𝕋) :=
-  (List.range points.size).foldl (fun os k =>
-    if k != i && keep.getD k false then os.push (points.getD k #[]) else os) #[]
-
 
 /-- The program over the rows of a single polytope and the box `[lb, ub]`. -/
 @[step_of boxProgramsFloat]
@@ -282,12 +264,35 @@ def boxBoundsFloat (H : HalfspaceRows 𝕋) : Except String (Option (Array 𝕋 
     lower := lower.push (← supportFloat H direction false).value
   pure (some (lower, upper))
 
+/-- The feasibility program of the hull: `∑ λ_k v_k = x`, `∑ λ_k = 1`, `λ ≥ 0`. In a coordinate in
+which every point is closer to `x` than `2⁻¹⁰ |x|`, `x` is taken off, which does not round there:
+the points would be equal for the solver. -/
+def hullProgramFloat (points : Array (Array 𝕋)) (x : Array 𝕋) : LinProg 𝕋 :=
+  let p := points.size
+  let abs := fun (a : 𝕋) => maximum a (neg a)
+  -- what is taken off in coordinate i
+  let origin := fun i =>
+    let xi := x.getD i zero
+    if points.all fun v => ltStrict (abs (subUp (v.getD i zero) xi))
+      (mulUp (ratUp ((1 : ℚ) / 2 ^ 10)) (abs xi)) then xi else zero
+  { n := p, f := Array.replicate p zero,
+    Aeq := (List.range x.size).foldl (fun a i =>
+      let o := origin i
+      a ++ points.map fun v => subUp (v.getD i zero) o) #[] ++ Array.replicate p one,
+    beq := ((List.range x.size).toArray.map fun i => subUp (x.getD i zero) (origin i)).push one,
+    Aineq := #[], bineq := #[], lb := Array.replicate p zero, ub := #[] }
+
+/-- The points still kept, except the point `i`. -/
+def othersFloat (points : Array (Array 𝕋)) (keep : Array Bool) (i : ℕ) : Array (Array 𝕋) :=
+  (List.range points.size).foldl (fun os k =>
+    if k != i && keep.getD k false then os.push (points.getD k #[]) else os) #[]
+
 /-- `priv_in_hull`: whether `x` is in the hull of the points, by a feasibility program. -/
 def inHullFloat (points : Array (Array 𝕋)) (x : Array 𝕋) : Except String Bool := do
   -- 1. no point has no hull
   if points.isEmpty then return false
   -- 2. the program: weights λ ≥ 0 that sum to 1 and combine the points to x
-  let lp := step_hullProgramFloat points x
+  let lp := hullProgramFloat points x
   -- 3. the point is in the hull if the program has a solution
   let rs ← linprogFloat lp [lp.f]
   pure ((rs.headD step_noResultFloat).status == .optimal)
@@ -300,39 +305,11 @@ def extremePointsFloat (points : Array (Array 𝕋)) : Except String (Array ℕ)
   -- 2. from the back, so that of equal points the first stays: a point in the others' hull goes
   for i' in List.range points.size do
     let i := points.size - 1 - i'
-    let others := step_othersFloat points keep i
+    let others := othersFloat points keep i
     if !others.isEmpty && (← inHullFloat others (points.getD i #[])) then
       keep := keep.set! i false
   -- 3. the indices of the points that are kept
   pure ((List.range points.size).filter (fun i => keep.getD i false)).toArray
-
-/-- `priv_in_hull`, checked: whether `x` is proved in the hull of the points, by weights of the
-feasibility program that hold exactly (`LinProg.certify`). -/
-def inHullCertified [SoundFloatArithmetic 𝕋] [ToRat 𝕋] (points : Array (Array 𝕋)) (x : Array 𝕋) :
-    Except String Bool := do
-  -- 1. no point has no hull
-  if points.isEmpty then return false
-  -- 2. the program: weights λ ≥ 0 that sum to 1 and combine the points to x
-  let lp := step_hullProgramFloat points x
-  -- 3. the point is in the hull if the solver's weights hold exactly
-  let qs ← lp.certify [lp.f]
-  pure (qs.any fun q => q.2.point.isSome)
-
-/-- `priv_extreme_points`, checked: the indices of the points not proved in the hull of the others
-kept, in order; of equal points the first is kept. -/
-def extremePointsCertified [SoundFloatArithmetic 𝕋] [ToRat 𝕋] (points : Array (Array 𝕋)) :
-    Except String (Array ℕ) := do
-  -- 1. which points are kept
-  let mut keep := Array.replicate points.size true
-  -- 2. from the back (of equal points the first stays): a point proved in the others' hull goes
-  for i' in List.range points.size do
-    let i := points.size - 1 - i'
-    let others := step_othersFloat points keep i
-    if !others.isEmpty && (← inHullCertified others (points.getD i #[])) then
-      keep := keep.set! i false
-  -- 3. the indices of the points that are kept
-  pure ((List.range points.size).filter (fun i => keep.getD i false)).toArray
-
 
 /-- The programs over a polytope cut by a box, prepared for many costs: the program (`LinProg`
 without a cost). -/

@@ -32,6 +32,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.MtimesIntervalMatBox
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceShortest
 public import CORALean.ContSet.Zonotope.Float.Operations.RotMat
 public import CORALean.ContSet.Zonotope.Float.Operations.Rotate
+public import CORALean.ContSet.Zonotope.Float.Operations.Separates
 public import CORALean.ContSet.Zonotope.Float.Operations.ShiftDown
 public import CORALean.ContSet.Zonotope.Float.Operations.Radius
 public import CORALean.ContSet.Zonotope.Float.Operations.GeneratorLength

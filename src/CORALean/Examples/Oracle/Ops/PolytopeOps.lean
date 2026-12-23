@@ -1,3 +1,4 @@
+import CORALean.ContSet.HPolytope.Float.Theorems.ContainsPointSound
 import CORALean.ContSet.HPolytope.Float.Theorems.SelectRowsOuter
 import CORALean.ContSet.Conversion.Float.Operations.Basic
 import CORALean.ContSet.Conversion.Float.Operations.VPolytope_to_ConZonotope
@@ -126,6 +127,16 @@ def handlePolyContains (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   | .box I => pure [("contains", Json.bool (Contains.contains d.P I))]
   | .zono Z => pure [("contains", Json.bool (Contains.contains d.P Z))]
   | .bundle _ => throw "contains: a bundle is not taken"
+
+/-- `polytope.containsPoint`: whether the halfspace polytope `P` holds `point`, decided exactly;
+`null` where it is not decided (`HPolytope.containsPoint`). -/
+def handlePolyContainsPoint (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "containsPoint" req ["P", "point"]
+  let d ← aux_h "containsPoint" dops req "P"
+  let x ← parseVecFixed dops.readExact d.n (← field req "point")
+  pure [("contains", match HPolytope.containsPoint d.P x with
+    | some r => Json.bool r
+    | none => Json.null)]
 
 /-- `polytope.isIntersecting`: `disjoint = true` certifies `P` and `I` or `Z` share no point. -/
 def handlePolyIsIntersecting (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -296,7 +307,8 @@ def handlePolyMinkDiffBoxRad (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `polytope.` prefix. -/
 def polytopeOpNames : List String :=
-  [ "Inf", "and", "box", "cartProd", "center", "compact", "conZonotope", "contains", "convHull",
+  [ "Inf", "and", "box", "cartProd", "center", "compact", "conZonotope", "contains",
+    "containsPoint", "convHull",
     "empty", "enclosePoints", "interval", "isBounded", "isFullDim", "isIntersecting", "isequal",
     "lift", "minus", "mtimes", "or", "origin", "plus", "project", "projectHighDim", "representsa",
     "supportFunc", "zonotope", "ellipsoid", "zonoBundle", "not", "normalizeConstraints",
@@ -328,6 +340,7 @@ def handlePolytopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
       pure [aux_hSet dops (HPolytope.cartProd a.P b.P)])
   -- the arms from `center` on
   | "compact" => some (handlePolyCompact dops req)
+  | "containsPoint" => some (handlePolyContainsPoint dops req)
   | "selectRows" => some (handlePolySelectRows dops req)
   | "center" => some (do
       checkFields op req ["P"]

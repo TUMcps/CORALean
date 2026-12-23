@@ -49,6 +49,16 @@ noncomputable def affineValue (lp : LinProg 𝕋) (G : Array (Array 𝕋)) (c d 
 noncomputable def costOf {n : ℕ} (c : Array 𝕋) (x : Fin n → ℝ) : ℝ :=
   ∑ j : Fin n, toReal (c.getD j zero) * x j
 
+
+-- =======================================  `hullPoint`  ======================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       23-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The real point of the first `n` entries of a row, a missing one read as `zero`. -/
+noncomputable def hullPoint (n : ℕ) (v : Array 𝕋) : Fin n → ℝ := fun i => toReal (v.getD i zero)
+
 end LinProg
 
 end CORALean
