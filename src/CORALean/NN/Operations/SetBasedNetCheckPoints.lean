@@ -40,7 +40,7 @@ namespace CORALean.Float
 
 open FloatOps
 
-variable {𝕋 : Type} [FloatOps 𝕋] {n k P K : ℕ}
+variable {𝕋 : Type} [FloatOps 𝕋] {n k P : ℕ} {K : Fin P → ℕ}
 
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
@@ -48,11 +48,12 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n k P K : ℕ}
 /-- The loss of the point `x` of case `c`: the least over the case's polytopes of their largest
 row `A_k y - b_k`, `y = Φ x` (`none`: no polytope). -/
 @[step_of SetBasedNet.checkPoints]
-def SetBasedNet.step_loss (Φ : Vec 𝕋 n → Vec 𝕋 k) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K)
+def SetBasedNet.step_loss (Φ : Vec 𝕋 n → Vec 𝕋 k) (A : (p : Fin P) → Mat 𝕋 (K p) k)
+    (b : (p : Fin P) → Vec 𝕋 (K p))
     (pc : Fin P → ℕ) (x : Vector 𝕋 n) (c : ℕ) : Option 𝕋 :=
   let y : Vector 𝕋 k := Vector.ofFn (Φ fun j => x.get j)
   SetBasedNet.least ((List.finRange P).filterMap fun p =>
-    if pc p == c then SetBasedNet.largest ((List.finRange K).map fun r =>
+    if pc p == c then SetBasedNet.largest ((List.finRange (K p)).map fun r =>
       subUp (dotUp (fun j => y.get j) (A p r)) (b p r)) else none)
 
 
@@ -62,7 +63,7 @@ def SetBasedNet.step_loss (Φ : Vec 𝕋 n → Vec 𝕋 k) (A : Fin P → Mat �
 zero by the least loss (stable), at most `m` of them confirmed in turn; the first confirmed. -/
 def SetBasedNet.checkPoints (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋)
     (lo hi : List (Vec 𝕋 n))
-    (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ) (m : ℕ)
+    (A : (p : Fin P) → Mat 𝕋 (K p) k) (b : (p : Fin P) → Vec 𝕋 (K p)) (pc : Fin P → ℕ) (m : ℕ)
     (pts : List (Vector 𝕋 n × ℕ)) : Option (Vec 𝕋 n × Vec 𝕋 k) :=
   -- the binary32 numbers of the boxes, into which the points are clamped
   let boxes := (List.zipWith (SetBasedNet.innerBox round32) lo hi).toArray

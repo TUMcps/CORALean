@@ -40,13 +40,14 @@ namespace CORALean.Float
 
 open FloatOps SoundFloatArithmetic
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n k P K : ℕ}
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n k P : ℕ} {K : Fin P → ℕ}
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SetBasedNet.confirm_sound (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋)
-    (lo hi : List (Vec 𝕋 n)) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
+    (lo hi : List (Vec 𝕋 n)) (A : (p : Fin P) → Mat 𝕋 (K p) k)
+    (b : (p : Fin P) → Vec 𝕋 (K p)) (pc : Fin P → ℕ)
     (x : Vector 𝕋 n) : -- --- CONCL ---
     ∀ f ∈ SetBasedNet.confirm Φ round32 lo hi A b pc x,
       f.2 = Φ f.1 ∧ ∃ l u c, ((l, u), c) ∈ (lo.zip hi).zipIdx ∧

@@ -2,7 +2,7 @@ module
 
 public import CORALean.ContSet.Interval.Float.Theorems.PiRangeMem
 public import CORALean.ContSet.Taylm.Float.Definitions.Basic
-public import CORALean.ContSet.Taylm.Float.Operations.TaylorCoefRange
+public import CORALean.ContSet.Taylm.Float.Operations.RangeTrig
 
 @[expose] public section
 
@@ -156,7 +156,7 @@ private theorem Taylm.aux_hasPeak_of {l h : 𝕋} {off : Interval 𝕋} {o : ℝ
 
 theorem Taylm.rangeTrig_mem (p : ℕ) (cosine : Bool) {a : Interval 𝕋} {x : ℝ}
     (hx : Taylm.IsInRange a x) : -- --- CONCL ---
-    Taylm.IsInRange (Taylm.step_rangeTrig p cosine a) (if cosine then Real.cos x else Real.sin
+    Taylm.IsInRange (Taylm.rangeTrig p cosine a) (if cosine then Real.cos x else Real.sin
         x) := by -- --- PROOF ---
   have hπ := Interval.piRange_mem (𝕋 := 𝕋)
   set π' := Interval.piRange (𝕋 := 𝕋) with hπ'
@@ -182,7 +182,7 @@ theorem Taylm.rangeTrig_mem (p : ℕ) (cosine : Bool) {a : Interval 𝕋} {x : �
   have B1 := (add_le_add le_rfl hph.2).trans (add_le_addUp a.sup _)
   have y1 : toReal a.inf + φ ≤ x + φ := by linarith [hx.1]
   have y2 : x + φ ≤ toReal a.sup + φ := by linarith [hx.2]
-  unfold Taylm.step_rangeTrig
+  unfold Taylm.rangeTrig
   simp only [← hπ']
   -- without a peak the ends bound the range
   have hr : -1 ≤ Real.sin (x + φ) ∧ Real.sin (x + φ) ≤ 1 :=

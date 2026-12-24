@@ -38,7 +38,7 @@ namespace CORALean.Float
 
 open FloatOps
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
@@ -51,7 +51,7 @@ def CrownNet.step_covers {n m : ℕ} (W : Mat 𝕋 m n) (I O : Array (Option ℕ
   -- no input twice
   (I.toList.filterMap id).Nodup ∧
     ∀ r ∈ O.toList.filterMap id, ∀ h : r < m, ∀ j : Fin n,
-      some j.val ∈ I.toList ∨ ToRat.toRat (W ⟨r, h⟩ j) = 0
+      some j.val ∈ I.toList ∨ (le (W ⟨r, h⟩ j) zero && le zero (W ⟨r, h⟩ j)) = true
 
 omit [SoundFloatArithmetic 𝕋] in
 

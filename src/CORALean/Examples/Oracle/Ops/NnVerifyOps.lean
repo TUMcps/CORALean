@@ -145,8 +145,83 @@ private def aux_matrix (dops : DtypeOps 𝕋) (name : String) (n : ℕ) (j : Jso
     let v : Vector 𝕋 d.c := Vector.ofFn (d.M i)
     fun j : Fin n => if h : j.val < d.c then v.get ⟨j.val, h⟩ else FloatOps.zero)
 
-/-- The network and the property of a request: `n` inputs, the layers, the boxes, one per case, and
-`P` polytopes of `K` rows with their cases. -/
+/-- The boxes of the request, one per case. -/
+private def aux_boxes (dops : DtypeOps 𝕋) (op : String) (req : Json) :
+    Except String (Σ n, List (Vec 𝕋 n) × List (Vec 𝕋 n)) := do
+  let ld ← parseMatDyn dops.readExact (← field req "lo")
+  let n := ld.c
+  let lo ← aux_matrix dops "lo" n (← field req "lo")
+  let hi ← aux_matrix dops "hi" n (← field req "hi")
+  if lo.length ≠ hi.length then throw s!"{op}: `lo` and `hi` need one row per case each"
+  pure ⟨n, lo, hi⟩
+
+/-- The `P` polytopes of the request on `k` outputs, `K p` rows of polytope `p`, with their
+cases. -/
+private structure VerifyPolytopes (𝕋 : Type) (k : ℕ) where
+  P : ℕ
+  K : Fin P → ℕ
+  A : (p : Fin P) → Mat 𝕋 (K p) k
+  b : (p : Fin P) → Vec 𝕋 (K p)
+  pc : Fin P → ℕ
+
+/-- The polytopes of the request, their cases among the `boxes` boxes; `K` is one number for every
+polytope or a list of a number each. -/
+private def aux_polytopes (dops : DtypeOps 𝕋) (op : String) (req : Json) (k boxes : ℕ) :
+    Except String (VerifyPolytopes 𝕋 k) := do
+  -- the polytopes and their rows, one after the other
+  let cases := (← natArrField req "cases").toList
+  let counts ← match ← field req "K" with
+    | .arr _ => natArrField req "K"
+    | _ => pure (Array.replicate cases.length (← natField req "K"))
+  let Ad ← parseMatDyn dops.readExact (← field req "A")
+  if Ad.c ≠ k then throw s!"{op}: `A` has {Ad.c} columns, not the network's {k} outputs"
+  let bv ← parseVecFixed dops.readExact Ad.r (← field req "b")
+  if counts.size ≠ cases.length then throw s!"{op}: `K` needs a number per polytope of `cases`"
+  if counts.contains 0 ∨ Ad.r ≠ counts.foldl (· + ·) 0 then
+    throw s!"{op}: `A` needs `K` > 0 rows for each of the {cases.length} polytopes of `cases`"
+  if cases.any (· ≥ boxes) then throw s!"{op}: a polytope of a case without a box"
+  let offsets := counts.foldl (fun (acc, s) c => (acc.push s, s + c)) ((#[] : Array ℕ), 0) |>.1
+  pure { P := cases.length, K := fun p => counts.getD p.val 0
+         A := fun p r j => if h : offsets.getD p.val 0 + r.val < Ad.r ∧ j.val < Ad.c then
+           Ad.M ⟨_, h.1⟩ ⟨j.val, h.2⟩ else FloatOps.zero
+         b := fun p r => if h : offsets.getD p.val 0 + r.val < Ad.r then bv ⟨_, h⟩
+           else FloatOps.zero
+         pc := fun p => cases.getD p.val 0 }
+
+/-- The rows of `Q` as `K` rows of each polytope, the missing ones zero. -/
+private def aux_pad {k : ℕ} (Q : VerifyPolytopes 𝕋 k) (K : ℕ) :
+    (Fin Q.P → Mat 𝕋 K k) × (Fin Q.P → Vec 𝕋 K) :=
+  let entry (p : Fin Q.P) (r : Fin K) : Fin (Q.K p) ⊕ Unit :=
+    if h : r.val < Q.K p then .inl ⟨r.val, h⟩ else .inr ()
+  (fun p r j => match entry p r with
+    | .inl i => Q.A p i j
+    | .inr _ => FloatOps.zero,
+   fun p r => match entry p r with
+    | .inl i => Q.b p i
+    | .inr _ => FloatOps.zero)
+
+/-- The network, the boxes and the polytopes of a request: `K p` rows of polytope `p`. -/
+private structure RowsProblem (𝕋 : Type) where
+  n : ℕ
+  layers : List (Float.ReluLayer 𝕋)
+  lo : List (Vec 𝕋 n)
+  hi : List (Vec 𝕋 n)
+  P : ℕ
+  K : Fin P → ℕ
+  A : (p : Fin P) → Mat 𝕋 (K p) (Float.ReluLayer.outDim n layers)
+  b : (p : Fin P) → Vec 𝕋 (K p)
+  pc : Fin P → ℕ
+
+/-- The property and the network of the request, checked. -/
+private def aux_rowsProblem (dops : DtypeOps 𝕋) (op : String) (req : Json) :
+    Except String (RowsProblem 𝕋) := do
+  let ⟨n, lo, hi⟩ ← aux_boxes dops op req
+  -- the chain
+  let layers ← aux_network dops op n (← arrField req "layers").toList
+  let ⟨P, K, A, b, pc⟩ ← aux_polytopes dops op req (Float.ReluLayer.outDim n layers) lo.length
+  pure { n, layers, lo, hi, P, K, A, b, pc }
+
+/-- The network, the boxes and the polytopes of a request, `K` rows of each polytope. -/
 private structure VerifyProblem (𝕋 : Type) where
   n : ℕ
   layers : List (Float.ReluLayer 𝕋)
@@ -158,50 +233,13 @@ private structure VerifyProblem (𝕋 : Type) where
   b : Fin P → Vec 𝕋 K
   pc : Fin P → ℕ
 
-/-- The boxes of the request, one per case. -/
-private def aux_boxes (dops : DtypeOps 𝕋) (op : String) (req : Json) :
-    Except String (Σ n, List (Vec 𝕋 n) × List (Vec 𝕋 n)) := do
-  let ld ← parseMatDyn dops.readExact (← field req "lo")
-  let n := ld.c
-  let lo ← aux_matrix dops "lo" n (← field req "lo")
-  let hi ← aux_matrix dops "hi" n (← field req "hi")
-  if lo.length ≠ hi.length then throw s!"{op}: `lo` and `hi` need one row per case each"
-  pure ⟨n, lo, hi⟩
-
-/-- The `P` polytopes of the request, `K` rows each on `k` outputs, with their cases. -/
-private structure VerifyPolytopes (𝕋 : Type) (k : ℕ) where
-  K : ℕ
-  P : ℕ
-  A : Fin P → Mat 𝕋 K k
-  b : Fin P → Vec 𝕋 K
-  pc : Fin P → ℕ
-
-/-- The polytopes of the request on `k` outputs, their cases among the `boxes` boxes. -/
-private def aux_polytopes (dops : DtypeOps 𝕋) (op : String) (req : Json) (k boxes : ℕ) :
-    Except String (VerifyPolytopes 𝕋 k) := do
-  -- the polytopes, `K` rows each
-  let K ← natField req "K"
-  let Ad ← parseMatDyn dops.readExact (← field req "A")
-  if Ad.c ≠ k then throw s!"{op}: `A` has {Ad.c} columns, not the network's {k} outputs"
-  let bv ← parseVecFixed dops.readExact Ad.r (← field req "b")
-  let cases := (← natArrField req "cases").toList
-  if K = 0 ∨ Ad.r ≠ cases.length * K then
-    throw s!"{op}: `A` needs `K` > 0 rows for each of the {cases.length} polytopes of `cases`"
-  if cases.any (· ≥ boxes) then throw s!"{op}: a polytope of a case without a box"
-  pure { K, P := cases.length
-         A := fun p r j => if h : p.val * K + r.val < Ad.r ∧ j.val < Ad.c then
-           Ad.M ⟨_, h.1⟩ ⟨j.val, h.2⟩ else FloatOps.zero
-         b := fun p r => if h : p.val * K + r.val < Ad.r then bv ⟨_, h⟩ else FloatOps.zero
-         pc := fun p => cases.getD p.val 0 }
-
-/-- The property and the network of the request, checked. -/
+/-- The property and the network of the request for a run on polytopes of `K` rows each. -/
 private def aux_problem (dops : DtypeOps 𝕋) (op : String) (req : Json) :
     Except String (VerifyProblem 𝕋) := do
-  let ⟨n, lo, hi⟩ ← aux_boxes dops op req
-  -- the chain
-  let layers ← aux_network dops op n (← arrField req "layers").toList
-  let ⟨K, P, A, b, pc⟩ ← aux_polytopes dops op req (Float.ReluLayer.outDim n layers) lo.length
-  pure { n, layers, lo, hi, K, P, A, b, pc }
+  let K ← natField req "K"
+  let Q ← aux_rowsProblem dops op req
+  let (A, b) := aux_pad ⟨Q.P, Q.K, Q.A, Q.b, Q.pc⟩ K
+  pure { n := Q.n, layers := Q.layers, lo := Q.lo, hi := Q.hi, K, P := Q.P, A, b, pc := Q.pc }
 
 /-- The chain as a function of its input. -/
 private def aux_function (n : ℕ) (layers : List (Float.ReluLayer 𝕋)) (x : Vec 𝕋 n) :
@@ -451,7 +489,10 @@ def verifyActNetOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   -- the problem and the options
   let ⟨n, lo, hi⟩ ← aux_boxes dops op req
   let ⟨k, net⟩ ← aux_actNet dops op n (← arrField req "layers").toList
-  let ⟨Kr, _, A, b, pc⟩ ← aux_polytopes dops op req k lo.length
+  let Kr ← natField req "K"
+  let Q ← aux_polytopes dops op req k lo.length
+  let (A, b) := aux_pad Q Kr
+  let pc := Q.pc
   let trace ← aux_bool req "trace" false
   let o ← aux_options dops req
   step_requireProvedVerify dops s!"neuralNetwork.{op}" o.margin
@@ -616,8 +657,8 @@ private def aux_layerBounds (dops : DtypeOps 𝕋) (offsets : Array ℕ)
     [("l", aux_column dops (l.toList.drop (offsets.getD k 0))),
       ("u", aux_column dops (u.toList.drop (offsets.getD k 0)))]).toArray
 
-/-- The bounds of a box of `verifyCrownBab` on the wire, `K` rows per polytope. -/
-private def aux_crownBox (dops : DtypeOps 𝕋) (offsets : Array ℕ) (K : ℕ) (B : CrownBab.Box 𝕋) :
+/-- The bounds of a box of `verifyCrownBab` on the wire, `K p` rows of polytope `p`. -/
+private def aux_crownBox (dops : DtypeOps 𝕋) (offsets : Array ℕ) (K : ℕ → ℕ) (B : CrownBab.Box 𝕋) :
     Json :=
   -- a search: the affine forms' values and CROWN's bounds
   let search (s : CrownBab.Search 𝕋) : Json := Json.mkObj <|
@@ -631,7 +672,7 @@ private def aux_crownBox (dops : DtypeOps 𝕋) (offsets : Array ℕ) (K : ℕ) 
       | none => []) ++
     (match s.crown with
       | some (root, nodes) => [("crown", Json.mkObj
-          [("root", aux_column dops root), ("nodes", aux_nodeRows dops K nodes)])]
+          [("root", aux_column dops root), ("nodes", aux_nodeRows dops (K s.polytope) nodes)])]
       | none => [])
   -- the box: its layers' bounds, the joint root and the searches
   Json.mkObj <| [("case", Lean.toJson B.case),
@@ -658,10 +699,10 @@ def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     "frontier", "batches", "beta1_pow", "beta2_pow",
     "adam_floor", "affine_bab", "affine_bab_slopes", "affine_bab_polyak", "affine_bab_batch",
     "affine_target", "frontier_bytes", "machine_eps", "empty_side", "tiny", "guides", "trace"]
-  let ⟨n, layers, lo, hi, Kr, _, A, b, pc⟩ ← aux_problem dops op req
+  let ⟨n, layers, lo, hi, P, Kr, A, b, pc⟩ ← aux_rowsProblem dops op req
   let trace ← aux_bool req "trace" false
   -- a pass on a neuron's window leaves out exact zeros: its bound is that of the whole pass here
-  let _ ← aux_bool req "relu_bab_crown_windows" false
+  let windows ← aux_bool req "relu_bab_crown_windows" false
   -- the options: CROWN's bounds of the layers' inputs, and the search
   let rounds ← aux_nat req "relu_bab_crown_rounds" 1
   if 1 < rounds then throw s!"{op}: `relu_bab_crown_rounds` must be 0 or 1"
@@ -669,6 +710,7 @@ def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     bounds := rounds = 1
     boundSteps := ← aux_nat req "relu_bab_crown_iterations" 20
     boundStep := ← aux_scalar dops req "relu_bab_crown_step"
+    windows
     -- the ascents of a node and of the root
     steps := ← aux_nat req "crown_bab_steps" 20
     rootSteps := ← aux_nat req "crown_bab_root_steps" 100
@@ -691,6 +733,7 @@ def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let (verdict, counts) := SetBasedNet.verifyCrownBab n layers gens (aux_function n layers)
     (roundings32 dops) lo hi A b pc o
     (← aux_guides dops req (aux_offsets layers))
+  let rowsOf (p : ℕ) : ℕ := if h : p < P then Kr ⟨p, h⟩ else 0
   -- the verdict and the counts
   let found : List (String × Json) := match verdict with
     | .verified => [("status", Json.str "unsat")]
@@ -706,7 +749,7 @@ def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       | none => []) ++
     (if trace then
       [("boxes",
-        Json.arr (counts.boxes.map (aux_crownBox dops (aux_offsets layers) Kr)).toArray)]
+        Json.arr (counts.boxes.map (aux_crownBox dops (aux_offsets layers) rowsOf)).toArray)]
     else []))
 
 /-- The guides of the request (CORA.cpp's steps in float32): objects of a `case`, a `polytope`, the
@@ -766,10 +809,10 @@ def verifyReluBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     "backward_bound", "relu_bab_faces", "relu_bab_init_gens", "relu_bab_crown_rounds",
     "relu_bab_crown_iterations", "relu_bab_crown_step", "relu_bab_crown_windows",
     "beta1_pow", "beta2_pow", "adam_floor", "guides", "trace"]
-  let ⟨n, layers, lo, hi, _, _, A, b, pc⟩ ← aux_problem dops op req
+  let ⟨n, layers, lo, hi, _, _, A, b, pc⟩ ← aux_rowsProblem dops op req
   let trace ← aux_bool req "trace" false
   -- a pass on a neuron's window leaves out exact zeros, as at `verifyCrownBab`
-  let _ ← aux_bool req "relu_bab_crown_windows" false
+  let windows ← aux_bool req "relu_bab_crown_windows" false
   -- the options: CROWN's bounds of the layers' inputs and of the rows, and the search
   let rounds ← aux_nat req "relu_bab_crown_rounds" 1
   if 1 < rounds then throw s!"{op}: `relu_bab_crown_rounds` must be 0 or 1"
@@ -777,6 +820,7 @@ def verifyReluBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     bounds := rounds = 1
     boundSteps := ← aux_nat req "relu_bab_crown_iterations" 20
     boundStep := ← aux_scalar dops req "relu_bab_crown_step"
+    windows
     beta1Pow := ← aux_list dops req "beta1_pow", beta2Pow := ← aux_list dops req "beta2_pow"
     adamFloor := ← aux_scalar dops req "adam_floor"
     backward := ← aux_bool req "backward_bound" false

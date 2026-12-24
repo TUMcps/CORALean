@@ -1314,7 +1314,7 @@ requires them in the output (`check_polyzono_op`).
 | `neuralNetwork.rootCheck` | `layers` (as `evaluateGraph`), `lo`, `hi`, `A`, `b`, `K`, `verified_margin` | `Float.GraphNet.rootSafe` (`GraphNet.rootSafe_sound`; CORA.cpp's `lean_root_check`); `verified` |
 | `neuralNetwork.evaluatePoint` | `layers` (`W`, `b`, `source`, `residuals`, `activation`), `x`, `k` | `Float.NamedNet.evaluateBox` at the point (`NamedNet.evaluateBox_encloses`; CORA.cpp's `priv_evaluate_points`, below); `Y` (`{inf, sup}`), fixture 15886 |
 | `neuralNetwork.isCounterexample` | as `evaluatePoint`, and `lo`, `hi` (a row per case), `A`, `b`, `K`, `cases` | `Float.NamedNet.violatesAt` (`NamedNet.violatesAt_sound`; CORA.cpp's confirm check of `sat`); `value`, fixture 15887 |
-| `neuralNetwork.windowBounds` | `layers` (`conv`; all but the last with `l`, `u`), `x`, `r`, `windows` (`pixel`, `channels`), `steps`, `step`, `beta1_pow`, `beta2_pow`, `adam_floor` | `Float.CrownNet.windowBounds` (`CrownNet.windowBounds_holds`; CORA.cpp's `priv_window_bounds`, below); `pixels`, `lower`, `upper`, fixture 15888 |
+| `neuralNetwork.windowBounds` | `layers` (`conv`; all but the last with `l`, `u`), `x`, `r`, `windows` (`pixel`, `channels`), `steps`, `step`, `beta1_pow`, `beta2_pow`, `adam_floor` | `Float.CrownNet.windowBounds` (`CrownNet.windowBounds_holds`; CORA.cpp's `priv_window_bounds`, below); `pixels`, `lower`, `upper`, fixtures 15888, 16180 (the order of the sums) |
 | `neuralNetwork.verifyCases` | `lo`, `hi` (a row per case), `K`, `cases`, `max_rows` | `SetBasedNet.outerBox`, `SetBasedNet.caseChunks` (`holdsOnBoxes_of_outerBox`, `holdsOnBoxes_of_caseChunks`), CORA.cpp's `aux_boxes` and `aux_chunk_cases`. Each end joined with its nearest binary32 number, and the cases in chunks of at most `max_rows` rows, `K` per polytope of `cases`. Reply `lo`, `hi`, `chunks`, and `search_lo`, `search_hi`, the binary32 numbers of the boxes, in which counterexamples are searched (`SetBasedNet.innerBox`); fixture 15889 |
 | `neuralNetwork.sameForms` | `layers`, each `W`, `b`, without activations | `CrownNet.sameForm` (`CrownNet.sameForm_traces`): per neuron the first one that is the same, where the layers above pick entries of a layer whose rows agree for both. `same`; fixture 15899 |
 | `neuralNetwork.evaluateTaylm` | `layers` (`linear`; `relu`, `sigmoid`, `tanh` with `k`; `order`), `x` (Taylor models), `poly_method`, `regression_error` | `SoundLayer.affineTaylm`, `SoundLayer.activationTaylmFit` in turn (`Layer.affineTaylm_encloses`, `Layer.activationTaylmFit_encloses`, `reluSinghQuadRelaxation_encloses`; CORA.cpp's `NeuralNetwork::evaluate_taylm`, below); `Y`, the output models |
@@ -1558,6 +1558,8 @@ The Taylor-model ops (`taylm.*`, `Ops/TaylmOps.lean`): a model is `{"vars", "max
 | `affine` | `I`, a bounded box | `Taylm.affine` (`Taylm.affine_contains`), CORA.cpp's `from_interval` at order 1: `mid + rad a_i` per coordinate, `rad = max(hi - mid, mid - lo)`, zero terms left out; `Y`, one model per coordinate |
 | `evaluate` | `f` (a tree as in `nonlinearSys.*`, on `{"x": i}`), `x` (one model per variable), `p` | `DynExpr.evalTaylm` (`evalTaylm_encloses`), CORA.cpp's `Taylm::evaluate`: `plusMerged`, `minusMerged`, `timesMerged`, `uminus`, `powBinary`; a divisor of at most one term whose range is a point: `scale` by its reciprocal; else `fromRange` of the operation on the operands' `boundsMono`. An error where that range is not certified regular, for `sqrt` also at a lower end `0`, for `exp` at a dtype without its own exponential; `T`. Every dtype |
 | `fromZonotope` | `Z`, `maxOrder` | `Zonotope.taylm`, exact (`Zonotope.taylm_exact`): `T`, per coordinate the center and one linear term per generator, zero coefficients kept; the box of `Z` in `Ierr`. Every dtype |
+| `rangeTrig` | `I` (`{inf, sup}`), `cosine`, `p` | `Taylm.rangeTrig` (`Taylm.rangeTrig_mem`), CORA.cpp's `trig_over_peaks`: per coordinate the range `R` of the sine, or the cosine, by its values at the ends and the peaks between them. Every dtype; fixture 15917 |
+| `rangePow` | `I`, `j` (0 to 4096) | `Taylm.rangePow` (`Taylm.rangePow_mem`), CORA.cpp's `power_by_squares` at an exponent from 0 on: `R`. Every dtype; fixture 15918 |
 | `fromInterval` | `I` (`{inf, sup}`), `maxOrder` | `Interval.taylm` (`Interval.taylm_contains`): `T`, per coordinate the center and its radius `max(sup - c, c - inf)`, zero coefficients kept. Every dtype; fixture 15885 |
 | `fromPolyZonotope` | `P` (no error box), `maxOrder` (default 6) | `PolyZonotope.taylmCora`, CORA.cpp's `from_poly_zonotope`. The variables are `1 a_j` for the factors, then one per independent generator. The monomial of each dependent generator is `1 a_k^E_kl` by `timesMerged` and `powBinary`, and coordinate `i` is `c_i` plus `G_li` times each monomial plus `GI_ji` times each `a_(p+j)` (`scale`, `plusMerged`, left to right); `T`, one model per coordinate. `nearest` only |
 | `polyZonotope`, `conPolyZono` | `T`, an array of models of one number of variables | `Taylm.polyZonotopeCora`, CORA.cpp's `poly_zonotope`: the terms of degree at least 1 as generators, the constant terms and the midpoints of the remainders in the center, the radii as independent generators, then CORA's constructor (zero generators dropped); `P` on the identifiers `1..k`; `cPZ` the same without rows (`PolyZonotope.conPolyZono`). `nearest` only (`Taylm.polyZonotope` is the sound one) |
@@ -2145,12 +2147,17 @@ with `x`, `y`), `open_polytopes`, `nodes`, `verified_nodes` and, if there was a 
 closing attack is not part of it. At a guaranteed dtype `unsat` is
 `SetBasedNet.verifyCrownBab_verified` (12459-12461 at nearest, 12462-12467 at sound dtypes).
 
-CROWN's windows (`relu_bab_crown_windows`, read and without effect): on a chain of convolutions CORA.cpp bounds
-a neuron on its receptive field alone. The entries left out are exact zeros, so the bounds are those of the
-whole pass, which this run takes, bit for bit if the windows' transposed map also sums its products in the order of
-the outputs (channel, row, column; 13324, 13330).
+CROWN's windows (`relu_bab_crown_windows`, default `false`): every neuron that CROWN bounds is bounded on its
+receptive field alone (`CrownNet.reads`, `CrownNet.windowBounds`), which the matrices' zero pattern gives. The
+entries left out are exact zeros and the others keep their order, ascending inputs and outputs (channel, row,
+column), in sums that nest to the right, so the bounds are those of the whole pass and of CORA.cpp's windows on
+its reference backend. `unsat` is `SetBasedNet.verifyCrownBab_verified` with and without them (16180-16183).
 
-With `affine_bab` polytopes of one row (`K` 1) are first searched on the affine forms, CORA.cpp's
+`K` may be a list, the number of rows of each polytope in the order of `cases`; `A` and `b` hold the rows one
+after the other. CORA.cpp pads the shorter polytopes with rows whose `b` is infinite and leaves these out, here
+they are not sent. A polytope of a mix is searched by its own number of rows (15915, 15916).
+
+With `affine_bab` polytopes of one row are first searched on the affine forms, CORA.cpp's
 `affine_bab_steps` 0: `affine_bab_slopes` (`"crown"` or `"chord"`), `affine_bab_polyak`,
 `affine_bab_batch`, `frontier_bytes`, and its constants `affine_target` (`verified_margin` plus
 1e-4), `machine_eps`, `empty_side` and `tiny`. The reply adds `affine_verified` and `affine_nodes`
@@ -2183,13 +2190,13 @@ reach are absent. Per box:
 * `enclosed_bounds`, likewise: the bounds that the zonotope's second pass takes its lines at, its own intervals
   cut by `layer_bounds`;
 * `roots`, where more than one polytope is open: `polytopes`, the weakest first, and `bounds`, the column of
-  their rows' bounds at the root, `K` entries per polytope;
+  their rows' bounds at the root, an entry per row of each;
 * `searches`, per polytope that stays open: `polytope` and
   * `affine`, if the search on the affine forms ran: `root`, the row's bound on the whole box, and `nodes`. A
     node has `empty` (a side has no factor) and `values`. By Polyak's steps that is one bound. With `guides` it
     is two, at the guide's multipliers and at none, and the node is closed if one exceeds the margin. A node
     that is not evaluated has none;
-  * `crown`, if the search with CROWN's bound ran: `root`, the column of the `K` rows' bounds, and `nodes`, a
+  * `crown`, if the search with CROWN's bound ran: `root`, the column of the rows' bounds, and `nodes`, a
     row per node bounded below the root and a column per row of the polytope: the best bound of the node and
     the nodes above it. The order: per batch the children on the inactive side, then on the active one.
 
@@ -2199,9 +2206,10 @@ empty. CORA.cpp bounds the roots' rows in chunks where its memory budget demands
 ## `neuralNetwork.verifyReluBab`
 
 CORA.cpp's verify at `refinement_method` `"relu-bab"`, the preset relusplitter:
-`Float.SetBasedNet.verifyReluBab` on a chain or a graph and a property as `verifyZonotack`'s. The options have
+`Float.SetBasedNet.verifyReluBab` on a chain or a graph and a property as `verifyZonotack`'s; `K` may be a list,
+as at `verifyCrownBab` (15919). The options have
 CORA.cpp's names (`relu_bab_init_gens`, `relu_bab_crown_rounds` (0 or 1), `relu_bab_crown_iterations`,
-`relu_bab_crown_step`, `relu_bab_crown_windows` (without effect), `relu_bab_faces`, `backward_bound`,
+`relu_bab_crown_step`, `relu_bab_crown_windows` (as in `verifyCrownBab`), `relu_bab_faces`, `backward_bound`,
 `verified_margin`); `beta1_pow`, `beta2_pow`, `adam_floor` as there. Reply: `status` (`unsat` or `unknown`),
 `open_polytopes`, `nodes` and `verified_nodes` (with the searches' roots, which CORA.cpp's statistics leave
 out), and `bounds`, the best row's bound of every node: a node before its children, the child at most

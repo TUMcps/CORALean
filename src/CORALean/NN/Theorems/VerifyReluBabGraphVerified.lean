@@ -55,7 +55,8 @@ namespace CORALean.Float
 
 open SoundFloatArithmetic
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P K : ℕ}
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P : ℕ}
+  {K : Fin P → ℕ}
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
@@ -63,7 +64,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P K : ℕ}
 theorem SetBasedNet.verifyReluBab_graph_verified (n : ℕ) {k : ℕ} (G : ReluGraph 𝕋 [n] k)
     (gens : List (Fin n))
     (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
-    (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n G.layers)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
+    (A : (p : Fin P) → Mat 𝕋 (K p) (ReluLayer.outDim n G.layers)) (b : (p : Fin P) → Vec 𝕋 (K p))
+    (pc : Fin P → ℕ)
     (o : ReluBab.Options 𝕋) (guides : ℕ → ℕ → ReluBab.Guide 𝕋)
     (hv : (SetBasedNet.verifyReluBab n G.layers gens round32 lo hi A b pc o guides).1 = true)
     {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}

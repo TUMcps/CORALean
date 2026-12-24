@@ -65,7 +65,7 @@ namespace CORALean.Float
 
 open FloatOps SoundFloatArithmetic
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P K : ℕ}
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P : ℕ} {K : Fin P → ℕ}
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
@@ -94,8 +94,8 @@ private theorem CrownBab.aux_all {α C : Type} (f : α → CrownBab.Verdict C ×
       exact absurd (Prod.ext h rfl : f a' = (.verified, (f a').2)) (hne _)
 
 /-- A polytope that the rows' roots exclude has a row above the margin; the others stay. -/
-private theorem CrownNet.aux_roots {n k : ℕ} (F : CrownNet 𝕋 n k) (A : Fin P → Mat 𝕋 K k)
-    (b : Fin P → Vec 𝕋 K) (o : CrownBab.Options 𝕋) (x₀ r : Vec 𝕋 n) (opens : List (Fin P))
+private theorem CrownNet.aux_roots {n k : ℕ} (F : CrownNet 𝕋 n k) (A : (p : Fin P) → Mat 𝕋 (K p) k)
+    (b : (p : Fin P) → Vec 𝕋 (K p)) (o : CrownBab.Options 𝕋) (x₀ r : Vec 𝕋 n) (opens : List (Fin P))
     (guide : Option (CrownBab.Guide 𝕋)) {x : Vec ℝ n} {y : Vec ℝ k}
     (hx : ∀ j, |x j - toReal (x₀ j)| ≤ toReal (r j))
     (h : F.Traces x y) {p : Fin P} (hp : p ∈ opens) : -- --- CONCL ---
@@ -123,13 +123,15 @@ private theorem CrownNet.aux_roots {n k : ℕ} (F : CrownNet 𝕋 n k) (A : Fin 
     rw [hs]
     exact F.rootNode_meets x₀ x
   have := (toReal_lt_of_ltStrict hj.2).trans_le (hN ▸ hb hin j)
-  exact hrow ⟨rows[j].2, hj.1 ▸ this⟩
+  exact hrow (hj.1 ▸ (⟨rows[j].2, this⟩ : ∃ i, toReal o.margin <
+    ∑ l, toReal (A rows[j].1 i l) * y l - toReal (b rows[j].1 i)))
 
 /-- At the root of a box that holds the input, a polytope of its case has a row above the margin, or
 it is left for the search of the recorded chain, which traces the real network. -/
 private theorem CrownBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (slots : List (GraphSlots 𝕋))
-    (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
+    (A : (p : Fin P) → Mat 𝕋 (K p) (ReluLayer.outDim n L))
+    (b : (p : Fin P) → Vec 𝕋 (K p)) (pc : Fin P → ℕ)
     (o : CrownBab.VerifyOptions 𝕋) (guides : CrownBab.Guides 𝕋)
     {x r : Vector 𝕋 n} {c : ℕ} {z : Vec ℝ n}
     (hz : ∀ j, |z j - toReal (x.get j)| ≤ toReal (r.get j)) {p : Fin P}
@@ -140,13 +142,13 @@ private theorem CrownBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : 
       (CrownBab.step_root n L gens slots A b pc o guides x r c).1.Traces z
         (ReluLayer.chainReal n L z)) := by -- --- PROOF ---
   unfold CrownBab.step_root
-  extract_lets x₀ r₀ Z F₀ F lower excluded best opens together
+  extract_lets x₀ r₀ Z F₀ F Y lower excluded best opens together
   obtain ⟨β, hβ, hZ⟩ := Zonotope.containsAt_ofRadii gens x r hz
   have h₀ : F₀.Traces z (ReluLayer.chainReal n L z) := ReluLayer.record_traces n L slots _ hβ hZ
   have hF : F.Traces z (ReluLayer.chainReal n L z) := by
     simp only [F]
     split_ifs
-    · exact F₀.tighten_traces x₀ r₀ _ _ _ hz h₀
+    · exact F₀.tighten_traces x₀ r₀ _ _ _ _ hz h₀
     · exact h₀
   by_cases hrow : ∃ i, toReal o.margin <
       ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j - toReal (b p i)
@@ -154,10 +156,17 @@ private theorem CrownBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : 
   -- no row is above the margin: the zonotope leaves the polytope open
   have hopen : p ∈ opens := by
     obtain ⟨β', hY⟩ := F.enclose_containsAt slots Z hβ hZ hF
-    have := SetBasedNet.excluded_eq_false (K := K) o.margin pc lower hpc fun i =>
-      (SetBasedNet.rowLowerBounds_le A b _ p i hY).trans (not_lt.mp fun h => hrow ⟨i, h⟩)
+    have hget : lower.get p =
+        SetBasedNet.rowLowerBounds (fun _ : Fin 1 => A p) (fun _ => b p) Y :=
+      CrownBab.aux_get_ofFn _ p
+    have : excluded p = false :=
+      SetBasedNet.excluded_eq_false (K := K p) (P := 1) (p := 0) o.margin (fun _ => pc p)
+        (lower.get p) hpc fun i => by
+          rw [hget]
+          exact (SetBasedNet.rowLowerBounds_le (fun _ : Fin 1 => A p) (fun _ => b p) _ 0 i
+            hY).trans (not_lt.mp fun h => hrow ⟨i, h⟩)
     rw [List.mem_mergeSort, List.mem_filter]
-    exact ⟨List.mem_finRange p, by simp only [excluded, this, Bool.not_false]⟩
+    exact ⟨List.mem_finRange p, by rw [this, Bool.not_false]⟩
   refine Or.inr ⟨?_, hF⟩
   simp only [together]
   split_ifs
@@ -165,7 +174,7 @@ private theorem CrownBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : 
   · exact hopen
 
 /-- Where the search of a polytope ends verified, a row is above the margin. -/
-private theorem CrownNet.aux_polytope {n k : ℕ} {C : Type} (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k)
+private theorem CrownNet.aux_polytope {n k K : ℕ} {C : Type} (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k)
     (b : Vec 𝕋 K) (x₀ r : Vec 𝕋 n) (o : CrownBab.VerifyOptions 𝕋)
     (check : List (Vector 𝕋 n) → Option C) (guide : Option (CrownBab.Guide 𝕋))
     (affine : Option (AffineGuide 𝕋)) (next : Option CrownBab.Branching) (q : ℕ)
@@ -193,7 +202,8 @@ private theorem CrownNet.aux_polytope {n k : ℕ} {C : Type} (F : CrownNet 𝕋 
 theorem SetBasedNet.verifyCrownBab_verified (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : SetBasedNet.Round32 𝕋)
     (lo hi : List (Vec 𝕋 n))
-    (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
+    (A : (p : Fin P) → Mat 𝕋 (K p) (ReluLayer.outDim n L))
+    (b : (p : Fin P) → Vec 𝕋 (K p)) (pc : Fin P → ℕ)
     (o : CrownBab.VerifyOptions 𝕋) (guides : CrownBab.Guides 𝕋)
     (hv : (SetBasedNet.verifyCrownBab n L gens Φ round32 lo hi A b pc o guides).1 = .verified)
     {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}

@@ -72,6 +72,7 @@ arithmetic -- never floats:
 * `linearSys.oneStep`, `linearSys.oneStepClosedForm`: the states of one step (`check_one_step`).
 * `neuralNetwork.verifyCases`: the boxes hold the property's, the chunks every case once;
   `neuralNetwork.sameForms`: the neurons agree at points.
+* `taylm.rangeTrig`, `rangePow`: the function at 65 points of each coordinate lies in its range.
 * `levelSet.complement`, `splitEquality`, `lift`: at three points the constraints hold as those of
   the request demand; `zonotope.simplex`: corners of the zonotope lie in it (`check_batch18`).
 * `linearSys.initReachPost`: runs under corner inputs lie in the sets of every step;
@@ -1750,6 +1751,9 @@ def check_verify_zonotack(req, resp, fails):
     _, k, A = parse_mat(req["A"])
     bv = parse_vec(req["b"])
     K, cases = req["K"], req["cases"]
+    # the rows of each polytope, one after the other
+    counts = K if isinstance(K, list) else [K] * len(cases)
+    ends = list(itertools.accumulate(counts))
     margin = parse_scalar(req.get("verified_margin", "0"))
     if resp.get("status") == "sat":
         x = parse_vec(resp["x"])
@@ -1767,7 +1771,7 @@ def check_verify_zonotack(req, resp, fails):
         for x in pts:
             # a chain or a graph: `source` and `residuals` where a layer names them
             x = graph_apply(req["layers"], x)
-            rows = range(p * K, (p + 1) * K)
+            rows = range(ends[p] - counts[p], ends[p])
             if not any(sum(A[i][j] * x[j] for j in range(k)) - bv[i] > margin for i in rows):
                 fails.append(f"id {rid}: {req['op']}: unsat, yet a point of "
                              f"case {c}'s box has its output in polytope {p}")
@@ -3134,6 +3138,23 @@ def check_taylm_op(op, req, resp, fails):
     grid points of the box and the ends of the remainders."""
     rid = req.get("id")
     name = op[len("taylm."):]
+    if name in ("rangeTrig", "rangePow"):
+        # the function at points of each coordinate
+        lo, hi = parse_vec(req["I"]["inf"]), parse_vec(req["I"]["sup"])
+        out = zip(parse_vec(resp["R"]["inf"]), parse_vec(resp["R"]["sup"]))
+        for a, b, (c, d) in zip(lo, hi, out):
+            for t in range(65):
+                x = a + (b - a) * F(t, 64)
+                if name == "rangePow":
+                    ok = c <= x ** req["j"] <= d
+                else:
+                    y = Decimal(x.numerator) / Decimal(x.denominator)
+                    v = tree_value("(cos (x 0))" if req["cosine"] else "(sin (x 0))", [y])
+                    ok = c - F(1, 10 ** 20) <= F(v) <= d + F(1, 10 ** 20)
+                if not ok:
+                    fails.append(f"id {rid}: {op}: the value at {float(x)} leaves the range")
+                    return
+        return
     if name in ("constant", "fromRange"):
         # the constructors: every number they claim, at every point of the box
         vals = ([parse_scalar(req["c"])] if name == "constant" else

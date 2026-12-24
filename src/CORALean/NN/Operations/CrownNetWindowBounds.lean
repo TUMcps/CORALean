@@ -41,7 +41,7 @@ namespace CORALean.Float
 
 open FloatOps
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --

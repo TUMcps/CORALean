@@ -56,7 +56,7 @@ namespace CORALean.Float
 
 open SoundFloatArithmetic
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P K : ℕ}
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P : ℕ} {K : Fin P → ℕ}
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
@@ -65,7 +65,8 @@ theorem SetBasedNet.verifyCrownBab_graph_verified (n : ℕ) {k : ℕ} (G : ReluG
     (gens : List (Fin n)) (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n G.layers))
     (round32 : SetBasedNet.Round32 𝕋)
     (lo hi : List (Vec 𝕋 n))
-    (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n G.layers)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
+    (A : (p : Fin P) → Mat 𝕋 (K p) (ReluLayer.outDim n G.layers))
+    (b : (p : Fin P) → Vec 𝕋 (K p)) (pc : Fin P → ℕ)
     (o : CrownBab.VerifyOptions 𝕋) (guides : CrownBab.Guides 𝕋)
     (hv : (SetBasedNet.verifyCrownBab n G.layers gens Φ round32 lo hi A b pc o guides).1 =
       .verified)

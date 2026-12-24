@@ -42,7 +42,7 @@ namespace CORALean.Float
 
 open FloatOps SoundFloatArithmetic
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
@@ -140,8 +140,10 @@ theorem CrownNet.window_traces {n k : ℕ} (F : CrownNet 𝕋 n k) (I : Array (O
         cases hr : J[s] with
         | none => simp [toReal_zero]
         | some r =>
+          -- a slot of a row: its entry at the input slots is its full dot product
           by_cases hm : r < m
           · simp only [dif_pos hm]
+            -- the bias stays; of the weights' product
             congr 1
             -- every entry not read by a slot has weight zero
             rw [← aux_sum I hI (fun j => toReal (W ⟨r, hm⟩ j) * x j) fun j => ?_]
@@ -152,9 +154,14 @@ theorem CrownNet.window_traces {n k : ℕ} (F : CrownNet 𝕋 n k) (I : Array (O
                 · rfl
                 · rw [toReal_zero, zero_mul]
               · rw [toReal_zero, zero_mul]
+            -- an input that no slot holds: the window's check gives the weight zero
             · refine (hc r ?_ hm j).imp_right fun h0 => ?_
               · exact List.mem_filterMap.mpr ⟨some r, by rw [← hr]; simp, rfl⟩
-              · rw [← ToRat.toReal_toRat, h0, Rat.cast_zero, zero_mul]
+              · rw [Bool.and_eq_true] at h0
+                have hW : toReal (W ⟨r, hm⟩ j) = 0 := le_antisymm
+                  (by simpa [toReal_zero] using toReal_le_of_le h0.1)
+                  (by simpa [toReal_zero] using toReal_le_of_le h0.2)
+                rw [hW, zero_mul]
           · simp [dif_neg hm, toReal_zero]
       show G.Traces _ _
       rw [hv]

@@ -217,6 +217,27 @@ private def aux_bounds (dops : DtypeOps 𝕋) (d : DynTaylm 𝕋) (req : Json) :
   | m => throw s!"interval: no method `{m}`, one of int, bnb, bnbAdv, bernstein"
 
 
+/-- `taylm.rangeTrig` (`cosine`, tuning `p`; `Taylm.rangeTrig_mem`) and `taylm.rangePow` (exponent
+`j`; `Taylm.rangePow_mem`) of every coordinate of the box `I`: the ranges `R`. -/
+private def aux_ranges (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp := do
+  checkFields op req (if op = "rangeTrig" then ["I", "cosine", "p"] else ["I", "j"])
+  let ⟨_, I⟩ ← parseBox dops.readExact (← field req "I")
+  -- a range has its ends in order
+  if !(List.finRange _).all fun i => FloatOps.le (I.inf i) (I.sup i) then
+    throw s!"{op}: `I` is empty"
+  let f ← if op = "rangeTrig" then do
+      let p ← natField req "p"
+      match (← field req "cosine").getBool? with
+      | .ok c => pure (Taylm.rangeTrig p c)
+      | .error _ => throw "rangeTrig: `cosine` must be a boolean"
+    else do
+      let j ← natField req "j"
+      if 4096 < j then throw "rangePow: `j` is at most 4096"
+      pure fun a => Taylm.rangePow a j
+  let R := Vector.ofFn fun i => f ⟨I.inf i, I.sup i⟩
+  pure [("R", printIntervalVec dops.showExact ⟨fun i => (R.get i).inf, fun i => (R.get i).sup⟩)]
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- Every op of `taylm.`, without the prefix. -/
@@ -225,7 +246,7 @@ def taylmOpNames : List String :=
     "fromRange", "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh",
     "tanh", "sqrt", "rdivide", "mrdivide", "sum", "prod", "trace", "det", "affine",
     "fromPolyZonotope", "fromZonotope", "fromInterval",
-    "evaluate", "polyZonotope", "conPolyZono", "empty",
+    "evaluate", "polyZonotope", "conPolyZono", "empty", "rangeTrig", "rangePow",
     "representsa", "supportFunc"]
 
 /-- `taylm.representsa` (`emptySet` or `point`, `true` proves it) and `taylm.supportFunc` (the
@@ -396,6 +417,7 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
     let T : Fin n → Taylm 𝕋 n := Taylm.empty n
     pure [("T", Json.arr ((List.finRange n).toArray.map fun i => aux_model dops (T i)))])
   | "representsa" | "supportFunc" => some (aux_query dops op req)
+  | "rangeTrig" | "rangePow" => some (aux_ranges dops op req)
   -- the elementary functions, CORA.cpp's expansion
   | name => (aux_function name).map fun f => do
     checkFields op req ["T"]

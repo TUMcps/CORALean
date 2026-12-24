@@ -7,6 +7,8 @@ public import CORALean.ContSet.Interval.Float.Operations.Basic
 public import CORALean.ContSet.Interval.Float.Operations.PiRange
 public import CORALean.ContSet.Taylm.Float.Definitions.TaylorFunction
 public import CORALean.ContSet.Taylm.Float.Operations.Basic
+public import CORALean.ContSet.Taylm.Float.Operations.RangePow
+public import CORALean.ContSet.Taylm.Float.Operations.RangeTrig
 public import CORALean.ContSet.Taylm.Float.Operations.TimesZeroInf
 public import CORALean.Global.Float.IntRound
 public import CORALean.Global.Float.LogDownPos
@@ -69,44 +71,6 @@ def Taylm.step_recip (I : Interval 𝕋) : Interval 𝕋 :=
   if ltStrict zero I.inf then ⟨divDown one I.sup, divUp one I.inf⟩ else ⟨zero, one⟩
 
 
-/-- CORA.cpp's `priv_has_peak`: whether `[l, h]` may hold a point `off + 2π m`, read as the integers
-`⌈(l - off) / 2π⌉ ≤ ⌊(h - off) / 2π⌋`, every quotient the outer one over the enclosures of `off`
-and `π`. -/
-@[step_of Taylm.taylorCoefRange]
-def Taylm.step_hasPeak (l h : 𝕋) (off : Interval 𝕋) : Bool :=
-  let π := Interval.piRange (𝕋 := 𝕋)
-  let P : Interval 𝕋 := ⟨addDown π.inf π.inf, addUp π.sup π.sup⟩
-  let a := subDown l off.sup
-  let b := subUp h off.inf
-  if ltStrict zero P.inf then
-    (⌈ToRat.toRat (minimum (divDown a P.sup) (divDown a P.inf))⌉
-      ≤ ⌊ToRat.toRat (maximum (divUp b P.sup) (divUp b P.inf))⌋ : Bool)
-  else true
-
-
-/-- CORA.cpp's `priv_trig`: the range of `sin` over `a` (of `cos`, as `sin(x + π/2)`, if `cosine`):
-the values at the ends, `-1` where a minimum may lie inside and `1` where a maximum may, a range
-as wide as `2π` holding both. -/
-@[step_of Taylm.taylorCoefRange]
-def Taylm.step_rangeTrig (p : ℕ) (cosine : Bool) (a : Interval 𝕋) : Interval 𝕋 :=
-  let π := Interval.piRange (𝕋 := 𝕋)
-  let quarter : Interval 𝕋 := ⟨half π.inf, half π.sup⟩
-  -- 1. the ranges that hold a maximum, and those that hold a minimum
-  let phase : Interval 𝕋 := if cosine then quarter else ⟨zero, zero⟩
-  let l := addDown a.inf phase.inf
-  let h := addUp a.sup phase.sup
-  let wide := le (addUp π.inf π.inf) (subDown h l)
-  let top := wide || Taylm.step_hasPeak l h quarter
-  let bottom := wide || Taylm.step_hasPeak l h ⟨neg quarter.sup, neg quarter.inf⟩
-  -- 2. the function at the two ends
-  let lower := if cosine then minimum (cosDown p a.inf) (cosDown p a.sup)
-    else minimum (sinDown p a.inf) (sinDown p a.sup)
-  let upper := if cosine then maximum (cosUp p a.inf) (cosUp p a.sup)
-    else maximum (sinUp p a.inf) (sinUp p a.sup)
-  -- 3. the smaller end value, or `-1`; 4. the larger one plus `0`, or `1`
-  ⟨if bottom then neg one else lower, if top then one else addUp upper zero⟩
-
-
 /-- `F`, an operation of `Interval`, on the range `a` of one coordinate: CORA.cpp's
 `priv_interval_function`. -/
 @[step_of Taylm.taylorCoefRange]
@@ -114,44 +78,6 @@ def Taylm.step_rangeOf (F : Interval (Vec 𝕋 1) → Interval (Vec 𝕋 1)) (a 
     Interval 𝕋 :=
   let R := F ⟨fun _ => a.inf, fun _ => a.sup⟩
   ⟨R.inf 0, R.sup 0⟩
-
-
-/-- The product of two ranges, CORA.cpp's `Range * Range`: the smallest and the largest of the four
-corner products, the first two compared, then the last two, then the two results. A number is a
-range with equal ends, for which CORA.cpp's `Range * s` gives the same numbers. -/
-@[step_of Taylm.taylorCoefRange]
-def Taylm.step_rangeMul (a b : Interval 𝕋) : Interval 𝕋 :=
-  ⟨minimum (minimum (mulDown a.inf b.inf) (mulDown a.inf b.sup))
-      (minimum (mulDown a.sup b.inf) (mulDown a.sup b.sup)),
-    maximum (maximum (mulUp a.inf b.inf) (mulUp a.inf b.sup))
-      (maximum (mulUp a.sup b.inf) (mulUp a.sup b.sup))⟩
-
-
-/-- CORA.cpp's `priv_power` at `j ≥ 1`: `x ^ j` by repeated squaring, the result taking the base at
-every set bit (the first time as it is), the base squared while bits remain, every product a
-range; the first argument bounds the passes. -/
-@[step_of Taylm.taylorCoefRange]
-def Taylm.step_powSquare : ℕ → Option (Interval 𝕋) → Interval 𝕋 → ℕ → Option (Interval 𝕋)
-  | 0, r, _, _ => r
-  | fuel + 1, r, b, j =>
-    if j = 0 then r
-    else
-      let r' := if j % 2 = 1 then some ((r.map fun r => Taylm.step_rangeMul r b).getD b) else r
-      let b' := if 1 < j then Taylm.step_rangeMul b b else b
-      Taylm.step_powSquare fuel r' b' (j / 2)
-
-
-/-- CORA.cpp's `priv_pow` at `j ≥ 0`: `1` at `j = 0`, the powers of the ends for an odd `j`, and for
-an even one their smaller (`0` where the range may hold `0`) and their larger. -/
-@[step_of Taylm.taylorCoefRange]
-def Taylm.step_rangePow (a : Interval 𝕋) (j : ℕ) : Interval 𝕋 :=
-  let one' : Interval 𝕋 := ⟨one, one⟩
-  let lo := (Taylm.step_powSquare j none ⟨a.inf, a.inf⟩ j).getD one'
-  let hi := (Taylm.step_powSquare j none ⟨a.sup, a.sup⟩ j).getD one'
-  if j = 0 then one'
-  else if j % 2 = 1 then ⟨lo.inf, hi.sup⟩
-  else ⟨if le zero a.inf || le a.sup zero then minimum lo.inf hi.inf else zero,
-    maximum lo.sup hi.sup⟩
 
 
 /-- The reciprocal range `[1 / hi, 1 / lo]` of a range of one sign; `divDown` and `divUp` bound a
@@ -170,7 +96,7 @@ def Taylm.step_isSigned (P : Interval 𝕋) : Bool := ltStrict zero P.inf || ltS
 /-- CORA.cpp's `priv_pow` at `-j`, `j ≥ 1`: `priv_div` of `1` by the `j`-th power. -/
 @[step_of Taylm.taylorCoefRange]
 def Taylm.step_rangePowNeg (a : Interval 𝕋) (j : ℕ) : Interval 𝕋 :=
-  Taylm.step_rangeMul ⟨one, one⟩ (Taylm.step_rangeInv (Taylm.step_rangePow a j))
+  Taylm.rangeMul ⟨one, one⟩ (Taylm.step_rangeInv (Taylm.rangePow a j))
 
 
 /-- The constant `c = (-1)(-2)⋯(-j)` of CORA.cpp's `aux_power(x, j, -1)`, the product taken from the
@@ -178,7 +104,7 @@ left: the factor of the derivative `c x^(-1-j)` of `1 / x`. -/
 @[step_of Taylm.taylorCoefRange]
 def Taylm.step_inverseConst : ℕ → Interval 𝕋
   | 0 => ⟨one, one⟩
-  | j + 1 => Taylm.step_rangeMul (Taylm.step_inverseConst j)
+  | j + 1 => Taylm.rangeMul (Taylm.step_inverseConst j)
     ⟨subDown (neg one) (intUp j), subUp (neg one) (intDown j)⟩
 
 
@@ -204,17 +130,17 @@ def Taylm.step_derivRange (p k : ℕ) (f : Taylm.TaylorFunction) (X : Interval �
   -- the shift `jπ/2`, `j π` then halved; `x + 0` is `x`
   let shifted : Interval 𝕋 := if j = 0 then X
     else
-      let S := Taylm.step_rangeMul (Taylm.step_int j) π
+      let S := Taylm.rangeMul (Taylm.step_int j) π
       ⟨addDown X.inf (half S.inf), addUp X.sup (half S.sup)⟩
   match f with
-  | .sin => Taylm.step_rangeTrig p false shifted
-  | .cos => Taylm.step_rangeTrig p true shifted
+  | .sin => Taylm.rangeTrig p false shifted
+  | .cos => Taylm.rangeTrig p true shifted
   | .exp => ⟨expDown p X.inf, expUp p X.sup⟩
   | .sinh => Taylm.step_rangeOf (if j % 2 = 0 then Interval.sinh p else Interval.cosh p) X
   | .cosh => Taylm.step_rangeOf (if j % 2 = 0 then Interval.cosh p else Interval.sinh p) X
   | .log => if j = 0 then Taylm.step_rangeLog p k X
-    else Taylm.step_rangeMul (Taylm.step_rangePowNeg X j) (Taylm.step_inverseConst (j - 1))
-  | .inverse => Taylm.step_rangeMul (Taylm.step_rangePowNeg X (j + 1))
+    else Taylm.rangeMul (Taylm.step_rangePowNeg X j) (Taylm.step_inverseConst (j - 1))
+  | .inverse => Taylm.rangeMul (Taylm.step_rangePowNeg X (j + 1))
     (Taylm.step_inverseConst j)
   | _ => ⟨zero, zero⟩
 
@@ -223,7 +149,7 @@ def Taylm.step_derivRange (p k : ℕ) (f : Taylm.TaylorFunction) (X : Interval �
 @[step_of Taylm.taylorCoefRange]
 def Taylm.step_factorial : ℕ → Interval 𝕋
   | 0 => ⟨one, one⟩
-  | j + 1 => Taylm.step_rangeMul (Taylm.step_factorial j) (Taylm.step_int (j + 1 : ℕ))
+  | j + 1 => Taylm.rangeMul (Taylm.step_factorial j) (Taylm.step_int (j + 1 : ℕ))
 
 
 /-- CORA.cpp's `aux_closed`: the ranges of the closed form at `j = 0, …, N`, each times `1 / j!`. -/
@@ -287,7 +213,7 @@ def Taylm.step_coefDiv (a b : Interval 𝕋) : Interval 𝕋 :=
 /-- `g₀ = 1 - x²` and its root `w₀`, the start of the series of `asin`. -/
 @[step_of Taylm.taylorCoefRange]
 def Taylm.step_asinRoot (p : ℕ) (X : Interval 𝕋) : Interval 𝕋 × Interval 𝕋 :=
-  let P := Taylm.step_rangePow X 2
+  let P := Taylm.rangePow X 2
   let g₀ : Interval 𝕋 := ⟨subDown one P.sup, subUp one P.inf⟩
   (g₀, ⟨sqrtDownCora p g₀.inf, sqrtUp p g₀.sup⟩)
 
@@ -339,10 +265,10 @@ def Taylm.step_atanCoef (p k : ℕ) (X : Interval 𝕋) (N : ℕ) : List (Interv
   let shifted : Interval 𝕋 := ⟨addDown t.inf (half π.inf), addUp t.sup (half π.sup)⟩
   t :: (List.range N).map fun j' =>
     let j := j' + 1
-    let C := if j = 1 then Taylm.step_rangeTrig p true t
-      else Taylm.step_rangePow (Taylm.step_rangeTrig p true t) j
-    let S := Taylm.step_rangeTrig p false
-      (if j = 1 then shifted else Taylm.step_rangeMul shifted (Taylm.step_int j))
+    let C := if j = 1 then Taylm.rangeTrig p true t
+      else Taylm.rangePow (Taylm.rangeTrig p true t) j
+    let S := Taylm.rangeTrig p false
+      (if j = 1 then shifted else Taylm.rangeMul shifted (Taylm.step_int j))
     Taylm.timesZeroInf (Taylm.timesZeroInf C S) (Taylm.step_recip (Taylm.step_int j))
 
 
@@ -350,7 +276,7 @@ def Taylm.step_atanCoef (p k : ℕ) (X : Interval 𝕋) (N : ℕ) : List (Interv
 @[step_of Taylm.taylorCoefRange]
 def Taylm.step_sqrtConst : ℕ → Interval 𝕋
   | 0 => ⟨one, one⟩
-  | j + 1 => Taylm.step_rangeMul (Taylm.step_sqrtConst j)
+  | j + 1 => Taylm.rangeMul (Taylm.step_sqrtConst j)
     ⟨subDown (half one) (intUp j), subUp (half one) (intDown j)⟩
 
 
@@ -358,7 +284,7 @@ def Taylm.step_sqrtConst : ℕ → Interval 𝕋
 @[step_of Taylm.taylorCoefRange]
 def Taylm.step_powRun (x : 𝕋) : ℕ → Interval 𝕋
   | 0 => ⟨one, one⟩
-  | j + 1 => Taylm.step_rangeMul (Taylm.step_powRun x j) ⟨x, x⟩
+  | j + 1 => Taylm.rangeMul (Taylm.step_powRun x j) ⟨x, x⟩
 
 
 /-- CORA.cpp's `aux_sqrt`: the range of `√x / xʲ` from the ends of `X` (increasing at `j = 0`,
@@ -384,7 +310,7 @@ def Taylm.step_isDomain (p : ℕ) (f : Taylm.TaylorFunction) (X : Interval 𝕋)
   | .exp | .tanh => Taylm.belowPow p X.sup
   | .sinh | .cosh => Taylm.belowPow p X.sup && Taylm.belowPow p (neg X.inf)
   | .log | .inverse => (f matches .inverse || ltStrict zero X.inf) &&
-    (List.range (N + 1)).all fun j => Taylm.step_isSigned (Taylm.step_rangePow X (j + 1))
+    (List.range (N + 1)).all fun j => Taylm.step_isSigned (Taylm.rangePow X (j + 1))
   | .sqrt => ltStrict zero X.inf &&
     (List.range (N + 1)).all fun j => ltStrict zero (Taylm.step_powRun X.inf j).inf
   | .asin | .acos => ltStrict (neg one) X.inf && ltStrict X.sup one &&
