@@ -49,6 +49,14 @@ public import CORALean.Global.Float.SumTreeError
 public import CORALean.Global.Float.SumTreeErrorComputed
 public import CORALean.Global.Float.SumTreeFilter
 public import CORALean.Global.Float.LeadingExponent
+public import CORALean.Global.Float.FormatNearest
+public import CORALean.Global.Float.FormatUnits
+public import CORALean.Global.Float.IsUnitMultiple
+public import CORALean.Global.Float.TwoSumExact
+public import CORALean.Global.Float.CeilAt
+public import CORALean.Global.Float.NearestAtIsNearest
+public import CORALean.Global.Float.DirectedNear
+public import CORALean.Global.Float.DirectedNearSound
 
 /-!
 # The floating-point scalar, collected

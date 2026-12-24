@@ -8,10 +8,13 @@ public import CORALean.Global.Tensor
 public import CORALean.Global.SparseMatrixData
 public import CORALean.Global.SparseMatrixFloat
 public import CORALean.Global.ExprData
+public import CORALean.Global.ExprDiffFloatHasDerivAt
+public import CORALean.Global.ExprFnIsRegularAt
+public import CORALean.Global.ExprIsRegularAt
 public import CORALean.Global.ExprFloat
 public import CORALean.Global.ExprSubstituteFloat
 public import CORALean.Global.ExprEval
-public import CORALean.Global.ExprSubstituteExact
+public import CORALean.Global.ExprFloatEval
 public import CORALean.Global.ExprSubstituteFloatEval
 public import CORALean.Global.ExprEvalFloat
 public import CORALean.Global.ExprSystemFloat
@@ -268,6 +271,8 @@ public import CORALean.Global.AestronglyMeasurableOfHasDerivWithinAt
 public import CORALean.Global.EqAddIntegralOfHasDerivWithinAt
 public import CORALean.Global.IntervalIntegrableMulVecAddOfBounded
 public import CORALean.Global.RepBlockDiag
+public import CORALean.Global.VertexTensor
+public import CORALean.Global.VertexTensorExact
 
 /-!
 # Global definitions, collected

@@ -84,9 +84,13 @@ arithmetic -- never floats:
 * `linParamSys.reachZono`: the same runs at five values of the parameter (`check_param_reach`),
   of a varying type at the corners of the parameters and at runs that switch between them, and
   the ends of its steps' runs lie in `timePoint`.
+* `global.linprogScale`: every row is a positive multiple; `global.vertexTensor`: the vertices of
+  every member; `taylm.fromInterval`: the models reach both ends (`check_batch16`).
+* `floatPrimitives.directed`: the double next to the exact result (`check_directed`).
 * `global.exactTime`: the sums, their nearest doubles and `ratUp` recomputed over ℚ;
   `global.timeSetdiff`: a grid of times is covered before and not after only within `[t0, t1]`;
-  `global.exprSubstitute`: an `exact` answer has the value of the composition at three points;
+  `global.exprSubstitute`: the trees have the values of the composition at three points, a
+  derivative of the program that of a central difference;
   `conZonotope.intersectHPolytope`, `intersectHPolytopeFactors`: factors on a grid that meet all
   rows meet the reply's;
   `zonotope.reducePCA`: no support shrinks; `taylm.fromZonotope`: the terms; and
@@ -4446,15 +4450,27 @@ def tree_value(text, x):
             return x[int(args[0])]
         if op == "pow":
             return args[0] ** int(args[1])
+        if op == "rpow":
+            return args[0] ** dec(parse_scalar(args[1]))
         names = {"add": lambda a, b: a + b, "sub": lambda a, b: a - b, "mul": lambda a, b: a * b,
                  "div": lambda a, b: a / b, "neg": lambda a: -a, "exp": lambda a: a.exp(),
+                 "log": lambda a: a.ln(), "sqrt": lambda a: a.sqrt(),
                  "sin": lambda a: decimal_trig(a, True), "cos": lambda a: decimal_trig(a, False)}
         return names[op](*args)
     return node()
 
 
 def program_values(program, x):
-    """The values of the steps of a program of `global.expr` at the variables `x`, in `Decimal`."""
+    """The values of the steps of a program of `global.expr` at the variables `x`, in `Decimal`; a
+    derivative by the central difference at the distance 1e-18."""
+    def slope(s):
+        h, xs = Decimal(10) ** -18, []
+        for sign in (1, -1):
+            y = list(x)
+            y[s["i"]] += sign * h
+            xs.append(program_values(program[:s["a"] + 1], y)[s["a"]])
+        return (xs[0] - xs[1]) / (2 * h)
+
     out = []
     for s in program:
         a = out[s["a"]] if "a" in s else None
@@ -4462,13 +4478,65 @@ def program_values(program, x):
         step = {"const": lambda: dec(parse_scalar(s["v"])), "var": lambda: x[s["i"]],
                 "plus": lambda: a + b, "minus": lambda: a - b, "times": lambda: a * b,
                 "rdivide": lambda: a / b, "neg": lambda: -a, "pow": lambda: a ** s["n"],
-                "rpow": lambda: a ** dec(parse_scalar(s["p"])),
+                "rpow": lambda: a ** dec(parse_scalar(s["p"])), "diff": lambda: slope(s),
                 "fn": lambda: tree_value(f"({s['f']} (x 0))", [a])}[s["op"]]
         try:
             out.append(step())
         except (ArithmeticError, TypeError):
             out.append(None)                                  # no value: a division by zero
     return out
+
+
+def check_directed(req, resp, fails):
+    """Every directed result is the double next to the exact one, over ℚ; the lower quotient of a
+    dividend below 2^-900 may be one double further."""
+    inf = float("inf")
+    value = lambda s: float(s) if "inf" in s else float(parse_scalar(s))
+    exact = {"add": lambda a, b: a + b, "sub": lambda a, b: a - b, "mul": lambda a, b: a * b}
+    for i, (a, b) in enumerate(zip(req["a"], req["b"])):
+        a, b = parse_scalar(a), parse_scalar(b)
+        for key in ("addUp", "addDown", "subUp", "subDown", "mulUp", "mulDown", "divDown"):
+            r = resp[key][i]
+            if r is None:
+                continue                                      # CORA.cpp's NaN: no claim
+            r, up = value(r), key.endswith("Up")
+            q = a / b if key == "divDown" else exact[key[:3]](a, b)
+            holds = lambda x: abs(x) == inf and (x > 0) == up or abs(x) < inf and (
+                F(x) >= q if up else F(x) <= q)
+            inner = math.nextafter(r, -inf if up else inf)
+            small = key == "divDown" and abs(a) < F(1, 2 ** 900)
+            if not holds(r) or (holds(inner) and not small):
+                fails.append(f"id {req.get('id')}: directed: {key} of pair {i}")
+        lo, hi = resp["widen"][i]
+        if lo is not None and hi is not None and not value(lo) < float(a) and value(hi) > float(b):
+            fails.append(f"id {req.get('id')}: directed: widen of pair {i}")
+
+
+def check_batch16(op, req, resp, fails):
+    """The scaled rows of a linear program, the vertices of a batch and the models of a box."""
+    rid = req.get("id")
+    if op == "global.linprogScale":
+        for A, b in (("Aineq", "bineq"), ("Aeq", "beq")):
+            n, m = req["n"], len(req[b])
+            row = lambda r, i: [parse_scalar(v) for v in r[A][i * n:(i + 1) * n] + [r[b][i]]]
+            for i in range(m):
+                old, new = row(req, i), row(resp, i)
+                k = next((y / x for x, y in zip(old, new) if x != 0), F(1))
+                if k <= 0 or [k * x for x in old] != new:
+                    fails.append(f"id {rid}: linprogScale: row {i} of {A} is no positive multiple")
+    elif op == "global.vertexTensor":
+        for V, rows in zip(req["members"], resp["rows"]):
+            points = lambda W: {tuple(parse_scalar(v) for v in w) for w in W if w is not None}
+            if points(V) != points(rows) or len(rows) != max(map(len, req["members"])):
+                fails.append(f"id {rid}: vertexTensor: a member has other vertices")
+    else:
+        lo, hi = (parse_vec(req["I"][k]) for k in ("inf", "sup"))
+        for i, T in enumerate(resp["T"]):
+            zero = [0] * len(lo)
+            c = sum((parse_scalar(t["c"]) for t in T["terms"] if t["e"] == zero), F(0))
+            r = sum((abs(parse_scalar(t["c"])) for t in T["terms"] if t["e"] != zero), F(0))
+            if c - r > lo[i] or c + r < hi[i]:
+                fails.append(f"id {rid}: fromInterval: coordinate {i} leaves an end out")
 
 
 def check_batch10(op, req, resp, fails):
@@ -4495,8 +4563,8 @@ def check_batch10(op, req, resp, fails):
                   [Decimal("-1.1"), Decimal("2.5")]):
             outer = program_values(req["program"], x)
             inner = program_values(req["program"], [outer[k] for k in req["values"]])
-            for k, tree, exact in zip(req["f"], resp["trees"], resp["exact"]):
-                if exact and abs(tree_value(tree, x) - inner[k]) > Decimal(10) ** -40:
+            for k, tree in zip(req["f"], resp["trees"]):
+                if tree is not None and abs(tree_value(tree, x) - inner[k]) > Decimal(10) ** -20:
                     fails.append(f"id {rid}: exprSubstitute: step {k} is not the composition")
     elif op == "zonotope.reducePCA":
         # the support in many directions does not shrink
@@ -4678,7 +4746,7 @@ def main() -> int:
                 check_polyzono_op(op, req, resp, fails)
             elif op == "neuralNetwork.evaluateTaylm":
                 check_nn_taylm(req, resp, fails)
-            elif op.startswith("taylm.") and op != "taylm.fromZonotope":
+            elif op.startswith("taylm.") and op not in ("taylm.fromZonotope", "taylm.fromInterval"):
                 check_taylm_op(op, req, resp, fails)
             elif op in ("nonlinearSys.linReach", "nonlinearSys.linReachAdaptivePass",
                         "nonlinearSys.linReachAdaptive", "nonlinearSys.reach",
@@ -4692,6 +4760,10 @@ def main() -> int:
                         "conZonotope.intersectHPolytope", "zonotope.reducePCA",
                         "taylm.fromZonotope", "polytope.stackRows", "polytope.rescaleCols"):
                 check_batch10(op, req, resp, fails)
+            elif op in ("global.linprogScale", "global.vertexTensor", "taylm.fromInterval"):
+                check_batch16(op, req, resp, fails)
+            elif op == "floatPrimitives.directed":
+                check_directed(req, resp, fails)
             elif op == "polygon.hausdorffDist":
                 check_polygon_distance(req, resp, fails)
             elif op == "zonotope.filterOut":

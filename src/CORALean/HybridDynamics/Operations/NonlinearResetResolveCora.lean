@@ -25,7 +25,7 @@ feedthrough; `NonlinearReset.resolveCORA` is CORA's renumbering, which differs.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -35,7 +35,7 @@ namespace CORALean
 
 open CORALean.Float FloatOps
 
-variable {𝕋 : Type} [FloatOps 𝕋]
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --

@@ -1534,6 +1534,7 @@ The Taylor-model ops (`taylm.*`, `Ops/TaylmOps.lean`): a model is `{"vars", "max
 | `affine` | `I`, a bounded box | `Taylm.affine`, CORA.cpp's `from_interval` at order 1: `mid + rad a_i` per coordinate, zero terms left out; `Y`, one model per coordinate. `nearest` only |
 | `evaluate` | `f` (a tree as in `nonlinearSys.*`, on `{"x": i}`), `x` (one model per variable), `p` | `DynExpr.evalTaylm` (`evalTaylm_encloses`), CORA.cpp's `Taylm::evaluate`: `plusMerged`, `minusMerged`, `timesMerged`, `uminus`, `powBinary`; a divisor of at most one term whose range is a point: `scale` by its reciprocal; else `fromRange` of the operation on the operands' `boundsMono`. An error where that range is not certified regular, for `sqrt` also at a lower end `0`, for `exp` at a dtype without its own exponential; `T`. Every dtype |
 | `fromZonotope` | `Z`, `maxOrder` | `Zonotope.taylm`, exact (`Zonotope.taylm_exact`): `T`, per coordinate the center and one linear term per generator, zero coefficients kept; the box of `Z` in `Ierr`. Every dtype |
+| `fromInterval` | `I` (`{inf, sup}`), `maxOrder` | `Interval.taylm` (`Interval.taylm_contains`): `T`, per coordinate the center and its radius `max(sup - c, c - inf)`, zero coefficients kept. Every dtype; fixture 15885 |
 | `fromPolyZonotope` | `P` (no error box), `maxOrder` (default 6) | `PolyZonotope.taylmCora`, CORA.cpp's `from_poly_zonotope`. The variables are `1 a_j` for the factors, then one per independent generator. The monomial of each dependent generator is `1 a_k^E_kl` by `timesMerged` and `powBinary`, and coordinate `i` is `c_i` plus `G_li` times each monomial plus `GI_ji` times each `a_(p+j)` (`scale`, `plusMerged`, left to right); `T`, one model per coordinate. `nearest` only |
 | `polyZonotope`, `conPolyZono` | `T`, an array of models of one number of variables | `Taylm.polyZonotopeCora`, CORA.cpp's `poly_zonotope`: the terms of degree at least 1 as generators, the constant terms and the midpoints of the remainders in the center, the radii as independent generators, then CORA's constructor (zero generators dropped); `P` on the identifiers `1..k`; `cPZ` the same without rows (`PolyZonotope.conPolyZono`). `nearest` only (`Taylm.polyZonotope` is the sound one) |
 
@@ -1922,6 +1923,13 @@ Where CORA.cpp deliberately differs and the test stays off: `i = 0` of `corrCoef
 `half` of a subnormal result (NaN in CORALean, the subnormal in CORA.cpp's `halved`), and the signed zero
 (the wire has none).
 
+`floatPrimitives.directed` serves every dtype: `a` and `b` are lists of doubles, and the reply holds
+`addUp`, `addDown`, `subUp`, `subDown`, `mulUp`, `mulDown`, `divDown` and `widen` (`[a, b]` as an interval),
+one entry per pair, as the functions of `scalar_interval.h` compute them (`DirectedNear.lean`). They are the
+least double above and the greatest below the exact result (`addUpNear_isLeastAbove`, ...). `null` is NaN.
+`divDown` of a dividend below `2^-900` goes one double down, where CORA.cpp could return a bound that is
+none (`divDown_residual_counterexample`).
+
 ### `global.exactTime`, `global.linprog` and the programs over a polytope
 
 CORA.cpp's exact time, its simplex solver and its linear programs over a halfspace polytope
@@ -2304,9 +2312,11 @@ step. Given `points`, it adds `values`, the value per step and point; given `box
 zero. A real power other than 1/2 and atanh are refused (`unsupported: ...`). `nearest` only.
 
 `global.exprSubstitute` takes a `program` and the steps `f` and `values`, and replaces the variable
-`i` of every `f` by `values[i]` (`ExprData.substituteFloat`). The reply holds `trees`, `raised` and
-`exact`, each per expression. Where `exact` is true no constant was rounded, and the new expression is
-the composition over the reals (`ExprData.eval_substituteFloat`). Every dtype; constants are finite.
+`i` of every `f` by `values[i]` (`ExprData.substituteFloat`). The reply holds `trees` and `raised`,
+each per expression. The new expression is the composition over the reals
+(`ExprData.eval_substituteFloat`), a step `diff` of the program the derivative
+(`ExprData.diffFloat_hasDerivAt`): two constants are folded only where the result is exact, else the
+node stays (`ExprData.eval_fold_ne`). Every dtype; constants are finite.
 
 Given `system` (`f`: the steps of a system's components, `d`: the number of variables, `third`,
 `dae`), the program is followed by the steps of the system's derivatives (`ExprSystemFloat.lean`).
@@ -2314,6 +2324,16 @@ First comes the Jacobian (r d entries, row-major), then the Hessian (r d d), the
 the third derivatives (r d d d). Without `dae` they are taken in `NonlinearSys`'s order, with `dae`
 in `NonlinDASys`'s. `matrix` may be a list of matrices and `nonzero` a list of index lists; the
 reply then lists one answer for each (fixtures 11710-11711).
+
+## `global.linprogScale` and `global.vertexTensor`
+
+`global.linprogScale` scales the rows of the program `n`, `Aineq`, `bineq`, `Aeq`, `beq` (finite scalars) by
+powers of two, CORA.cpp's `linprog_scale_rows` with `keep`: the feasible set stays
+(`LinProg.scaleRows_feasible`). The reply holds the four arrays, fixture 15883.
+
+`global.vertexTensor` takes `members`, a list of vertex lists, and replies with `rows`, every list filled up to
+the longest one with its last vertex. A member without a vertex has rows of `null` (NaN).
+The vertices stay (`vertexTensor_exact`), fixture 15884.
 
 ## `global.trajectory`
 

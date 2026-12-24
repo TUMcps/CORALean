@@ -10,6 +10,7 @@ public import CORALean.Global.LinProg.Certify.Theorems.InHullCertifiedSound
 public import CORALean.Global.LinProg.Certify.Theorems.OfHalfspacesFeasible
 public import CORALean.Global.LinProg.Certify.Theorems.WithBoundRowsFeasible
 public import CORALean.Global.LinProg.Certify.Theorems.KeepRowsCertifiedExact
+public import CORALean.Global.LinProg.Certify.Theorems.ScaleRowsFeasible
 
 /-!
 # What the certificate check guarantees, collected
