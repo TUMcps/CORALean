@@ -129,7 +129,7 @@ def ieeeDtypeOps (label : String) (fmt : IEEEFormat) : DtypeOps (IEEE fmt) where
     | .dy d => d.toIEEE field fmt
     | .decNeg m d => throw (aux_decNegRefused s!"field `{field}`" m d)
   roundToScalar := ieeeRoundToScalar fmt
-  showExact x := showExactDyadic ⟨x.mantissa, x.exponent⟩
+  showExact x := if ToRat.isNaN x then "nan" else showExactDyadic ⟨x.mantissa, x.exponent⟩
   guaranteed := true
 
 -- `Dyadic p`'s own counterpart: unbounded exponent, so no overflow check is ever needed.

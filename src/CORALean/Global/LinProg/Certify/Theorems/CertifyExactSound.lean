@@ -196,6 +196,32 @@ private theorem aux_certifyEmpty (lp : LinProg 𝕋)
     · exact absurd h Bool.false_ne_true
   · exact absurd h Bool.false_ne_true
 
+/-- A row of exactly zero coefficients with an offset it cannot reach proves the set empty. -/
+private theorem aux_zeroRowEmpty (lp : LinProg 𝕋)
+    (h : lp.step_zeroRowEmpty = true) : -- --- CONCL ---
+    lp.Feasible = ∅ := by -- --- PROOF ---
+  refine Set.eq_empty_of_forall_notMem fun x hx => ?_
+  -- the left-hand side of a row of zeros is `0` at every point
+  have hsum : ∀ a : ℕ → 𝕋, ((List.range lp.n).all fun j => decide (ToRat.toRat (a j) = 0)) = true →
+      ∑ j : Fin lp.n, toReal (a j) * x j = 0 := by
+    intro a ha
+    refine Finset.sum_eq_zero fun j _ => ?_
+    have h0 := of_decide_eq_true (List.all_eq_true.mp ha j (List.mem_range.mpr j.isLt))
+    rw [← aux_cast, h0, Rat.cast_zero, zero_mul]
+  unfold step_zeroRowEmpty at h
+  dsimp only at h
+  rcases (Bool.or_eq_true _ _).mp h with h | h
+  · obtain ⟨i, hi, hi'⟩ := List.any_eq_true.mp h
+    obtain ⟨hz, hb⟩ := (Bool.and_eq_true _ _).mp hi'
+    have hle := hx.1 ⟨i, List.mem_range.mp hi⟩
+    rw [hsum _ hz, ← aux_cast] at hle
+    exact absurd (of_decide_eq_true hb) (not_lt.mpr (by exact_mod_cast hle))
+  · obtain ⟨k, hk, hk'⟩ := List.any_eq_true.mp h
+    obtain ⟨hz, hb⟩ := (Bool.and_eq_true _ _).mp hk'
+    have heq := hx.2.1 ⟨k, List.mem_range.mp hk⟩
+    rw [hsum _ hz, ← aux_cast] at heq
+    exact of_decide_eq_true hb (by exact_mod_cast heq.symm)
+
 /-- The certificate of `o + qᵀx` holds, whatever the solver's result: the lower bound is below it
 at every feasible point, the point is feasible, and it is at most the upper bound at one. -/
 private theorem aux_certifyCost (lp : LinProg 𝕋) (q : ℕ → ℚ) (o : ℚ)
@@ -265,7 +291,8 @@ theorem certifyExact_sound (lp : LinProg 𝕋) (costs : List (Array 𝕋 × (ℕ
     intro p hp
     obtain ⟨⟨c, k⟩, _, rfl⟩ := List.mem_map.mp hp
     exact aux_certifyCost lp c.2.1 c.2.2 rs[k]?
-      fun he => aux_certifyEmpty lp ((Bool.and_eq_true _ _).mp he).2
+      fun he => ((Bool.or_eq_true _ _).mp he).elim (aux_zeroRowEmpty lp)
+        fun hf => aux_certifyEmpty lp ((Bool.and_eq_true _ _).mp hf).2
 
 end LinProg
 

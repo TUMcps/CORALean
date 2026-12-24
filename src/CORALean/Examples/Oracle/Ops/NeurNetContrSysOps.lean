@@ -3,6 +3,7 @@ import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachTreesFloat
 import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachPolyTreesFloatOuter
 import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachTreesFloatOuter
 import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifyFloat
+import CORALean.ContDynamics.NeurNetContrSys.Theorems.CheckReachFloatSound
 import CORALean.ContDynamics.NeurNetContrSysDT.Operations.SwitchedReachPolyFloat
 import CORALean.ContDynamics.NeurNetContrSysDT.Theorems.SwitchedReachPolyFloatOuter
 import CORALean.Examples.Oracle.Ops.NnOps
@@ -344,9 +345,26 @@ def handleNeurNetContrSysReachSwitched (dops : DtypeOps 𝕋) (req : Json) : Res
   else throw s!"every network gives {K} scores, `comply` has {K} entries, `A` is {n} × {n}, \
       `watch` is below {n} and `advisory` below {K}"
 
+/-- `neurNetContrSys.checkReach`: `NeurNetContrSys.checkReachFloat` on the sets of a run from time
+`0`, per step of `timeSteps` a `timeInterval` and a `timePoint` zonotope; windows exact. -/
+def handleNeurNetContrSysCheckReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "checkReach" req ["n", "specs", "timeSteps", "X0", "sets"]
+  let n ← natField req "n"
+  let specs ← (← arrField req "specs").toList.mapM (aux_spec dops n)
+  let Δts ← aux_steps dops req "timeSteps"
+  let X0 ← parseZonotopeFixed dops.readExact n (← field req "X0")
+  let sets ← (← arrField req "sets").toList.mapM fun j => do
+    checkFields "checkReach" j ["timeInterval", "timePoint"]
+    pure (← parseZonotopeFixed dops.readExact n (← field j "timeInterval"),
+      ← parseZonotopeFixed dops.readExact n (← field j "timePoint"))
+  if sets.length ≠ Δts.length then throw "checkReach: `sets` needs one entry per step"
+  if Δts.any (fun Δt => ToRat.toRat Δt ≤ 0) then throw "checkReach: a step size is not positive"
+  valueBool (NeurNetContrSys.checkReachFloat specs [Δts.map ToRat.toRat] X0 [sets])
+
 /-- Every op of `neurNetContrSys.`, without the prefix. -/
 def neurNetContrSysOpNames : List String :=
-  [ "reach", "reachPoly", "reachSwitched", "verify", "verifyReach", "verifyReachPoly" ]
+  [ "reach", "reachPoly", "reachSwitched", "verify", "verifyReach", "verifyReachPoly",
+    "checkReach" ]
 
 /-- `op` of `neurNetContrSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -358,6 +376,7 @@ def handleNeurNetContrSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
   | "verify" => some (handleNeurNetContrSysVerify dops req)
   | "verifyReach" => some (handleNeurNetContrSysVerifyReach dops req)
   | "verifyReachPoly" => some (handleNeurNetContrSysVerifyReachPoly dops req)
+  | "checkReach" => some (handleNeurNetContrSysCheckReach dops req)
   | _ => none
 
 end CORALean.Oracle

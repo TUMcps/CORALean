@@ -60,7 +60,7 @@ def nearestDtypeOps : DtypeOps NearestFloat where
     | .dy d => (ExactDyadic.toFloat field d).map (⟨·⟩)
     | .decNeg m d => throw (aux_decNegRefused field m d)
   roundToScalar := aux_nativeRoundTo
-  showExact x := showExactDyadic (aux_dyadicOf x.val)
+  showExact x := if ToRat.isNaN x then "nan" else showExactDyadic (aux_dyadicOf x.val)
   guaranteed := false
 
 /-- The dtypes of `oracle-unsound`: those of `oracle`, and `nearest`. -/

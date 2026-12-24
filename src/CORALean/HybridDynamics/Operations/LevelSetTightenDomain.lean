@@ -150,12 +150,19 @@ def LevelSet.step_backward (p k steps : ℕ) (B : Interval (Vec 𝕋 n)) :
       | _ => none
     | _ => some cut
 
-/-- One constraint: `f = 0` pushed back through a regular tree, else the box as it is. -/
+/-- Whether every bound compares with itself, which a NaN does not. -/
+@[step_of LevelSet.tightenDomainFloat]
+def LevelSet.step_compares (B : Interval (Vec 𝕋 n)) : Bool :=
+  (List.finRange n).all fun i => le (B.inf i) (B.inf i) && le (B.sup i) (B.sup i)
+
+/-- One constraint: `f = 0` pushed back through a regular tree, else the box as it is, and the box
+as it is where the step overflows to a NaN, as CORA.cpp drops it. -/
 @[step_of LevelSet.tightenDomainFloat]
 def LevelSet.step_contract (p k steps : ℕ) (f : DynExpr 𝕋) (B : Interval (Vec 𝕋 n)) :
     Option (Interval (Vec 𝕋 n)) :=
   if f.isRegularCheck p B (Interval.point Fin.elim0 : Interval (Vec 𝕋 0)) then
-    LevelSet.step_backward p k steps B f (Interval.point fun _ => zero) B
+    (LevelSet.step_backward p k steps B f (Interval.point fun _ => zero) B).map fun C =>
+      if LevelSet.step_compares C then C else B
   else some B
 
 

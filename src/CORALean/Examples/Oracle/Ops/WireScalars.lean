@@ -107,6 +107,42 @@ def certifyField (req : Json) : Except String Bool :=
     | .ok b => pure b
     | .error _ => throw "field `certify` must be true or false"
 
+/-- Whether a wire scalar is none of `null`, `"inf"` and `"-inf"`. -/
+def isFiniteScalar : Json → Bool
+  | .null => false
+  | .str s => s != "inf" && s != "-inf"
+  | _ => true
+
+/-- Whether a scalar, a list of scalars or a list of rows holds finite scalars only. -/
+def isFiniteWire (j : Json) : Bool :=
+  let row := fun (x : Json) => match x with
+    | .arr a => a.all isFiniteScalar
+    | _ => isFiniteScalar x
+  match j with
+  | .arr a => a.all row
+  | _ => isFiniteScalar j
+
+/-- Whether every listed field of `j` that is there holds finite values only. A certificate needs
+this: a NaN or an infinity is read bit for bit as another number. -/
+def finiteFields (j : Json) (names : List String) : Bool :=
+  names.all fun name => match fieldOpt j name with
+    | none | some Json.null => true
+    | some v => isFiniteWire v
+
+/-- `j` without the rows whose offset in the list `b` is `"inf"`, which bound nothing: those of `b`
+and of `A`, a list of rows, or with `flat` a row-major list of that many columns. -/
+def dropVacuousRows (j : Json) (A b : String) (flat : Option ℕ := none) : Json :=
+  match fieldOpt j A, fieldOpt j b with
+  | some (.arr rows), some (.arr offsets) =>
+    let width := flat.getD 1
+    if rows.size ≠ width * offsets.size then j else
+    let keep := (List.range offsets.size).filter fun i => offsets.getD i .null != Json.str "inf"
+    let kept := keep.flatMap fun i =>
+      (List.range width).map fun k => rows.getD (i * width + k) .null
+    (j.setObjVal! A (.arr kept.toArray)).setObjVal! b
+      (.arr (keep.map (offsets.getD · .null)).toArray)
+  | _, _ => j
+
 /-- A certified scalar for the wire, `null` if there is none. -/
 def showCertified (dops : DtypeOps 𝕋) : Option 𝕋 → Json
   | some x => Json.str (dops.showExact x)
