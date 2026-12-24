@@ -399,13 +399,41 @@ private def aux_growthCandidates (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
           else throw s!"growth: `P` must be {n}×{n}, not {r}×{n}"
       pure (ρ, P)
 
+/-- A pass of `verifySupportFunc` as the reply's `trace` lists it: step size, steps asked for and
+outcome, and where the pass could run its constants and one matrix per quantity, a row per time. -/
+private def aux_verifyPass (dops : DtypeOps 𝕋) {r n : Nat}
+    (P : LinearSys.VerifySupportPassTrace 𝕋 r n) : Json :=
+  let x := fun a : 𝕋 => Json.str (dops.showExact a)
+  let outcome := match P.outcome with
+    | .notConverged => "notConverged"
+    | .noBound => "noBound"
+    | .falsified _ _ => "falsified"
+    | .decided _ => "decided"
+  let head := [("timeStep", x P.timeStep), ("nrSteps", Lean.toJson P.nrSteps),
+    ("outcome", Json.str outcome)]
+  match P.data with
+  | none => Json.mkObj head
+  | some D =>
+    let S := D.steps.toArray
+    let col := fun f : LinearSys.VerifySupportStepData 𝕋 r n → Vec 𝕋 r =>
+      printMat dops.showExact fun (k : Fin S.size) q => f S[k] q
+    -- the value at `t_0` first, then the value after each step
+    let times := fun (a₀ : Vec 𝕋 r) (f : LinearSys.VerifySupportStepData 𝕋 r n → Vec 𝕋 r) =>
+      let R : Array (Vec 𝕋 r) := #[a₀] ++ S.map f
+      printMat dops.showExact fun (k : Fin R.size) q => R[k] q
+    Json.mkObj (head ++ [("rD", x D.rD), ("Y", x D.Y), ("f", x D.f), ("betaF", x D.βF),
+      ("betaW", x D.βw), ("betaG", x D.βg), ("betaU", x D.βU),
+      ("E", times D.err₀ (·.errNext)), ("curv", col (·.curv)), ("inputG", col (·.inputG)),
+      ("cw", col (·.cw)), ("cwd", col (·.cwd)), ("cov", col (·.cov)), ("cin", col (·.cin)),
+      ("up", times D.up₀ (·.up)), ("low", col (·.low)),
+      ("flag", Json.arr (S.map fun t => Json.arr (Array.ofFn fun q => Json.bool (t.flag q))))])
+
 /-- `linearSys.verifySupportFunc`: `LinearSys.verifySupportReducedFloat` of `ẋ = Ax + Bu`,
-`u ∈ ⟨uc, GU⟩` (no input without `B`), from `⟨x0, G0⟩` against `(Cs C x)_q ≤ d_q`: the verdict,
-CORA's statistics, a falsification's step and row. `growth`, `steps`, `shrink` are optional. -/
+`u ∈ ⟨uc, GU⟩`, from `⟨x0, G0⟩` against `(Cs C x)_q ≤ d_q`; with `trace` every pass. -/
 def handleLinearSysVerifySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifySupportFunc" req
     ["A", "x0", "G0", "B", "uc", "GU", "Cs", "C", "d", "tFinal", "minStep", "fuel", "growth",
-      "steps", "shrink"]
+      "steps", "shrink", "trace"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -439,7 +467,11 @@ def handleLinearSysVerifySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp 
       ("falsified", Lean.toJson (res.verdict == some false)),
       ("iterations", Lean.toJson res.iterations),
       ("timeStep", Json.str (dops.showExact res.timeStep)), ("nrSteps", Lean.toJson res.nrSteps)]
-      ++ fals)
+      ++ fals ++ (← match fieldOpt req "trace" with
+        | some (Json.bool true) =>
+          pure [("trace", Json.arr (res.passes.toArray.map fun p => aux_verifyPass dops (p ())))]
+        | none | some (Json.bool false) => pure []
+        | _ => throw "verifySupportFunc: `trace` must be a boolean"))
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
 
 /-- The specifications of the zonotope verification: safe or unsafe, rows `a` with offsets `b`. -/

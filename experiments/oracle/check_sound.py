@@ -4942,7 +4942,8 @@ SETS1_OPS = ("ellipsoid.dim", "conZonotope.dim", "ellipsoid.isnan", "ellipsoid.s
 NEW_SET_OPS = ("capsule.conPolyZono", "polytope.conZonotopeBox", "polytope.conPolyZono",
                "polytope.polyZonotope", "conPolyZono.isIntersecting", "conPolyZono.minkDiff",
                "conPolyZono.minkDiffV", "taylm.representsa", "taylm.supportFunc", "polytope.levelSet",
-               "taylm.empty")
+               "taylm.empty", "polyZonotope.contains", "polyZonotope.innerApprox",
+               "linParamSys.errorSolution")
 
 
 def cols_of(m):
@@ -5290,9 +5291,109 @@ def check_level_set_rows(req, resp, fails):
             return
 
 
+def pz_directions(n):
+    return [d for d in itertools.product((-1, 0, 1), repeat=n) if any(d)] if n <= 3 else []
+
+
+def pz_support(P, d):
+    """An upper bound of `d . x` over the polynomial zonotope: each generator at its best sign."""
+    value = sum(u * v for u, v in zip(d, parse_vec(P["c"])))
+    for key in ("G", "GI"):
+        if key in P:
+            rows = parse_mat(P[key])[2]
+            for column in zip(*rows):
+                value += abs(sum(u * v for u, v in zip(d, column)))
+    return value
+
+
+def check_pz_inner(req, resp, fails):
+    """Necessary for `polyZonotope.contains` and `innerApprox`: points of what is claimed to lie in
+    the set stay within its support bounds."""
+    P, points = req["P"], []
+    if req["op"] == "polyZonotope.innerApprox":
+        for Z in resp["Z"]:
+            c = parse_vec(Z["c"])
+            _, h, G = parse_mat(Z["G"])
+            for j in range(h):
+                points += [[c[i] + s * G[i][j] for i in range(len(c))] for s in (-1, 1)]
+    elif resp["value"]:
+        if "point" in req:
+            points = [parse_vec(req["point"])]
+        else:
+            S = req["S"]
+            p = S["Exp"]["rows"]
+            q = S["GI"]["cols"] if "GI" in S else 0
+            for a in itertools.product((-1, 0, 1), repeat=p):
+                for b in itertools.product((-1, 1), repeat=q):
+                    points.append(pz_point(S, a, b))
+    for x in points:
+        for d in pz_directions(len(x)):
+            if sum(u * v for u, v in zip(d, x)) > pz_support(P, d):
+                fails.append(f"id {req['id']}: {req['op']}: {x} is outside the set")
+                return
+
+
+def check_error_solution(req, resp, fails):
+    """States from the origin at constant inputs of `V`, for matrices of `A` at factors `-1, 0, 1`,
+    by the Taylor series to 30 terms, at the end of the step within the hull of the set."""
+    A, V, Z = req["A"], req["V"], resp["Z"]
+    n, step = A["c"]["rows"], parse_scalar(req["timeStep"])
+    center, gens = parse_mat(A["c"])[2], [parse_mat(G)[2] for G in A["G"]]
+    vc, vg = parse_vec(V["c"]), list(zip(*parse_mat(V["G"])[2]))
+    c, rows = parse_vec(Z["c"]), parse_mat(Z["G"])[2]
+    radius = [sum(abs(g) for g in row) for row in rows]
+    einf, esup = parse_vec(Z["E"]["inf"]), parse_vec(Z["E"]["sup"])
+    lo = [c[i] - radius[i] + einf[i] for i in range(n)]
+    hi = [c[i] + radius[i] + esup[i] for i in range(n)]
+    for factors in itertools.product((-1, 0, 1), repeat=len(gens)):
+        M = [[center[i][j] + sum(f * G[i][j] for f, G in zip(factors, gens)) for j in range(n)]
+             for i in range(n)]
+        for signs in itertools.product((-1, 0, 1), repeat=len(vg)):
+            u = [vc[i] + sum(s * g[i] for s, g in zip(signs, vg)) for i in range(n)]
+            for t in (step,):
+                term, x = [t * v for v in u], [F(0)] * n
+                for k in range(2, 32):
+                    x = [a + b for a, b in zip(x, term)]
+                    term = [t / k * sum(M[i][j] * term[j] for j in range(n)) for i in range(n)]
+                slack = F(1, 10 ** 20)
+                if any(not lo[i] - slack <= x[i] <= hi[i] + slack for i in range(n)):
+                    fails.append(f"id {req['id']}: {req['op']}: a state at t={t} is outside")
+                    return
+
+
+def check_support_trace(req, resp, fails):
+    """The `trace` of `linearSys.verifySupportFunc` against itself: a pass per iteration, a row per
+    step made, and a set flag only where the listed distance, curvature and input terms are
+    negative."""
+    bad = f"id {req['id']}: {req['op']}: trace: "
+    if len(resp["trace"]) != resp["iterations"]:
+        fails.append(bad + "not one entry per pass")
+    for P in resp["trace"]:
+        if "E" not in P:
+            continue
+        table = lambda key: parse_mat(P[key])[2]
+        made = P["flag"]
+        short = len(made) != P["nrSteps"] and P["outcome"] != "falsified"
+        lengths = {len(table(k)) for k in ("curv", "inputG", "cw", "cwd", "cov", "cin", "low")}
+        if short or len(made) > P["nrSteps"] or (made and lengths != {len(made)}) \
+                or len(table("E")) != len(made) + 1 or len(table("up")) != len(made) + 1:
+            fails.append(bad + "a table has the wrong number of rows")
+            continue
+        up, curv, g, cov = table("up"), table("curv"), table("inputG"), table("cov")
+        for k, flags in enumerate(made):
+            for q, flag in enumerate(flags):
+                if flag and max(up[k][q], up[k + 1][q]) + curv[k][q] + g[k][q] + cov[k][q] >= 0:
+                    fails.append(bad + f"step {k} row {q} is flagged, its terms are not negative")
+                    return
+
+
 def check_new_set_ops(req, resp, fails):
     op = req["op"]
-    if op == "taylm.empty":
+    if op == "linParamSys.errorSolution":
+        check_error_solution(req, resp, fails)
+    elif op in ("polyZonotope.contains", "polyZonotope.innerApprox"):
+        check_pz_inner(req, resp, fails)
+    elif op == "taylm.empty":
         if len(resp["T"]) != req["n"] or any(model_points(m) for m in resp["T"]):
             fails.append(f"id {req['id']}: {op}: a model takes a value")
     elif op in ("taylm.representsa", "taylm.supportFunc"):
@@ -5346,7 +5447,9 @@ def main() -> int:
             ping_ops = resp.get("ops", [])
             continue
         try:
-            if op in NEW_SET_OPS:
+            if op == "linearSys.verifySupportFunc" and "trace" in resp:
+                check_support_trace(req, resp, fails)
+            elif op in NEW_SET_OPS:
                 check_new_set_ops(req, resp, fails)
             elif op.startswith("polyZonotope.") or op in ("interval.polyZonotope",
                                                           "zonotope.polyZonotope"):

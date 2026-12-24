@@ -86,25 +86,33 @@ def LinearSys.step_verifySupportGrowth (A : Mat 𝕋 n n) (s : Vec 𝕋 n) (tFin
 def LinearSys.step_verifySupportLoop (A : Mat 𝕋 n n) (s c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (v : Vec 𝕋 n) (βX κ μ : 𝕋) (u₀ : Interval (Mat 𝕋 n 1)) (MU : Interval (Mat 𝕋 n k))
     (ℓ₀ : Mat 𝕋 r n) (E₀ d : Vec 𝕋 r) (T : ℚ) (minStep shrink : 𝕋) :
-    ℕ → 𝕋 → (Fin r → List (ℚ × ℚ)) → ℚ → ℕ → LinearSys.VerifySupportResult 𝕋 r
-  | 0, Δt, _, _, it => ⟨none, it, Δt, 0, none⟩
+    ℕ → 𝕋 → (Fin r → List (ℚ × ℚ)) → ℚ → ℕ → LinearSys.VerifySupportResult 𝕋 r n
+  | 0, Δt, _, _, it => ⟨none, it, Δt, 0, none, []⟩
   | fuel + 1, Δt, U, tf, it =>
     let N := ⌈tf / ToRat.toRat Δt⌉₊                                      -- the steps to tf
-    match LinearSys.verifySupportPassFloat A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt N T with
-    | .notConverged => LinearSys.step_verifySupportLoop A s c G v βX κ μ u₀ MU ℓ₀ E₀ d T minStep
-        shrink fuel
-        (mulUp Δt shrink) U tf (it + 1)
-    | .noBound => ⟨none, it + 1, Δt, N, none⟩
-    | .falsified k q => ⟨some false, it + 1, Δt, N, some ((k : ℚ) * ToRat.toRat Δt, q)⟩
-    | .decided flags =>
+    let P := LinearSys.verifySupportPassFloat A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt N T
+    let trace := fun _ : Unit =>                                        -- the pass, on demand
+      (⟨Δt, N, P.1, P.2 ()⟩ : LinearSys.VerifySupportPassTrace 𝕋 r n)
+    match P.1 with
+    | .notConverged =>
+      let R := LinearSys.step_verifySupportLoop A s c G v βX κ μ u₀ MU ℓ₀ E₀ d T minStep shrink
+        fuel (mulUp Δt shrink) U tf (it + 1)
+      ⟨R.verdict, R.iterations, R.timeStep, R.nrSteps, R.falsification, trace :: R.passes⟩
+    | .noBound => ⟨none, it + 1, Δt, N, none, [trace]⟩                  -- nothing to shrink to
+    | .falsified k q =>                                                 -- at the time k Δt
+      ⟨some false, it + 1, Δt, N, some ((k : ℚ) * ToRat.toRat Δt, q), [trace]⟩
+    | .decided flags =>                              -- drop the steps that hold, then refine
       let U' := LinearSys.step_verifySupportUnsat (ToRat.toRat Δt) flags U
-      if (List.finRange r).all fun q => (U' q).isEmpty then ⟨some true, it + 1, Δt, N, none⟩
+      if (List.finRange r).all fun q => (U' q).isEmpty then
+        ⟨some true, it + 1, Δt, N, none, [trace]⟩
       else
         let tf' := (List.finRange r).foldl (fun t q => (U' q).foldl (fun t iv => max t iv.2) t) 0
         let Δt' := mulUp Δt shrink
-        if ltStrict Δt' minStep then ⟨none, it + 1, Δt, N, none⟩
-        else LinearSys.step_verifySupportLoop A s c G v βX κ μ u₀ MU ℓ₀ E₀ d T minStep shrink fuel
-          Δt' U' tf' (it + 1)
+        if ltStrict Δt' minStep then ⟨none, it + 1, Δt, N, none, [trace]⟩
+        else
+          let R := LinearSys.step_verifySupportLoop A s c G v βX κ μ u₀ MU ℓ₀ E₀ d T minStep
+            shrink fuel Δt' U' tf' (it + 1)
+          ⟨R.verdict, R.iterations, R.timeStep, R.nrSteps, R.falsification, trace :: R.passes⟩
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -115,7 +123,7 @@ def LinearSys.verifySupportFuncFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Ma
     (Bm : Mat 𝕋 n q) (uc : Vec 𝕋 q) (GU : Mat 𝕋 q k) (Cs : Mat 𝕋 r p) (Cm : Mat 𝕋 p n) (d : Vec 𝕋
         r) (tFinal minStep : 𝕋) (fuel : ℕ) (cands : List (𝕋 × Option (Mat 𝕋 n n)) := [])
     (steps : ℕ := 128) (shrink : 𝕋 := half (half one)) :
-    LinearSys.VerifySupportResult 𝕋 r :=
+    LinearSys.VerifySupportResult 𝕋 r n :=
   let s := MatExp.balanceScalesFloat A                                   -- the scales
   let g := LinearSys.step_verifySupportGrowth A s tFinal cands                 -- κ e^{tμ}
   let v := (Interval.point fun i =>                                      -- ≥ |c| + Σⱼ |gⱼ|
@@ -129,10 +137,10 @@ def LinearSys.verifySupportFuncFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Ma
     (⟨matMulDown Bm fun j _ => uc j, matMulUp Bm fun j _ => uc j⟩ : Interval _).materialiseMat
   let MU : Interval (Mat 𝕋 n k) := (⟨matMulDown Bm GU, matMulUp Bm GU⟩ : Interval _).materialiseMat
   let T := ToRat.toRat tFinal
-  if !(List.finRange n).all fun i => ltStrict zero (s i) then ⟨none, 0, zero, 0, none⟩ else
+  if !(List.finRange n).all fun i => ltStrict zero (s i) then ⟨none, 0, zero, 0, none, []⟩ else
   match (List.finRange r).find? fun q =>                                 -- X₀ itself
       ltStrict zero (subDown (LinearSys.verifySupportDownFloat c G βX (ℓ₀ q) (E₀ q)) (d q)) with
-  | some q => ⟨some false, 0, zero, 0, some (0, q)⟩
+  | some q => ⟨some false, 0, zero, 0, some (0, q), []⟩
   | none =>
     let Δt := divUp tFinal (nsmulUp steps one)                           -- t_f / steps
     LinearSys.step_verifySupportLoop A s c G v βX g.1 g.2 u₀ MU ℓ₀ E₀ d T minStep shrink fuel Δt

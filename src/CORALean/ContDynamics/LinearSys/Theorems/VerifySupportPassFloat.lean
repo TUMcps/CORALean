@@ -462,7 +462,7 @@ private theorem LinearSys.aux_steps {s c : Vec 𝕋 n} {G : Mat 𝕋 n m} {βX :
       exact LinearSys.aux_combine ha0 ha1 hc hg hcv hlt' hlam0 hlam1
     -- one step
     rw [LinearSys.step_verifySupportStepsFloat]
-    dsimp only
+    simp only [LinearSys.step_verifySupportStepFloat]
     simp only [Interval.materialiseMat_eq, Interval.materialise_eq, Interval.point]
     -- the flags so far and the new one
     have hflags' : ∀ flag : Fin r → Bool,
@@ -847,7 +847,7 @@ theorem LinearSys.verifySupportPassFloat_sound (sys : LinearSys 𝕋 n) {s c : V
     let u0v : Vec ℝ n := fun l => u0r l 0
     let wv := Real.MatExp.expIntegral (toRealMat sys.A) (toReal Δt) *ᵥ u0v
     let ℓ := fun q (j : ℕ) => Lr q ᵥ* exp (toReal Δt • toRealMat sys.A) ^ j
-    (∀ fl, LinearSys.verifySupportPassFloat sys.A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt N T
+    (∀ fl, (LinearSys.verifySupportPassFloat sys.A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt N T).1
         = .decided fl → 0 < toReal Δt ∧ fl.length = N ∧ ∀ i (hi : i < fl.length) q,
         fl[i] q = true → ∀ t : ℝ, i * toReal Δt ≤ t → t ≤ (i + 1) * toReal Δt → ∀ b : Fin m → ℝ,
         (∀ j, |b j| ≤ 1) → ∀ zs : ℕ → Vec ℝ n, (∀ j < i + 1, zs j ∈ Z) →
@@ -855,7 +855,7 @@ theorem LinearSys.verifySupportPassFloat_sound (sys : LinearSys 𝕋 n) {s c : V
           + ℓ q i ⬝ᵥ (Real.MatExp.expIntegral (toRealMat sys.A) (t - i * toReal Δt) *ᵥ u0v)
           + ∑ j ∈ Finset.range i, ℓ q j ⬝ᵥ wv + ∑ j ∈ Finset.range (i + 1), ℓ q j ⬝ᵥ zs j
           < toReal (d q))
-    ∧ (∀ k q, LinearSys.verifySupportPassFloat sys.A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt N T
+    ∧ (∀ k q, (LinearSys.verifySupportPassFloat sys.A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt N T).1
         = .falsified k q → 0 < toReal Δt ∧
       (k : ℚ) * ToRat.toRat Δt ≤ T ∧ 0 ≤ (k : ℚ) * ToRat.toRat Δt ∧
       ∃ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) ∧ ∃ zs : ℕ → Vec ℝ n, (∀ j < k, zs j ∈ Z) ∧
@@ -871,7 +871,8 @@ theorem LinearSys.verifySupportPassFloat_sound (sys : LinearSys 𝕋 n) {s c : V
   have hE0 : ∀ q, 0 ≤ toReal (E₀ q) := fun q =>
     le_trans (Finset.sum_nonneg fun i _ => mul_nonneg (abs_nonneg _) (hs i).le) (hE₀ q)
   -- the correction matrix, the exponential and the input's boxes, or no outcome to check
-  unfold LinearSys.verifySupportPassFloat
+  unfold LinearSys.verifySupportPassFloat LinearSys.step_verifySupportSetupFloat
+  dsimp only
   rcases hcor : MatExp.verifyCorrectionStateFloat sys.A s Δt with _ | ⟨P₀, F⟩
   · simp
   -- the exponential's ball and the input's boxes, or no pass

@@ -261,7 +261,7 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n} {
     rw [LinearSys.step_verifySupportLoop]
     dsimp only
     split
-    · next h => exact ih _ U tf _ hU _ rfl
+    · next h => exact (ih _ U tf _ hU _ rfl :)
     · simp
     -- a falsifying step: its time as a rational, its input composed
     · next k q h =>
@@ -304,7 +304,7 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n} {
         rw [List.isEmpty_iff] at this
         simp [this]
       · simp
-      · exact ih _ _ _ _ hU' _ rfl
+      · exact (ih _ _ _ _ hU' _ rfl :)
 
 
 -- =======================================  MAIN THEOREM  ======================================= --

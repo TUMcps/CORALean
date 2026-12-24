@@ -65,7 +65,8 @@ def LinearSys.verifySupportReducedFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G :
     (Bm : Mat 𝕋 n q) (uc : Vec 𝕋 q) (GU : Mat 𝕋 q k) (Cs : Mat 𝕋 r p) (Cm : Mat 𝕋 p n)
     (d : Vec 𝕋 r) (tFinal minStep : 𝕋) (fuel : ℕ)
     (cands : List (𝕋 × Option (Mat 𝕋 n n)) := []) (steps : ℕ := 128)
-    (shrink : 𝕋 := half (half one)) : LinearSys.VerifySupportResult 𝕋 r :=
+    (shrink : 𝕋 := half (half one)) :
+    LinearSys.VerifySupportResult 𝕋 r (LinearSys.outputStates A Cs Cm).toArray.size :=
   -- 1. the states
   let S := (LinearSys.outputStates A Cs Cm).toArray
   let f : Fin S.size → Fin n := fun i => S[i]
