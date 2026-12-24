@@ -79,6 +79,7 @@ These name the paper as a whole. A locator would put each in a row above.
 * [`SigmoidPolyFamily.lean`](../../src/CORALean/NN/Layers/Definitions/SigmoidPolyFamily.lean)
 * [`PolyRelaxationOfBracket.lean`](../../src/CORALean/NN/Layers/Operations/PolyRelaxationOfBracket.lean)
 * [`PolyRelaxationOfSampling.lean`](../../src/CORALean/NN/Layers/Operations/PolyRelaxationOfSampling.lean)
+* [`PolyErrorFit.lean`](../../src/CORALean/NN/Layers/Operations/PolyErrorFit.lean)
 * [`ExistsFitSamplingErrorLt.lean`](../../src/CORALean/NN/Layers/Theorems/Real/ExistsFitSamplingErrorLt.lean)
 * [`ExistsPolyRelaxationErrorLt.lean`](../../src/CORALean/NN/Layers/Theorems/Real/ExistsPolyRelaxationErrorLt.lean)
 * [`TendstoSamplingError.lean`](../../src/CORALean/NN/Layers/Theorems/Real/TendstoSamplingError.lean)

@@ -1763,6 +1763,22 @@ def check_nn_batch9(op, req, resp, fails):
         fail(f"{got} is not {want}")
 
 
+def check_poly_error(req, resp, fails):
+    """`|f(x) - p(x)| <= d` at the ends, at `0` and at 40 points of every neuron's range."""
+    _, _, C = parse_mat(resp["coeffs"])
+    d, lo, up = parse_vec(resp["d"]), parse_vec(req["l"]), parse_vec(req["u"])
+    f = {"relu": lambda x: dec(max(x, F(0))),
+         "sigmoid": lambda x: 1 / (1 + (-dec(x)).exp()),
+         "tanh": lambda x: 2 / (1 + (-2 * dec(x)).exp()) - 1}[req["activation"]]
+    for i, (c, l, u) in enumerate(zip(C, lo, up)):
+        points = [l + (u - l) * F(j, 40) for j in range(41)] + ([F(0)] if l < 0 < u else [])
+        for x in points:
+            gap = abs(f(x) - dec(sum(a * x ** k for k, a in enumerate(c))))
+            if gap > dec(d[i]) + Decimal(10) ** -40:
+                fails.append(f"polyError: neuron {i} misses {req['activation']} at {float(x)}")
+                return
+
+
 def check_nn_batch10(op, req, resp, fails):
     """The weights, the orders and the system of a network of `{W, b, activation}` layers (see the
     module docstring)."""
@@ -1952,6 +1968,9 @@ def check_nn_op(op, req, resp, fails):
         return
     if op == "nnLayer.productPlanes":
         check_product_planes(req, resp, fails)
+        return
+    if op == "nnLayer.polyError":
+        check_poly_error(req, resp, fails)
         return
     if op == "nnLayer.softmaxUpperLine":
         check_softmax_line(req, resp, fails)

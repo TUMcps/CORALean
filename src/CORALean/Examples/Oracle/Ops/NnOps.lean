@@ -1,5 +1,6 @@
 import CORALean.NN.Layers.Theorems.PolyZonotopeRangeContains
 import CORALean.ContDynamics.NeurNetContrSys.Operations.ControlLayerPropagate
+import CORALean.Examples.Oracle.Ops.NnPolyErrorOps
 import CORALean.NN.Layers.Operations.Relu
 import CORALean.NN.Layers.Operations.Sigmoid
 import CORALean.NN.Layers.Operations.SigmoidRegression
@@ -219,8 +220,9 @@ private def aux_avgPoolLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, C
     else none
   pure ⟨m, (Layer.avgPoolStencil (S := S) area tap).enclose X⟩
 
-/-- `2ᵏ⁻¹` from below by doublings, the bound `expUp k` asks of its argument. -/
-private def aux_expBound (k : ℕ) : 𝕋 := (fun x => FloatOps.addDown x x)^[k - 1] FloatOps.one
+/-- `2ᵏ / 2` from below, the bound `expUp k` asks of its argument. -/
+private def aux_expBound (k : ℕ) : 𝕋 :=
+  FloatOps.half ((fun x => FloatOps.addDown x x)^[k] FloatOps.one)
 
 /-- CORA.cpp's line of the activation `kind` (exp, reciprocal, cube, inverse, softplus, root or
 invSqrt) as a layer, after a check of the domain its theorem asks of the boxes `[lo, hi]`. -/
@@ -724,6 +726,7 @@ def handleNnLayerOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option R
       let reply ← aux_run dops op req (← aux_method op req) (← aux_errorForm op req) [layer]
       if op = "evaluatePolyZonotope" then pure (reply ++ (← aux_ranges dops req)) else pure reply)
   | "backpropZonotopeBatch" => some (backpropZonotopeBatchLayerOp dops req)
+  | "polyError" => some (polyErrorOp dops req)
   | _ => (handleNnFormLayerOp dops op req).orElse fun _ => handleNnRegionOp dops op req
 
 /-- `op` of `neuralNetwork.`, run; `none` for a name this file does not serve. -/

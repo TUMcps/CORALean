@@ -1,5 +1,10 @@
 module
 
+public import CORALean.NN.Layers.Theorems.PolyErrorFitEncloses
+public import CORALean.NN.Layers.Theorems.PolyCellBracketEncloses
+public import CORALean.NN.Layers.Theorems.AbsSubShiftConstLe
+public import CORALean.NN.Layers.Theorems.LeSampleDevUp
+public import CORALean.NN.Layers.Theorems.EvalPolySecondContains
 public import CORALean.NN.Layers.Theorems.CubeDownLePow
 public import CORALean.NN.Layers.Theorems.PowLeCubeUp
 public import CORALean.NN.Layers.Theorems.WidenedImageEncloses

@@ -1,5 +1,8 @@
 module
 
+public import CORALean.NN.Layers.Operations.PolyErrorFit
+public import CORALean.NN.Layers.Operations.PolyCellBracket
+public import CORALean.NN.Layers.Operations.EvalPolySecond
 public import CORALean.NN.Layers.Operations.CubeDown
 public import CORALean.NN.Layers.Operations.CubeUp
 public import CORALean.NN.Layers.Operations.ExpArgBound
