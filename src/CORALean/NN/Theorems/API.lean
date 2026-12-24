@@ -1,5 +1,12 @@
 module
 
+public import CORALean.NN.Theorems.SetBasedNetBetterRowsLe
+public import CORALean.NN.Theorems.VerifyFloatActNetCrownBoundingVerified
+public import CORALean.NN.Theorems.ActNetCrownBoundingKeepsReached
+public import CORALean.NN.Theorems.ActNetLayerNetContainsAt
+public import CORALean.NN.Theorems.ActKindRelaxationEncloses
+public import CORALean.NN.Theorems.VerifyFloatActNetVerified
+public import CORALean.NN.Theorems.ActNetEnclosuresEncloses
 public import CORALean.NN.Theorems.ActivationLipschitz
 public import CORALean.NN.Theorems.AtScheduleEval
 public import CORALean.NN.Theorems.BucketToleranceApprox

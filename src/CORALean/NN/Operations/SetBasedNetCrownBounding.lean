@@ -4,6 +4,7 @@ public import CORALean.NN.Definitions.SetBasedNetBounding
 public import CORALean.NN.Definitions.SetBasedNetSlopeOptions
 public import CORALean.NN.Operations.SetBasedNetCloseEmpty
 public import CORALean.NN.Operations.SetBasedNetExcluded
+public import CORALean.NN.Operations.SetBasedNetBetterRows
 public import CORALean.NN.Operations.ZonotopeOfRadii
 public import CORALean.NN.Operations.SetBasedNetRowLowerBounds
 public import CORALean.NN.Operations.SetBasedNetAdamSlopes
@@ -71,9 +72,7 @@ def SetBasedNet.step_better (n : ℕ) (L : List (ReluLayer 𝕋)) (σ : List Set
     (bound : CrownNet 𝕋 n (ReluLayer.outDim n L) → Vec 𝕋 (ReluLayer.outDim n L) → 𝕋)
     (lower : Array 𝕋) : Array 𝕋 :=
   let F := ReluLayer.heldRecord n L σ slots (Zonotope.ofRadii gens x r)
-  ((List.finRange P).flatMap fun p => (List.finRange K).map fun i =>
-    let v := lower.getD (p.val * K + i.val) zero
-    if rows p then maximum v (subDown (bound F (A p i)) (b p i)) else v).toArray
+  SetBasedNet.betterRows b rows (fun p i => bound F (A p i)) lower
 
 /-- The polytopes a box excludes after `alpha_method` `"crown"`: `e`, and those whose rows' best
 bound over the slopes of the ascent, CROWN's own first, or zonotope's bound `lower` does; with

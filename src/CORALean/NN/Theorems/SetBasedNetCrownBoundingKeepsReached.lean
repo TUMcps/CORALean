@@ -3,6 +3,7 @@ module
 public import CORALean.NN.Operations.SetBasedNetCrownBounding
 public import CORALean.NN.Theorems.SetBasedNetCloseEmptyKeepsReached
 public import CORALean.NN.Theorems.SetBasedNetExcludedEqFalse
+public import CORALean.NN.Theorems.SetBasedNetBetterRowsLe
 public import CORALean.NN.Theorems.SetBasedNetRowLowerBoundsLe
 public import CORALean.NN.Theorems.ZonotopeContainsAtOfRadii
 public import CORALean.NN.Theorems.ReluLayerHeldChainEnclosesSharing
@@ -97,35 +98,6 @@ private theorem SetBasedNet.aux_record {n : ℕ} {L : List (ReluLayer 𝕋)} {ge
   exact CrownNet.alphaBound_le _ Λ _ _ o steps step hz
     (ReluLayer.heldRecord_traces n L σ slots _ hβ hX hσ)
 
-omit [SoundFloatArithmetic 𝕋] in
-/-- Entry `p K + i` of the entries of the pairs `(p, i)` in order. -/
-private theorem SetBasedNet.aux_pairs (G : Fin P → Fin K → 𝕋) (p : Fin P)
-    (i : Fin K) : -- --- CONCL ---
-    (((List.finRange P).flatMap fun p => (List.finRange K).map (G p)).toArray).getD
-      (p.val * K + i.val) zero = G p i := by -- --- PROOF ---
-  -- entry `j K + i` of the pairs of any polytopes `l`
-  have key : ∀ (l : List (Fin P)) (j : ℕ), (l.flatMap fun p => (List.finRange K).map
-      (G p))[j * K + i.val]? = l[j]?.map fun p => G p i := by
-    intro l
-    induction l with
-    | nil => simp
-    | cons q l ih =>
-      intro j
-      rw [List.flatMap_cons]
-      cases j with
-      | zero =>
-        rw [zero_mul, zero_add, List.getElem?_append_left (by simp)]
-        simp
-      | succ j =>
-        -- past the `K` entries of the first polytope
-        have e : (j + 1) * K + i.val = ((List.finRange K).map (G q)).length + (j * K + i.val) := by
-          simp only [List.length_map, List.length_finRange]
-          ring
-        rw [e, List.getElem?_append_right (by omega), Nat.add_sub_cancel_left, ih]
-        simp
-  rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray, key]
-  simp
-
 /-- The better of bounds that hold holds. -/
 private theorem SetBasedNet.aux_better {n : ℕ} {L : List (ReluLayer 𝕋)} {gens : List (Fin n)}
     {slots : List (GraphSlots 𝕋)}
@@ -142,14 +114,7 @@ private theorem SetBasedNet.aux_better {n : ℕ} {L : List (ReluLayer 𝕋)} {ge
       (S.1, S.2.1, S.2.2.1, SetBasedNet.step_better n L S.2.2.2.2 gens slots A b S.1 S.2.1 rows
         bound S.2.2.2.1, S.2.2.2.2) := by -- --- PROOF ---
   intro z hz hσ p i
-  simp only [SetBasedNet.step_better]
-  rw [SetBasedNet.aux_pairs]
-  have h1 := hS z hz hσ p i
-  split_ifs
-  · rw [toReal_maximum]
-    exact max_le h1 (by linarith [subDown_le_sub (bound (ReluLayer.heldRecord n L S.2.2.2.2
-      slots (Zonotope.ofRadii gens S.1 S.2.1)) (A p i)) (b p i), hb p i z hz hσ])
-  · exact h1
+  exact SetBasedNet.betterRows_le b rows _ _ p i (hS z hz hσ p i) fun _ => hb p i z hz hσ
 
 /-- The exclusions after CROWN's slopes are sound. -/
 private theorem SetBasedNet.aux_crownSlopes {n : ℕ} {L : List (ReluLayer 𝕋)} {gens : List (Fin n)}

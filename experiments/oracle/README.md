@@ -2060,6 +2060,19 @@ polytope of that case (fixture 10512); `sat` is `verify_falsified`'s, about the 
 `computeHeuristic_candidate`'s at every dtype (10511). `scripts/check-axioms.lean` (question 11)
 requires both theorems and the gate; `check_sound.py` checks `unsat` at the box's corners and center.
 
+A layer's `activation` may also be `sigmoid` or `tanh`, with `k`, the depth of the exponential's reduction
+(ignored at `nearest`). Such a chain is served by `Float.SetBasedNet.verify` with `ActNet.enclosures`: the lines
+of CORA.cpp's `poly_method` `bounds`, every input with a generator, every neuron's error with one, splits of the
+input only. It is served with the bounding `"conzonotope"` alone, without limits of generators, ReLU rows and the
+other options that name neurons. With `backward_bound`, for chains without relu layers, the rows also get CROWN's
+backward bound through the forward pass's parallel lines (`ActNet.crownBounding`); with parallel lines it is the
+zonotope's bound in exact arithmetic, so the two differ in rounding only. `unsat` is
+`SetBasedNet.verify_actNet_verified`, with `backward_bound` `SetBasedNet.verify_actNet_crown_verified`. The
+candidates of `sat` are confirmed with the sigmoid as CORA.cpp computes it, `1 / (exp(-x) + 1)`, and `tanhUp`, at
+`nearest` the machine's `tanh` as in CORA.cpp. At a guaranteed dtype the point is evaluated in floats with 26
+halvings, so `sat` there is a candidate, not a proof. At a guaranteed dtype the secant's line is much looser than at `nearest` (its error is
+about its slope at `[-1, 1]`), so fewer chains verify there. Fixtures 16120-16125, 16170-16175.
+
 CORA.cpp's VNN-COMP bounding: `bounding_method` `"zonotope-alpha"` (default `"conzonotope"`) and
 `backward_bound` take `Float.SetBasedNet.crownBounding`, CROWN's bound and the ascent of the ReLU
 slopes, with `alpha_method` (`"crown"`, `"zonotope"`), `alpha_iterations`, `alpha_patience` and,

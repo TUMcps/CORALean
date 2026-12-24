@@ -1,5 +1,12 @@
 module
 
+public import CORALean.NN.Operations.SetBasedNetBetterRows
+public import CORALean.NN.Operations.ActNetCrownBounding
+public import CORALean.NN.Operations.ActNetRecord
+public import CORALean.NN.Operations.ActNetLayerNet
+public import CORALean.NN.Operations.ActKindRelaxation
+public import CORALean.NN.Operations.ActNetEnclosures
+public import CORALean.NN.Operations.ActNetEnclose
 public import CORALean.NN.Operations.AtSchedule
 public import CORALean.NN.Operations.Bucketed
 public import CORALean.NN.Operations.BucketTolerance
