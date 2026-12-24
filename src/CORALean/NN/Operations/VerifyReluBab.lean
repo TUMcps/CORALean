@@ -34,7 +34,7 @@ checks on the way are not part of it.
 * `round32` – the roundings to binary32
 * `lo` – the lower ends of the boxes, one per case
 * `hi` – their upper ends
-* `A` – rows of the unsafe polytopes
+* `A` – rows of the unsafe polytopes, `K p` of polytope `p`
 * `b` – offsets of the rows
 * `pc` – the case of each polytope
 * `o` – the options
@@ -56,7 +56,8 @@ namespace CORALean.Float
 
 open FloatOps
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P K : ℕ}
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P : ℕ}
+  {K : Fin P → ℕ}
 
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
@@ -79,7 +80,8 @@ zonotope nor CROWN's bound excludes, the weakest first. -/
 @[step_of SetBasedNet.verifyReluBab]
 def ReluBab.step_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (slots : List (GraphSlots 𝕋))
-    (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
+    (A : (p : Fin P) → Mat 𝕋 (K p) (ReluLayer.outDim n L)) (b : (p : Fin P) → Vec 𝕋 (K p))
+    (pc : Fin P → ℕ)
     (o : ReluBab.Options 𝕋) (x r : Vector 𝕋 n) (c : ℕ) :
     FrozenNet 𝕋 n (ReluLayer.outDim n L) × List (Fin P) × List (Array 𝕋 × Array 𝕋) ×
       List (Array 𝕋 × Array 𝕋) :=
@@ -88,18 +90,21 @@ def ReluBab.step_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n)
   -- 1. the bounds of the layers' inputs, the zonotope's cut by CROWN's, and the zonotope at them
   let Z := Zonotope.ofRadii gens x r
   let F₀ := ReluLayer.record n L slots Z
-  let F := if o.bounds then F₀.tighten x₀ r₀ o.toAdamOptions o.boundSteps o.boundStep else F₀
+  let F := if o.bounds then
+    F₀.tighten x₀ r₀ o.toAdamOptions o.boundSteps o.boundStep o.windows else F₀
   let R := F.freeze slots Z
   -- 2. the polytopes that no row of the zonotope excludes, nor one's bound backwards
-  let lower := SetBasedNet.rowLowerBounds A b R.set
-  let excluded := SetBasedNet.excluded K o.margin pc lower c
+  let lower : Vector (Array 𝕋) P := Vector.ofFn fun p =>
+    SetBasedNet.rowLowerBounds (fun _ : Fin 1 => A p) (fun _ => b p) R.set
+  let excluded (p : Fin P) : Bool :=
+    (SetBasedNet.excluded (K p) o.margin (fun _ : Fin 1 => pc p) (lower.get p) c).getD 0 true
   let N := R.net.withNode [] [] []
-  let back (p : Fin P) : Bool := o.backward && (List.finRange K).any fun i =>
+  let back (p : Fin P) : Bool := o.backward && (List.finRange (K p)).any fun i =>
     ltStrict o.margin (subDown (N.backwardBound (A p i) x₀ r₀) (b p i))
   -- 3. the weakest first
-  let best (p : Fin P) : 𝕋 := (SetBasedNet.largest ((List.finRange K).map fun i =>
-    lower.getD (p.val * K + i.val) zero)).getD zero
-  (R, ((List.finRange P).filter fun p => !excluded.getD p.val true && !back p).mergeSort fun p q =>
+  let best (p : Fin P) : 𝕋 := (SetBasedNet.largest ((List.finRange (K p)).map fun i =>
+    (lower.get p).getD i.val zero)).getD zero
+  (R, ((List.finRange P).filter fun p => !excluded p && !back p).mergeSort fun p q =>
     le (best p) (best q), F₀.layerBounds, F.layerBounds)
 
 
@@ -107,7 +112,8 @@ def ReluBab.step_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n)
 
 def SetBasedNet.verifyReluBab (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
-    (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
+    (A : (p : Fin P) → Mat 𝕋 (K p) (ReluLayer.outDim n L)) (b : (p : Fin P) → Vec 𝕋 (K p))
+    (pc : Fin P → ℕ)
     (o : ReluBab.Options 𝕋) (guides : ℕ → ℕ → ReluBab.Guide 𝕋) :
     Bool × ReluBab.Counts 𝕋 :=
   -- 1. the boxes as centers and radii, and the slots of the first one

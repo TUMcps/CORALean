@@ -47,7 +47,7 @@ namespace CORALean.Float
 
 open FloatOps SoundFloatArithmetic
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P K : ℕ}
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P : ℕ} {K : Fin P → ℕ}
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
@@ -68,7 +68,7 @@ private theorem CrownBab.aux_first {α C : Type} (g : α → CrownBab.Verdict C 
 omit [SoundFloatArithmetic 𝕋] in
 /-- What the search of a polytope reports comes from the search with CROWN's bound: the one on the
 affine forms reports none. -/
-private theorem CrownNet.aux_falsified {n k : ℕ} {C : Type} (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k)
+private theorem CrownNet.aux_falsified {n k K : ℕ} {C : Type} (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k)
     (b : Vec 𝕋 K) (x r : Vec 𝕋 n) (o : CrownBab.VerifyOptions 𝕋)
     (check : List (Vector 𝕋 n) → Option C) (guide : Option (CrownBab.Guide 𝕋))
     (affine : Option (AffineGuide 𝕋)) (next : Option CrownBab.Branching) {f : C}
@@ -87,7 +87,8 @@ private theorem CrownNet.aux_falsified {n k : ℕ} {C : Type} (F : CrownNet 𝕋
 theorem SetBasedNet.verifyCrownBab_falsified (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : SetBasedNet.Round32 𝕋)
     (lo hi : List (Vec 𝕋 n))
-    (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
+    (A : (p : Fin P) → Mat 𝕋 (K p) (ReluLayer.outDim n L))
+    (b : (p : Fin P) → Vec 𝕋 (K p)) (pc : Fin P → ℕ)
     (o : CrownBab.VerifyOptions 𝕋) (guides : CrownBab.Guides 𝕋)
     (f : Vec 𝕋 n × Vec 𝕋 (ReluLayer.outDim n L))
     (hv : (SetBasedNet.verifyCrownBab n L gens Φ round32 lo hi A b pc o guides).1 =

@@ -57,6 +57,8 @@ structure CrownBab.VerifyOptions (𝕋 : Type) extends CrownBab.Options 𝕋 whe
   /-- `affine_bab`: the options of the search on the affine forms, run first on the polytopes of one
   row, or none. -/
   affine : Option (AffineOptions 𝕋)
+  /-- `relu_bab_crown_windows`: each neuron's bounds on its receptive field. -/
+  windows : Bool := false
 
 /-- The bounds of the search of one open polytope, in the order of the run. -/
 structure CrownBab.Search (𝕋 : Type) where

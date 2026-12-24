@@ -9,6 +9,7 @@ public import CORALean.ContSet.Interval.Float.Theorems.SinhOuter
 public import CORALean.ContSet.Interval.Float.Theorems.TanhOuter
 public import CORALean.ContSet.Taylm.Float.Definitions.Basic
 public import CORALean.ContSet.Taylm.Float.Operations.TaylorCoefRange
+public import CORALean.ContSet.Taylm.Float.Theorems.RangePowMem
 public import CORALean.ContSet.Taylm.Float.Theorems.TaylorCoefRangeTrigMem
 public import CORALean.ContSet.Taylm.Float.Theorems.TimesZeroInfMem
 public import CORALean.ContSet.Taylm.TaylorFunctionReal
@@ -456,18 +457,6 @@ private theorem Taylm.aux_inRange_timesZeroInf {a b : Interval 𝕋} {x y : ℝ}
     (hy : Taylm.IsInRange b y) : Taylm.IsInRange (Taylm.timesZeroInf a b) (x * y) :=
   Taylm.timesZeroInf_mem hx.1 hx.2 hy.1 hy.2
 
-private theorem Taylm.aux_inRange_mul {a b : Interval 𝕋} {x y : ℝ} (hx : Taylm.IsInRange a x)
-    (hy : Taylm.IsInRange b y) : -- --- CONCL ---
-    Taylm.IsInRange (Taylm.step_rangeMul a b) (x * y) := by -- --- PROOF ---
-  -- the product lies between the corners
-  have hc := Real.Interval.mul_between_corners hx.1 hx.2 hy.1 hy.2
-  simp only [Real.Interval.mulLo, Real.Interval.mulHi] at hc
-  simp only [Taylm.IsInRange, Taylm.step_rangeMul, toReal_minimum, toReal_maximum]
-  exact ⟨le_trans (min_le_min (min_le_min (mulDown_le_mul _ _) (mulDown_le_mul _ _))
-      (min_le_min (mulDown_le_mul _ _) (mulDown_le_mul _ _))) hc.1,
-    hc.2.trans (max_le_max (max_le_max (mul_le_mulUp _ _) (mul_le_mulUp _ _))
-      (max_le_max (mul_le_mulUp _ _) (mul_le_mulUp _ _)))⟩
-
 private theorem Taylm.aux_inRange_plus {a b : Interval 𝕋} {x y : ℝ} (hx : Taylm.IsInRange a x)
     (hy : Taylm.IsInRange b y) : Taylm.IsInRange (Taylm.step_coefPlus a b) (x + y) :=
   -- every end by its rounding
@@ -516,7 +505,7 @@ private theorem Taylm.aux_inRange_factorial (j : ℕ) : -- --- CONCL ---
   induction j with
   | zero => simpa [Taylm.step_factorial] using Taylm.aux_inRange_one (𝕋 := 𝕋)
   | succ j ih =>
-    have := Taylm.aux_inRange_mul ih (Taylm.aux_inRange_int (𝕋 := 𝕋) (j + 1 : ℕ))
+    have := Taylm.rangeMul_mem ih (Taylm.aux_inRange_int (𝕋 := 𝕋) (j + 1 : ℕ))
     rw [Nat.factorial_succ, mul_comm, Nat.cast_mul]
     simpa [Taylm.step_factorial] using this
 
@@ -554,103 +543,6 @@ private theorem Taylm.aux_inRange_inv {P : Interval 𝕋} {x : ℝ} (hx : Taylm.
     · exact one_div_le_one_div_of_le (by linarith) (by linarith [hx.2])
     · exact one_div_le_one_div_of_le (by linarith) (by linarith [hx.1])
 
-private theorem Taylm.aux_inRange_powSquare : -- --- CONCL ---
-    ∀ (fuel j : ℕ) (r : Option (Interval 𝕋)) (b : Interval 𝕋)
-    (y x : ℝ), j ≤ fuel → (∀ R ∈ r, Taylm.IsInRange R y) → (r = none → y = 1) → Taylm.IsInRange b
-        x →
-    (1 ≤ j ∨ r ≠ none) → ∃ R
-      ∈ Taylm.step_powSquare fuel r b j, Taylm.IsInRange R (y * x ^ j) := by -- --- PROOF ---
-  intro fuel
-  induction fuel with
-  | zero =>
-    intro j r b y x hj hr hn hb hne
-    obtain rfl : j = 0 := by omega
-    obtain ⟨R, hR⟩ := Option.ne_none_iff_exists'.mp (hne.resolve_left (by omega))
-    exact ⟨R, hR, by simpa using hr R hR⟩
-  | succ fuel ih =>
-    intro j r b y x hj hr hn hb hne
-    rw [Taylm.step_powSquare]
-    -- no bit is left
-    by_cases h0 : j = 0
-    · subst h0
-      rw [if_pos rfl]
-      obtain ⟨R, hR⟩ := Option.ne_none_iff_exists'.mp (hne.resolve_left (by omega))
-      exact ⟨R, hR, by simpa using hr R hR⟩
-    rw [if_neg h0]
-    have hb' : Taylm.IsInRange (if 1 < j then Taylm.step_rangeMul b b else b)
-        (if 1 < j then x * x else x) := by
-      split_ifs
-      · exact Taylm.aux_inRange_mul hb hb
-      · exact hb
-    -- the result takes the base at a set bit
-    by_cases ho : j % 2 = 1
-    · obtain ⟨R, hR, h⟩ := ih (j / 2) (some ((r.map fun r => Taylm.step_rangeMul r b).getD b))
-        (if 1 < j then Taylm.step_rangeMul b b else b) (y * x) (if 1 < j then x * x else x)
-        (by omega) (fun R hR => by
-          obtain rfl := Option.some.inj hR
-          cases r with
-          | none => simpa [hn rfl] using hb
-          | some R => simpa using Taylm.aux_inRange_mul (hr R rfl) hb) (by simp) hb'
-              (Or.inr (by simp))
-      refine ⟨R, by simpa only [ho, if_true] using hR, ?_⟩
-      convert h using 1
-      split_ifs with hj1
-      · rw [← sq, ← pow_mul, mul_assoc, ← pow_succ']; congr 2; omega
-      · have : j = 1 := by omega
-        subst this; simp
-    -- an even count leaves the result
-    · have hj2 : 1 < j := by omega
-      obtain ⟨R, hR, h⟩ := ih (j / 2) r (if 1 < j then Taylm.step_rangeMul b b else b) y
-        (if 1 < j then x * x else x) (by omega) hr hn hb' (Or.inl (by omega))
-      refine ⟨R, by simpa only [ho, if_false] using hR, ?_⟩
-      convert h using 1
-      rw [if_pos hj2, ← sq, ← pow_mul]; congr 2; omega
-
-private theorem Taylm.aux_inRange_pow {a : Interval 𝕋} {x : ℝ} (hx : Taylm.IsInRange a x)
-    (j : ℕ) : -- --- CONCL ---
-    Taylm.IsInRange (Taylm.step_rangePow a j) (x ^ j) := by -- --- PROOF ---
-  unfold Taylm.step_rangePow
-  by_cases h0 : j = 0
-  · subst h0; simpa using Taylm.aux_inRange_one
-  have H : ∀ c : 𝕋, Taylm.IsInRange ((Taylm.step_powSquare j none ⟨c, c⟩ j).getD ⟨one, one⟩)
-      (toReal c ^ j) := fun c => by
-    obtain ⟨R, hR, h⟩ := Taylm.aux_inRange_powSquare j j none ⟨c, c⟩ 1 (toReal c) le_rfl (by simp)
-      (fun _ => rfl) (Taylm.aux_inRange_const c) (Or.inl (by omega))
-    rw [Option.mem_def] at hR
-    simpa [hR] using h
-  have l := H a.inf
-  have u := H a.sup
-  simp only [if_neg h0]
-  split_ifs with ho hz
-  · have hodd : Odd j := Nat.odd_iff.mpr ho
-    exact ⟨l.1.trans (hodd.pow_le_pow.mpr hx.1), (hodd.pow_le_pow.mpr hx.2).trans u.2⟩
-  all_goals
-    have he : Even j := Nat.even_iff.mpr (by omega)
-    have hab : ∀ z : ℝ, z ^ j = |z| ^ j := fun z => by
-      rw [← abs_pow, abs_of_nonneg (he.pow_nonneg z)]
-    refine ⟨?_, ?_⟩
-  · -- one side of `0`
-    simp only [toReal_minimum]
-    rcases (Bool.or_eq_true _ _).mp hz with h | h <;> have h := toReal_le_of_le h <;>
-      rw [toReal_zero] at h
-    · exact min_le_of_left_le (l.1.trans (pow_le_pow_left₀ h hx.1 j))
-    · refine min_le_of_right_le (u.1.trans ?_)
-      rw [hab, hab x]
-      exact pow_le_pow_left₀ (abs_nonneg _) (by
-        rw [abs_of_nonpos h, abs_of_nonpos (hx.2.trans h)]; linarith [hx.2]) j
-  rotate_left
-  · rw [toReal_zero]; exact he.pow_nonneg x
-  all_goals
-    -- the larger end above, on the side of `x`
-    simp only [toReal_maximum]
-    rcases le_total 0 x with h | h
-    · exact le_max_of_le_right (le_trans (pow_le_pow_left₀ h hx.2 j) u.2)
-    · refine le_max_of_le_left (le_trans ?_ l.2)
-      rw [hab, hab (toReal a.inf)]
-      exact pow_le_pow_left₀ (abs_nonneg _) (by
-        rw [abs_of_nonpos h, abs_of_nonpos (hx.1.trans h)]; linarith [hx.1]) j
-
-
 variable [ToRat 𝕋]
 
 omit [ToRat 𝕋] in
@@ -667,14 +559,14 @@ private theorem Taylm.aux_inRange_shift {X : Interval 𝕋} {x : ℝ} (hx : Tayl
     (j : ℕ) : -- --- CONCL ---
     Taylm.IsInRange (if j = 0 then X
       else
-        ⟨addDown X.inf (half (Taylm.step_rangeMul (Taylm.step_int j) (Interval.piRange
+        ⟨addDown X.inf (half (Taylm.rangeMul (Taylm.step_int j) (Interval.piRange
             (𝕋 := 𝕋))).inf),
-          addUp X.sup (half (Taylm.step_rangeMul (Taylm.step_int j) (Interval.piRange
+          addUp X.sup (half (Taylm.rangeMul (Taylm.step_int j) (Interval.piRange
               (𝕋 := 𝕋))).sup)⟩)
       (x + j * (Real.pi / 2)) := by -- --- PROOF ---
   split_ifs with h
   · subst h; simpa using hx
-  · have := Taylm.aux_inRange_mul (Taylm.aux_inRange_int (𝕋 := 𝕋) j) Interval.piRange_mem
+  · have := Taylm.rangeMul_mem (Taylm.aux_inRange_int (𝕋 := 𝕋) j) Interval.piRange_mem
     refine ⟨(addDown_le_add _ _).trans ?_, le_trans ?_ (add_le_addUp _ _)⟩ <;>
       rw [toReal_half] <;> push_cast at this <;> linarith [this.1, this.2, hx.1, hx.2]
 
@@ -685,17 +577,17 @@ private theorem Taylm.aux_inRange_inverseConst (j : ℕ) : -- --- CONCL ---
   induction j with
   | zero => simpa [Taylm.step_inverseConst, Taylm.aux_invConst] using Taylm.aux_inRange_one (𝕋 := 𝕋)
   | succ j ih =>
-    refine Taylm.aux_inRange_mul ih ?_
+    refine Taylm.rangeMul_mem ih ?_
     have := Taylm.aux_inRange_minus (Taylm.aux_inRange_const (neg (one : 𝕋)))
         (Taylm.aux_inRange_int (𝕋 := 𝕋) j)
     simpa [toReal_neg, toReal_one, Taylm.step_int] using this
 
 omit [ToRat 𝕋] in
 private theorem Taylm.aux_inRange_powNeg {X : Interval 𝕋} {x : ℝ} (hx : Taylm.IsInRange X x) {j : ℕ}
-    (hs : Taylm.step_isSigned (Taylm.step_rangePow X j) = true) :
+    (hs : Taylm.step_isSigned (Taylm.rangePow X j) = true) :
     Taylm.IsInRange (Taylm.step_rangePowNeg X j) (1 / x ^ j) := by
-  have := Taylm.aux_inRange_mul (Taylm.aux_inRange_one (𝕋 := 𝕋)) (Taylm.aux_inRange_inv
-      (Taylm.aux_inRange_pow hx j) hs)
+  have := Taylm.rangeMul_mem (Taylm.aux_inRange_one (𝕋 := 𝕋)) (Taylm.aux_inRange_inv
+      (Taylm.rangePow_mem hx j) hs)
   rwa [one_mul] at this
 
 omit [ToRat 𝕋] in
@@ -729,7 +621,7 @@ private theorem Taylm.aux_ne_zero_of_isDomain {p N : ℕ} {X : Interval 𝕋}
     x ≠ 0 := by -- --- PROOF ---
   simp only [Taylm.step_isDomain, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hd
   intro h0
-  have hp := Taylm.aux_inRange_pow hx 1
+  have hp := Taylm.rangePow_mem hx 1
   rw [h0, zero_pow one_ne_zero] at hp
   rcases (Bool.or_eq_true _ _).mp (hd.2 0 (by omega)) with h | h <;>
     have h := toReal_lt_of_ltStrict h <;> rw [toReal_zero] at h
@@ -813,14 +705,14 @@ private theorem Taylm.aux_inRange_derivRange {p k N j : ℕ} {f : Taylm.TaylorFu
       exact Taylm.aux_inRange_log h0 hx
     · obtain ⟨i, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
       rw [Taylm.aux_iteratedDeriv_log_eq i hx0]
-      exact Taylm.aux_inRange_mul (Taylm.aux_inRange_powNeg hx (hd.2 i (by omega)))
+      exact Taylm.rangeMul_mem (Taylm.aux_inRange_powNeg hx (hd.2 i (by omega)))
         (Taylm.aux_inRange_inverseConst i)
   · have hne := Taylm.aux_ne_zero_of_isDomain hd hx
     simp only [Taylm.step_isDomain, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hd
     have h1 := hd.2 j (by omega)
     simp only [Taylm.step_derivRange, Taylm.TaylorFunction.real]
     rw [Taylm.aux_iteratedDeriv_inv_eq j hne]
-    exact Taylm.aux_inRange_mul (Taylm.aux_inRange_powNeg hx h1) (Taylm.aux_inRange_inverseConst j)
+    exact Taylm.rangeMul_mem (Taylm.aux_inRange_powNeg hx h1) (Taylm.aux_inRange_inverseConst j)
 
 
 /-- Taylor coefficient ranges, entry by entry. -/
@@ -998,7 +890,7 @@ private theorem Taylm.aux_inRange_sqrtConst (j : ℕ) : -- --- CONCL ---
   induction j with
   | zero => simpa [Taylm.step_sqrtConst, Taylm.aux_sqrtConst] using Taylm.aux_inRange_one (𝕋 := 𝕋)
   | succ j ih =>
-    refine Taylm.aux_inRange_mul ih ?_
+    refine Taylm.rangeMul_mem ih ?_
     have := Taylm.aux_inRange_minus (Taylm.aux_inRange_const (half (one : 𝕋)))
         (Taylm.aux_inRange_int (𝕋 := 𝕋) j)
     simpa [toReal_half, toReal_one, Taylm.step_int] using this
@@ -1008,7 +900,7 @@ private theorem Taylm.aux_inRange_powRun (c : 𝕋) (j : ℕ) :
     Taylm.IsInRange (Taylm.step_powRun c j) (toReal c ^ j) := by
   induction j with
   | zero => simpa [Taylm.step_powRun] using Taylm.aux_inRange_one (𝕋 := 𝕋)
-  | succ j ih => rw [pow_succ]; exact Taylm.aux_inRange_mul ih (Taylm.aux_inRange_const c)
+  | succ j ih => rw [pow_succ]; exact Taylm.rangeMul_mem ih (Taylm.aux_inRange_const c)
 
 omit [ToRat 𝕋] in
 private theorem Taylm.aux_inRange_sqrtRange {p j : ℕ} {X : Interval 𝕋} (h0 : 0 < toReal X.inf)
@@ -1103,11 +995,11 @@ private theorem Taylm.aux_inRange_atanCoef {p k N j : ℕ} {X : Interval 𝕋} (
     · split_ifs with h1
       · obtain rfl : i = 0 := by omega
         simpa using hc
-      · exact Taylm.aux_inRange_pow hc (i + 1)
+      · exact Taylm.rangePow_mem hc (i + 1)
     -- the sine of `j (t + π/2)`
     · have h2 : Taylm.IsInRange (if i + 1 = 1 then
           Taylm.step_coefPlus (Taylm.step_rangeOf (Interval.atan p k) X) q
-          else Taylm.step_rangeMul (Taylm.step_coefPlus
+          else Taylm.rangeMul (Taylm.step_coefPlus
             (Taylm.step_rangeOf (Interval.atan p k) X) q) (Taylm.step_int ((i + 1 : ℕ) : ℤ)))
           ((Real.arctan x + Real.pi / 2) * ((i + 1 : ℕ) : ℝ)) := by
         split_ifs with h1
@@ -1116,7 +1008,7 @@ private theorem Taylm.aux_inRange_atanCoef {p k N j : ℕ} {X : Interval 𝕋} (
         · have hi : Taylm.IsInRange (Taylm.step_int ((i + 1 : ℕ) : ℤ) : Interval 𝕋)
               ((i + 1 : ℕ) : ℝ) := by
             simpa using Taylm.aux_inRange_int (𝕋 := 𝕋) ((i + 1 : ℕ) : ℤ)
-          exact Taylm.aux_inRange_mul hs hi
+          exact Taylm.rangeMul_mem hs hi
       subst hq
       simpa [Taylm.step_coefPlus] using Taylm.rangeTrig_mem p false h2
 
@@ -1170,7 +1062,7 @@ private theorem Taylm.aux_hasCoeffs_asin {p k N : ℕ} {X : Interval 𝕋}
       / (j.factorial : ℝ) with hB
   -- the start values
   have hg₀ : Taylm.IsInRange (Taylm.step_asinRoot p X).1 (1 - x ^ 2) :=
-    Taylm.aux_inRange_minus Taylm.aux_inRange_one (Taylm.aux_inRange_pow hx 2)
+    Taylm.aux_inRange_minus Taylm.aux_inRange_one (Taylm.rangePow_mem hx 2)
   -- the root `w₀`
   have hw₀ : Taylm.IsInRange (Taylm.step_asinRoot p X).2 (W 0) := by
     simp only [hW, iteratedDeriv_zero, Nat.factorial_zero, Nat.cast_one, div_one]

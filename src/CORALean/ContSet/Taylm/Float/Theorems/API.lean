@@ -99,6 +99,8 @@ public import CORALean.ContSet.Taylm.Float.Theorems.ComposeLagrangeOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.ElemLagrangeOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.RdivideLagrangeOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.DivScalarOuter
+public import CORALean.ContSet.Taylm.Float.Theorems.RangeMulMem
+public import CORALean.ContSet.Taylm.Float.Theorems.RangePowMem
 
 /-!
 # Float Taylor model guarantees, collected

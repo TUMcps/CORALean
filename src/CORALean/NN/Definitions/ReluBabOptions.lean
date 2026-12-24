@@ -43,6 +43,8 @@ structure ReluBab.Options (𝕋 : Type) extends SetBasedNet.AdamOptions 𝕋 whe
   /-- `verified_margin`, and `relu_bab_faces`, the unsplit neurons with faces at a node. -/
   margin : 𝕋
   faces : ℕ
+  /-- `relu_bab_crown_windows`: each neuron's bounds on its receptive field. -/
+  windows : Bool := false
 
 /-- What a run says of a box: per ReLU layer the bounds of its inputs, recorded, cut by CROWN's and
 of the zonotope's pass there; per search, in order, its polytope and its number of nodes. -/

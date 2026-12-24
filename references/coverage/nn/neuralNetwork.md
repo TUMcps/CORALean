@@ -259,7 +259,8 @@ input of a node lies in one of its children
 property of the real network
 ([`SetBasedNet.verifyCrownBab_verified`](../../../src/CORALean/NN/Theorems/VerifyCrownBabVerified.lean)), and a point it
 reports is a counterexample of the float one
-([`SetBasedNet.verifyCrownBab_falsified`](../../../src/CORALean/NN/Theorems/VerifyCrownBabFalsified.lean)).
+([`SetBasedNet.verifyCrownBab_falsified`](../../../src/CORALean/NN/Theorems/VerifyCrownBabFalsified.lean)). Every polytope has its
+own number of rows; one of a single row is searched on its affine forms first, whatever the others have, as in CORA.cpp.
 
 **`verify` — splits of ReLUs on a frozen zonotope.** CORA.cpp's `refinement_method` `"relu-bab"`, which
 CORA does not have, is
@@ -272,6 +273,7 @@ every crossing neuron ([`CrownNet.freeze_holds`](../../../src/CORALean/NN/Theore
 holds at any multipliers at least zero ([`weakDualBound_le`](../../../src/CORALean/NN/Theorems/WeakDualBoundLe.lean)). So a run that
 ends verified proves the property of the real network, whatever the order of the splits, the slopes and the
 multipliers ([`SetBasedNet.verifyReluBab_verified`](../../../src/CORALean/NN/Theorems/VerifyReluBabVerified.lean)).
+Here too every polytope has its own number of rows.
 
 **`verify` — skip connections.** A network that is an acyclic graph with additions
 ([`ReluGraph`](../../../src/CORALean/NN/Definitions/ReluGraph.lean)) is a list of layers that carry on the

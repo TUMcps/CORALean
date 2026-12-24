@@ -65,7 +65,8 @@ namespace CORALean.Float
 
 open FloatOps SoundFloatArithmetic
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P K : ℕ}
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P : ℕ}
+  {K : Fin P → ℕ}
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
@@ -94,7 +95,8 @@ private theorem ReluBab.aux_all {α : Type} (f : α → Bool × ReluBab.Counts �
 its search is on the list; the frozen zonotope holds the output, its neurons their values. -/
 private theorem ReluBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (slots : List (GraphSlots 𝕋))
-    (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
+    (A : (p : Fin P) → Mat 𝕋 (K p) (ReluLayer.outDim n L)) (b : (p : Fin P) → Vec 𝕋 (K p))
+    (pc : Fin P → ℕ)
     (o : ReluBab.Options 𝕋) {x r : Vector 𝕋 n} {c : ℕ} {z : Vec ℝ n}
     (hz : ∀ j, |z j - toReal (x.get j)| ≤ toReal (r.get j)) {p : Fin P}
     (hpc : pc p = c) : -- --- CONCL ---
@@ -112,7 +114,7 @@ private theorem ReluBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : L
   have hF : F.Traces z (ReluLayer.chainReal n L z) := by
     simp only [F]
     split_ifs
-    · exact F₁.tighten_traces x₀ r₀ _ _ _ hz h₁
+    · exact F₁.tighten_traces x₀ r₀ _ _ _ _ hz h₁
     · exact h₁
   obtain ⟨hR, -, β', hβ', -, hY, hN⟩ := F.freeze_holds slots Z hβ hZ hF
   refine ⟨?_, β', hβ', hY, hN⟩
@@ -121,8 +123,16 @@ private theorem ReluBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : L
       ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j - toReal (b p i)
   · exact Or.inl hrow
   refine Or.inr ?_
-  have hzono := SetBasedNet.excluded_eq_false (K := K) o.margin pc lower hpc fun i =>
-    (SetBasedNet.rowLowerBounds_le A b _ p i hY).trans (not_lt.mp fun h => hrow ⟨i, h⟩)
+  -- the zonotope's bounds of this polytope's own rows
+  have hget : lower.get p =
+      SetBasedNet.rowLowerBounds (fun _ : Fin 1 => A p) (fun _ => b p) R.set := by
+    simp [lower, Vector.get]
+  have hzono : excluded p = false :=
+    SetBasedNet.excluded_eq_false (K := K p) (P := 1) (p := 0) o.margin (fun _ => pc p)
+      (lower.get p) hpc fun i => by
+        rw [hget]
+        exact (SetBasedNet.rowLowerBounds_le (fun _ : Fin 1 => A p) (fun _ => b p) _ 0 i
+          hY).trans (not_lt.mp fun h => hrow ⟨i, h⟩)
   have hback : back p = false := by
     by_contra hb
     rw [Bool.not_eq_false, Bool.and_eq_true] at hb
@@ -132,14 +142,15 @@ private theorem ReluBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : L
     exact hrow ⟨i, (toReal_lt_of_ltStrict hi).trans_le
       ((subDown_le_sub _ _).trans (sub_le_sub_right hle _))⟩
   simp only [S, List.mem_mergeSort, List.mem_filter]
-  exact ⟨List.mem_finRange p, by simp only [excluded, hzono, hback, Bool.not_false, Bool.and_self]⟩
+  exact ⟨List.mem_finRange p, by simp only [hzono, hback, Bool.not_false, Bool.and_self]⟩
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SetBasedNet.verifyReluBab_verified (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
-    (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
+    (A : (p : Fin P) → Mat 𝕋 (K p) (ReluLayer.outDim n L)) (b : (p : Fin P) → Vec 𝕋 (K p))
+    (pc : Fin P → ℕ)
     (o : ReluBab.Options 𝕋) (guides : ℕ → ℕ → ReluBab.Guide 𝕋)
     (hv : (SetBasedNet.verifyReluBab n L gens round32 lo hi A b pc o guides).1 = true)
     {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}

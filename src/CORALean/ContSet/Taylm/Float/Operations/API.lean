@@ -82,6 +82,9 @@ public import CORALean.ContSet.Taylm.Float.Operations.PowBinary
 public import CORALean.ContSet.Taylm.Float.Operations.ConstSparse
 public import CORALean.ContSet.Taylm.Float.Operations.FromRange
 public import CORALean.ContSet.Taylm.Float.Operations.DivScalar
+public import CORALean.ContSet.Taylm.Float.Operations.RangeMul
+public import CORALean.ContSet.Taylm.Float.Operations.RangeTrig
+public import CORALean.ContSet.Taylm.Float.Operations.RangePow
 
 /-!
 # Float Taylor model operations, collected
