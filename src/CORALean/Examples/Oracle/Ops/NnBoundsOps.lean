@@ -1,6 +1,7 @@
 import CORALean.NN.Operations.IntervalChainFwdFloat
 import CORALean.NN.Operations.IntervalChainBackpropFloat
 import CORALean.NN.Operations.IntervalChainSensitivityFloat
+import CORALean.NN.Operations.IntervalChainSensitivityStackFloat
 import CORALean.NN.Operations.FgsmAttackFloat
 import CORALean.NN.Operations.SoftmaxLossDer
 import CORALean.NN.Operations.InputNeuronOrderFloat
@@ -19,11 +20,11 @@ import CORALean.Examples.Oracle.Codec
 A network is CORA.cpp's list of layers `{W, b, activation}` (`relu` or `identity`), read as a
 `Float.IntervalChain` (`IntervalChain.ofReluLayers`): `linear W b`, then the ReLU's box image and
 its derivative's box `reluDerEnclosure`. `propagateBounds` is `IntervalChain.propagateBounds`;
-`backpropIntervalBatch`, `backprop` (at a point) and `computeFGSMAttack` (CORA's loss
-`softmax(y) - t`, `softmaxLossDer`) run `IntervalChain.backprop`; `sensitivity` and
-`getInputNeuronOrder` run `IntervalChain.sensitivity`. The theorems are `propagateBounds_outer`,
-`backprop_ofReluLayers_outer` (no hypothesis left), `sensitivity_outer`, `fgsmAttack_outer` and
-`getInputNeuronOrder_eq`.
+`backpropIntervalBatch`, `backprop` (at a point) and `computeFGSMAttack` (CORA's loss `softmax(y) -
+t`, `softmaxLossDer`) run `IntervalChain.backprop`; `sensitivity` runs
+`IntervalChain.sensitivityStack`, `getInputNeuronOrder` `IntervalChain.sensitivity`. The theorems
+are `propagateBounds_outer`, `backprop_ofReluLayers_outer` (no hypothesis left),
+`sensitivityStack_outer`, `fgsmAttack_outer` and `getInputNeuronOrder_eq`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -33,9 +34,9 @@ its derivative's box `reluDerEnclosure`. `propagateBounds` is `IntervalChain.pro
 * the op's reply
 -/
 
--- Authors:       Claude Opus 5.5, Claude Opus 5.6
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       24-November-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -142,12 +143,33 @@ def backpropOp (dops : DtypeOps 𝕋) (point : Bool) (req : Json) : Resp := do
   if point then pure [("g", printIntervalVec dops.showExact ⟨G₁.inf, G₂.sup⟩)]
   else pure [("gl", printIntervalVec dops.showExact G₁), ("gu", printIntervalVec dops.showExact G₂)]
 
-/-- `neuralNetwork.sensitivity`: the Jacobian of the outputs in the inputs at the point `x`. -/
+/-- `(Σᵢ |Sᵢⱼ|, maxᵢ max(|Sᵢⱼ|, floor))` per column, as boxes; they steer and have no theorem. -/
+private def aux_magnitudes {k m : ℕ} (floor : 𝕋) (S : Interval (Mat 𝕋 k m)) :
+    Interval (Vec 𝕋 m) × Interval (Vec 𝕋 m) :=
+  open FloatOps in
+  let lo i j := maximum (maximum (S.inf i j) (neg (S.sup i j))) zero
+  let hi i j := maximum (neg (S.inf i j)) (S.sup i j)
+  let top (a : Fin k → 𝕋) := (List.finRange k).foldl (fun t i => maximum t (a i)) floor
+  (⟨fun j => sumDown fun i => lo i j, fun j => sumUp fun i => hi i j⟩,
+    ⟨fun j => top fun i => lo i j, fun j => top fun i => hi i j⟩)
+
+/-- `neuralNetwork.sensitivity`: the Jacobian of the outputs in the inputs at the point `x`; with
+`floor` also CORA.cpp's sums and maxima of `|S|` (`ZonoNet::sensitivity`). -/
 def sensitivityOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "sensitivity" req ["layers", "x"]
+  checkFields "sensitivity" req ["layers", "x", "floor"]
   let ⟨n, x⟩ ← parseVecDyn dops.readExact (← field req "x")
   let ⟨_, c⟩ ← aux_chain dops n (← arrField req "layers").toList
-  pure [("J", printIntervalMat dops.showExact (c.sensitivity (Interval.point x)))]
+  let r := c.sensitivityStack (Interval.point x)
+  let J := [("J", printIntervalMat dops.showExact r.1)]
+  -- the magnitudes only on request, with their floor (CORA.cpp: 1e-6 as a double)
+  if (fieldOpt req "floor").isNone then return J
+  let floor ← dops.readExact "floor" (← scalarField req "floor")
+  let stats := r.2.map fun ⟨_, S⟩ =>
+    let s := aux_magnitudes floor S
+    (printIntervalVec dops.showExact s.1, printIntervalVec dops.showExact s.2)
+  let list (v : List Json) := Json.arr v.toArray
+  pure (J ++ [("input", printIntervalVec dops.showExact (aux_magnitudes floor r.1).2),
+    ("layer_sum", list (stats.map (·.1))), ("layer_max", list (stats.map (·.2)))])
 
 /-- `neuralNetwork.computeFGSMAttack`: the point `x` moved by `epsilon` along the sign of the
 gradient of CORA's loss `softmax(y) - t` (`k`, the exponential's depth, 10 by default). -/

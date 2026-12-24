@@ -25,9 +25,9 @@ errors' generators stop at their layer. CORA's `exact_backprop` is not served.
 * the op's reply
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       24-November-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 

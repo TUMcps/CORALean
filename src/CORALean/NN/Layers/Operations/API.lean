@@ -1,5 +1,8 @@
 module
 
+public import CORALean.NN.Layers.Operations.CubeDown
+public import CORALean.NN.Layers.Operations.CubeUp
+public import CORALean.NN.Layers.Operations.WidenedImage
 public import CORALean.NN.Layers.Operations.PolyZonotopeRange
 public import CORALean.NN.Layers.Operations.Activation
 public import CORALean.NN.Layers.Operations.ActivationGI

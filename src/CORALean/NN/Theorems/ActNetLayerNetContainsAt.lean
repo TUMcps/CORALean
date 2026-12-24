@@ -1,6 +1,8 @@
 module
 
+public import CORALean.NN.Theorems.GraphActImagesTotal
 public import CORALean.NN.Operations.ActNetLayerNet
+public import CORALean.NN.Theorems.GraphNetRunTotal
 public import CORALean.NN.Theorems.EvaluateGraphContainsAt
 
 @[expose] public section
@@ -63,11 +65,14 @@ theorem ActNet.layerNet_containsAt {n m : ℕ} (W : Mat 𝕋 m n) (b : Vec 𝕋 
         ∀ v : Vec ℝ m, a.apply v = fun i => σ (v i) := by
     cases R with
     | none => exact ⟨.identity, .identity, fun v => funext fun i => (hn rfl (v i)).symm⟩
-    | some r => exact ⟨.elementwise fun _ => σ, .elementwise .all fun _ => hR r rfl, fun _ => rfl⟩
+    | some r => exact ⟨.elementwise fun _ => σ, GraphAct.images_total .all fun _ => hR r rfl,
+      fun _ => rfl⟩
   let L : GraphLayer 𝕋 [n] m := ⟨⟨0, Nat.zero_lt_one⟩, W, b, [],
     R.elim .identity fun r => .elementwise (fun _ => r) .all⟩
   obtain ⟨hh, β', hβ', hag, hmem⟩ :=
     GraphNet.evaluateGraph_containsAt (GraphNet.Images.layer (L := L) ha .done) X hβ hz
+      (GraphNet.run_total _ X
+        ⟨by cases R <;> simp [L, GraphAct.IsTotal], trivial⟩)
   -- the exact network at `z` is the layer's map
   have hv : (fun i => ∑ j, toReal (W i j) * z j + toReal (b i)) =
       (L.toReal a).preact (GraphEnv.cons z fun i => i.elim0) := by

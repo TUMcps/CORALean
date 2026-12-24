@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Theorems.GraphNetRunTotal
 public import CORALean.NN.Operations.GraphNetProductSumFloat
 public import CORALean.NN.Theorems.GraphNetProductSumEval
 public import CORALean.NN.Theorems.EvaluateGraphEncloses
@@ -37,9 +38,9 @@ exact network computes.
 * the sums of the products are in the network's zonotope
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -66,6 +67,7 @@ theorem GraphNet.productSum_encloses (A : Mat 𝕋 (k + k) n) (a : Vec 𝕋 (k +
   suffices hR : (GraphNet.productSum A a S p τ w₂ w₁ slots).Images
       (Real.GraphNet.productSum (toRealMat A) (toRealVec a) (toRealMat S)) by
     have := GraphNet.evaluateGraph_encloses hR X hx
+      (GraphNet.run_total _ X ⟨trivial, trivial, trivial⟩)
     rwa [Real.GraphNet.productSum_eval] at this
   have h : (GraphNet.productSum A a S p τ w₂ w₁ slots).Images _ :=
     .layer (.product slots hτ hw₁ hw₂) (.layer .identity .done)

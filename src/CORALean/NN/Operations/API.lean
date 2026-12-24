@@ -1,5 +1,8 @@
 module
 
+public import CORALean.NN.Operations.IntervalChainSensitivityStackFloat
+public import CORALean.NN.Operations.IntervalChainSensitivityStack
+public import CORALean.NN.Operations.GraphActElementary
 public import CORALean.NN.Operations.SetBasedNetCrownExclusions
 public import CORALean.NN.Operations.CrownNetReads
 public import CORALean.NN.Operations.SetBasedNetBetterRows
@@ -65,6 +68,8 @@ public import CORALean.NN.Operations.RefinementRankLayerBias
 public import CORALean.NN.Operations.RefineWorst
 public import CORALean.NN.Operations.ScheduleCons
 public import CORALean.NN.Operations.Basic
+public import CORALean.NN.Operations.EvaluateGraph
+public import CORALean.NN.Operations.GraphNetInDomain
 public import CORALean.NN.Operations.Backprop
 public import CORALean.NN.Operations.FgsmAttack
 public import CORALean.NN.Operations.PgdAttack
@@ -121,7 +126,7 @@ public import CORALean.NN.Operations.WeightNetworkNormalFormFloat
 public import CORALean.NN.Operations.InputNeuronOrderFloat
 public import CORALean.NN.Operations.CrownBackward
 public import CORALean.NN.Operations.CrownBackwardBound
-public import CORALean.NN.Operations.EvaluateGraph
+public import CORALean.NN.Operations.GraphNetRun
 public import CORALean.NN.Operations.ReluLayerEncloseChain
 public import CORALean.NN.Operations.ReluLayerChainReal
 public import CORALean.NN.Operations.ReluLayerOutDim

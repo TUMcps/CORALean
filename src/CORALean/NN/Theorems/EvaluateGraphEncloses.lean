@@ -22,14 +22,15 @@ input set lies in it at some weights in `[-1, 1]`, extended by zero, and
 ## Hypotheses
 * `h` – `R` has `F`'s weights, and activations that `F`'s enclose
 * `hx` – `x` is in `X`
+* `hd` – every layer\'s box lay where its relaxations are sound
 
 ## Conclusion
 * the exact network's output at `x` is in `F.evaluateGraph X`
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       23-November-2026
--- Last update:   21-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -46,7 +47,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 
 theorem GraphNet.evaluateGraph_encloses {k : ℕ} {F : GraphNet 𝕋 [n] k} {R : Real.GraphNet [n] k}
     (h : F.Images R) (X : Zonotope (Vec 𝕋 n)) {x : Vec ℝ n}
-    (hx : x ∈ X.toSet) : -- --- CONCL ---
+    (hx : x ∈ X.toSet) (hd : F.inDomain X = true) : -- --- CONCL ---
     R.eval (GraphEnv.cons x fun i => i.elim0) ∈ (F.evaluateGraph X).toSet := by -- --- PROOF ---
   obtain ⟨γ, hγ⟩ := Zonotope.mem_toSet_iff_containsAt.mp hx
   -- the input's weights, zero beyond its generators
@@ -60,7 +61,7 @@ theorem GraphNet.evaluateGraph_encloses {k : ℕ} {F : GraphNet 𝕋 [n] k} {R :
     have e : (fun j : Fin X.h => β j.1) = γ := funext fun j => by simp [β, j.2]
     rw [e]
     exact hγ
-  obtain ⟨-, β', -, -, hmem⟩ := GraphNet.evaluateGraph_containsAt h X hβ hX
+  obtain ⟨-, β', -, -, hmem⟩ := GraphNet.evaluateGraph_containsAt h X hβ hX hd
   exact Zonotope.mem_toSet_iff_containsAt.mpr ⟨_, hmem⟩
 
 end CORALean.Float

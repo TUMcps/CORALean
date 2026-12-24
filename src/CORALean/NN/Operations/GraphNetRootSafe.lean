@@ -1,6 +1,7 @@
 module
 
 public import CORALean.NN.Operations.EvaluateGraph
+public import CORALean.NN.Operations.GraphNetInDomain
 public import CORALean.NN.Operations.SetBasedNetExcluded
 public import CORALean.NN.Operations.SetBasedNetRowLowerBounds
 public import CORALean.NN.Operations.SetBasedNetCenterBox
@@ -32,9 +33,9 @@ graph with any activations.
 * whether every polytope of the case is excluded
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       23-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -54,8 +55,11 @@ def GraphNet.rootSafe {k : ℕ} (F : GraphNet 𝕋 [n] k) (A : Fin P → Mat �
   let (x, r) := SetBasedNet.centerBox (Vector.ofFn lo) (Vector.ofFn hi)
   -- the moved inputs
   let gens := (List.finRange n).filter fun j => ltStrict zero (r.get j)
-  let Y := (F.evaluateGraph (Zonotope.ofRadii gens x r)).materialise
-  (SetBasedNet.excluded K margin pc (SetBasedNet.rowLowerBounds A b Y) c).all id
+  let X := Zonotope.ofRadii gens x r
+  let Y := (F.evaluateGraph X).materialise
+  -- every relaxation was sound on its box
+  F.inDomain X &&
+    (SetBasedNet.excluded K margin pc (SetBasedNet.rowLowerBounds A b Y) c).all id
 
 end CORALean.Float
 

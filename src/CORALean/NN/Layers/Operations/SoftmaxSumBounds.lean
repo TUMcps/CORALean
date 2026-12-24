@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Layers.Operations.WidenedImage
 public import CORALean.ContSet.Interval.Float.Interval
 public import CORALean.Global.Float.Exp
 public import CORALean.Global.StepOf
@@ -28,9 +29,9 @@ where this is CORA.cpp's order.
 * the box of the sums
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -43,40 +44,12 @@ open Float Float.FloatOps
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {m n : ℕ}
 
 
--- ------------------------------------------  STEPS  ------------------------------------------- --
-
-/-- The middle `(e^l + e^u) / 2` of the exponentials' box, rounded down. -/
-@[step_of softmaxSumBounds]
-def step_softmaxSumMid (k : ℕ) (l u : Vec 𝕋 n) : Vec 𝕋 n :=
-  fun j => half (addDown (expDown k (l j)) (expUp k (u j)))
-
-/-- The radius `(e^u - e^l) / 2` plus the middle's rounding, rounded up. -/
-@[step_of softmaxSumBounds]
-def step_softmaxSumRad (k : ℕ) (l u : Vec 𝕋 n) : Vec 𝕋 n := fun j =>
-  let lo := expDown k (l j)
-  let hi := expUp k (u j)
-  addUp (half (subUp hi lo)) (half (subUp (addUp lo hi) (addDown lo hi)))
-
-/-- The half-width `r + w (|W| |m| + |b| + r)` plus the center's rounding, `r = |W| ρ`. -/
-@[step_of softmaxSumBounds]
-def step_softmaxSumWidth (k : ℕ) (w : 𝕋) (W : Mat 𝕋 m n) (b : Vec 𝕋 m) (l u : Vec 𝕋 n)
-    (i : Fin m) : 𝕋 :=
-  let mid := step_softmaxSumMid k l u
-  let absW := fun j => absolute (W i j)
-  let r := dotUp absW (step_softmaxSumRad k l u)
-  let margin := mulUp (addUp (addUp (dotUp absW fun j => absolute (mid j)) (absolute (b i))) r) w
-  let cost := subUp (addUp (dotUp (W i) mid) (b i)) (addDown (dotDown (W i) mid) (b i))
-  addUp (addUp r margin) cost
-
-
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- The center's image `W m + b`, minus and plus the half-width. -/
 def softmaxSumBounds (k : ℕ) (w : 𝕋) (W : Mat 𝕋 m n) (b : Vec 𝕋 m) (l u : Vec 𝕋 n) :
     Interval (Vec 𝕋 m) :=
-  let c := fun i => addDown (dotDown (W i) (step_softmaxSumMid k l u)) (b i)
-  ⟨fun i => subDown (c i) (step_softmaxSumWidth k w W b l u i),
-    fun i => addUp (c i) (step_softmaxSumWidth k w W b l u i)⟩
+  widenedImage w W b (fun j => expDown k (l j)) fun j => expUp k (u j)
 
 end CORALean
 

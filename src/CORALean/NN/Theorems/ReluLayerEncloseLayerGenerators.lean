@@ -1,7 +1,7 @@
 module
 
 public import CORALean.NN.Operations.ReluLayerEncloseLayer
-public import CORALean.NN.Theorems.EvaluateGraphLinearGenerators
+public import CORALean.NN.Theorems.GraphNetRunLinearGenerators
 
 @[expose] public section
 
@@ -21,9 +21,9 @@ public import CORALean.NN.Theorems.EvaluateGraphLinearGenerators
 * the output set of `L` has as many generators as `X`
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -40,7 +40,7 @@ theorem ReluLayer.encloseLayer_linear_h (L : ReluLayer 𝕋) (s : GraphSlots �
     (X : Zonotope (Vec 𝕋 L.c)) (hr : L.relu = false) :
     (L.encloseLayer s α X).h = X.h := by
   rw [ReluLayer.encloseLayer, Zonotope.materialise_eq]
-  exact GraphNet.evaluateGraph_linear_h _ X (by simp [ReluLayer.step_graphLayer, hr]) rfl
+  exact GraphNet.run_linear_h _ X (by simp [ReluLayer.step_graphLayer, hr]) rfl
 
 end CORALean.Float
 

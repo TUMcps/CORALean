@@ -3,6 +3,7 @@ module
 public import CORALean.NN.Definitions.GraphNet
 public import CORALean.NN.Definitions.GraphSlots
 public import CORALean.NN.Layers.Definitions.Relaxation
+public import CORALean.ContSet.Interval.Float.Interval
 
 @[expose] public section
 
@@ -18,9 +19,9 @@ enclosing its function and the product's parameters as `productLine_encloses` as
 
 -/
 
--- Authors:       Claude Opus 5.5, Claude Opus 5.6
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       23-November-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -42,7 +43,13 @@ structure GraphResidual (𝕋 : Type) (Γ : List ℕ) (m : ℕ) where
 halves; `slots` puts the errors into generators. -/
 inductive GraphAct (𝕋 : Type) [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] : ℕ → Type where
   | identity {m : ℕ} : GraphAct 𝕋 m
-  | elementwise {m : ℕ} (R : Fin m → Relaxation 𝕋) (slots : GraphSlots 𝕋) : GraphAct 𝕋 m
+  | elementwise {m : ℕ} (R : Fin m → Relaxation 𝕋) (slots : GraphSlots 𝕋)
+      -- a box of the outputs from the box of the inputs, for a later layer to read
+      (image : Option (Interval (Vec 𝕋 m) → Interval (Vec 𝕋 m)) := none)
+      -- the boxes of the inputs on which the relaxations are sound
+      (dom : Interval (Vec 𝕋 m) → Bool := fun _ => true)
+      -- with a share `w`, the inputs' boxes are cut to `widenedImage w` of the source's output box
+      (reads : Option 𝕋 := none) : GraphAct 𝕋 m
   | product (n p : ℕ) (τ w₂ : 𝕋) (w₁ : ℕ → 𝕋) (slots : GraphSlots 𝕋) : GraphAct 𝕋 (n + n)
 
 /-- A layer with `m` outputs after the outputs `Γ`: the source `src` through `W`, the bias `b`,
@@ -66,8 +73,18 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 inductive GraphAct.Images : {m : ℕ} → GraphAct 𝕋 m → Real.GraphAct m → Prop where
   | identity {m : ℕ} : GraphAct.Images (GraphAct.identity (m := m)) Real.GraphAct.identity
   | elementwise {m : ℕ} {R : Fin m → Relaxation 𝕋} {σ : Fin m → ℝ → ℝ} (slots : GraphSlots 𝕋)
-      (h : ∀ i, (R i).Encloses (σ i)) :
-      GraphAct.Images (GraphAct.elementwise (m := m) R slots) (Real.GraphAct.elementwise σ)
+      {image : Option (Interval (Vec 𝕋 m) → Interval (Vec 𝕋 m))}
+      {dom : Interval (Vec 𝕋 m) → Bool} {reads : Option 𝕋}
+      (hreads : ∀ w, reads = some w → 0 ≤ toReal w)
+      (h : ∀ I, dom I = true → ∀ i (t : ℝ), toReal (I.inf i) ≤ t → t ≤ toReal (I.sup i) →
+        |σ i t - (toReal ((R i).slope (I.inf i) (I.sup i)) * t
+          + toReal ((R i).offset (I.inf i) (I.sup i)))|
+          ≤ toReal ((R i).error (I.inf i) (I.sup i)))
+      (himage : ∀ f, image = some f → ∀ I, dom I = true → ∀ t : Vec ℝ m,
+        (∀ i, toReal (I.inf i) ≤ t i ∧ t i ≤ toReal (I.sup i)) →
+        (fun i => σ i (t i)) ∈ (f I).toSet) :
+      GraphAct.Images (GraphAct.elementwise (m := m) R slots image dom reads)
+        (Real.GraphAct.elementwise σ)
   | product {n p : ℕ} {τ w₂ : 𝕋} {w₁ : ℕ → 𝕋} (slots : GraphSlots 𝕋) (hτ : 0 < toReal τ)
       (hw₁ : ∀ q, 0 ≤ toReal (w₁ q)) (hw₂ : 0 ≤ toReal w₂) :
       GraphAct.Images (GraphAct.product n p τ w₂ w₁ slots) (Real.GraphAct.product n)
@@ -88,6 +105,16 @@ inductive GraphNet.Images : {Γ : List ℕ} → {k : ℕ} → GraphNet 𝕋 Γ k
   | layer {Γ : List ℕ} {m k : ℕ} {L : GraphLayer 𝕋 Γ m} {rest : GraphNet 𝕋 (m :: Γ) k}
       {a : Real.GraphAct m} {R : Real.GraphNet (m :: Γ) k} (ha : L.act.Images a)
       (h : GraphNet.Images rest R) : GraphNet.Images (.layer L rest) (.layer (L.toReal a) R)
+
+/-- An activation whose relaxations are sound on every box. -/
+def GraphAct.IsTotal : {m : ℕ} → GraphAct 𝕋 m → Prop
+  | _, .elementwise _ _ _ dom _ => ∀ I, dom I = true
+  | _, _ => True
+
+/-- A network of activations whose relaxations are sound on every box. -/
+def GraphNet.IsTotal : {Γ : List ℕ} → {k : ℕ} → GraphNet 𝕋 Γ k → Prop
+  | _, _, .done => True
+  | _, _, .layer L rest => L.act.IsTotal ∧ GraphNet.IsTotal rest
 
 end CORALean.Float
 

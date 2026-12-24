@@ -1,3 +1,4 @@
+import CORALean.NN.Operations.GraphActElementary
 import CORALean.NN.Operations.EvaluateGraph
 import CORALean.NN.Layers.Operations.ReluRelaxation
 import CORALean.NN.Layers.Operations.ReluSlope
@@ -16,8 +17,9 @@ import CORALean.Examples.Oracle.Codec
 CORA.cpp's `ZonoNet::forward` on a network with sources and residuals. A layer is `W`, `b`, the
 `source` it reads (CORA.cpp's index: `-1` the input, `j` the output of layer `j`; by default the
 layer before), its `residuals` (each a `source` and a map `R`, the identity without one), its
-`activation` (`identity`, `relu`, `sign`, `square` or `product`, the last with `p` and `tiny`) and
-its `slots` (`all`, the default, or `none`: the errors as generators or in the error box).
+`activation` (`identity`, `relu`, `sign`, `floor`, `square`, `sigmoid`, `tanh`, `product`, or a
+softmax's `exp`, `reciprocal`, `cube`, `inverse`; README for their fields) and its `slots` (`all`,
+the default, or `none`: the errors as generators or in the error box).
 `Float.GraphNet.evaluateGraph`; sound by `GraphNet.evaluateGraph_encloses`.
 
 ## Inputs
@@ -28,9 +30,9 @@ its `slots` (`all`, the default, or `none`: the errors as generators or in the e
 * the last output's zonotope, `Z`
 -/
 
--- Authors:       Claude Opus 5.5, Claude Opus 5.6
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       23-November-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -53,15 +55,29 @@ private def aux_epsOf (dops : DtypeOps 𝕋) (N : ℕ) : 𝕋 :=
   | .error _ => FloatOps.zero
 
 /-- The activation of layer `k` with `m` outputs; `slots` all or none. -/
-private def aux_act (dops : DtypeOps 𝕋) (k m : ℕ) (j : Json) :
+private def aux_act (dops : DtypeOps 𝕋) (k nin m : ℕ) (j : Json) :
     Except String (Σ m' : ℕ, PLift (m' = m) × GraphAct 𝕋 m') := do
   let slots ← match (fieldOpt j "slots").bind (·.getStr?.toOption) with
     | none | some "all" => pure GraphSlots.all
     | some "none" => pure (GraphSlots.largest 0 #[])
     | some s => throw s!"evaluateGraph: `slots` is all or none, not `{s}`"
+  -- the margins of CORA.cpp's lines and, for a layer that reads its source's box, `(n + 4) eps`
+  let tiny : Except String 𝕋 := do
+    let tj := (fieldOpt j "tiny").getD (Json.str "6032057205060441*2^-1049")
+    dops.readExact "tiny" (← scalarField (Json.mkObj [("tiny", tj)]) "tiny")
+  let share := some (aux_epsOf dops (nin + 4))
+  let pow2 (i : ℕ) : 𝕋 := FloatOps.half^[i] FloatOps.one
+  let elementary (f : GraphElementary) (w : 𝕋) (reads : Option 𝕋) := do
+    let p ← if f matches .relu then pure 0 else natField j "p"
+    pure (⟨m, ⟨rfl⟩, GraphAct.elementary f p (← tiny) w reads slots⟩ :
+      Σ m' : ℕ, PLift (m' = m) × GraphAct 𝕋 m')
   match (fieldOpt j "activation").bind (·.getStr?.toOption) with
+  | some "relu" => elementary .relu FloatOps.zero none
+  | some "exp" => elementary (.exp (← natField j "k")) (pow2 48) none
+  | some "reciprocal" => elementary .reciprocal (pow2 48) share
+  | some "cube" => elementary .cube (pow2 46) share
+  | some "inverse" => elementary .inverse (pow2 47) share
   | none | some "identity" => pure ⟨m, ⟨rfl⟩, .identity⟩
-  | some "relu" => pure ⟨m, ⟨rfl⟩, .elementwise (fun _ => reluRelaxation reluSlope) slots⟩
   | some "sign" => pure ⟨m, ⟨rfl⟩, .elementwise (fun _ => signRelaxation) slots⟩
   | some "floor" => pure ⟨m, ⟨rfl⟩, .elementwise (fun _ => floorRelaxation) slots⟩
   -- CORA's `poly_method` bounds, at CORA.cpp's margin 16 eps
@@ -86,7 +102,7 @@ private def aux_act (dops : DtypeOps 𝕋) (k m : ℕ) (j : Json) :
         (fun q => aux_epsOf dops (2 * (q + 2) + 16)) slots⟩
     else throw s!"evaluateGraph: the product of layer {k} needs an even width, not {m}"
   | some a => throw s!"evaluateGraph: `activation` must be identity, relu, sign, floor, \
-      sigmoid, tanh, square or product, not `{a}`"
+      sigmoid, tanh, square, product, exp, reciprocal, cube or inverse, not `{a}`"
 
 /-- The layers from the `k`-th on, after the outputs `Γ`. -/
 private def aux_build (dops : DtypeOps 𝕋) :
@@ -101,7 +117,7 @@ private def aux_build (dops : DtypeOps 𝕋) :
     let b ← parseVecFixed dops.readExact m (← field layer "b")
     let rs ← graphResiduals "evaluateGraph" Γ k m layer dops
     -- the activation at its own width, the layer's data carried over
-    let ⟨m', ⟨h⟩, act⟩ ← aux_act dops k m layer
+    let ⟨m', ⟨h⟩, act⟩ ← aux_act dops k (Γ.get src) m layer
     let L : GraphLayer 𝕋 Γ m' := ⟨src, h ▸ W, h ▸ b, h ▸ rs, act⟩
     let ⟨k', tail⟩ ← aux_build dops (m' :: Γ) (k + 1) rest
     pure ⟨k', .layer L tail⟩
@@ -114,6 +130,10 @@ def evaluateGraphOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "evaluateGraph" req ["layers", "Z"]
   let dz ← parseZonotope dops.readExact (← field req "Z")
   let ⟨_, net⟩ ← aux_build dops [dz.n] 0 (← arrField req "layers").toList
+  -- the lines of `exp` and `1 / x` are sound on their domains only
+  if !net.inDomain dz.Z then
+    throw "evaluateGraph: a layer's box left the domain of its line (`exp`: `u <= 2^k / 2`; \
+      `inverse`: `l > 0`)"
   pure [("Z", printZonotope dops.showExact (net.evaluateGraph dz.Z))]
 
 /-- The root check of the box `[lo, hi]` on the graph network of `layers`: whether each polytope

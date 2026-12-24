@@ -1,5 +1,7 @@
 module
 
+public import CORALean.NN.Theorems.GraphActImagesTotal
+public import CORALean.NN.Theorems.GraphNetRunTotal
 public import CORALean.NN.Operations.ReluLayerEncloseLayer
 public import CORALean.NN.Theorems.EvaluateGraphContainsAt
 public import CORALean.NN.Layers.Theorems.ReluRelaxationUnlessEncloses
@@ -31,9 +33,9 @@ carries the weights through it.
 * the layer's real output at `z` is in the enclosure at weights extending `β`
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -68,10 +70,12 @@ theorem ReluLayer.encloseLayer_containsAt (L : ReluLayer 𝕋) (s : GraphSlots �
       exact .identity
     · refine ⟨.elementwise fun i => Real.reluUnless (L.pass i), ?_, rfl⟩
       simp only [ReluLayer.step_graphLayer, hr, if_true]
-      exact .elementwise (s.carry L.pass) fun _ => reluRelaxationUnless_encloses _ _
+      exact GraphAct.images_total (s.carry L.pass) fun _ => reluRelaxationUnless_encloses _ _
   have hR : (GraphNet.layer (ReluLayer.step_graphLayer L s α) .done).Images
       (.layer ((ReluLayer.step_graphLayer L s α).toReal a) .done) := .layer ha .done
   obtain ⟨hh, β', hβ', hag, hmem⟩ := GraphNet.evaluateGraph_containsAt hR X hβ hz
+    (GraphNet.run_total _ X ⟨by
+      cases h : L.relu <;> simp [ReluLayer.step_graphLayer, h, GraphAct.IsTotal], trivial⟩)
   refine ⟨hh, β', hβ', hag, ?_⟩
   -- the exact network at `z` is the layer's map
   have hv : v = ((ReluLayer.step_graphLayer L s α).toReal a).preact
