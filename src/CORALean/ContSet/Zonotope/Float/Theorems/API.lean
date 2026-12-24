@@ -33,6 +33,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeWitnessSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeBoxSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeFacetsSound
+public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeFullDimSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.Convex
 public import CORALean.ContSet.Zonotope.Float.Theorems.ConvexHullSubsetLinComb
 public import CORALean.ContSet.Zonotope.Float.Theorems.DeviationBound
@@ -179,6 +180,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.PickOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.DivRowsOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ExistsMemOneParam
 public import CORALean.ContSet.Zonotope.Float.Theorems.OfOneParamPolyOuter
+public import CORALean.ContSet.Zonotope.Float.Theorems.CubMapMonomialBracket
 
 /-!
 # What `Zonotope` guarantees

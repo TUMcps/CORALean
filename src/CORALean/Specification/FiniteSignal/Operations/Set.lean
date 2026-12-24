@@ -16,8 +16,9 @@ bound (at least `0`) up to its upper bound (at most the duration), boundaries me
 neighbours; the closedness flags are not read. CORA throws for an empty or singleton interval, for
 one at or beyond the end of the signal (`startIdx` is empty), or if the constructor fails; all are
 `none`, as is an interval before `0`. The bounds are time stamps like the signal's; an unbounded
-end behaves as a bound outside `[0, duration]`. Generic over the time type: at a float scalar the
-comparisons are exact (`TimeOrder`), so nothing rounds.
+end behaves as a bound outside `[0, duration]`. CORA also throws if the first cell is empty
+(`time(1) = 0`), has the value and the interval starts at `0`; here the two merge. Generic over the
+time type: at a float scalar the comparisons are exact (`TimeOrder`), so nothing rounds.
 
 ## Inputs
 * `T` – time type
@@ -56,6 +57,8 @@ def FiniteSignal.step_setLower {T V : Type} [TimeOrder T] [Zero T] [DecidableEq 
       if s.value[startIdx - 1]? = some value then (startIdx - 1, [], []) else (startIdx, [], [])
     -- newTim = lb; newVal = val(startIdx)
     else (startIdx, [a], s.value[startIdx]?.toList)
+  -- repaired: at lb = 0 an empty first cell that has the value merges with the new one
+  else if 0 < startIdx ∧ s.value[startIdx - 1]? = some value then (startIdx - 1, [], [])
   else (startIdx, [], [])
 
 

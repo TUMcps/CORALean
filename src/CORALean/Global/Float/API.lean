@@ -43,6 +43,7 @@ public import CORALean.Global.Float.HalfPow
 public import CORALean.Global.Float.HalfRounded
 public import CORALean.Global.Float.InvSqrtOneSub
 public import CORALean.Global.Float.MidRad
+public import CORALean.Global.Float.ToExact
 
 /-!
 # The floating-point scalar, collected

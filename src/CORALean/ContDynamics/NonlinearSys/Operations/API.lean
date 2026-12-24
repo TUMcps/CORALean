@@ -95,7 +95,6 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.InnerMinkDiff
 public import CORALean.ContDynamics.NonlinearSys.Operations.InnerMinkDiffCorrectedStep
 public import CORALean.ContDynamics.NonlinearSys.Operations.InnerMinkDiffCorrectedLoop
 public import CORALean.ContDynamics.NonlinearSys.Operations.InnerMinkDiffCorrected
-
 public import CORALean.ContDynamics.NonlinearSys.Operations.InnerCurvatureError
 public import CORALean.ContDynamics.NonlinearSys.Operations.InnerAbstrErr
 public import CORALean.ContDynamics.NonlinearSys.Operations.InnerLagrangeRemainder
@@ -114,6 +113,7 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.FlowUpFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.StatesToInputsFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.AffinePullbackFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprIsTotal
 
 /-!
 # What a linearization computes

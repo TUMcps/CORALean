@@ -65,6 +65,7 @@ public import CORALean.Specification.STLInterval.Theorems.SupremumClosedIff
 public import CORALean.Specification.STLInterval.Theorems.SupremumValue
 public import CORALean.Specification.STLInterval.Theorems.ToERealMapAddUpGe
 public import CORALean.Specification.STLInterval.Theorems.ToERealMapSubUpGe
+public import CORALean.Specification.STLInterval.Theorems.ToExactToRealInterval
 public import CORALean.Specification.STLInterval.Theorems.WithinTolFloatIff
 public import CORALean.Specification.STLInterval.Theorems.WithinTolZero
 public import CORALean.Specification.STLInterval.Theorems.ZeroLeAddCoe

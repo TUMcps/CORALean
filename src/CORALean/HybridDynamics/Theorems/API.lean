@@ -160,6 +160,7 @@ public import CORALean.HybridDynamics.Theorems.StepTimeFloatMem
 public import CORALean.HybridDynamics.Theorems.LevelSetFunHanFloatMem
 public import CORALean.HybridDynamics.Theorems.LevelSetContainsBoxFloatSound
 public import CORALean.HybridDynamics.Theorems.LevelSetIsIntersectingBoxFloatOuter
+public import CORALean.HybridDynamics.Theorems.NonlinearResetFloatModelOfDynExprEncloses
 
 /-!
 # What a hybrid run guarantees, collected

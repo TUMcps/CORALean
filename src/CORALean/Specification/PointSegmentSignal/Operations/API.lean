@@ -23,6 +23,7 @@ public import CORALean.Specification.PointSegmentSignal.Operations.SetPoint
 public import CORALean.Specification.PointSegmentSignal.Operations.SuccTimeAtValIdx
 public import CORALean.Specification.PointSegmentSignal.Operations.TimeOrInf
 public import CORALean.Specification.PointSegmentSignal.Operations.Until
+public import CORALean.Specification.PointSegmentSignal.Operations.UntilExact
 public import CORALean.Specification.PointSegmentSignal.Operations.UntilFloat
 
 /-!

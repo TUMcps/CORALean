@@ -237,9 +237,8 @@ def handleZonoContainsBox (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 `Zonotope.containsZonotopeFacets`. -/
 def handleZonoContainsFacets (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "containsFacets" req ["Z", "Z2"]
-  match ← aux_pair dops req with
-  | ⟨0, _, _⟩ => throw "containsFacets: the sets have no dimension"
-  | ⟨_ + 1, Z, Z2⟩ => pure [("contains", Json.bool (Zonotope.containsZonotopeFacets Z Z2))]
+  let ⟨_, Z, Z2⟩ ← aux_pair dops req
+  pure [("contains", Json.bool (Zonotope.containsZonotopeFacets Z Z2))]
 
 /-- `zonotope.separates`: whether the direction `y` proves that no point of `Z` is within `tol`
 (default 0) of a point of `Z2` in every coordinate. -/

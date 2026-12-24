@@ -1,21 +1,18 @@
 module
 
-public import CORALean.ContSet.Conversion.Real.Theorems.ZonotopeHPolytopeFacetsExact
-public import CORALean.ContSet.Conversion.Real.Theorems.ZonotopeMemHPolytopeFacetsIff
 public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeFacets
+public import CORALean.ContSet.Zonotope.Float.Theorems.ContainsZonotopeFullDimSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.MemNominalSet
-public import Mathlib.LinearAlgebra.Dimension.Finrank
-public import Mathlib.LinearAlgebra.Matrix.ToLinearEquiv
 
 @[expose] public section
 
 /-!
 # A `true` from `Zonotope.containsZonotopeFacets` proves containment
 
-A generator off the plane of `n - 1` others shows that the outer set spans the space, so its facets
-describe it exactly (`Real.Zonotope.hPolytopeFacets_exact`, [1, Thm. 2]). The rational normals are
-the facet normals. Along each one a point of the inner set is within the shift of the centers and
-the inner radius of the outer center, which the test bounds.
+At the pivots the facet test gives factors of the outer set for a point of the inner one
+(`Zonotope.containsZonotopeFullDim_sound`). The checked equations determine every other coordinate
+from the pivots, for the point as for the outer generators, so the same factors give the point. The
+elimination needs no proof: the equations are checked for the basis it returns.
 
 ## Inputs
 * `Z₂` – outer zonotope
@@ -26,12 +23,6 @@ the inner radius of the outer center, which the test bounds.
 
 ## Conclusion
 * inner zonotope is contained in the outer
-
-## References
-
-* [1] [M. Althoff. "On Computing the Minkowski Difference of Zonotopes". arXiv preprint
-      arXiv:1512.02794,
-      2015.](../../../../../../references/2015/althoff-arxiv-minkowski-difference.md)
 -/
 
 -- Authors:       Claude Opus 5.6
@@ -44,120 +35,108 @@ the inner radius of the outer center, which the test bounds.
 
 namespace CORALean.Float
 
-open Pointwise SoundFloatArithmetic InflatedContSet Matrix
+open FloatOps Pointwise SoundFloatArithmetic InflatedContSet
 
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] {m : ℕ}
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] {n : ℕ}
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- The rational normal is the real one. -/
-private theorem aux_normal (Z : Zonotope (Vec 𝕋 (m + 1))) (l : List (Fin Z.h)) (h : l.length = m)
-    (i : Fin (m + 1)) : -- --- CONCL ---
-    ((Z.step_normalRat l h i : ℚ) : ℝ)
-      = Z.nominal.facetNormal (fun j => l.get ⟨j, by omega⟩) i := by -- --- PROOF ---
-  rw [Zonotope.step_normalRat, detLaplace_eq, Real.Zonotope.facetNormal, nCross, Rat.cast_mul,
-    Rat.cast_pow, Rat.cast_neg, Rat.cast_one]
-  congr 1
-  rw [← Rat.coe_castHom, RingHom.map_det]
-  congr 1
-  ext a b
-  exact ToRat.toReal_toRat _
+omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] in
+/-- The equations of the span over ℝ. -/
+private theorem aux_inSpan {B : List (Fin n × Vector ℚ n)} {x : Fin n → ℚ}
+    (h : Zonotope.step_inSpan B x = true) (i : Fin n) :
+    (x i : ℝ) = ∑ j : Fin B.length, (x (B.get j).1 : ℝ) * ((B.get j).2[i] : ℚ) := by
+  have := of_decide_eq_true (List.all_eq_true.mp h i (List.mem_finRange i))
+  exact_mod_cast this
+
+omit [ToRat 𝕋] in
+/-- Without an error box a zonotope is its nominal set. -/
+private theorem aux_atPivots (Z : Zonotope (Vec 𝕋 n)) {r : ℕ} (p : Fin r → Fin n)
+    (x : Vec ℝ r) : -- --- CONCL ---
+    x ∈ (Z.step_atPivots p).toSet ↔ x ∈ nominalSet (Z.step_atPivots p) := by -- --- PROOF ---
+  have h0 : ∀ e : Vec ℝ r, e ∈ (Z.step_atPivots p).I_error.toSet ↔ e = 0 := fun e => by
+    constructor
+    · intro he
+      funext i
+      have h := he i
+      have h1 : toReal ((Interval.origin r : Interval (Vec 𝕋 r)).inf i) ≤ e i := h.1
+      have h2 : e i ≤ toReal ((Interval.origin r : Interval (Vec 𝕋 r)).sup i) := h.2
+      simp only [Interval.origin, toReal_zero] at h1 h2
+      exact le_antisymm h2 h1
+    · rintro rfl i
+      show toReal (zero : 𝕋) ≤ 0 ∧ (0 : ℝ) ≤ toReal (zero : 𝕋)
+      simp [toReal_zero]
+  constructor
+  · intro hx
+    obtain ⟨y, hy, e, he, rfl⟩ := Set.mem_add.mp hx
+    rw [(h0 e).mp he, add_zero]
+    exact hy
+  · exact fun hx => Set.mem_add.mpr ⟨x, hx, 0, (h0 0).mpr rfl, add_zero x⟩
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-theorem Zonotope.containsZonotopeFacets_sound {Z₂ Z₁ : Zonotope (Vec 𝕋 (m + 1))}
+theorem Zonotope.containsZonotopeFacets_sound {Z₂ Z₁ : Zonotope (Vec 𝕋 n)}
     (h : Z₂.containsZonotopeFacets Z₁ = true) : -- --- CONCL ---
     Z₁.toSet ⊆ Z₂.toSet := by -- --- PROOF ---
-  simp only [Zonotope.containsZonotopeFacets, Bool.and_eq_true] at h
-  obtain ⟨⟨hrank, hfac⟩, hE⟩ := h
-  -- the generators span
-  have hspan : Submodule.span ℝ (Set.range Z₂.nominal.G) = ⊤ := by
-    obtain ⟨l, -, hl⟩ := List.any_eq_true.mp hrank
-    split at hl
-    case isFalse => simp at hl
-    rename_i hlen
-    obtain ⟨k, -, hk⟩ := List.any_eq_true.mp hl
-    have hk := of_decide_eq_true hk
-    -- the product is the determinant of the generator beside the others
-    let H : Mat ℝ (m + 1) m := Matrix.of fun i j => Z₂.nominal.G (l.get ⟨j, by omega⟩) i
-    let B : Matrix (Fin (m + 1)) (Fin (m + 1)) ℝ :=
-      Matrix.of fun i => Fin.cons (Z₂.nominal.G k i) (H i)
-    have hB : B.det ≠ 0 := by
-      rw [← dotProduct_nCross H (Z₂.nominal.G k)]
-      intro h0
-      refine hk ?_
-      rw [← Rat.cast_eq_zero (α := ℝ)]
-      push_cast
-      simp only [Fin.getElem_fin, Vector.getElem_ofFn, Fin.eta, aux_normal, ToRat.toReal_toRat]
-      rw [← h0]
-      exact Finset.sum_congr rfl fun i _ => mul_comm _ _
-    -- it is not zero: the columns are independent, so they span
-    have hli := Matrix.linearIndependent_cols_of_det_ne_zero hB
-    have ht := hli.span_eq_top_of_card_eq_finrank' (by simp)
-    rw [eq_top_iff, ← ht]
-    refine Submodule.span_mono ?_
-    rintro _ ⟨a, rfl⟩
-    refine Fin.cases ⟨k, ?_⟩ (fun j => ⟨l.get ⟨j, by omega⟩, ?_⟩) a <;> ext i <;>
-      simp [B, H, Matrix.col, Matrix.transpose]
+  simp only [Zonotope.containsZonotopeFacets, Bool.and_eq_true, List.all_eq_true, List.mem_finRange,
+    forall_const, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨h2, hc⟩, h1⟩, hF⟩, hE⟩ := h
+  generalize Z₂.step_spanBasis = B at h2 hc h1 hF
   -- the error boxes nest
   have hE' : ∀ i, toReal (Z₂.I_error.inf i) ≤ toReal (Z₁.I_error.inf i)
       ∧ toReal (Z₁.I_error.sup i) ≤ toReal (Z₂.I_error.sup i) := by
     intro i
-    have := of_decide_eq_true (List.all_eq_true.mp hE i (List.mem_finRange i))
     simp only [← ToRat.toReal_toRat]
-    exact_mod_cast this
+    exact_mod_cast hE i
   intro x hx
-  obtain ⟨p, hp, e, he, rfl⟩ := Set.mem_add.mp hx
-  refine Set.mem_add.mpr ⟨p, ?_, e, fun i =>
+  obtain ⟨y, hy, e, he, rfl⟩ := Set.mem_add.mp hx
+  obtain ⟨α, hα, hy'⟩ := Zonotope.mem_nominalSet_iff.mp hy
+  -- factors of the outer set that meet the point at the pivots
+  have hγ : ∃ γ : Vec ℝ Z₂.h, (∀ k, |γ k| ≤ 1) ∧ ∀ j : Fin B.length,
+      y (B.get j).1 = toReal (Z₂.c (B.get j).1) + ∑ k, toReal (Z₂.G k (B.get j).1) * γ k := by
+    unfold Zonotope.step_facetsAtPivots at hF
+    split at hF
+    · next h0 => exact ⟨0, by simp, fun j => absurd j.isLt (by omega)⟩
+    · next m hm =>
+      have hin : (fun j => y (B.get (j.cast hm.symm)).1) ∈
+          (Z₁.step_atPivots fun j : Fin (m + 1) => (B.get (j.cast hm.symm)).1).toSet :=
+        (aux_atPivots _ _ _).mpr (Zonotope.mem_nominalSet_iff.mpr ⟨α, hα, fun j => hy' _⟩)
+      obtain ⟨γ, hγ1, hγ2⟩ := Zonotope.mem_nominalSet_iff.mp
+        ((aux_atPivots _ _ _).mp (Zonotope.containsZonotopeFullDim_sound hF hin))
+      exact ⟨γ, hγ1, fun j => hγ2 (j.cast hm)⟩
+  obtain ⟨γ, hγ1, hγ2⟩ := hγ
+  refine Set.mem_add.mpr ⟨y, Zonotope.mem_nominalSet_iff.mpr ⟨γ, hγ1, fun i => ?_⟩, e, fun i =>
     ⟨le_trans (hE' i).1 (he i).1, le_trans (he i).2 (hE' i).2⟩, rfl⟩
-  obtain ⟨α, hα, hp'⟩ := Zonotope.mem_nominalSet_iff.mp hp
-  -- some generator is not zero
-  have hG : ¬∀ j, Z₂.nominal.G j = 0 := by
-    intro h0
-    have hsub : Set.range Z₂.nominal.G ⊆ {0} := by
-      rintro _ ⟨j, rfl⟩
-      exact h0 j
-    have hbot := Submodule.span_mono (R := ℝ) hsub
-    rw [hspan, Submodule.span_singleton_eq_bot.mpr rfl, top_le_iff] at hbot
-    exact bot_ne_top hbot
-  show p ∈ Z₂.nominal.toSet
-  rw [← Real.Zonotope.hPolytopeFacets_exact _ hspan, Real.Zonotope.mem_hPolytopeFacets_iff _ hG]
-  intro v hv
-  -- a row is the scaled normal of a list
-  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hv
-  obtain ⟨⟨l, hl⟩, -, rfl⟩ := List.mem_map.mp (List.mem_filter.mp ha).1
-  have hlen := (List.mem_sublistsLen.mp hl).2
-  have hchk := List.all_eq_true.mp hfac l hl
-  rw [dif_pos hlen] at hchk
-  have hchk := of_decide_eq_true hchk
-  set a := Z₂.nominal.facetNormal fun j => l.get ⟨j, by omega⟩ with hadef
-  have ha' : ∀ i, ((Z₂.step_normalRat l hlen i : ℚ) : ℝ) = a i := aux_normal Z₂ l hlen
-  -- the checked inequality, read as reals
-  have hreal : |a ⬝ᵥ (fun i => toReal (Z₁.c i) - toReal (Z₂.c i))|
-      + ∑ j, |a ⬝ᵥ fun i => toReal (Z₁.G j i)| ≤ ∑ k, |a ⬝ᵥ Z₂.nominal.G k| := by
-    have h : (_ : ℝ) ≤ _ := Rat.cast_le.mpr hchk
-    push_cast at h
-    simp only [Fin.getElem_fin, Vector.getElem_ofFn, Fin.eta, ha', ToRat.toReal_toRat] at h
-    exact h
-  have hmain : |a ⬝ᵥ (p - Z₂.nominal.c)| ≤ ∑ k, |a ⬝ᵥ Z₂.nominal.G k| := by
-    refine le_trans ?_ hreal
-    have hp2 : p - Z₂.nominal.c = (fun i => toReal (Z₁.c i) - toReal (Z₂.c i))
-        + ∑ j, α j • fun i => toReal (Z₁.G j i) := by
-      ext i
-      simp only [Pi.sub_apply, Pi.add_apply, Finset.sum_apply, Pi.smul_apply, smul_eq_mul, hp' i]
-      rw [Finset.sum_congr rfl fun j _ => mul_comm (α j) _]
-      show _ - toReal (Z₂.c i) = _
-      ring
-    rw [hp2, dotProduct_add, dotProduct_sum]
-    refine (abs_add_le _ _).trans (add_le_add le_rfl ((Finset.abs_sum_le_sum_abs _ _).trans
-      (Finset.sum_le_sum fun j _ => ?_)))
-    rw [dotProduct_smul, smul_eq_mul, abs_mul]
-    exact mul_le_of_le_one_left (abs_nonneg _) (hα j)
-  -- scaled by a number that is not negative
-  simp only [smul_dotProduct, smul_eq_mul, abs_mul, ← Finset.mul_sum]
-  exact mul_le_mul_of_nonneg_left hmain (abs_nonneg _)
+  -- a point of the span is given by its entries at the pivots
+  have hc' := aux_inSpan hc
+  have h1' := fun k => aux_inSpan (h1 k)
+  have h2' := fun k => aux_inSpan (h2 k)
+  push_cast at hc'
+  simp only [ToRat.toReal_toRat] at hc' h1' h2'
+  have key : y i - toReal (Z₂.c i) = ∑ k, toReal (Z₂.G k i) * γ k := by
+    calc y i - toReal (Z₂.c i)
+        -- the point: the center shift and the inner generators
+        = (toReal (Z₁.c i) - toReal (Z₂.c i)) + ∑ k, toReal (Z₁.G k i) * α k := by
+          rw [hy' i]; ring
+      _ = ∑ j : Fin B.length, (y (B.get j).1 - toReal (Z₂.c (B.get j).1))
+            * ((B.get j).2[i] : ℚ) := by
+          rw [hc' i]
+          simp only [h1' _ i, Finset.sum_mul]
+          rw [Finset.sum_comm, ← Finset.sum_add_distrib]
+          refine Finset.sum_congr rfl fun j _ => ?_
+          rw [hy' (B.get j).1, add_sub_right_comm, add_mul, Finset.sum_mul]
+          congr 1
+          exact Finset.sum_congr rfl fun k _ => by ring
+      -- the same entries at the pivots as the outer generators with their factors
+      _ = ∑ k, toReal (Z₂.G k i) * γ k := by
+          simp only [h2' _ i, Finset.sum_mul]
+          rw [Finset.sum_comm]
+          refine Finset.sum_congr rfl fun j _ => ?_
+          rw [hγ2 j, add_sub_cancel_left, Finset.sum_mul]
+          exact Finset.sum_congr rfl fun k _ => by ring
+  linarith
 
 end CORALean.Float
 

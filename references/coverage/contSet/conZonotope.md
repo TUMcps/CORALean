@@ -90,7 +90,11 @@ source, not run).
 
 **`cubMap` — float layer.** `ConZonotope.cubMap` is `Zonotope.cubMapDep` on the center and
 generators of `dependent`, the operand's constraints written on the linear coordinates `(0, 0, j)`
-by `HPolytope.lift_`, outer.
+by `HPolytope.lift_`, outer. It keeps all `N³` products of columns. The coefficients are
+`cubFoldDown`/`cubFoldUp`, bracketing `cubFold` through the directed contraction
+`cubContractDown`/`cubContractUp` (`Σₖ uₖ vᵀ T{i,k} w` over interval bounds). Center and generators
+are stored rounded down and the gaps are the box (`cubMapC_between`, `cubMapG_close`,
+`Zonotope.cubMapDep_coeff`).
 
 **`cubMap` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): cubMap(conZonotope(`[1;0]`,eye(2),[1 1],0),T) with T{1,1}=`[1 0;0 0]`, the others 0: result has c=`[2.5;0]`, G=`[1 3 1.5;0 0 0]`, A=[0 1 0], supportFunc in e1 = 5, where the image of x1 is [0,8] (confirmed).
 

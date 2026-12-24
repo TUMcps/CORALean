@@ -11,6 +11,7 @@ import CORALean.Specification.FourValuedSignal.Operations.Merge
 import CORALean.Specification.FourValuedSignal.Operations.Or
 import CORALean.Specification.FourValuedSignal.Operations.ToKleeneSignal
 import CORALean.Specification.FourValuedSignal.Operations.UntilCora
+import CORALean.Specification.FourValuedSignal.Operations.UntilExact
 import CORALean.Specification.FourValuedSignal.Operations.UntilFloat
 import CORALean.Specification.Kleene.Operations.And
 import CORALean.Specification.Kleene.Operations.Or
@@ -21,6 +22,7 @@ import CORALean.Specification.KleeneSignal.Operations.FindIntervals
 import CORALean.Specification.KleeneSignal.Operations.Or
 import CORALean.Specification.KleeneSignal.Operations.ToBoolSignal
 import CORALean.Specification.KleeneSignal.Operations.UntilCora
+import CORALean.Specification.KleeneSignal.Operations.UntilExact
 import CORALean.Specification.KleeneSignal.Operations.UntilFloat
 import CORALean.Specification.PointSegmentSignal.Operations.AllTrue
 import CORALean.Specification.PointSegmentSignal.Operations.AnyTrue
@@ -31,6 +33,7 @@ import CORALean.Specification.PointSegmentSignal.Operations.FindIntervals
 import CORALean.Specification.PointSegmentSignal.Operations.FindLast
 import CORALean.Specification.PointSegmentSignal.Operations.Indicator
 import CORALean.Specification.PointSegmentSignal.Operations.Set
+import CORALean.Specification.PointSegmentSignal.Operations.UntilExact
 import CORALean.Specification.PointSegmentSignal.Operations.UntilFloat
 import CORALean.Specification.TentativeKleeneSignal.Operations.At
 import CORALean.Specification.TentativeKleeneSignal.Operations.Basic
@@ -46,6 +49,7 @@ and intervals in `StlCodec`'s; the fields of each op are listed in `experiments/
 Only `until` rounds: at `nearest` it is CORA.cpp's order (`untilFloat` with `minus`,
 `KleeneSignal.untilCora`, `FourValuedSignal.untilCora`), at a sound dtype the sound form
 (`untilFloat` with `minusInward`, inner; `KleeneSignal.untilFloat`, `FourValuedSignal.untilFloat`).
+`untilExact` rounds nothing (`untilExact_exact`): its times are exact, at every dtype the same.
 The other ops compare times exactly and copy them, so every dtype answers the same.
 
 ## Inputs
@@ -135,6 +139,19 @@ private def aux_truthOr {V : Type} [WireTruth V] (req : Json) (name : String) (d
 /-- The reply `value` of a truth value. -/
 private def aux_value {V : Type} [WireTruth V] (v : V) : Resp := pure [("value", printTruth v)]
 
+/-- An exact time: `m*2^e` where the denominator is a power of two, as at every binary dtype, else
+`m*10^-d`, as at a decimal one. -/
+private def aux_showExactRat (x : ExactRat) : String :=
+  let q := x.val
+  if q.den = 2 ^ q.den.log2 then showExactDyadic ⟨q.num, -(q.den.log2 : Int)⟩ else
+    let d := ((List.range (q.den.log2 + 1)).find? fun d => 10 ^ d % q.den = 0).getD 0
+    s!"{q.num * (10 ^ d / q.den : ℕ)}*10^-{d}"
+
+/-- A signal with exact times, in the format of `printFlat`. -/
+private def aux_printExact {V : Type} [WireTruth V] (s : FlatSignal ExactRat V) : Json :=
+  Json.mkObj [("timePoints", Json.arr (s.times.toArray.map (Json.str ∘ aux_showExactRat))),
+    ("values", Json.arr (s.values.toArray.map printTruth))]
+
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
@@ -209,6 +226,13 @@ def handlePointSegmentSignalOp (dops : DtypeOps 𝕋) (op : String) (req : Json)
     let I ← stlIntervalField dops req "I"
     reply (if dops.guaranteed then lhs.untilFloat STLInterval.minusInward I rhs
       else lhs.untilFloat STLInterval.minus I rhs))
+  -- the until without rounding: exact time stamps
+  | "untilExact" => some (do
+    checkFields op req ["lhs", "I", "rhs"]
+    let lhs := FlatSignal.toBool (← flatField dops req "lhs")
+    let rhs := FlatSignal.toBool (← flatField dops req "rhs")
+    let r := lhs.untilExact (← stlIntervalField dops req "I") rhs
+    pure [("sig", aux_printExact (flatOfBool r))])
   | _ => none
 
 /-- `op` of `kleeneSignal.`, run; `none` for a name this file does not serve. -/
@@ -286,6 +310,13 @@ def handleKleeneSignalOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
     let rhs := FlatSignal.toKleene (← flatField dops req "rhs")
     let I ← stlIntervalField dops req "I"
     reply (if dops.guaranteed then lhs.untilFloat I rhs else lhs.untilCora I rhs))
+  -- the until without rounding: exact time stamps
+  | "untilExact" => some (do
+    checkFields op req ["lhs", "I", "rhs"]
+    let lhs := FlatSignal.toKleene (← flatField dops req "lhs")
+    let rhs := FlatSignal.toKleene (← flatField dops req "rhs")
+    let r := lhs.untilExact (← stlIntervalField dops req "I") rhs
+    pure [("sig", aux_printExact (flatOfKleene r))])
   | _ => none
 
 /-- `op` of `fourValuedSignal.`, run; `none` for a name this file does not serve. -/
@@ -372,6 +403,14 @@ def handleFourValuedSignalOp (dops : DtypeOps 𝕋) (op : String) (req : Json) :
     let rhs := FlatSignal.toFourValued (← flatField dops req "rhs")
     let I ← stlIntervalField dops req "I"
     replyOpt (if dops.guaranteed then lhs.untilFloat I rhs else lhs.untilCora I rhs))
+  -- the until without rounding: exact time stamps
+  | "untilExact" => some (do
+    checkFields op req ["lhs", "I", "rhs"]
+    let lhs := FlatSignal.toFourValued (← flatField dops req "lhs")
+    let rhs := FlatSignal.toFourValued (← flatField dops req "rhs")
+    match lhs.untilExact (← stlIntervalField dops req "I") rhs with
+    | some s => pure [("sig", aux_printExact (flatOfFourValued s))]
+    | none => throw "untilExact: the inconclusive part is not Boolean (CORA:notDefined)")
   | _ => none
 
 /-- `op` of `tentativeKleeneSignal.`, run; `none` for a name this file does not serve. -/
@@ -410,18 +449,18 @@ def handleTentativeKleeneSignalOp (dops : DtypeOps 𝕋) (op : String) (req : Js
 def pointSegmentSignalOpNames : List String :=
   [ "pointSegmentSignal", "indicator", "uniformSignal", "at", "set", "not", "and", "or", "combine",
     "findIntervals", "findLast", "allTrue", "anyTrue", "cutAtFirstFallingEdge", "isequal",
-    "until" ]
+    "until", "untilExact" ]
 
 /-- Every op of `kleeneSignal.`, without the prefix. -/
 def kleeneSignalOpNames : List String :=
   [ "kleeneSignal", "indicator", "uniformSignal", "fromBoolSignal", "toBoolSignal", "at", "set",
-    "not", "and", "or", "combine", "findIntervals", "isequal", "until" ]
+    "not", "and", "or", "combine", "findIntervals", "isequal", "until", "untilExact" ]
 
 /-- Every op of `fourValuedSignal.`, without the prefix. -/
 def fourValuedSignalOpNames : List String :=
   [ "fourValuedSignal", "indicator", "uniformSignal", "fromKleeneSignal", "toKleeneSignal", "at",
     "set", "merge", "conclusiveInterval", "not", "and", "or", "combine", "findIntervals",
-    "isequal", "until" ]
+    "isequal", "until", "untilExact" ]
 
 /-- Every op of `tentativeKleeneSignal.`, without the prefix. -/
 def tentativeKleeneSignalOpNames : List String :=
