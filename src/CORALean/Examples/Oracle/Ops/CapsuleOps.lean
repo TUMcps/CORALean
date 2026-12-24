@@ -14,8 +14,11 @@ import CORALean.ContSet.Capsule.Float.Operations.Reindex
 import CORALean.ContSet.Capsule.Float.Operations.Vertices
 import CORALean.ContSet.Capsule.Float.Operations.Volume
 import CORALean.ContSet.Conversion.Float.Operations.Basic
+import CORALean.ContSet.ConPolyZono.Float.Operations.Materialise
+import CORALean.ContSet.Conversion.Float.Operations.Capsule_to_ConPolyZono
 import CORALean.ContSet.Conversion.Float.Operations.Capsule_to_HPolytope
 import CORALean.ContSet.Conversion.Float.Operations.Capsule_to_Zonotope
+import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.SetCodec
 
 /-!
@@ -27,7 +30,8 @@ zonotope `Z`, a halfspace polytope `P`, an ellipsoid `E`, a Boolean, a vector or
 `k` (Newton steps of the roots) and `p` (steps of the trigonometric enclosures) are the tuning
 the float definitions take, which CORA has no argument for, so they are required where listed.
 Indices are 0-based; a field an op does not list is refused by name. Not served: the conversions
-to `conPolyZono` (not yet) and `spectraShadow` (no wire format) and the constructor `capsule`.
+to `polyZonotope` (CORA's Taylor-model construction has no float twin) and `spectraShadow` (no
+wire format) and the constructor `capsule`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -87,7 +91,8 @@ def handleCapsuleEnclose (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `capsule.` prefix. -/
 def capsuleOpNames : List String :=
-  [ "center", "contains", "convHull", "empty", "enclose", "enclosePoints", "ellipsoid",
+  [ "center", "conPolyZono", "contains", "convHull", "empty", "enclose", "enclosePoints",
+    "ellipsoid",
     "interval", "isBounded", "isFullDim", "isIntersecting", "isequal", "lift", "mtimes", "origin",
     "plus", "polytope", "project", "radius", "reduce", "representsa", "supportFunc", "vertices",
     "volume", "zonotope" ]
@@ -96,6 +101,10 @@ def capsuleOpNames : List String :=
 @[noinline, nospecialize]
 def handleCapsuleOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  | "conPolyZono" => some (do
+      checkFields op req ["C"]
+      let d ← parseCapsule dops.readExact (← field req "C")
+      pure [("cPZ", printConPolyZono dops.showExact d.C.conPolyZono.materialise)])
   | "center" => some (do
       checkFields op req ["C"]
       let d ← parseCapsule dops.readExact (← field req "C")

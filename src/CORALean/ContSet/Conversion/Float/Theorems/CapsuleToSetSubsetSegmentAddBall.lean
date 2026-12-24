@@ -4,7 +4,7 @@ public import CORALean.ContSet.Capsule.Float.Capsule
 public import CORALean.ContSet.Capsule.Real.Instances
 public import CORALean.ContSet.Capsule.Real.Theorems.ToSetEqEmpty
 public import CORALean.ContSet.Conversion.Real.Theorems.CapsuleToSetEqSegmentAddBall
-public import CORALean.ContSet.Ellipsoid.Float.Theorems.BallContains
+public import CORALean.ContSet.Ellipsoid.Real.Operations.OfFactor
 public import CORALean.ContSet.Zonotope.Float.Zonotope
 
 @[expose] public section
@@ -13,8 +13,9 @@ public import CORALean.ContSet.Zonotope.Float.Zonotope
 # A float capsule lies in its segment plus its ball
 
 The float layer's form of `Capsule.toSet_eq_segment_add_ball`: the segment `zonotope(c, g)`
-takes the capsule's error box along, and the ball is `Ellipsoid.ball`, whose shape is rounded up
-(`Ellipsoid.ball_contains`). A negative stored radius denotes the empty capsule.
+takes the capsule's error box along, and the ball is the exact one, `ofFactor (r I) 0`; a float
+conversion adds its own enclosure of it (`Ellipsoid.ball_contains`). A negative stored radius
+denotes the empty capsule.
 
 ## Inputs
 * `C` – capsule
@@ -28,7 +29,7 @@ takes the capsule's error box along, and the ball is `Ellipsoid.ball`, whose sha
 
 -- Authors:       Claude Opus 5.5
 -- Written:       19-October-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -46,7 +47,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 /-- The float capsule lies in its segment, with the error box, plus the float ball. -/
 theorem Capsule.toSet_subset_segment_add_ball (C : Capsule 𝕋 n) : -- --- CONCL ---
     C.toSet ⊆ (⟨1, C.c, fun _ => C.g, C.I_error⟩ : Zonotope (Vec 𝕋 n)).toSet
-      + (Ellipsoid.ball n C.r).toSet := by -- --- PROOF ---
+      + (Real.Ellipsoid.ofFactor (toReal C.r • (1 : Mat ℝ n n)) 0).toSet := by -- --- PROOF ---
   rintro x ⟨y, hy, e, he, rfl⟩
   -- the nominal capsule is empty at a negative radius
   have hr : 0 ≤ toReal C.r := by
@@ -57,7 +58,7 @@ theorem Capsule.toSet_subset_segment_add_ball (C : Capsule 𝕋 n) : -- --- CONC
   have hy' : y ∈ C.nominal.toSet := hy
   rw [Real.Capsule.toSet_eq_segment_add_ball C.nominal hr] at hy'
   obtain ⟨s, hs, b, hb, rfl⟩ := hy'
-  refine ⟨s + e, ⟨s, hs, e, he, rfl⟩, b, Ellipsoid.ball_contains C.r hb, ?_⟩
+  refine ⟨s + e, ⟨s, hs, e, he, rfl⟩, b, hb, ?_⟩
   exact add_right_comm s e b
 
 end CORALean.Float
