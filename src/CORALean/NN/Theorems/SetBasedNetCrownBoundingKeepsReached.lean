@@ -2,7 +2,9 @@ module
 
 public import CORALean.NN.Operations.SetBasedNetCrownBounding
 public import CORALean.NN.Theorems.SetBasedNetCloseEmptyKeepsReached
-public import CORALean.NN.Theorems.SetBasedNetExcludedEqFalse
+public import CORALean.NN.Theorems.SetBasedNetExcludedKeepsReached
+public import CORALean.NN.Theorems.SetBasedNetKeepsReachedOr
+public import CORALean.NN.Theorems.SetBasedNetCrownExclusionsKeepsReached
 public import CORALean.NN.Theorems.SetBasedNetBetterRowsLe
 public import CORALean.NN.Theorems.SetBasedNetRowLowerBoundsLe
 public import CORALean.NN.Theorems.ZonotopeContainsAtOfRadii
@@ -56,33 +58,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n k P K : �
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- Lower bounds that hold exclude no polytope that is reached. -/
-private theorem SetBasedNet.aux_excluded {H : SetBasedNet.Side → Vec ℝ n → Prop}
-    {f : Vec ℝ n → Vec ℝ k} {A : Fin P → Mat 𝕋 K k}
-    {b : Fin P → Vec 𝕋 K} {pc : Fin P → ℕ} {margin : 𝕋} {x r : Vector 𝕋 n} {c : ℕ}
-    {lower : Array 𝕋} {σ : List SetBasedNet.Side}
-    (hS : SetBasedNet.RowsHold H f A b (x, r, c, lower, σ)) :
-    SetBasedNet.KeepsReached H f A b pc margin x r c σ
-      (SetBasedNet.excluded K margin pc lower c) :=
-  fun z hz hσ p hpc hbad => SetBasedNet.excluded_eq_false margin pc _ hpc fun i =>
-    (hS z hz hσ p i).trans (hbad i)
-
-/-- Two sound sets of exclusions together are sound. -/
-private theorem SetBasedNet.aux_or {H : SetBasedNet.Side → Vec ℝ n → Prop}
-    {f : Vec ℝ n → Vec ℝ k} {A : Fin P → Mat 𝕋 K k}
-    {b : Fin P → Vec 𝕋 K} {pc : Fin P → ℕ} {margin : 𝕋} {x r : Vector 𝕋 n} {c : ℕ}
-    {σ : List SetBasedNet.Side} {e e' : List Bool}
-    (h : SetBasedNet.KeepsReached H f A b pc margin x r c σ e)
-    (h' : SetBasedNet.KeepsReached H f A b pc margin x r c σ e') : -- --- CONCL ---
-    SetBasedNet.KeepsReached H f A b pc margin x r c σ
-      (List.zipWith (· || ·) e e') := by -- --- PROOF ---
-  intro z hz hσ p hpc hbad
-  have h1 := h z hz hσ p hpc hbad
-  have h2 := h' z hz hσ p hpc hbad
-  rw [List.getD_eq_getElem?_getD] at h1 h2 ⊢
-  rw [List.getElem?_zipWith]
-  cases h3 : e[p.val]? <;> cases h4 : e'[p.val]? <;> simp_all
-
 /-- CROWN's bound of a row over the steps of its slopes holds on the box: the record of its forward
 pass traces the real network. -/
 private theorem SetBasedNet.aux_record {n : ℕ} {L : List (ReluLayer 𝕋)} {gens : List (Fin n)}
@@ -116,26 +91,6 @@ private theorem SetBasedNet.aux_better {n : ℕ} {L : List (ReluLayer 𝕋)} {ge
   intro z hz hσ p i
   exact SetBasedNet.betterRows_le b rows _ _ p i (hS z hz hσ p i) fun _ => hb p i z hz hσ
 
-/-- The exclusions after CROWN's slopes are sound. -/
-private theorem SetBasedNet.aux_crownSlopes {n : ℕ} {L : List (ReluLayer 𝕋)} {gens : List (Fin n)}
-    {slots : List (GraphSlots 𝕋)}
-    {A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)} {b : Fin P → Vec 𝕋 K} {pc : Fin P → ℕ}
-    {margin : 𝕋} {o : SetBasedNet.SlopeOptions 𝕋}
-    {S : Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List SetBasedNet.Side}
-    (hS : SetBasedNet.RowsHold (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b S)
-    {e : List Bool}
-    (he : SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b pc
-      margin S.1 S.2.1 S.2.2.1 S.2.2.2.2 e) : -- --- CONCL ---
-    SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b pc margin
-      S.1 S.2.1 S.2.2.1 S.2.2.2.2 (SetBasedNet.step_crownSlopes n L S.2.2.2.2 gens slots A b pc
-        margin o S.1 S.2.1 S.2.2.1 S.2.2.2.1 e).1 := by -- --- PROOF ---
-  unfold SetBasedNet.step_crownSlopes
-  split_ifs
-  · exact he
-  · refine SetBasedNet.aux_or he (SetBasedNet.aux_excluded ?_)
-    exact SetBasedNet.aux_better hS _ fun p i z hz hσ =>
-      SetBasedNet.aux_record _ o.toAdamOptions o.steps o.step hz hσ
-
 /-- What an enclosure at any slopes excludes is sound. -/
 private theorem SetBasedNet.aux_enclose {n : ℕ} {L : List (ReluLayer 𝕋)} {gens : List (Fin n)}
     {slots : List (GraphSlots 𝕋)}
@@ -146,7 +101,7 @@ private theorem SetBasedNet.aux_enclose {n : ℕ} {L : List (ReluLayer 𝕋)} {g
       c σ (SetBasedNet.excluded K margin pc (SetBasedNet.rowLowerBounds A b
         (ReluLayer.heldChain n L σ slots α (Zonotope.ofRadii gens x r)).materialise)
         c) := by -- --- PROOF ---
-  refine SetBasedNet.aux_excluded fun z hz hσ p i => ?_
+  refine SetBasedNet.excluded_keepsReached fun z hz hσ p i => ?_
   obtain ⟨β, hβ, hX⟩ := Zonotope.containsAt_ofRadii gens x r hz
   obtain ⟨-, γ, -, -, hY⟩ := ReluLayer.heldChain_enclosesSharing n L σ slots α _ β z hβ hX hσ
   exact SetBasedNet.rowLowerBounds_le A b _ p i (γ := fun g => γ g.1)
@@ -198,7 +153,7 @@ private theorem SetBasedNet.aux_zonotopeSlopes {n : ℕ} {L : List (ReluLayer �
       simp only [h1, h2, h3, h4]
       split_ifs
       · exact hU
-      · exact SetBasedNet.aux_or hU (SetBasedNet.aux_enclose _ _ _ _ _)
+      · exact SetBasedNet.keepsReached_or hU (SetBasedNet.aux_enclose _ _ _ _ _)
 
 /-- A relation of the second list, read off the lists zipped. -/
 private theorem SetBasedNet.aux_zipRight {α β γ : Type} {R : α → β → Prop} {Q : α → γ → Prop}
@@ -244,7 +199,7 @@ theorem SetBasedNet.crownBounding_keepsReached (n : ℕ) (L : List (ReluLayer �
     rw [← hck, List.forall₂_map_right_iff, List.forall₂_same]
     intro S hmem
     refine ⟨rfl, rfl, rfl, rfl,
-      SetBasedNet.closeEmpty_keepsReached L gens slots (SetBasedNet.aux_excluded ?_)⟩
+      SetBasedNet.closeEmpty_keepsReached L gens slots (SetBasedNet.excluded_keepsReached ?_)⟩
     split_ifs
     · exact SetBasedNet.aux_better (hS S hmem) _ fun p i z hz hσ =>
         SetBasedNet.aux_record (A p i) o.toAdamOptions 0 o.step hz hσ
@@ -262,7 +217,11 @@ theorem SetBasedNet.crownBounding_keepsReached (n : ℕ) (L : List (ReluLayer �
     rw [List.forall₂_map_right_iff]
     refine SetBasedNet.aux_zipSelf hchecked fun S T hmem ⟨h1, h2, h3, h4, hk⟩ => ?_
     simp only [h1, h2, h3, h4]
-    exact SetBasedNet.aux_crownSlopes (hS S hmem) hk
+    refine SetBasedNet.crownExclusions_keepsReached _ _ A b pc margin o _ _ _ _ _ (hS S hmem) hk
+      fun α p i z hz hσ => ?_
+    obtain ⟨β, hβ, hX⟩ := Zonotope.containsAt_ofRadii gens S.1 S.2.1 hz
+    exact CrownNet.withNode_backwardBound_le _ [] α [] (A p i) _ _ hz
+      (ReluLayer.heldRecord_traces n L S.2.2.2.2 slots _ hβ hX hσ) (CrownNet.meets_nil _ z)
   · -- the zonotope's slopes
     refine SetBasedNet.aux_zonotopeSlopes ?_
     rw [List.forall₂_map_right_iff]

@@ -102,7 +102,7 @@ private theorem CrownNet.aux_cut {x₀ r : Vec 𝕋 n} {o : SetBasedNet.AdamOpti
   -- the two bounds, of the window or of the whole layers
   have hB : ∀ B : 𝕋 × 𝕋, (match if windows then
         CrownNet.step_window x₀ r o steps step pre i else none with
-      | some b => b
+      | some b => (CrownNet.step_finite b.1 (l i), CrownNet.step_finite b.2 (u i))
       | none => (pre.alphaBound (CrownNet.step_unit one i) x₀ r o steps step,
         neg (pre.alphaBound (CrownNet.step_unit (neg one) i) x₀ r o steps step))) = B →
       toReal B.1 ≤ z i ∧ z i ≤ toReal B.2 := by
@@ -111,7 +111,10 @@ private theorem CrownNet.aux_cut {x₀ r : Vec 𝕋 n} {o : SetBasedNet.AdamOpti
     · rename_i b hb
       cases windows
       · simp at hb
-      · exact CrownNet.aux_window hx hpre i hb
+      · have hw := CrownNet.aux_window hx hpre i hb
+        -- a side that is not finite keeps the bound before
+        constructor <;> dsimp only [CrownNet.step_finite] <;> split
+        exacts [hw.1, (hz i).1, hw.2, (hz i).2]
     · exact ⟨h1, by rw [toReal_neg]; linarith⟩
   obtain ⟨hlo, hup⟩ := hB _ rfl
   -- a neuron that crosses zero takes them, where they are not empty

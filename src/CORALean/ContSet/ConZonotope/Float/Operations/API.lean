@@ -2,6 +2,8 @@ module
 
 public import CORALean.ContSet.ConZonotope.Float.Operations.IntersectHPolytope
 public import CORALean.ContSet.ConZonotope.Float.Operations.IntersectHPolytopeFactors
+public import CORALean.ContSet.ConZonotope.Float.Operations.ExcessHPolytope
+public import CORALean.ContSet.ConZonotope.Float.Operations.IsDisjointHPolytopeLP
 public import CORALean.ContSet.ConZonotope.Float.Operations.CutFloat
 public import CORALean.ContSet.ConZonotope.Float.Operations.Isequal
 public import CORALean.ContSet.ConZonotope.Float.Operations.Plus

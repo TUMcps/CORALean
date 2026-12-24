@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Operations.SetBasedNetCrownExclusions
 public import CORALean.NN.Definitions.SetBasedNetBounding
 public import CORALean.NN.Definitions.SetBasedNetSlopeOptions
 public import CORALean.NN.Operations.SetBasedNetCloseEmpty
@@ -25,7 +26,7 @@ CORA.cpp's `bounding_method` `"zonotope-alpha"`, in its order (`aux_backward_low
 in some box, the better of the two bounds kept; then a box without an input on the sides it
 remembers is closed (`SetBasedNet.closeEmpty`); then, for the polytopes a box still leaves open, the
 slopes of an ascent. With `alpha_method` `"crown"` a row's lower slopes follow the gradient of its
-own bound (`CrownNet.alphaSlopes`); with `"zonotope"` the slopes of the zonotope's lines follow the
+own bound (`CrownNet.bestBound`); with `"zonotope"` the slopes of the zonotope's lines follow the
 gradient of the open polytopes' best rows (`ReluLayer.slopeGradient`). A polytope once excluded
 stays excluded. Sound at every slope: `SetBasedNet.crownBounding_keepsReached`.
 
@@ -73,22 +74,6 @@ def SetBasedNet.step_better (n : ℕ) (L : List (ReluLayer 𝕋)) (σ : List Set
     (lower : Array 𝕋) : Array 𝕋 :=
   let F := ReluLayer.heldRecord n L σ slots (Zonotope.ofRadii gens x r)
   SetBasedNet.betterRows b rows (fun p i => bound F (A p i)) lower
-
-/-- The polytopes a box excludes after `alpha_method` `"crown"`: `e`, and those whose rows' best
-bound over the slopes of the ascent, CROWN's own first, or zonotope's bound `lower` does; with
-these bounds, none where the box is closed. -/
-@[step_of SetBasedNet.crownBounding]
-def SetBasedNet.step_crownSlopes (n : ℕ) (L : List (ReluLayer 𝕋)) (σ : List SetBasedNet.Side)
-    (gens : List (Fin n)) (slots : List (GraphSlots 𝕋))
-    (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
-    (margin : 𝕋) (o : SetBasedNet.SlopeOptions 𝕋) (x r : Vector 𝕋 n) (c : ℕ) (lower : Array 𝕋)
-    (e : List Bool) : List Bool × List (Array 𝕋) :=
-  if e.all id then (e, []) else
-  let x₀ : Vec 𝕋 n := fun j => x.get j
-  let r₀ : Vec 𝕋 n := fun j => r.get j
-  let lower := SetBasedNet.step_better n L σ gens slots A b x r (fun p => !e.getD p.val true)
-    (fun F Λ => F.alphaBound Λ x₀ r₀ o.toAdamOptions o.steps o.step) lower
-  (List.zipWith (· || ·) e (SetBasedNet.excluded K margin pc lower c), [lower])
 
 /-- The start of the slopes `"zonotope"` per ReLU layer: the chords' `u / (u - l)`. -/
 @[step_of SetBasedNet.crownBounding]
@@ -173,7 +158,9 @@ def SetBasedNet.crownBounding (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List
   -- 3. optimized slopes for the polytopes still open
   let closed := if o.steps = 0 then checked.map fun S => (S.2.2.2.2.2, ([] : List (Array 𝕋))) else
     if o.crown then (sets.zip checked).map fun ((_, _, _, lower, _), x, r, c, _, σ, e) =>
-      SetBasedNet.step_crownSlopes n L σ gens slots A b pc margin o x r c lower e
+      let F := ReluLayer.heldRecord n L σ slots (Zonotope.ofRadii gens x r)
+      SetBasedNet.crownExclusions (fun α => F.withNode [] α []) F.startSlopes A b pc margin o x r c
+        lower e
     else SetBasedNet.step_zonotopeSlopes n L gens slots A b pc margin o
       (checked.map fun (x, r, c, _, σ, e) => (x, r, c, σ, e))
   (checked.zip closed).map fun (S, e, steps) => (S.2.2.2.1, e, steps)

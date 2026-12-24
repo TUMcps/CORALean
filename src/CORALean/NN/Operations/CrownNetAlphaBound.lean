@@ -1,6 +1,8 @@
 module
 
-public import CORALean.NN.Operations.CrownNetAlphaSlopes
+public import CORALean.NN.Operations.CrownNetBestBound
+public import CORALean.NN.Operations.CrownNetWithNode
+public import CORALean.NN.Operations.CrownNetStartSlopes
 public import CORALean.NN.Operations.CrownBackwardBoundFloat
 
 @[expose] public section
@@ -25,9 +27,9 @@ Every step's bound holds (`CrownNet.alphaBound_le`).
 * the row's lower bound
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -44,9 +46,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n k : ℕ}
 
 def CrownNet.alphaBound (F : CrownNet 𝕋 n k) (Λ : Vec 𝕋 k) (x r : Vec 𝕋 n)
     (o : SetBasedNet.AdamOptions 𝕋) (steps : ℕ) (step : 𝕋) : 𝕋 :=
-  (F.alphaSlopes Λ x r o steps step).foldl
-    (fun best α => maximum best ((F.withNode [] α []).backwardBound Λ x r))
-    ((F.withNode [] [] []).backwardBound Λ x r)
+  CrownNet.bestBound (fun α => F.withNode [] α []) F.startSlopes Λ x r o steps step
 
 end CORALean.Float
 

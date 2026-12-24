@@ -1,5 +1,9 @@
 module
 
+public import CORALean.NN.Theorems.SetBasedNetCrownExclusionsKeepsReached
+public import CORALean.NN.Theorems.SetBasedNetKeepsReachedOr
+public import CORALean.NN.Theorems.SetBasedNetExcludedKeepsReached
+public import CORALean.NN.Theorems.CrownNetBestBoundLe
 public import CORALean.NN.Theorems.SetBasedNetBetterRowsLe
 public import CORALean.NN.Theorems.VerifyFloatActNetCrownBoundingVerified
 public import CORALean.NN.Theorems.ActNetCrownBoundingKeepsReached

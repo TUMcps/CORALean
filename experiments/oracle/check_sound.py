@@ -114,6 +114,7 @@ arithmetic -- never floats:
   `onlineReachSetAnalyzer` ops (CORA's epsilon test for ties): served at `nearest` only (no
   soundness theorem); the sound oracle must refuse them, an `ok` reply is a finding
   (`NEAREST_ONLY_OPS`).
+* `polytope.isIntersectingExact`: the least excess over the rows of the polytope, exactly;
 * `global.linprog`, `polytope.programs`, `polytope.boxPrograms` at a guaranteed dtype: every
   certified lower bound is at most, every upper bound at least, the exact least or largest value
   of its cost over the exact program (Fourier-Motzkin over `Fraction`, `fm_range`); a certified
@@ -1009,6 +1010,8 @@ def nn_apply(layer, x):
         return [v * v for v in x]
     if kind == "conv":
         return conv_apply(layer, x)
+    if kind == "convTranspose":
+        return conv_transpose_apply(layer, x)
     # CORA.cpp's activations with a line of their own, in 60-digit decimals
     if kind in ("exp", "reciprocal", "cube", "inverse", "softplus", "root", "invSqrt"):
         d = [dec(v) if isinstance(v, F) else v for v in x]
@@ -3695,6 +3698,35 @@ def check_linprog_op(op, req, resp, fails):
             fails.append(f"{tag}: bound {k}: upper {upper} below the largest value {hi}")
 
 
+def check_poly_meets(req, resp, fails):
+    """`polytope.isIntersectingExact`: the least `t` with `A x - t <= b`, `Ae x = be` over the points
+    `x = c + G z` of the set, exactly (`fm_range` in `t` and `z`): `lower` at most `t`, `empty` only
+    without such a point, `value` false only if `t` is positive or there is none."""
+    P, S = req["P"], req.get("Z") or req["cZ"]
+    c, (n, m, G) = parse_vec(S["c"]), parse_mat(S["G"])
+    side = lambda Q, A, b: (parse_mat(Q[A])[2], parse_vec(Q[b])) if A in Q else ([], [])
+    carry = lambda a: [sum(a[r] * G[r][j] for r in range(n)) for j in range(m)]
+    at = lambda a: sum(a[r] * c[r] for r in range(n))
+    rows = [([F(-1)] + carry(a), b - at(a)) for a, b in zip(*side(P, "A", "b"))]
+    eqs = [([F(0)] + carry(a), b - at(a)) for a, b in zip(*side(P, "Ae", "be"))]
+    if "P" in S:
+        rows += [([F(0)] + a, b) for a, b in zip(*side(S["P"], "A", "b"))]
+        eqs += [([F(0)] + a, b) for a, b in zip(*side(S["P"], "Ae", "be"))]
+    rows += eqs + [([-v for v in a], -b) for a, b in eqs]
+    for j in range(m):
+        e = [F(int(i == j + 1)) for i in range(m + 1)]
+        rows += [(e, F(1)), ([-v for v in e], F(1))]
+    feasible, least, _ = fm_range(m + 1, rows, [F(1)] + [F(0)] * m)
+    tag = f"id {req.get('id')}: polytope.isIntersectingExact"
+    if resp["empty"] and feasible:
+        fails.append(f"{tag}: `empty` but the set has a point")
+    if feasible and resp["lower"] is not None and (least is None or
+                                                   parse_scalar(resp["lower"]) > least):
+        fails.append(f"{tag}: lower {resp['lower']} above the least excess {least}")
+    if feasible and not resp["value"] and (least is None or least <= 0):
+        fails.append(f"{tag}: apart, but the least excess is {least}")
+
+
 LINPROG_OPS = ("global.linprog", "polytope.programs", "polytope.boxPrograms")
 
 
@@ -4596,6 +4628,26 @@ def conv_apply(layer, x):
                     if 0 <= h < H and 0 <= w < W:
                         v += k * x[(c * H + h) * W + w]
                 y.append(v)
+    return y
+
+
+def conv_transpose_apply(layer, x):
+    """ONNX's ConvTranspose onto the image `output`: every input entry times the kernel, added where
+    the convolution from `output` back to the input reads it, and the bias."""
+    C, H, W = layer["output"]
+    (kh, kw), (sh, sw) = layer["kshape"], layer.get("stride", [1, 1])
+    (dh, dw), (pt, pl, pb, pr) = layer.get("dilation", [1, 1]), layer.get("pads", [0] * 4)
+    ci, _, K = parse_mat(layer["kernel"])
+    g, y = layer.get("groups", 1), parse_vec(layer["b"])
+    Ho = (H + pt + pb - dh * (kh - 1) - 1) // sh + 1
+    Wo = (W + pl + pr - dw * (kw - 1) - 1) // sw + 1
+    for a, v in enumerate(x):
+        o, i, j = a // (Ho * Wo), a // Wo % Ho, a % Wo
+        for t, k in enumerate(K[o]):
+            c = o // (ci // g) * (C // g) + t // (kh * kw)
+            h, w = i * sh + t // kw % kh * dh - pt, j * sw + t % kw * dw - pl
+            if 0 <= h < H and 0 <= w < W:
+                y[(c * H + h) * W + w] += k * v
     return y
 
 
@@ -5562,6 +5614,8 @@ def main() -> int:
                 check_stl_op(op, req, resp, fails)
             elif op == "conZonotope.dualBound":
                 check_dual_bound(req, resp, fails)
+            elif op == "polytope.isIntersectingExact":
+                check_poly_meets(req, resp, fails)
             elif op in LINPROG_OPS:
                 check_linprog_op(op, req, resp, fails)
             elif op.startswith("probZonotope."):

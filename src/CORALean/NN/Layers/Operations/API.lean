@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Layers.Operations.PolyZonotopeRange
 public import CORALean.NN.Layers.Operations.Activation
 public import CORALean.NN.Layers.Operations.ActivationGI
 public import CORALean.NN.Layers.Operations.ActivationLayerOf
@@ -23,6 +24,7 @@ public import CORALean.NN.Layers.Operations.ConjSlopeLow
 public import CORALean.NN.Layers.Operations.ConjTBound
 public import CORALean.NN.Layers.Operations.Conv
 public import CORALean.NN.Layers.Operations.Conv2d
+public import CORALean.NN.Layers.Operations.Conv2dTranspose
 public import CORALean.NN.Layers.Operations.ConvTranspose
 public import CORALean.NN.Layers.Operations.CurvHi
 public import CORALean.NN.Layers.Operations.CurvLo

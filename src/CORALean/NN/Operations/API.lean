@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Operations.SetBasedNetCrownExclusions
 public import CORALean.NN.Operations.CrownNetReads
 public import CORALean.NN.Operations.SetBasedNetBetterRows
 public import CORALean.NN.Operations.ActNetCrownBounding
@@ -135,7 +136,7 @@ public import CORALean.NN.Operations.IntervalChainPropagateBoundsFloat
 public import CORALean.NN.Operations.CrownNetAffineBab
 public import CORALean.NN.Operations.CrownNetAffineForms
 public import CORALean.NN.Operations.CrownNetAlphaBound
-public import CORALean.NN.Operations.CrownNetAlphaSlopes
+public import CORALean.NN.Operations.CrownNetBestBound
 public import CORALean.NN.Operations.CrownNetCrownBab
 public import CORALean.NN.Operations.CrownNetEnclose
 public import CORALean.NN.Operations.CrownNetNodeBound
