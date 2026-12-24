@@ -2383,3 +2383,5 @@
 {"error":"falsifyReach: `x0` is outside of the initial box in dimension 0","id":18682,"ok":false}
 {"falsified":true,"id":18683,"ok":true,"time":"1/8"}
 {"falsified":false,"id":18684,"ok":true}
+{"coeffs":{"cols":2,"data":["7603073422674891*2^-53","5257627985779855*2^-57"],"rows":1},"d":{"cols":1,"data":["415*2^-52"],"rows":1},"id":19003,"ok":true}
+{"coeffs":{"cols":2,"data":["1300759741033861*2^-50","1089810356614743*2^-51"],"rows":1},"d":{"cols":1,"data":["1300759741033861*2^-50"],"rows":1},"id":19004,"ok":true}

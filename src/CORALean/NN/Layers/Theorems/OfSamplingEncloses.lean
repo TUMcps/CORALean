@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Layers.Theorems.LeSampleDevUp
 public import CORALean.NN.Layers.Operations.PolyRelaxationOfSampling
 public import CORALean.NN.Layers.Operations.CoarseHi
 public import CORALean.NN.Layers.Operations.CoarseLo
@@ -37,9 +38,9 @@ soundness, and the fit owes nothing at all.
 * the sampled polynomial relaxation is sound for the activation
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       04-September-2026
--- Last update:   23-September-2026
+-- Last update:   24-December-2026
 -- Reviewed:      19-October-2026 (Tobias Ladner)
 
 
@@ -64,23 +65,6 @@ end
 section
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {σ : ℝ → ℝ} {m : ℕ}
 
-/-- A sampled deviation's upper bound. -/
-private theorem aux_le_sampleDevUp {E : Enclosure 𝕋} (hE : E.Encloses σ) (c : Fin (m + 1) → 𝕋)
-    (x : 𝕋) : -- --- CONCL ---
-    σ (toReal x) - Real.evalPoly (fun k => toReal (c k)) (toReal x)
-      ≤ toReal (sampleDevUp E c x) := by -- --- PROOF ---
-  have h1 := sub_le_subUp (E.enclose x).sup (evalPolyDown c x)
-  have h2 := hE.le_hi x
-  have h3 := evalPolyDown_le c x
-  rw [sampleDevUp]
-  linarith
-
-end
-
-
-section
-variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {σ σ' : ℝ → ℝ} {m : ℕ}
-
 /-- The fallback bracket is sound outright. -/
 private theorem aux_coarse_bounds {E : Enclosure 𝕋} {c : Fin (m + 1) → 𝕋} {M l u : 𝕋} {t : ℝ}
     (hE : E.Encloses σ) (hd : ∀ x, HasDerivAt σ (σ' x) x)
@@ -98,7 +82,7 @@ private theorem aux_coarse_bounds {E : Enclosure 𝕋} {c : Fin (m + 1) → 𝕋
   exact sample_bounds_of_cover (g := fun y => σ y - Real.evalPoly (fun k => toReal (c k)) y)
     (t := t) (p := fun _ : Fin 1 => l) hg hM (fun _ => ⟨le_rfl, hl.trans hu⟩)
     (fun y hy hy' => ⟨0, by rw [abs_le]; exact ⟨by linarith, by linarith⟩⟩)
-    (fun _ => sampleDevLo_le hE c l) (fun _ => aux_le_sampleDevUp hE c l) hl hu
+    (fun _ => sampleDevLo_le hE c l) (fun _ => le_sampleDevUp hE c l) hl hu
 
 end
 
@@ -123,7 +107,7 @@ theorem PolyRelaxation.ofSampling_encloses {E : Enclosure 𝕋} {c : 𝕋 → �
           (g := fun y => σ y - Real.evalPoly (fun k => toReal (c l u k)) y)
           (t := t) hg (fun x hx hx' => hM l u x hx hx') hchk
           (fun i => sampleDevLo_le hE (c l u) (p l u i))
-          (fun i => aux_le_sampleDevUp hE (c l u) (p l u i)) hl hu
+          (fun i => le_sampleDevUp hE (c l u) (p l u i)) hl hu
       · rw [fitLo, fitHi, if_neg hchk, if_neg hchk]
         exact aux_coarse_bounds hE hd (fun x hx hx' => hM l u x hx hx') hl hu
 

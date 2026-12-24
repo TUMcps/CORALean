@@ -2571,3 +2571,8 @@
 {"falsified":false,"id":18664,"ok":true}
 {"error":"balanceScale: not served at the guaranteed dtype `ieee:binary64`: CORA.cpp rounds to nearest; use dtype `nearest`","id":18541,"ok":false}
 {"error":"suggestExpm: not served at the guaranteed dtype `ieee:binary64`: CORA.cpp rounds to nearest; use dtype `nearest`","id":18526,"ok":false}
+{"coeffs":{"cols":4,"data":["5754079887501565*2^-55","4774015123052065*2^-53","8146587798295097*2^-55","-8530700760944347*2^-58","-4548190772847967*2^-105","2251799813685249*2^-51","-8485201259145071*2^-104","4161160450382831*2^-105","0*2^0","0*2^0","0*2^0","0*2^0"],"rows":3},"d":{"cols":1,"data":["5754079887501565*2^-55","4503815594695599*2^-103","0*2^0"],"rows":3},"id":19000,"ok":true}
+{"coeffs":{"cols":3,"data":["2300997881607569*2^-52","8503442458922467*2^-55","-1558285442687991*2^-56","4428648010917403*2^-53","1*2^-2","0*2^0"],"rows":2},"d":{"cols":1,"data":["141059515244275*2^-53","16464059*2^-53"],"rows":2},"id":19001,"ok":true}
+{"coeffs":{"cols":4,"data":["3511903508811955*2^-58","8631832867754857*2^-53","-3350187218545105*2^-55","-7492387529158739*2^-56"],"rows":1},"d":{"cols":1,"data":["4501943879552275*2^-58"],"rows":1},"id":19002,"ok":true}
+{"error":"polyError: `l <= u` and finite numbers, at neuron 0","id":19005,"ok":false}
+{"error":"exp: every neuron's `u` must be at most 2^k / 2","id":19006,"ok":false}
