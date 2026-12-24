@@ -10,6 +10,8 @@ public import CORALean.ContSet.ConZonotope.Float.Theorems.ConIntersectOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.IntersectHPolytopeOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.IntersectHPolytopeFactorsNone
 public import CORALean.ContSet.ConZonotope.Float.Theorems.IntersectHPolytopeFactorsOuter
+public import CORALean.ContSet.ConZonotope.Float.Theorems.ExcessHPolytopeSound
+public import CORALean.ContSet.ConZonotope.Float.Theorems.IsDisjointHPolytopeLPSound
 public import CORALean.ContSet.ConZonotope.Float.Theorems.RescaleIterFloatOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.ToSetEqNominal
 public import CORALean.ContSet.ConZonotope.Float.Theorems.CutFloatOuter

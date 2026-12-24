@@ -1,3 +1,4 @@
+import CORALean.NN.Layers.Theorems.PolyZonotopeRangeContains
 import CORALean.ContDynamics.NeurNetContrSys.Operations.ControlLayerPropagate
 import CORALean.NN.Layers.Operations.Relu
 import CORALean.NN.Layers.Operations.Sigmoid
@@ -12,6 +13,7 @@ import CORALean.NN.Layers.Operations.Tanh
 import CORALean.NN.Layers.Operations.LeakyRelu
 import CORALean.NN.Layers.Operations.Linear
 import CORALean.NN.Layers.Operations.Conv2d
+import CORALean.NN.Layers.Operations.Conv2dTranspose
 import CORALean.NN.Layers.Operations.ElementwiseAffine
 import CORALean.NN.Layers.Operations.BatchNorm
 import CORALean.NN.Layers.Operations.AvgPoolStencil
@@ -68,8 +70,8 @@ polynomial zonotope, `neuralNetwork.evaluate` a list of layers to either: `linea
 `'singh'`, the default), `regression` (CORA's `'regression'`, with a sound error) or `curvature`
 (CORALean's tighter one). `regression_error` of `regression` is `bracket` (the default) or
 `extremum` (CORA's exact error). `errorForm` of a polynomial zonotope is `box` (the default) or
-`GI` (CORA's `add_approx_error_to_GI`). `poly`: order `k`, fit given. `conv` is ONNX's Conv at its
-stencil; `relaxation`, `product*`, `softmax*` are CORA.cpp's lines. See oracle README.
+`GI` (CORA's `add_approx_error_to_GI`). `poly`: order `k`, fit given. `conv`, `convTranspose`:
+ONNX's at the stencil; `relaxation`, `product*`, `softmax*`: CORA.cpp's lines. See oracle README.
 
 ## Inputs
 * `dops` – dtype operations
@@ -82,9 +84,9 @@ stencil; `relaxation`, `product*`, `softmax*` are CORA.cpp's lines. See oracle R
 * the names of the ops served, or the response fields of an op
 -/
 
--- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       12-November-2026
--- Last update:   23-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -131,16 +133,10 @@ private def aux_nats (j : Json) (name : String) (len : ℕ) (dflt : List ℕ) :
       | .ok k => pure k
       | .error _ => throw s!"conv: `{name}` holds nonnegative integers"
 
-/-- The convolution `layer` (CORA.cpp's `Layer::conv2d`) on a set of dimension `n`:
-`Layer.conv2d` (`conv2d_encloses`; CORA.cpp's transposed convolution of stride one comes as this
-layer at `Conv2dGeometry.flip`, `conv2d_encloses_convTranspose`). -/
-private def aux_convLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)]
-    [∀ n, Plus (S n) (Vec ℝ n)] [Mtimes (Mat 𝕋) S] [IntervalOuter S 𝕋] [OfInterval S 𝕋]
-    [AddError S 𝕋] (layer : Json) (n : ℕ) (X : S n) : Except String (Σ m, S m) := do
-  checkFields "conv" layer
-    ["kind", "kernel", "kshape", "input", "stride", "dilation", "pads", "groups", "b"]
-  -- the geometry
-  let dims ← aux_nats layer "input" 3 []
+/-- The geometry of a convolution `layer` from the image `image` (`[C, H, W]`), and its kernel. -/
+private def aux_convGeometry (dops : DtypeOps 𝕋) (layer : Json) (image : String) :
+    Except String ((g : Conv2dGeometry) × (Fin g.outC → Fin g.taps → 𝕋)) := do
+  let dims ← aux_nats layer image 3 []
   let ks ← aux_nats layer "kshape" 2 []
   let st ← aux_nats layer "stride" 2 [1, 1]
   let dl ← aux_nats layer "dilation" 2 [1, 1]
@@ -150,11 +146,10 @@ private def aux_convLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, Cont
   let (kh, kw) := (ks.getD 0 0, ks.getD 1 0)
   let (sh, sw, dh, dw) := (st.getD 0 1, st.getD 1 1, dl.getD 0 1, dl.getD 1 1)
   let (pt, pl, pb, pr) := (pd.getD 0 0, pd.getD 1 0, pd.getD 2 0, pd.getD 3 0)
-  if C * H * Wd ≠ n then throw s!"conv: the input {C}x{H}x{Wd} is not the set's dimension {n}"
   if groups = 0 ∨ C % groups ≠ 0 then throw s!"conv: `groups` {groups} must divide {C}"
   if sh = 0 ∨ sw = 0 ∨ dh = 0 ∨ dw = 0 ∨ kh = 0 ∨ kw = 0 then
     throw "conv: the kernel, the stride and the dilation must be positive"
-  -- the kernel, the padded input and the output
+  -- the kernel, the padded image and the convolved one
   let cg := C / groups
   let k := cg * kh * kw
   let ⟨co, K⟩ ← parseMatColsFixed dops.readExact k (← field layer "kernel")
@@ -163,9 +158,36 @@ private def aux_convLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, Cont
   let (Hp, Wp) := (H + pt + pb, Wd + pl + pr)
   let (eh, ew) := (dh * (kh - 1) + 1, dw * (kw - 1) + 1)
   if Hp < eh ∨ Wp < ew then throw "conv: the kernel is larger than the padded input"
-  let g : Conv2dGeometry := { C, H, Wd, outC := co, kh, kw, sh, sw, dh, dw, pt, pl, pb, pr, groups }
+  pure ⟨{ C, H, Wd, outC := co, kh, kw, sh, sw, dh, dw, pt, pl, pb, pr, groups }, K⟩
+
+/-- The convolution `layer` (CORA.cpp's `Layer::conv2d`) on a set of dimension `n`:
+`Layer.conv2d` (`conv2d_encloses`; at stride one CORA.cpp's transposed convolution is also this
+layer at `Conv2dGeometry.flip`, `conv2d_encloses_convTranspose`). -/
+private def aux_convLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContSetLike (S n) (Vec ℝ n)]
+    [∀ n, Plus (S n) (Vec ℝ n)] [Mtimes (Mat 𝕋) S] [IntervalOuter S 𝕋] [OfInterval S 𝕋]
+    [AddError S 𝕋] (layer : Json) (n : ℕ) (X : S n) : Except String (Σ m, S m) := do
+  checkFields "conv" layer
+    ["kind", "kernel", "kshape", "input", "stride", "dilation", "pads", "groups", "b"]
+  let ⟨g, K⟩ ← aux_convGeometry dops layer "input"
+  if g.inDim ≠ n then
+    throw s!"conv: the input {g.C}x{g.H}x{g.Wd} is not the set's dimension {n}"
   let b ← parseVecFixed dops.readExact g.outDim (← field layer "b")
   pure ⟨g.outDim, (Layer.conv2d (S := S) g K b).enclose X⟩
+
+/-- The transposed convolution `layer` (CORA.cpp's `ConvTranspose2d`) on a set of dimension `n`:
+`Layer.conv2dTranspose` (`conv2dTranspose_encloses`), the geometry that of the convolution from the
+layer's output image `output` back to its input, which an output padding only enlarges. -/
+private def aux_convTransposeLayer (dops : DtypeOps 𝕋) {S : ℕ → Type}
+    [∀ n, ContSetLike (S n) (Vec ℝ n)] [∀ n, Plus (S n) (Vec ℝ n)] [Mtimes (Mat 𝕋) S]
+    [IntervalOuter S 𝕋] [OfInterval S 𝕋] [AddError S 𝕋] (layer : Json) (n : ℕ) (X : S n) :
+    Except String (Σ m, S m) := do
+  checkFields "convTranspose" layer
+    ["kind", "kernel", "kshape", "output", "stride", "dilation", "pads", "groups", "b"]
+  let ⟨g, K⟩ ← aux_convGeometry dops layer "output"
+  let b ← parseVecFixed dops.readExact g.inDim (← field layer "b")
+  if h : n = g.outDim then
+    pure ⟨g.inDim, (Layer.conv2dTranspose (S := S) g K b).enclose (h ▸ X)⟩
+  else throw s!"convTranspose: the convolution of `output` has {g.outDim} entries, the set {n}"
 
 /-- The vector `name` of `layer`: one entry, or `k` of them, as `k` entries. -/
 private def aux_perGroup (dops : DtypeOps 𝕋) (layer : Json) (name : String) (k : ℕ) :
@@ -320,6 +342,7 @@ private def aux_runLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContS
     let R ← aux_lineRelaxation dops method layer kind J.inf J.sup
     pure ⟨n, (Layer.activation (S := S) (n := n) R).enclose X⟩
   | "conv" => aux_convLayer dops layer n X
+  | "convTranspose" => aux_convTransposeLayer dops layer n X
   -- the linear layers of CORA.cpp's port, each as the map CORA.cpp folds it to
   | "elementwiseAffine" =>
     checkFields "elementwiseAffine" layer ["kind", "scale", "offset"]
@@ -356,8 +379,9 @@ private def aux_runLayer (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, ContS
     let lam ← dops.readExact "lambda" (← scalarField layer "lambda")
     if !FloatOps.ltStrict FloatOps.zero lam then throw "lipLinear: `lambda` must be positive"
     pure ⟨m, (Layer.lipConstrLinearFold (S := S) W b lam).enclose X⟩
-  | k => throw s!"a layer's `kind` must be linear, conv, relu, leakyRelu, sigmoid, tanh, sign, \
-      floor, square, exp, reciprocal, cube, inverse, softplus, root, invSqrt, elementwiseAffine, \
+  | k => throw s!"a layer's `kind` must be linear, conv, convTranspose, relu, leakyRelu, sigmoid, \
+      tanh, sign, floor, square, \
+      exp, reciprocal, cube, inverse, softplus, root, invSqrt, elementwiseAffine, \
       batchNorm, avgPool or lipLinear, not `{k}` (`poly` only as the one layer of \
       `nnLayer.evaluatePolyZonotope`)"
 
@@ -594,6 +618,8 @@ private def aux_runLayers (dops : DtypeOps 𝕋) {S : ℕ → Type} [∀ n, Cont
 layer goes to the independent generators. -/
 private def aux_runPoly (dops : DtypeOps 𝕋) (method : SCurveRule) (gi : Bool) (layers : List Json)
     (s : Σ n, 𝒫𝒵[𝕋] n) : Except String (Σ n, 𝒫𝒵[𝕋] n) :=
+  -- CORA.cpp's ranges: an all-even generator narrows them
+  letI : IntervalOuter 𝒫𝒵[𝕋] 𝕋 := ⟨fun P => P.range, fun P => PolyZonotope.range_contains P⟩
   if gi then
     letI : OfInterval 𝒫𝒵[𝕋] 𝕋 := OfInterval.polyIndep
     aux_runLayers dops (S := 𝒫𝒵[𝕋]) method layers s
@@ -616,6 +642,13 @@ private def aux_run (dops : DtypeOps 𝕋) (name : String) (req : Json) (method 
     let ⟨_, Y⟩ ← aux_runPoly dops method gi layers ⟨n, P⟩
     pure [("P", printPolyZonotope dops.showExact Y)]
   | _, _ => throw s!"{name}: needs exactly one of `Z` (a zonotope) and `P` (a polynomial zonotope)"
+
+/-- The ranges `l`, `u` of the request's polynomial zonotope `P`, as its layer reads them. -/
+private def aux_ranges (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  let pj ← field req "P"
+  let ⟨n, _⟩ ← parseVecDyn dops.readExact (← field pj "c")
+  let I := (← parsePolyZonotopeFixed dops.readExact n pj).range
+  pure [("l", printVec dops.showExact I.inf), ("u", printVec dops.showExact I.sup)]
 
 /-- The `poly_method`: `singh` (or none), `curvature` or `regression`, the last with its
 `regression_error`: `bracket` (or none) or `extremum`, which only `regression` takes. -/
@@ -703,10 +736,11 @@ def handleNnLayerOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option R
       let ⟨n, _⟩ ← parseVecDyn dops.readExact (← field pj "c")
       let X ← parsePolyZonotopeFixed dops.readExact n pj
       let ids ← parsePolyZonotopeIds X pj
-      pure [("P", printPolyZonotopeIds dops.showExact (← aux_runPowers dops layer n X).materialise
-        ids)]
+      pure (("P", printPolyZonotopeIds dops.showExact (← aux_runPowers dops layer n X).materialise
+        ids) :: (← aux_ranges dops req))
     else
-      aux_run dops op req (← aux_method op req) (← aux_errorForm op req) [layer])
+      let reply ← aux_run dops op req (← aux_method op req) (← aux_errorForm op req) [layer]
+      if op = "evaluatePolyZonotope" then pure (reply ++ (← aux_ranges dops req)) else pure reply)
   | "backpropZonotopeBatch" => some (backpropZonotopeBatchLayerOp dops req)
   | _ => (handleNnFormLayerOp dops op req).orElse fun _ => handleNnRegionOp dops op req
 

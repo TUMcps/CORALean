@@ -68,6 +68,11 @@ def CrownNet.step_window [SoundFloatArithmetic 𝕋] (x r : Vec 𝕋 n)
   (pre.windowBounds x r o steps step w.1 w.2).bind fun L =>
     (L.find? fun b => b.1 == some i.val).map (·.2)
 
+/-- The window's bound `a`, or `c` where it overflowed or is NaN: `0 a = 0` for finite `a` only. -/
+@[step_of CrownNet.tighten]
+def CrownNet.step_finite (a c : 𝕋) : 𝕋 :=
+  if le (mulUp zero a) zero && le zero (mulUp zero a) then a else c
+
 /-- The bounds `l`, `u` of the outputs of `pre`, cut by CROWN's bounds where they cross zero. -/
 @[step_of CrownNet.tighten]
 def CrownNet.step_cut [SoundFloatArithmetic 𝕋] (x r : Vec 𝕋 n)
@@ -77,7 +82,7 @@ def CrownNet.step_cut [SoundFloatArithmetic 𝕋] (x r : Vec 𝕋 n)
     if !p i && ltStrict (l i) zero && ltStrict zero (u i) then
       -- on the neuron's window, else on the whole layers
       let B := match if windows then CrownNet.step_window x r o steps step pre i else none with
-        | some b => b
+        | some b => (CrownNet.step_finite b.1 (l i), CrownNet.step_finite b.2 (u i))
         | none => (pre.alphaBound (CrownNet.step_unit one i) x r o steps step,
           neg (pre.alphaBound (CrownNet.step_unit (neg one) i) x r o steps step))
       let lo := maximum (l i) B.1

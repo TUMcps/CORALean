@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Layers.Theorems.PolyZonotopeRangeContains
 public import CORALean.NN.Layers.Theorems.AbsSubEvalPolyDerivLe
 public import CORALean.NN.Layers.Theorems.AbsSubLeSpread
 public import CORALean.NN.Layers.Theorems.ActivationLayerOfEncloses
@@ -17,6 +18,8 @@ public import CORALean.NN.Layers.Theorems.BatchNormEncloses
 public import CORALean.NN.Layers.Theorems.CoeffListCoord
 public import CORALean.NN.Layers.Theorems.ConvEncloses
 public import CORALean.NN.Layers.Theorems.Conv2dEncloses
+public import CORALean.NN.Layers.Theorems.Conv2dGeometryMatMulVec
+public import CORALean.NN.Layers.Theorems.Conv2dTransposeEncloses
 public import CORALean.NN.Layers.Theorems.Conv2dEnclosesConvTranspose
 public import CORALean.NN.Layers.Theorems.ConvTransposeEncloses
 public import CORALean.NN.Layers.Theorems.ElementwiseAffineEncloses

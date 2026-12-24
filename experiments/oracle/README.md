@@ -434,6 +434,7 @@ means alone, so the two neither agree nor nest.
 | `cartProd` | `P2` | `HPolytope.cartProd` |
 | `compact` | `method` (`zeros`, `aligned`, `AtoAe`), `dom` (a box the rounding of the rows is paid over), `p` (Newton steps), `tol` | `HPolytope.compactZeros`, `.compactAlignedIneq`, `.compactAtoAe`; `redundant` needs a linear program |
 | `contains`, `isIntersecting` | `I` or `Z` (`isIntersecting` also `zB`), `tol` | `Contains`, `IsDisjoint` (`containsPolytopeInterval`, `...Zonotope`, `isDisjointPolytopeZonoBundle`); `contains`, `disjoint` |
+| `isIntersectingExact` | `Z` or `cZ`, `threshold` (default the double `1e-6`) | `ConZonotope.isDisjointHPolytopeLP` (`isDisjointHPolytopeLP_sound`): CORA.cpp's program of a common point, `min t` with `A x - t <= b`, `Ae x = be`, `x = c + G z`, `z` in the unit box and the set's own constraints, its answer checked exactly. `value` is `false`, a proof that the sets share no point, if the program is proved empty or `t` proved at least `threshold`; `lower` the proved bound of `t` or `null` (`excessHPolytope_sound`), `empty`. Slacks and error boxes are refused. The unit box is the solver's bounds at `nearest`, rows at the other dtypes; fixtures 15923-15925 |
 | `isequal` | `P2`, `tol` | `HPolytope.isequal` (halfspace form only; `VPolytope` has no float `isequal`, a vertex operand is refused) |
 | `not` | `eps` | `HPolytope.not`; `P`, only for a polytope of one inequality and no equality (the other cases are an error) |
 | `normalizeConstraints` | `dom`, `type` (`b`) | `HPolytope.normalizeConstraints`; `P` |
@@ -1300,7 +1301,7 @@ requires them in the output (`check_polyzono_op`).
 | op | fields | float definition |
 |---|---|---|
 | `nnLayer.evaluateZonotope` | `layer`, `Z` (zonotope), `poly_method` | `Layer.linear`, `Layer.relu`, `Layer.leakyRelu`, `Layer.sigmoidSingh`, `Layer.tanhSingh` (or `Layer.sigmoidRegression`, `Layer.tanhRegression`, or `Layer.sigmoid`, `Layer.tanh`) at the zonotope; `Z` |
-| `nnLayer.evaluatePolyZonotope` | `layer`, `P` (polynomial zonotope), `poly_method`, `errorForm` | the same layers at the polynomial zonotope; `P` |
+| `nnLayer.evaluatePolyZonotope` | `layer`, `P` (polynomial zonotope), `poly_method`, `errorForm` | the same layers at the polynomial zonotope; `P`, and `l`, `u`, the ranges of the input set as the layer reads them (`PolyZonotope.range`, below) |
 | `neuralNetwork.evaluate` | `layers`, `Z` or `P`, `poly_method`, `errorForm` | the layers in order, each as above |
 | `nnLayer.relaxation` | `kind`, `l`, `u`, `alpha`, `k`, `p`, `tiny`, `method` | `signRelaxation`, `floorRelaxation`, `squareChordTangentRelaxation`, `expChordRelaxation`, `reciprocalRelaxation`, `cubeRelaxation`, `inverseRelaxation`, `softplusLineRelaxation`, `rootLineRelaxation`, `invSqrtRootLineRelaxation`, `sigmoidSecantRelaxation`, `tanhSecantRelaxation`, `trigRelaxation` or `reluRelaxation` per neuron (below); `slope`, `offset`, `error` |
 | `nnLayer.productLine` | `Z` (dimension `2 n`), `dr`, `p`, `tiny` | `productLine` (`productLine_encloses`; CORA.cpp's `priv_product_line`) per pair `a_i`, `b_i` (rows `i` and `n + i`); `slope` (`2 n`: `c_b`, then `c_a`), `offset`, `error` (`n`) |
@@ -1344,7 +1345,15 @@ requires them in the output (`check_polyzono_op`).
 | `neuralNetwork.computeReducedNetwork` | `layers` (ReLU, the last may be `identity`), `Z`, `bucketTol` (one or one per layer, 0.01), `reductionRate` (optional), `minSearches` (10) | CORA.cpp's static buckets: the reduced `layers`, `d` (`{c, r}` or `null` per layer), `merged` (0/1 per neuron, `null` for the last), `reductionRate`, `Z` the output set. At `nearest` only |
 | `neuralNetwork.evaluateConZonotope` | `layers` (ReLU or identity), `c`, `G` (a zonotope, no constraints), `boundApprox` (absent or `true`) | CORA.cpp's star set and its conversion back, loop by loop; `empty`, or `c`, `G` (`n x m`), `A`, `b`. At `nearest` only |
 
-A layer is `{"kind":"linear","W","b"}`, `{"kind":"conv","kernel","kshape","input","stride","dilation","pads","groups","b"}`, `{"kind":"relu"}`, `{"kind":"leakyRelu","alpha"}`, `{"kind":"sign"}`, `{"kind":"square"}`, `{"kind":"sigmoid","k"}`
+At a polynomial zonotope a layer reads each row's range as CORA.cpp's `aux_bounds` of `evaluatePolyZonotope`
+(`PolyZonotope.range`, `PolyZonotope.range_contains`): a generator with only even exponents moves the center by half of
+itself and reaches half its length. The layer `{"kind": "poly", "coeffs", "d"}` of `nnLayer.evaluatePolyZonotope`
+takes the fits of order `k` and their errors from the request. Proven is that the output holds `p_i(x) + e` with
+`|e| <= d_i` for every point `x` of the set, hence the activation's value where `|f(x) - p_i(x)| <= d_i` on the range
+(`Layer.activationPowers_encloses`). That CORA.cpp's fits and errors satisfy this is assumed, not checked; its `l`, `u`
+are the ranges on which they are made.
+
+A layer is `{"kind":"linear","W","b"}`, `{"kind":"conv","kernel","kshape","input","stride","dilation","pads","groups","b"}`, `{"kind":"convTranspose"}` (the fields of `conv`, `output` for `input`), `{"kind":"relu"}`, `{"kind":"leakyRelu","alpha"}`, `{"kind":"sign"}`, `{"kind":"square"}`, `{"kind":"sigmoid","k"}`
 or `{"kind":"tanh","k"}` (`k`, the depth of the exponential's reduction, is ignored at `nearest`).
 
 CORA.cpp's activations with
@@ -1471,7 +1480,11 @@ The layer kind `conv` is ONNX's Conv of the input `(C, H, W)` in C order (CORA.c
 `(out, C / groups, kh, kw)` kernel as an `out` by `C / groups * kh * kw` matrix, `kshape` is `[kh, kw]`, `stride`, `dilation`
 (default `[1, 1]`), `pads` (top, left, bottom, right; default zero), `groups` (default 1) and `b` (one entry per output
 `(out, Ho, Wo)`). It is `Layer.linear` at the stencil matrix (`Layer.conv`'s `tapMat`, the taps on a pad dropped): each entry a
-stored weight or zero. A residual Add of two branches with shared factors (CORA.cpp's `AddLayer`) is `zonotope.exactPlus` with `k`
+stored weight or zero. The kind `convTranspose` is ONNX's ConvTranspose (CORA.cpp's `ConvTranspose2d`) onto the image `output`
+`(C, H, W)`: the fields describe the convolution from `output` back to the layer's input, with `kernel` of shape
+`(in, C / groups, kh, kw)`, any `stride`, `dilation`, `pads` and `groups`, an output padding being part of `output`; `b` has one
+entry per entry of `output`. It is `Layer.conv2dTranspose` (`conv2dTranspose_encloses`), `Layer.linear` at the transposed stencil
+matrix; fixtures 15920-15922. A residual Add of two branches with shared factors (CORA.cpp's `AddLayer`) is `zonotope.exactPlus` with `k`
 the earlier branch's generator count.
 
 The linear layers of CORA.cpp's NN port (CORA.cpp#290) are layer kinds too, each the map CORA.cpp builds:
@@ -2065,11 +2078,14 @@ requires both theorems and the gate; `check_sound.py` checks `unsat` at the box'
 A layer's `activation` may also be `sigmoid` or `tanh`, with `k`, the depth of the exponential's reduction
 (ignored at `nearest`). Such a chain is served by `Float.SetBasedNet.verify` with `ActNet.enclosures`: the lines
 of CORA.cpp's `poly_method` `bounds`, every input with a generator, every neuron's error with one, splits of the
-input only. It is served with the bounding `"conzonotope"` alone, without limits of generators, ReLU rows and the
-other options that name neurons. With `backward_bound`, for chains without relu layers, the rows also get CROWN's
-backward bound through the forward pass's parallel lines (`ActNet.crownBounding`); with parallel lines it is the
-zonotope's bound in exact arithmetic, so the two differ in rounding only. `unsat` is
-`SetBasedNet.verify_actNet_verified`, with `backward_bound` `SetBasedNet.verify_actNet_crown_verified`. The
+input only. It is served without limits of generators, ReLU rows and the other options that name neurons. With
+`backward_bound` the rows also get CROWN's backward bound (`ActNet.crownBounding`): a ReLU's chord above and lower
+slope below as CORA.cpp's, a sigmoid's or tanh's two parallels around the forward line. With the bounding
+`"zonotope-alpha"` and `alpha_method` `"crown"` (the VNN-COMP preset's) the boxes still open then get the best
+bound over `alpha_iterations` of Adam on the ReLUs' slopes (`alpha_step_size`, `beta1_pow`, `beta2_pow`,
+`adam_floor`); the other activations have no slope. `"zonotope"` as `alpha_method` is refused. `unsat` is
+`SetBasedNet.verify_actNet_verified`, with `backward_bound` or `"zonotope-alpha"`
+`SetBasedNet.verify_actNet_crown_verified`. The
 candidates of `sat` are confirmed with the sigmoid as CORA.cpp computes it, `1 / (exp(-x) + 1)`, and `tanhUp`, at
 `nearest` the machine's `tanh` as in CORA.cpp. At a guaranteed dtype the point is evaluated in floats with 26
 halvings, so `sat` there is a candidate, not a proof. At a guaranteed dtype the secant's line is much looser than at `nearest` (its error is

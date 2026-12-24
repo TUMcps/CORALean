@@ -470,8 +470,8 @@ private def aux_verifyReply (dops : DtypeOps 𝕋) (trace : Bool) {n k : ℕ} (l
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `neuralNetwork.verifyZonotack` on a chain with sigmoid or tanh: `Float.SetBasedNet.verify` with
-`ActNet.enclosures`, and with `backward_bound` `ActNet.crownBounding`. Every input and every
-neuron's error has a generator; the splits are of the input only. -/
+`ActNet.enclosures`, and with `backward_bound` or `zonotope-alpha` `ActNet.crownBounding`. Every
+input and every neuron's error has a generator; the splits are of the input only. -/
 @[noinline, nospecialize]
 def verifyActNetOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let op := "verifyZonotack"
@@ -480,10 +480,10 @@ def verifyActNetOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     "falsification_order", "root_check_first", "max_candidates", "num_splits", "num_dimensions",
     "input_split_heuristic", "refinement_max_iter", "refinement_min_move",
     "polytope_bound_approx_max_iter", "verified_margin", "project_stale_factors", "frad_smoothing",
-    "heuristic_gradient", "bounding_method", "poly_method", "backward_bound", "trace"]
-  -- the zonotope's bounding and the lines by the secant only
-  if ← aux_choice req "bounding_method" "zonotope-alpha" "conzonotope" then
-    throw s!"{op}: sigmoid and tanh are served with the bounding conzonotope only"
+    "heuristic_gradient", "bounding_method", "poly_method", "backward_bound", "alpha_method",
+    "alpha_iterations", "alpha_step_size", "alpha_patience", "beta1_pow", "beta2_pow", "adam_floor",
+    "trace"]
+  -- the lines by the secant only
   if ← aux_choice req "poly_method" "singh" "bounds" then
     throw s!"{op}: sigmoid and tanh are served with the `poly_method` bounds only"
   -- the problem and the options
@@ -496,16 +496,14 @@ def verifyActNetOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let trace ← aux_bool req "trace" false
   let o ← aux_options dops req
   step_requireProvedVerify dops s!"neuralNetwork.{op}" o.margin
-  let backward ← aux_bool req "backward_bound" false
-  -- CORA.cpp's backward pass keeps a ReLU's own lines, which the record does not hold
-  if backward && (← arrField req "layers").any fun l =>
-      (fieldOpt l "activation").bind (·.getStr?.toOption) == some "relu" then
-    throw s!"{op}: `backward_bound` is served without relu layers next to sigmoid or tanh"
-  -- the run
+  -- the bounding of the check: the zonotope alone, or CROWN's bound and the ReLUs' slopes
+  let slopes ← aux_slopeOptions dops req
+  if slopes.any (fun so => 0 < so.steps && !so.crown) then
+    throw s!"{op}: sigmoid and tanh are served with the `alpha_method` crown only"
   let Φ : Vec 𝕋 n → Vec 𝕋 k := fun x => (aux_actPoint net (Vector.ofFn x)).get
-  let bounding : SetBasedNet.Bounding 𝕋 n :=
-    if backward then net.crownBounding (List.finRange n) A b pc o.margin
-    else SetBasedNet.zonotopeBounding Kr o.margin pc
+  let bounding : SetBasedNet.Bounding 𝕋 n := match slopes with
+    | none => SetBasedNet.zonotopeBounding Kr o.margin pc
+    | some so => net.crownBounding (List.finRange n) A b pc o.margin so
   let run := SetBasedNet.verify (net.enclosures (List.finRange n) (SetBasedNet.scoreSplits o))
     bounding Φ (roundings32 dops) lo hi A b pc o
   pure (aux_verifyReply dops trace lo hi run 0)

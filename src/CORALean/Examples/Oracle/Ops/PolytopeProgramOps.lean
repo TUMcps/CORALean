@@ -4,19 +4,22 @@ import CORALean.Global.LinProg.Certify.Operations.Certify
 import CORALean.Global.LinProg.Certify.Operations.KeepRowsCertified
 import CORALean.Global.LinProg.Certify.Theorems.ExtremePointsCertifiedExact
 import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
+import CORALean.ContSet.ConZonotope.Float.Operations.IsDisjointHPolytopeLP
+import CORALean.ContSet.Conversion.Float.Operations.Basic
+import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.WireScalars
 
 /-!
 # `polytope.programs`, `polytope.hullPrograms`, `polytope.boxPrograms`: CORA.cpp's linear programs
 
-CORA.cpp's linear programs on `linprogFloat`; `P` is `{"n", "A", "b", "Ae", "be"}`. `programs`
-(`directions`), `hullPrograms` (`points`, `queries`), `boxPrograms` (`lb`, `ub`, `costs`),
-`compactRows` (`f`, `tol`). At a guaranteed dtype, or with `certify` at `nearest`, `programs` and
-`boxPrograms` answer only what is proved (`LinProg.certify_sound`), else `null`: `upper`, `lower`,
-`boxBounds`, `bounds` and `ranges` bound the values; emptiness is `true` by Farkas, `false` by a
-point; `isBounded` where every coordinate has both bounds. `hullPrograms` (`nearest`) with
-`certify`: proved weights; `hullWeights` (`points`, `x`, `support`): the same on a given support, no
-solver. `keepRows` (`keep`): whether the rows left out are proved redundant.
+CORA.cpp's programs on `linprogFloat` (`isIntersectingExact`: a common point with another set); `P`
+is `{"n", "A", "b", "Ae", "be"}`. `programs` (`directions`), `hullPrograms` (`points`, `queries`),
+`boxPrograms` (`lb`, `ub`, `costs`), `compactRows` (`f`, `tol`). At a guaranteed dtype, or with
+`certify` at `nearest`, `programs` and `boxPrograms` answer only what is proved
+(`LinProg.certify_sound`), else `null`: `upper`, `lower`, `boxBounds`, `bounds` and `ranges` bound
+the values; emptiness is `true` by Farkas, `false` by a point. `hullPrograms` (`nearest`) with
+`certify`: proved weights; `hullWeights` (`points`, `x`, `support`): the same without a solver.
+`keepRows` (`keep`): whether the rows left out are proved redundant.
 
 ## Inputs
 * `dops` – dtype operations
@@ -26,9 +29,9 @@ solver. `keepRows` (`keep`): whether the rows left out are proved redundant.
 * the response fields, or an error message
 -/
 
--- Authors:       Claude Sonnet 5.5, Claude Opus 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.5, Claude Opus 5.6
 -- Written:       16-December-2026
--- Last update:   21-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -263,9 +266,28 @@ def handlePolytopeKeepRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let keep ← (← arrField req "keep").toList.mapM fun j => j.getNat?
   pure [("proved", Json.bool (LinProg.keepRowsCertified H keep).isSome)]
 
+/-- `polytope.isIntersectingExact`: CORA.cpp's exact test of a polytope and a zonotope `Z` or a
+constrained zonotope `cZ` (`ConZonotope.isDisjointHPolytopeLP`), `threshold` its `kPolytopeMeet`,
+the double `1e-6`, unless given; `value` is `false` only where the sets are proved apart. -/
+def handlePolytopeIsIntersectingExact (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "isIntersectingExact" req ["P", "Z", "cZ", "threshold"]
+  let P ← parseHPolytope dops.readExact (← field req "P")
+  let cZ : ConZonotope 𝕋 (Vec 𝕋 P.n) ← match fieldOpt req "Z", fieldOpt req "cZ" with
+    | some j, none => do pure (← parseZonotopeFixed dops.readExact P.n j).conZonotope
+    | none, some j => parseConZonotopeFixed dops.readExact P.n j
+    | _, _ => throw "isIntersectingExact: give exactly one of `Z` and `cZ`"
+  let εj := (fieldOpt req "threshold").getD (Json.str "4722366482869645*2^-72")
+  let ε ← dops.readExact "threshold" (← scalarField (Json.mkObj [("threshold", εj)]) "threshold")
+  if !ltStrict zero ε then throw "isIntersectingExact: `threshold` must be positive"
+  let q ← cZ.excessHPolytope dops.guaranteed P.P
+  let apart := cZ.isDisjointHPolytopeLP dops.guaranteed P.P ε
+  pure [("value", Json.bool !apart),
+    ("lower", showCertified dops q.lower), ("empty", Json.bool q.empty)]
+
 /-- The ops of this file, without the `polytope.` prefix. -/
 def polytopeProgramOpNames : List String :=
-  ["programs", "hullPrograms", "hullWeights", "boxPrograms", "compactRows", "keepRows"]
+  ["programs", "hullPrograms", "hullWeights", "boxPrograms", "compactRows", "keepRows",
+    "isIntersectingExact"]
 
 /-- `op` of `polytope.`, run; `none` for a name this file does not serve. -/
 def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
@@ -276,6 +298,7 @@ def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
   | "boxPrograms" => some (handlePolytopeBoxPrograms dops req)
   | "compactRows" => some (handlePolytopeCompactRows dops req)
   | "keepRows" => some (handlePolytopeKeepRows dops req)
+  | "isIntersectingExact" => some (handlePolytopeIsIntersectingExact dops req)
   | _ => none
 
 end CORALean.Oracle
