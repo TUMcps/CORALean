@@ -10,6 +10,7 @@ import CORALean.ContSet.ConPolyZono.Float.Operations.Intersection
 import CORALean.ContSet.ConPolyZono.Float.Operations.Isequal
 import CORALean.ContSet.ConPolyZono.Float.Operations.LinComb
 import CORALean.ContSet.ConPolyZono.Float.Operations.Materialise
+import CORALean.ContSet.ConPolyZono.Float.Operations.MinkDiffV
 import CORALean.ContSet.ConPolyZono.Float.Operations.Mtimes
 import CORALean.ContSet.ConPolyZono.Float.Operations.Origin
 import CORALean.ContSet.ConPolyZono.Float.Operations.Plus
@@ -23,7 +24,11 @@ import CORALean.ContSet.ConPolyZono.Float.Operations.RepresentsaPoint
 import CORALean.ContSet.ConPolyZono.Float.Operations.SplitDepFactor
 import CORALean.ContSet.ConPolyZono.Float.Operations.SplitLongestGen
 import CORALean.ContSet.ConPolyZono.Float.Operations.SplitWith
+import CORALean.ContSet.ConZonotope.Float.Operations.IsDisjointLP
 import CORALean.ContSet.Conversion.Float.Operations.Basic
+import CORALean.ContSet.Conversion.Float.Operations.Capsule_to_ConPolyZono
+import CORALean.ContSet.Conversion.Float.Operations.ZonoBundle_to_ConZonotope
+import CORALean.ContSet.Conversion.Float.Operations.Interval_to_HPolytope
 import CORALean.ContSet.Conversion.Float.Operations.ConPolyZono_to_PolyZonotope
 import CORALean.ContSet.Conversion.Float.Operations.ConZonotope_to_ConPolyZono
 import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ConPolyZono
@@ -31,6 +36,7 @@ import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
+import CORALean.Specification.Instances
 
 /-!
 # The constrained-polynomial-zonotope ops: CORA's `conPolyZono` methods
@@ -266,17 +272,79 @@ def handleConPolyZonoRescale (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   pure [("cPZ", (printConPolyZono dops.showExact R.materialise).setObjVal! "id"
     (Json.arr (ids.map Lean.toJson)))]
 
+/-- The zonotope of the generators, those of even exponents halved, as a constrained zonotope:
+the constraints dropped. -/
+private def aux_relaxed {n : Nat} (pZ : PolyZonotope (Vec 𝕋 n)) : ConZonotope 𝕋 (Vec 𝕋 n) :=
+  pZ.zonotopeEven.conZonotope
+
+/-- The partner of `conPolyZono.isIntersecting` that is a set with generators, enclosed in a
+constrained zonotope. -/
+private def aux_partner (dops : DtypeOps 𝕋) (n : Nat) (name : String) (j : Json) :
+    Except String (ConZonotope 𝕋 (Vec 𝕋 n)) := do
+  let r := dops.readExact
+  match name with
+  | "Z" => pure (← parseZonotopeFixed r n j).conZonotope
+  | "cZ" => parseConZonotopeFixed r n j
+  | "zB" => do
+    let zB ← parseZonoBundleFixed r n j
+    if h : 0 < zB.k then pure (zB.conZonotopeAll h)
+    else throw "isIntersecting: `zB` has no member"
+  | "pZ" => pure (aux_relaxed (← parsePolyZonotopeFixed r n j))
+  | "cPZ2" => pure (aux_relaxed (← aux_parseFixed dops n j).1.polyZonotope)
+  | _ => pure (aux_relaxed (← parseCapsuleFixed r n j).conPolyZono.polyZonotope)
+
+/-- `conPolyZono.isIntersecting`: against a polytope `P` or a box `I` (as its rows) one row
+against the zonotope of the generators; against every other partner a separating direction of the
+two constrained zonotopes (`isDisjointLP`). `false` proves the sets disjoint. -/
+private def aux_isIntersecting (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "isIntersecting" req ["cPZ", "P", "I", "Z", "cZ", "zB", "pZ", "cPZ2", "C"]
+  let d ← aux_parse dops (← field req "cPZ")
+  let given := ["P", "I", "Z", "cZ", "zB", "pZ", "cPZ2", "C"].filterMap fun k =>
+    (fieldOpt req k).map fun j => (k, j)
+  match given with
+  | [("P", j)] => do
+    valueBool (!IsDisjoint.isDisjoint (← parseHPolytopeFixed dops.readExact d.n j) d.cPZ)
+  | [("I", j)] => do
+    valueBool (!IsDisjoint.isDisjoint (← parseIntervalVecFixed dops.readExact d.n j).hPolytope
+      d.cPZ)
+  | [(name, j)] => do
+    let S ← aux_partner dops d.n name j
+    valueBool (!(aux_relaxed d.cPZ.polyZonotope).isDisjointLP S)
+  | _ => throw "isIntersecting: needs exactly one of `P` (a halfspace polytope), `I`, `Z`, `cZ`, \
+      `zB`, `pZ`, `cPZ2` and `C`"
+
+/-- `conPolyZono.minkDiff` (a zonotope `Z`, its error box holding `0`) and `minkDiffV` (the
+vertices `V`). -/
+private def aux_minkDiff (op : String) (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields op req ["cPZ", if op = "minkDiff" then "Z" else "V"]
+  let d ← aux_parse dops (← field req "cPZ")
+  if op = "minkDiff" then
+    let Z ← parseZonotopeFixed dops.readExact d.n (← field req "Z")
+    if (List.finRange d.n).any fun i => !(FloatOps.le (Z.I_error.inf i) FloatOps.zero &&
+        FloatOps.le FloatOps.zero (Z.I_error.sup i)) then
+      throw "minkDiff: the error box of `Z` must hold 0"
+    pure [aux_set dops "cPZ" (d.cPZ.minkDiff Z)]
+  else
+    let ⟨k, M⟩ ← parseMatRowsFixed dops.readExact d.n (← field req "V")
+    match k, M with
+    | 0, _ => throw "minkDiffV: `V` has no vertex"
+    | _ + 1, M => pure [aux_set dops "cPZ" (d.cPZ.minkDiffV fun l i => M i l)]
+
 /-- Every op of this file, without the `conPolyZono.` prefix. -/
 def conPolyZonoOpNames : List String :=
   [ "and", "cartProd", "center", "compact", "convHull", "dim", "empty", "exactPlus", "getSubset",
     "interval", "isequal", "lift", "linComb", "mtimes", "ofConZonotope", "ofPolyZonotope",
     "ofZonotope", "origin", "plus", "polyZonotope", "project", "quadMap", "reduce", "representsa",
-    "rescale", "split", "splitDepFactor", "splitLongestGen", "zonotope" ]
+    "rescale", "split", "splitDepFactor", "splitLongestGen", "zonotope", "isIntersecting",
+    "minkDiff", "minkDiffV" ]
 
 /-- `op` of `conPolyZono.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleConPolyZonoOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  -- the test against rows and boxes, and the two differences
+  | "isIntersecting" => some (aux_isIntersecting dops req)
+  | "minkDiff" | "minkDiffV" => some (aux_minkDiff op dops req)
   | "and" => some (aux_binary op dops req fun a b => ConPolyZono.intersection a b)
   | "cartProd" => some (handleConPolyZonoCartProd dops req)
   | "center" => some (do

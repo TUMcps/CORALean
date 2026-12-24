@@ -1,5 +1,8 @@
 import CORALean.ContDynamics.NonlinearSys.Operations.DynExprEvalTaylm
 import CORALean.ContSet.Taylm.Float.Operations.Affine
+import CORALean.ContSet.Taylm.Float.Operations.BoundDot
+import CORALean.ContSet.Taylm.Float.Operations.RepresentsaEmptySet
+import CORALean.ContSet.Taylm.Float.Operations.RepresentsaPoint
 import CORALean.ContSet.Taylm.Float.Operations.BoundsMono
 import CORALean.ContSet.Taylm.Float.Operations.Basic
 import CORALean.ContSet.Taylm.Float.Operations.DetMerged
@@ -28,13 +31,11 @@ import CORALean.ContSet.Taylm.Float.Operations.OptBernstein
 # The Taylor-model ops: CORA's `taylm` arithmetic as CORA.cpp computes it
 
 CORA.cpp's `Taylm` methods over the float definitions `taylm.md` links, terms in map order; a model
-is `{"vars", "maxOrder", "terms": [{"c", "e"}], "rem"}`, a response adds `"Ierr"`. Served: `plus`,
-`minus` (`Q` or `s`), `uminus`, `uplus`, `times` (`Q` or `s`), `power` (`k`), `interval` (`'int'`),
-`constant` (`c`), `fromRange` (`lo`, `hi`), `fromZonotope` (`Z`), `fromInterval` (`I`), `sum`,
-`prod` (`T`), `trace`, `det` (`A`), `evaluate` (`f`, `x`, `p`), `sin`, ..., `tanh`, `sqrt`
-(`Taylm.elemLagrange`), `rdivide`, `mrdivide` (`T / Q`, `T / s`, `s / Q`). At `nearest` only:
-`affine` (`I`; reply `Y`), `fromPolyZonotope` (`P`, `maxOrder`; reply `T`), `polyZonotope`,
-`conPolyZono` (`T`; reply `P`, `cPZ`). Out of a function's domain, an error.
+is `{"vars", "maxOrder", "terms": [{"c", "e"}], "rem"}`, a reply adds `"Ierr"`, read again. Served:
+`plus`, `minus`, `times` (`Q` or `s`), `uminus`, `uplus`, `power` (`k`), `interval`, `constant`,
+`fromRange`, `fromZonotope`, `fromInterval`, `sum`, `prod`, `trace`, `det` (`A`), `evaluate`,
+`sin`, ..., `sqrt`, `rdivide`, `mrdivide`, `empty` (`n`), `representsa`, `supportFunc`. At `nearest`
+only: `affine`, `fromPolyZonotope`, `polyZonotope`, `conPolyZono`. Out of a domain, an error.
 
 ## Inputs
 * none
@@ -81,8 +82,11 @@ private def aux_parseFixed (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
     let e ← natArrField t "e"
     if h : e.size = n then pure (c, fun k : Fin n => e[k.val]'(h ▸ k.isLt))
     else throw s!"a term has {e.size} exponents, the model {n} variables"
-  pure ⟨terms, ← aux_scalarInterval dops j "rem", ⟨FloatOps.zero, FloatOps.zero⟩,
-    ← natField j "maxOrder"⟩
+  -- the error box of a reply sent back; a model built by the client has none
+  let err : Interval 𝕋 ← match fieldOpt j "Ierr" with
+    | some _ => aux_scalarInterval dops j "Ierr"
+    | none => pure ⟨FloatOps.zero, FloatOps.zero⟩
+  pure ⟨terms, ← aux_scalarInterval dops j "rem", err, ← natField j "maxOrder"⟩
 
 /-- The model `j`, its number of variables from `vars`. -/
 private def aux_parse (dops : DtypeOps 𝕋) (j : Json) : Except String (DynTaylm 𝕋) := do
@@ -220,7 +224,28 @@ def taylmOpNames : List String :=
   ["plus", "minus", "uminus", "uplus", "times", "power", "interval", "reexpand", "constant",
     "fromRange", "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh",
     "tanh", "sqrt", "rdivide", "mrdivide", "sum", "prod", "trace", "det", "affine",
-    "fromPolyZonotope", "fromZonotope", "fromInterval", "evaluate", "polyZonotope", "conPolyZono"]
+    "fromPolyZonotope", "fromZonotope", "fromInterval",
+    "evaluate", "polyZonotope", "conPolyZono", "empty",
+    "representsa", "supportFunc"]
+
+/-- `taylm.representsa` (`emptySet` or `point`, `true` proves it) and `taylm.supportFunc` (the
+`upper` bound of `dir · x` over the range, or the `lower` one, `Taylm.boundDot`). -/
+private def aux_query (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp := do
+  checkFields op req (if op = "representsa" then ["T", "type"] else ["T", "dir", "type"])
+  let ⟨_, k, T⟩ ← aux_parseList dops op (← arrField req "T").toList
+  if op = "representsa" then
+    match ← strField req "type" with
+    | "emptySet" => valueBool (Taylm.representsa_emptySet T)
+    | "point" => valueBool (Taylm.representsa_point T)
+    | t => throw s!"representsa: `type` must be emptySet or point, not `{t}`"
+  else
+    let a ← parseVecFixed dops.readExact (k + 1) (← field req "dir")
+    let upper := fun (a : Vec 𝕋 (k + 1)) => (Taylm.boundDot
+      (c := Real.HPolytope.rowLin (toRealMat (fun (_ : Fin 1) => a)) 0) a T fun _ => rfl).val
+    match (← fieldOpt req "type" |>.mapM fun j => j.getStr?).getD "upper" with
+    | "upper" => valueScalar dops.showExact (upper a)
+    | "lower" => valueScalar dops.showExact (FloatOps.neg (upper (-a)))
+    | t => throw s!"supportFunc: `type` must be upper or lower, not `{t}`"
 
 /-- `op` of `taylm.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -364,6 +389,13 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
     | some R => pure (aux_print dops R)
     | none => throw "evaluate: an operation is not certified regular on the ranges of its operands")
   | "polyZonotope" | "conPolyZono" => some (aux_toSet dops op req)
+  | "empty" => some (do
+    checkFields op req ["n"]
+    let n ← natField req "n"
+    if n = 0 then throw "empty: needs a coordinate"
+    let T : Fin n → Taylm 𝕋 n := Taylm.empty n
+    pure [("T", Json.arr ((List.finRange n).toArray.map fun i => aux_model dops (T i)))])
+  | "representsa" | "supportFunc" => some (aux_query dops op req)
   -- the elementary functions, CORA.cpp's expansion
   | name => (aux_function name).map fun f => do
     checkFields op req ["T"]

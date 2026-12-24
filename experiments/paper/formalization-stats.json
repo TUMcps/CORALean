@@ -7024,12 +7024,12 @@
         "class": "polytope",
         "methods": 58,
         "proved": 3,
-        "float": 39,
+        "float": 40,
         "conditional": 0,
-        "bound": 3,
+        "bound": 2,
         "not_yet": 1,
         "out_of_scope": 12,
-        "float_unconditional": 39,
+        "float_unconditional": 40,
         "needs_float": 3,
         "out_of_scope_by_reason": {
           "plotting/display": 3,
@@ -8851,10 +8851,10 @@
       "contSet": {
         "methods": 908,
         "proved": 29,
-        "float": 590,
+        "float": 591,
         "conditional": 0,
-        "float_unconditional": 590,
-        "bound": 35,
+        "float_unconditional": 591,
+        "bound": 34,
         "not_yet": 8,
         "out_of_scope": 246,
         "needs_float": 29,
@@ -9014,10 +9014,10 @@
     "totals": {
       "methods": 1696,
       "proved": 71,
-      "float": 975,
+      "float": 976,
       "conditional": 27,
-      "float_unconditional": 948,
-      "bound": 42,
+      "float_unconditional": 949,
+      "bound": 41,
       "not_yet": 81,
       "out_of_scope": 527,
       "needs_float": 71,
@@ -9063,11 +9063,11 @@
     },
     "theorems": {
       "paper": 1892,
-      "float": 3506,
+      "float": 3517,
       "float_conditional": 82,
       "helper": 2673,
       "lemma": 3660,
-      "total": 11813,
+      "total": 11824,
       "examples": 150
     }
   }

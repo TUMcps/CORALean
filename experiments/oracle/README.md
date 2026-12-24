@@ -1542,7 +1542,7 @@ order-1 line from `aux_line` and the closed-form order-2 error (CORA.cpp request
 at orders of 2 and more, ReLU at 3 and more, the other activations and poly methods.
 
 The Taylor-model ops (`taylm.*`, `Ops/TaylmOps.lean`): a model is `{"vars", "maxOrder", "terms":
-[{"c", "e"}], "rem"}`, its terms in CORA.cpp's map order; a reply adds the error box `Ierr`.
+[{"c", "e"}], "rem"}`, its terms in CORA.cpp's map order; a reply adds the error box `Ierr`, which a request may carry and is then read (none is zero).
 
 | op | fields | definition; reply |
 |---|---|---|
@@ -2399,6 +2399,50 @@ it (`t`, `timeStep`, `constant`, `M`, `S`, `K`, the arrays) or `raised`. It hold
 `uniform` (a time step or `null`): the trajectory of `uniform_time_step`. Given `parts`: `concat`
 of `T` and the parts. Given `points`: `fromPoints`, the states of `from_points`. An operation that
 raises answers `{raised}`. `nearest` only (fixtures 11708-11709). `fromPoints` moves entries only (`trajectoryFromPointsFloat_exact`); an accepted constructor keeps the arrays and time points given, which are nonnegative and nondecreasing (`trajectoryMakeFloat_sound`).
+
+## CORA's conversions: `capsule.conPolyZono`, `polytope.conZonotopeBox`, `.conPolyZono`, `.polyZonotope`
+
+At every dtype.
+
+`capsule.conPolyZono` (`C`): CORA's segment plus ball, `Capsule.conPolyZono` (`conPolyZono_contains`);
+the ball's factor is `r I` itself, no root is taken; reply `cPZ`.
+
+`polytope.conZonotopeBox` (`P` halfspace form, without error box and slack; `B` a box): CORA's
+`conZonotope(P, 'exact:supportFunc', B)`, `HPolytope.conZonotopeBox`; reply `cZ` with equality rows
+only. It holds `P ∩ B` (`conZonotopeBox_contains`): `B` is the caller's bounding box of `P`, and
+nothing checks that it holds `P`. `polytope.conPolyZono` (same fields) is `conPolyZono` of it,
+`HPolytope.conPolyZonoBox_contains`; reply `cPZ`.
+
+`polytope.polyZonotope` (`P` vertex form, at most 128 vertices): the vertices joined pair by pair by
+`linComb`, `VPolytope.polyZonotopeHull` (`polyZonotopeHull_contains`); reply `P`.
+
+## `conPolyZono.isIntersecting`, `.minkDiff` and `.minkDiffV`
+
+At every dtype.
+
+`conPolyZono.isIntersecting` (`cPZ` and one partner). `P`, a halfspace polytope, or `I`, a box:
+`value` `false` proves the sets disjoint (`isDisjointPolytopeConPolyZono`), one row of `P` against the
+zonotope of the generators, the constraints dropped; `true` says nothing. The other partners, one of
+`Z`, `cZ`, `zB`, `pZ`, `cPZ2`, `C` (capsule), are enclosed in a constrained zonotope and separated
+from that of `cPZ` by one direction, `ConZonotope.isDisjointLP` (`isDisjointLP_sound`).
+
+`conPolyZono.minkDiff` (`cPZ`, a zonotope `Z` whose error box holds `0`): `ConPolyZono.minkDiff`, one
+`(P + g) ∩ (P - g)` per generator. `conPolyZono.minkDiffV` (`cPZ`, `V`, one vertex per column): the
+translates by every vertex intersected, `ConPolyZono.minkDiffV`. Both enclose the difference
+(`minkDiff_outer`, `minkDiffV_outer`); for a nonconvex minuend it is not exact. Reply `cPZ`.
+
+## `polytope.levelSet`, `taylm.empty`, `.representsa` and `.supportFunc`
+
+At every dtype.
+
+`polytope.levelSet` (`P` halfspace form, without error box and slack): the rows `A`, `b` of the level
+set `A x - b <= 0`, each equality row as two, `HPolytope.levelSet` (`levelSet_exact`); nothing rounds.
+
+`taylm.empty` (`n`): `n` models with a crossed remainder, `Taylm.empty` (`empty_exact`); reply `T`.
+
+`taylm.representsa` (`T`, an array of models; `type` `emptySet` or `point`): `value` `true` proves it
+(`representsa_emptySet_sound`, `representsa_point_sound`). `taylm.supportFunc` (`T`, `dir`, `type`
+`upper`, the default, or `lower`): `value`, `Taylm.boundDot` (`boundDot_le`).
 
 ## Self-test
 

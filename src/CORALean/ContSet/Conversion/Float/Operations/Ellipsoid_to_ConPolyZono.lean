@@ -41,28 +41,36 @@ open FloatOps SoundFloatArithmetic InflatedContSet
 variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 
 
+/-- The conversion with a given factor `G`: `c = q`, the columns of `G`, and `Σ αᵢ² - β/2 = 1/2`.
+Every entry is copied or exact. -/
+def Ellipsoid.conPolyZonoOfFactor (G : Mat 𝕋 n n) (q : Vec 𝕋 n) (I : Interval (Vec 𝕋 n)) :
+    ConPolyZono 𝕋 (Vec 𝕋 n) where
+  p := n + 1
+  h := n
+  qI := 0
+  c := q
+  -- the factor's columns are the dependent generators
+  G := fun l i => G i l
+  E := Real.ConPolyZono.padE (Real.PolyZonotope.identE n) 1
+  GI := Fin.elim0
+  cons := ⟨1, n + 1, fun _ j => if j.val < n then one else neg (half one),
+    fun r c => if r = c then (if c.val < n then 2 else 1) else 0, fun _ => half one,
+    fun _ => zero, fun _ => .eq, Interval.unit (n + 1)⟩
+  cons_eq := fun _ => rfl
+  cons_dom := rfl
+  I_error := I
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
+/-- The conversion with the certified factor, or with the box where there is none. -/
 def Ellipsoid.conPolyZono (E : Ellipsoid 𝕋 n) : ConPolyZono 𝕋 (Vec 𝕋 n) :=
   -- a factor of `Q` from above, certified or replaced by `0`
   let G₀ : Mat 𝕋 n n := Ellipsoid.outerFactor E.Q
   let ok : Bool := Ellipsoid.isOuterFactor E.Q G₀
   let G : Mat 𝕋 n n := if ok then G₀ else fun _ _ => zero
-  { p := n + 1
-    h := n
-    qI := 0
-    c := E.q
-    -- the factor's columns are the dependent generators
-    G := fun l i => G i l
-    E := Real.ConPolyZono.padE (Real.PolyZonotope.identE n) 1
-    GI := Fin.elim0
-    cons := ⟨1, n + 1, fun _ j => if j.val < n then one else neg (half one),
-      fun r c => if r = c then (if c.val < n then 2 else 1) else 0, fun _ => half one,
-      fun _ => zero, fun _ => .eq, Interval.unit (n + 1)⟩
-    cons_eq := fun _ => rfl
-    cons_dom := rfl
-    I_error := if ok then E.I_error
-      else E.I_error.plus (Interval.symmetric (Ellipsoid.boxRadius 64 E)) }
+  Ellipsoid.conPolyZonoOfFactor G E.q (if ok then E.I_error
+    else E.I_error.plus (Interval.symmetric (Ellipsoid.boxRadius 64 E)))
 
 end CORALean.Float
 

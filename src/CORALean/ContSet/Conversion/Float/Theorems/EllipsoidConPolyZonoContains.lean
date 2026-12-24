@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Conversion.Float.Theorems.EllipsoidConPolyZonoOfFactorContains
 public import CORALean.ContSet.Conversion.Real.Theorems.EllipsoidConPolyZonoOfFactorToSet
 public import CORALean.ContSet.ConPolyZono.Float.ConPolyZono
 public import CORALean.ContSet.ConPolyZono.Real.Theorems.RelaxZero
@@ -52,45 +53,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 variable [SoundFloatArithmetic 𝕋]
 
 
--- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
-/-- The stored fields read as the exact layer's conversion of the chosen factor. -/
-private theorem Ellipsoid.aux_nominal_conPolyZono (E : Ellipsoid 𝕋 n) : -- --- CONCL ---
-    E.conPolyZono.nominalCore = Real.Ellipsoid.conPolyZonoOfFactor
-      (toRealMat (if Ellipsoid.isOuterFactor E.Q (Ellipsoid.outerFactor E.Q) then
-        Ellipsoid.outerFactor E.Q else fun _ _ => zero)) (toRealVec E.q) := by -- --- PROOF ---
-  have hhalf : toReal (half (one : 𝕋)) = 1 / 2 := by rw [toReal_half, toReal_one]
-  -- the fields agree entrywise
-  show Real.ConPolyZono.mk _ _ _ _ _ _ _ (Real.PolyLevelSet.mk _ _ _ _ _ _ _) _ _ = _
-  simp only [Real.Ellipsoid.conPolyZonoOfFactor]
-  congr 1
-  case e_GI => funext l i; exact l.elim0
-  case e_cons =>
-    congr 1
-    case e_A =>
-      funext i j
-      change toReal (if j.val < n then (one : 𝕋) else neg (half one))
-        = if j.val < n then (1 : ℝ) else -(1 / 2)
-      split_ifs
-      · exact toReal_one
-      · rw [toReal_neg, hhalf]
-    case e_b => funext i; exact hhalf
-    case e_dom => exact Interval.nominal_unit _
-
-/-- The factor form's set, read as the nominal part of the conversion. -/
-private theorem Ellipsoid.aux_mem_nominalSet_conPolyZono (E : Ellipsoid 𝕋 n) {x : Vec ℝ n}
-    (hx : ∃ u : Vec ℝ n, ‖u‖₂ ≤ 1 ∧ x = toRealVec E.q + toRealMat
-      (if Ellipsoid.isOuterFactor E.Q (Ellipsoid.outerFactor E.Q) then
-        Ellipsoid.outerFactor E.Q else fun _ _ => zero) *ᵥ u) : -- --- CONCL ---
-    x ∈ nominalSet E.conPolyZono := by -- --- PROOF ---
-  -- the rows record no slack, so the nominal set is the stored fields' own
-  have hs : toRealVec E.conPolyZono.cons.b_error = 0 := funext fun _ => toReal_zero
-  show x ∈ (E.conPolyZono.nominalCore.relax (toRealVec E.conPolyZono.cons.b_error)).toSet
-  rw [hs, Real.ConPolyZono.relax_zero_toSet, Ellipsoid.aux_nominal_conPolyZono,
-    ← Real.Ellipsoid.conPolyZonoOfFactor_toSet]
-  exact hx
-
-
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem Ellipsoid.conPolyZono_contains (E : Ellipsoid 𝕋 n) : -- --- CONCL ---
@@ -111,7 +73,7 @@ theorem Ellipsoid.conPolyZono_contains (E : Ellipsoid 𝕋 n) : -- --- CONCL ---
     have hx' := Real.Ellipsoid.toSet_subset_of_le (E₂ := Real.Ellipsoid.ofFactor F
       (toRealVec E.q)) hle (Ellipsoid.nominal_q E) hx
     rw [Real.Ellipsoid.toSet_ofFactor] at hx'
-    refine Ellipsoid.aux_mem_nominalSet_conPolyZono E ?_
+    refine Ellipsoid.conPolyZonoOfFactor_contains _ _ _ ?_
     rw [if_pos hok]
     exact hx'
   · -- uncertified: the center, and the offset in the box beside the error box
@@ -124,7 +86,7 @@ theorem Ellipsoid.conPolyZono_contains (E : Ellipsoid 𝕋 n) : -- --- CONCL ---
       simp only [Interval.symmetric, Pi.neg_apply, toReal_neg', Pi.sub_apply, toRealVec]
       exact abs_le.mp h
     have hc : toRealVec E.q ∈ nominalSet E.conPolyZono :=
-      Ellipsoid.aux_mem_nominalSet_conPolyZono E ⟨0, by rw [norm₂_zero]; exact zero_le_one,
+      Ellipsoid.conPolyZonoOfFactor_contains _ _ _ ⟨0, by rw [norm₂_zero]; exact zero_le_one,
         by rw [Matrix.mulVec_zero, add_zero]⟩
     refine ⟨toRealVec E.q, hc, e + (x - toRealVec E.q), ?_, by abel⟩
     change _ ∈ (if Ellipsoid.isOuterFactor E.Q (Ellipsoid.outerFactor E.Q)

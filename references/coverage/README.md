@@ -186,7 +186,7 @@ Rulings on borderline cases:
 | [levelSet](contSet/levelSet.md) | contSet | 22 | 3 | 10 | 0 | 0 | 0 | 9 | 3 |
 | [polyZonotope](contSet/polyZonotope.md) | contSet | 73 | 1 | 52 | 0 | 2 | 3 | 15 | 10 |
 | [polygon](contSet/polygon.md) | contSet | 46 | 0 | 33 | 0 | 0 | 2 | 11 | 10 |
-| [polytope](contSet/polytope.md) | contSet | 58 | 3 | 39 | 0 | 3 | 1 | 12 | 10 |
+| [polytope](contSet/polytope.md) | contSet | 58 | 3 | 40 | 0 | 2 | 1 | 12 | 10 |
 | [probZonotope](contSet/probZonotope.md) | contSet | 28 | 2 | 15 | 0 | 2 | 0 | 9 | 5 |
 | [spectraShadow](contSet/spectraShadow.md) | contSet | 33 | 0 | 24 | 0 | 0 | 0 | 9 | 6 |
 | [taylm](contSet/taylm.md) | contSet | 51 | 1 | 36 | 0 | 2 | 0 | 12 | 1 |

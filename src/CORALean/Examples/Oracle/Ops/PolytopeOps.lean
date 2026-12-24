@@ -2,6 +2,9 @@ import CORALean.ContSet.HPolytope.Float.Operations.SelectCols
 import CORALean.ContSet.HPolytope.Float.Theorems.ContainsPointSound
 import CORALean.ContSet.HPolytope.Float.Theorems.SelectRowsOuter
 import CORALean.ContSet.Conversion.Float.Operations.Basic
+import CORALean.ContSet.Conversion.Float.Operations.ConZonotope_to_ConPolyZonoEq
+import CORALean.ContSet.Conversion.Float.Operations.HPolytope_to_ConZonotopeBox
+import CORALean.ContSet.Conversion.Float.Operations.VPolytope_to_PolyZonotopeHull
 import CORALean.ContSet.Conversion.Float.Operations.VPolytope_to_ConZonotope
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytope
 import CORALean.ContSet.HPolytope.Float.Operations.Basic
@@ -36,6 +39,7 @@ import CORALean.ContSet.VPolytope.Float.Operations.Plus
 import CORALean.ContSet.VPolytope.Float.Operations.Project
 import CORALean.ContSet.VPolytope.Float.Operations.ProjectHighDim
 import CORALean.ContSet.VPolytope.Float.Operations.SupportBound
+import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Specification.Instances
 import CORALean.ContSet.HPolytope.Float.Operations.RepresentsaConHyperplane
@@ -318,6 +322,40 @@ def handlePolyMinkDiffBoxRad (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       I.boundDotCora (c := Real.HPolytope.rowLin (toRealMat d.P.A) i) (d.P.A i) fun _ => rfl)]
   | .zono _ | .bundle _ => throw "minkDiffCora: the subtrahend is a box `I`"
 
+/-- `polytope.conZonotopeBox`, `polytope.conPolyZono`: CORA's `conZonotope(P)` from the box `B`,
+and `conPolyZono` of it; `P` without slack and error box, `B` not empty. -/
+private def aux_conCora (op : String) (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields op req ["P", "B"]
+  let d ← aux_h op dops req "P"
+  if !d.P.isErrFree then throw s!"{op}: `P` must have no error box and no slack"
+  let B ← parseIntervalVecFixed dops.readExact d.n (← field req "B")
+  if (List.finRange d.n).any fun i => !FloatOps.le (B.inf i) (B.sup i) then
+    throw s!"{op}: the box `B` is empty"
+  let cZ := d.P.conZonotopeBox B
+  if op = "conZonotopeBox" then pure [("cZ", printConZonotope dops.showExact cZ)]
+  else pure [("cPZ", printConPolyZono dops.showExact cZ.conPolyZonoEq.materialise)]
+
+/-- `polytope.levelSet`: the rows of the level set `A x - b ≤ 0`, each equality row as two
+(`HPolytope.levelSet`, exact: entries copied or negated); `P` without slack and error box. -/
+private def aux_levelSet (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "levelSet" req ["P"]
+  let d ← aux_h "levelSet" dops req "P"
+  if !d.P.isErrFree then throw "levelSet: `P` must have no error box and no slack"
+  let A : Mat 𝕋 (d.P.m + (d.P.me + d.P.me)) d.n :=
+    Fin.append d.P.A (Fin.append d.P.Ae (-d.P.Ae))
+  let b : Vec 𝕋 (d.P.m + (d.P.me + d.P.me)) :=
+    Fin.append d.P.b (Fin.append d.P.be (-d.P.be))
+  pure [("A", printMat dops.showExact A), ("b", printVec dops.showExact b)]
+
+/-- `polytope.polyZonotope`: the hull of the vertices `V`, pair by pair; the exponent matrix grows
+with the square of the vertex count, which is capped. -/
+private def aux_polyZonotope (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "polyZonotope" req ["P"]
+  let d ← aux_v "polyZonotope" dops req "P"
+  if d.P.k = 0 then throw "polyZonotope: `V` has no vertex"
+  if 128 < d.P.k then throw s!"polyZonotope: {d.P.k} vertices, at most 128 are served"
+  pure [("P", printPolyZonotope dops.showExact d.P.polyZonotopeHull)]
+
 /-- Every op of this file, without the `polytope.` prefix. -/
 def polytopeOpNames : List String :=
   [ "Inf", "and", "box", "cartProd", "center", "compact", "conZonotope", "contains",
@@ -326,12 +364,16 @@ def polytopeOpNames : List String :=
     "lift", "minus", "mtimes", "or", "origin", "plus", "project", "projectHighDim", "representsa",
     "supportFunc", "zonotope", "ellipsoid", "zonoBundle", "not", "normalizeConstraints",
     "normalizeConstraintsCora", "reduceOverDomain", "minkDiff", "minkDiffCora", "selectRows",
-    "stackRows", "rescaleCols", "selectCols" ]
+    "stackRows", "rescaleCols", "selectCols", "conZonotopeBox", "conPolyZono", "polyZonotope",
+    "levelSet" ]
 
 /-- `op` of `polytope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handlePolytopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  | "conZonotopeBox" | "conPolyZono" => some (aux_conCora op dops req)
+  | "polyZonotope" => some (aux_polyZonotope dops req)
+  | "levelSet" => some (aux_levelSet dops req)
   | "Inf" => some (do
       checkFields op req ["n"]
       pure [aux_hSet dops (HPolytope.fullspace 𝕋 (← natField req "n"))])

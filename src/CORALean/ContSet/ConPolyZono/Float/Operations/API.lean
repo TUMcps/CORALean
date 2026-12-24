@@ -30,6 +30,7 @@ public import CORALean.ContSet.ConPolyZono.Float.Operations.LongestFactor
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Materialise
 public import CORALean.ContSet.ConPolyZono.Float.Operations.MergedCol
 public import CORALean.ContSet.ConPolyZono.Float.Operations.MinkDiff
+public import CORALean.ContSet.ConPolyZono.Float.Operations.MinkDiffV
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Mtimes
 public import CORALean.ContSet.ConPolyZono.Float.Operations.MtimesResidual
 public import CORALean.ContSet.ConPolyZono.Float.Operations.NominalSupportBound

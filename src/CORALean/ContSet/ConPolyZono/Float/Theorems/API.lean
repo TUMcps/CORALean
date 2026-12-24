@@ -1,7 +1,9 @@
 module
 
-public import CORALean.ContSet.ConPolyZono.Float.Theorems.Basic
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.AbsSubLeSubUp
+public import CORALean.ContSet.ConPolyZono.Float.Theorems.AbsorbRoundingNominal
+public import CORALean.ContSet.ConPolyZono.Float.Theorems.AbsorbRoundingOuter
+public import CORALean.ContSet.ConPolyZono.Float.Theorems.Basic
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.CartProdExact
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.CenterMemToSet
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.CompactConsOuter
@@ -23,9 +25,8 @@ public import CORALean.ContSet.ConPolyZono.Float.Theorems.IsequalSound
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.LinCombOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.MemNominalSet
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.MinkDiffOuter
+public import CORALean.ContSet.ConPolyZono.Float.Theorems.MinkDiffVOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.MtimesOuter
-public import CORALean.ContSet.ConPolyZono.Float.Theorems.AbsorbRoundingNominal
-public import CORALean.ContSet.ConPolyZono.Float.Theorems.AbsorbRoundingOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.NominalSetDependent
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.OriginExact
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.PlusOuter

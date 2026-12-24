@@ -210,6 +210,7 @@ only the standard library.
 
 # ----------------------------------------  BEGIN CODE  ---------------------------------------- #
 
+import itertools
 import json
 import math
 import sys
@@ -4856,6 +4857,385 @@ SETS1_OPS = ("ellipsoid.dim", "conZonotope.dim", "ellipsoid.isnan", "ellipsoid.s
              "ellipsoid.minkDiff")
 
 
+# the conversions of capsule and polytope and the constrained-polynomial-zonotope tests: points
+# of the true set, with the factors that give them, must lie in the reply
+
+NEW_SET_OPS = ("capsule.conPolyZono", "polytope.conZonotopeBox", "polytope.conPolyZono",
+               "polytope.polyZonotope", "conPolyZono.isIntersecting", "conPolyZono.minkDiff",
+               "conPolyZono.minkDiffV", "taylm.representsa", "taylm.supportFunc", "polytope.levelSet",
+               "taylm.empty")
+
+
+def cols_of(m):
+    r, c, M = parse_mat(m)
+    return [[M[i][j] for i in range(r)] for j in range(c)]
+
+
+def monomials(exp, a):
+    """One product of the factors per column of the exponent matrix `exp`."""
+    r, c, d = exp["rows"], exp["cols"], exp["data"]
+    out = []
+    for l in range(c):
+        m = F(1)
+        for k in range(r):
+            m *= a[k] ** d[k * c + l]
+        out.append(m)
+    return out
+
+
+def pz_point(P, a, b=()):
+    """`c + G a^Exp + GI b` of a wire (constrained) polynomial zonotope."""
+    x = parse_vec(P["c"])
+    for g, m in zip(cols_of(P["G"]), monomials(P["Exp"], a)):
+        x = [v + m * w for v, w in zip(x, g)]
+    for g, t in zip(cols_of(P["GI"]) if "GI" in P else [], b):
+        x = [v + t * w for v, w in zip(x, g)]
+    return x
+
+
+def rows_hold(P, a):
+    if "A" not in P or P["A"]["rows"] == 0:
+        return True
+    _, _, A = parse_mat(P["A"])
+    mono = monomials(P["EC"], a)
+    rhs = parse_vec(P["b"])
+    slack = parse_vec(P["b_error"]) if "b_error" in P else [F(0)] * len(rhs)
+    return all(abs(sum(u * v for u, v in zip(row, mono)) - b) <= abs(e)
+               for row, b, e in zip(A, rhs, slack))
+
+
+def in_box(P, offset):
+    if "E" not in P:
+        return all(v == 0 for v in offset)
+    lo, hi = parse_box(P["E"])
+    return all(l <= v <= h for l, v, h in zip(lo, offset, hi))
+
+
+def pz_holds(P, a, x):
+    """The factors `a` (no independent ones) show that `x` is in the reply `P`."""
+    if len(a) != P["Exp"]["rows"] or any(abs(t) > 1 for t in a) or not rows_hold(P, a):
+        return False
+    return in_box(P, [u - v for u, v in zip(x, pz_point(P, a))])
+
+
+def unit_vectors(n):
+    """Exact points of the unit ball of dimension `n`, on the sphere and inside."""
+    out = [[F(0)] * n]
+    for i in range(n):
+        for s in (1, -1, F(1, 2)):
+            out.append([F(s) if j == i else F(0) for j in range(n)])
+    if n >= 2:
+        out.append([F(3, 5), F(-4, 5)] + [F(0)] * (n - 2))
+    return out
+
+
+def capsule_points(C):
+    c, g, r = parse_vec(C["c"]), parse_vec(C["g"]), parse_scalar(C["r"])
+    return [(t, u, [ci + t * gi + r * ui for ci, gi, ui in zip(c, g, u)])
+            for t in (F(-1), F(0), F(1, 3), F(1)) for u in unit_vectors(len(c))]
+
+
+def box_and_rows_points(P, lo, hi):
+    """Points of a grid over the box that satisfy the rows of `P`, exactly."""
+    n = len(lo)
+    A = parse_mat(P["A"])[2] if P["A"]["rows"] else []
+    b = parse_vec(P["b"]) if P["A"]["rows"] else []
+    Ae = parse_mat(P["Ae"])[2] if "Ae" in P and P["Ae"]["rows"] else []
+    be = parse_vec(P["be"]) if Ae else []
+    grid = [[l + (h - l) * F(k, 4) for k in range(5)] for l, h in zip(lo, hi)]
+    out = []
+    for x in itertools.product(*grid) if n <= 4 else []:
+        dot = lambda row: sum(u * v for u, v in zip(row, x))
+        if all(dot(r) <= v for r, v in zip(A, b)) and all(dot(r) == v for r, v in zip(Ae, be)):
+            out.append(list(x))
+    return out
+
+
+def box_factors(x, c, gens, E):
+    """The box factors of `x` against the reply's center and diagonal generators, and whether
+    what is left lies in its error box."""
+    beta = []
+    for j in range(len(c)):
+        r = gens[j][j]
+        t = (x[j] - c[j]) / r if r else F(0)
+        beta.append(max(F(-1), min(F(1), t)))
+    rest = [x[j] - c[j] - gens[j][j] * beta[j] for j in range(len(c))]
+    return beta, in_box({"E": E} if E else {}, rest)
+
+
+def check_box_conversion(req, resp, fails):
+    op, rid = req["op"], req["id"]
+    P = req["P"]
+    lo, hi = parse_box(req["B"])
+    Z = resp["cZ"] if op.endswith("conZonotopeBox") else resp["cPZ"]
+    gens, c = cols_of(Z["G"]), parse_vec(Z["c"])
+    if op.endswith("conZonotopeBox"):
+        Q = Z["P"]
+        M = parse_mat(Q["Ae"])[2] if Q["Ae"]["rows"] else []
+        rhs = parse_vec(Q["be"]) if M else []
+        slack = parse_vec(Q["be_error"]) if M else []
+    else:
+        M = parse_mat(Z["A"])[2] if Z["A"]["rows"] else []
+        rhs = parse_vec(Z["b"]) if M else []
+        slack = parse_vec(Z["b_error"]) if M else []
+    n = len(c)
+    for x in box_and_rows_points(P, lo, hi):
+        beta, ok = box_factors(x, c, gens, Z.get("E"))
+        for k, (row, v, e) in enumerate(zip(M, rhs, slack)):
+            left = v - sum(row[j] * beta[j] for j in range(n))
+            d = row[n + k]
+            t = max(F(-1), min(F(1), left / d)) if d else F(0)
+            ok = ok and abs(d * t - left) <= abs(e)
+        if not ok:
+            fails.append(f"id {rid}: {op}: {x} of P in B is not in the reply")
+            return
+
+
+def check_vertex_hull(req, resp, fails):
+    V = cols_of(req["P"]["V"])
+    k = len(V)
+    if k > 16:
+        return
+    weights = [[F(int(i == j)) for i in range(k)] for j in range(k)]
+    weights += [[F(1, k)] * k, [F(i + 1, k * (k + 1) // 2) for i in range(k)]]
+    weights += [[(F(int(i == j)) + 2 * F(int(i == (j + 1) % k))) / 3 for i in range(k)]
+                for j in range(k)]
+    for w in weights:
+        x = [sum(w[i] * V[i][r] for i in range(k)) for r in range(len(V[0]))]
+        # each node: (factors at these weights, weight); a level joins neighbours
+        nodes = [([], w[i]) for i in range(k)]
+        while len(nodes) > 1:
+            joined = []
+            for (a, u), (b, v) in zip(nodes[::2], nodes[1::2]):
+                joined.append((a + b + [2 * u / (u + v) - 1 if u + v else F(0)], u + v))
+            nodes = joined + nodes[2 * len(joined):]
+        # a node without weight must still give a point of its own set: its factors at equal
+        # weights would do, and any factors in the cube give one
+        if not pz_holds(resp["P"], nodes[0][0], x):
+            if all(t != 0 for t in w):
+                fails.append(f"id {req['id']}: {req['op']}: a point of the hull is not reached")
+                return
+
+
+def plain_factors(P, y):
+    """Factors of the point `y` of a set without constraints whose generators each have a factor
+    of their own, or `None`: the dependent ones first, then those of the independent ones."""
+    exp = P["Exp"]
+    p, h = exp["rows"], exp["cols"]
+    if P.get("A", {}).get("rows", 0) or p != h:
+        return None
+    if any(exp["data"][k * h + l] != int(k == l) for k in range(p) for l in range(h)):
+        return None
+    cols = cols_of(P["G"]) + (cols_of(P["GI"]) if "GI" in P else [])
+    d = [u - v for u, v in zip(y, parse_vec(P["c"]))]
+    if not cols:
+        return [] if all(v == 0 for v in d) else None
+    z = particular_solution([[g[i] for g in cols] for i in range(len(d))], d)
+    return None if z is None or any(abs(t) > 1 for t in z) else z
+
+
+def check_minkowski(req, resp, fails):
+    P, op = req["cPZ"], req["op"]
+    c = parse_vec(P["c"])
+    n = len(c)
+    if op.endswith("minkDiff"):
+        zc, gens = parse_vec(req["Z"]["c"]), cols_of(req["Z"]["G"])
+
+        def factors(d):
+            def go(i, d):
+                if i == 0:
+                    return plain_factors(P, [u + v for u, v in zip(d, zc)])
+                g = gens[i - 1]
+                a = go(i - 1, [u - v for u, v in zip(d, g)])
+                b = go(i - 1, [u + v for u, v in zip(d, g)])
+                return None if a is None or b is None else a + b
+            return go(len(gens), d)
+    else:
+        V = cols_of(req["V"])
+
+        def factors(d):
+            out = []
+            for v in V:
+                a = plain_factors(P, [u + w for u, w in zip(d, v)])
+                if a is None:
+                    return None
+                out += a
+            return out
+    for d in itertools.product(*[[F(k, 4) + ci for k in range(-8, 9)] for ci in [F(0)] * n]):
+        a = factors(list(d))
+        if a is not None and not pz_holds(resp["cPZ"], a, list(d)):
+            fails.append(f"id {req['id']}: {op}: {d} is in the difference, not in the reply")
+            return
+
+
+def zonotope_member(c, gens, x):
+    """Exact membership of `x` in the zonotope, dimension 1 or 2: a normal of every generator."""
+    d = [u - v for u, v in zip(x, c)]
+    if len(c) == 1:
+        normals = [[F(1)]]
+    else:
+        normals = [[-g[1], g[0]] for g in gens if any(g)] or [[F(1), F(0)], [F(0), F(1)]]
+        if all(a[0] * b[1] == a[1] * b[0] for a in normals for b in normals):
+            normals += [[normals[0][1], -normals[0][0]]]
+    dot = lambda u, v: sum(s * t for s, t in zip(u, v))
+    return all(abs(dot(a, d)) <= sum(abs(dot(a, g)) for g in gens) for a in normals)
+
+
+def factor_grid(p):
+    return itertools.product((F(-1), F(-1, 2), F(0), F(1, 2), F(1)), repeat=p) if p <= 4 else []
+
+
+def set_points(P):
+    """Points of a wire (constrained) polynomial zonotope: factors on a grid that satisfy the
+    rows."""
+    qi = P["GI"]["cols"] if "GI" in P else 0
+    return [pz_point(P, a, b) for a in factor_grid(P["Exp"]["rows"]) if rows_hold(P, a)
+            for b in (itertools.product((F(-1), F(1)), repeat=qi) if qi <= 3 else [])]
+
+
+def check_disjoint_reply(req, resp, fails):
+    """A `false` of `conPolyZono.isIntersecting`: no point of the one set in the other."""
+    if resp["value"]:
+        return
+    P, rid = req["cPZ"], req["id"]
+    mine = set_points(P)
+    found = []
+    if "P" in req or "I" in req:
+        if "I" in req:
+            lo, hi = parse_box(req["I"])
+            found = [x for x in mine if all(l <= v <= h for l, v, h in zip(lo, x, hi))]
+        else:
+            Q = req["P"]
+            rows = [(r, v, False) for r, v in zip(parse_mat(Q["A"])[2], parse_vec(Q["b"]))]
+            if "Ae" in Q:
+                rows += [(r, v, True) for r, v in zip(parse_mat(Q["Ae"])[2], parse_vec(Q["be"]))]
+            for x in mine:
+                dots = [(sum(u * t for u, t in zip(r, x)), v, eq) for r, v, eq in rows]
+                if all(s == v if eq else s <= v for s, v, eq in dots):
+                    found.append(x)
+    elif len(parse_vec(P["c"])) <= 2:
+        # the zonotope of the generators, even exponents halved, which the op separates
+        exp = P["Exp"]
+        c, gens = parse_vec(P["c"]), []
+        for l, g in enumerate(cols_of(P["G"])):
+            column = [exp["data"][k * exp["cols"] + l] for k in range(exp["rows"])]
+            if any(column) and all(e % 2 == 0 for e in column):
+                c = [u + v / 2 for u, v in zip(c, g)]
+                gens.append([v / 2 for v in g])
+            elif any(column):
+                gens.append(g)
+            else:
+                c = [u + v for u, v in zip(c, g)]
+        gens += cols_of(P["GI"]) if "GI" in P else []
+        if "Z" in req:
+            found = [x for x in mine
+                     if zonotope_member(parse_vec(req["Z"]["c"]), cols_of(req["Z"]["G"]), x)]
+        elif "zB" in req:
+            found = [x for x in mine
+                     if all(zonotope_member(parse_vec(z["c"]), cols_of(z["G"]), x)
+                            for z in req["zB"]["Zs"])]
+        else:
+            if "C" in req:
+                theirs = [x for _, _, x in capsule_points(req["C"])]
+            elif "cZ" in req:
+                Q = req["cZ"]
+                G, zc = cols_of(Q["G"]), parse_vec(Q["c"])
+                A = parse_mat(Q["A"])[2] if "A" in Q else []
+                b = parse_vec(Q["b"]) if "A" in Q else []
+                theirs = [[zc[i] + sum(g[i] * t for g, t in zip(G, beta)) for i in range(len(zc))]
+                          for beta in factor_grid(len(G))
+                          if all(sum(u * t for u, t in zip(r, beta)) == v for r, v in zip(A, b))]
+            else:
+                theirs = set_points(req.get("pZ") or req["cPZ2"])
+            found = [x for x in theirs if zonotope_member(c, gens, x)]
+    if found:
+        fails.append(f"id {rid}: {req['op']}: false, but {found[0]} is in both")
+
+
+def model_points(m):
+    """Values of a wire model: the factors on a grid, the remainder and error box at their ends;
+    none where one of the two intervals is empty."""
+    ends = []
+    for key in ("rem", "Ierr"):
+        lo, hi = (parse_scalar(m[key][k]) for k in ("inf", "sup")) if key in m else (F(0), F(0))
+        if hi < lo:
+            return []
+        ends.append((lo, hi))
+    out = []
+    for t in itertools.product((F(-1), F(0), F(1, 2), F(1)), repeat=m["vars"]):
+        v = F(0)
+        for term in m["terms"]:
+            mono = parse_scalar(term["c"])
+            for x, e in zip(t, term["e"]):
+                mono *= x ** e
+            v += mono
+        out.append([v + r + i for r in ends[0] for i in ends[1]])
+    return out
+
+
+def check_taylm_query(req, resp, fails):
+    """`taylm.supportFunc` against values of the models at common factors; a `true` of
+    `taylm.representsa` against an empty interval or constant values."""
+    models = [model_points(m) for m in req["T"]]
+    bad = None
+    if req["op"] == "taylm.supportFunc":
+        d, value = parse_vec(req["dir"]), parse_scalar(resp["value"])
+        sign = -1 if req.get("type") == "lower" else 1
+        if all(models):
+            for k in range(len(models[0])):
+                for choice in itertools.product(*[m[k] for m in models]):
+                    if sign * sum(u * v for u, v in zip(d, choice)) > sign * value:
+                        bad = f"{choice} is beyond the bound"
+    elif resp["value"]:
+        if req["type"] == "emptySet" and all(models):
+            bad = "true, but every model takes a value"
+        elif req["type"] == "point" and any(len({v for t in m for v in t}) > 1 for m in models):
+            bad = "true, but a model takes two values"
+    if bad:
+        fails.append(f"id {req['id']}: {req['op']}: {bad}")
+
+
+def check_level_set_rows(req, resp, fails):
+    """A point satisfies the polytope exactly where it satisfies the rows of the level set."""
+    Q = req["P"]
+    n = Q["A"]["cols"]
+    rows = lambda A, b: list(zip(parse_mat(A)[2], parse_vec(b))) if A["rows"] else []
+    ineqs = rows(Q["A"], Q["b"])
+    eqs = rows(Q["Ae"], Q["be"]) if "Ae" in Q else []
+    out = rows(resp["A"], resp["b"])
+    dot = lambda r, x: sum(u * v for u, v in zip(r, x))
+    for x in itertools.product([F(k, 4) for k in range(-4, 9)], repeat=n) if n <= 3 else []:
+        inside = all(dot(r, x) <= v for r, v in ineqs) and all(dot(r, x) == v for r, v in eqs)
+        if inside != all(dot(r, x) <= v for r, v in out):
+            fails.append(f"id {req['id']}: {req['op']}: the rows differ from the polytope at {x}")
+            return
+
+
+def check_new_set_ops(req, resp, fails):
+    op = req["op"]
+    if op == "taylm.empty":
+        if len(resp["T"]) != req["n"] or any(model_points(m) for m in resp["T"]):
+            fails.append(f"id {req['id']}: {op}: a model takes a value")
+    elif op in ("taylm.representsa", "taylm.supportFunc"):
+        check_taylm_query(req, resp, fails)
+    elif op == "polytope.levelSet":
+        check_level_set_rows(req, resp, fails)
+    elif op == "capsule.conPolyZono":
+        for t, u, x in capsule_points(req["C"]):
+            slack = 2 * sum(v * v for v in u) - 1
+            if not pz_holds(resp["cPZ"], [t, *u, slack], x):
+                fails.append(f"id {req['id']}: {op}: {x} of the capsule is not in the reply")
+                return
+    elif op in ("polytope.conZonotopeBox", "polytope.conPolyZono"):
+        check_box_conversion(req, resp, fails)
+    elif op == "polytope.polyZonotope":
+        check_vertex_hull(req, resp, fails)
+    elif op == "conPolyZono.isIntersecting":
+        check_disjoint_reply(req, resp, fails)
+    else:
+        check_minkowski(req, resp, fails)
+
+
 def main() -> int:
     if len(sys.argv) != 3:
         print("usage: check_sound.py requests.jsonl output.jsonl", file=sys.stderr)
@@ -4887,7 +5267,9 @@ def main() -> int:
             ping_ops = resp.get("ops", [])
             continue
         try:
-            if op.startswith("polyZonotope.") or op in ("interval.polyZonotope",
+            if op in NEW_SET_OPS:
+                check_new_set_ops(req, resp, fails)
+            elif op.startswith("polyZonotope.") or op in ("interval.polyZonotope",
                                                           "zonotope.polyZonotope"):
                 check_polyzono_op(op, req, resp, fails)
             elif op == "neuralNetwork.evaluateTaylm":
