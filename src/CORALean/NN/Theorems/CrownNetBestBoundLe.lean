@@ -51,9 +51,7 @@ theorem CrownNet.bestBound_le (make : List (Array 𝕋) → CrownNet 𝕋 n k) (
     toReal (CrownNet.bestBound make start Λ x r o steps step) ≤ s := by -- --- PROOF ---
   unfold CrownNet.bestBound
   -- every step takes the larger of the best so far and a bound
-  refine List.foldlRecOn (motive := fun b : 𝕋 × List (Array 𝕋 × Array 𝕋 × Array 𝕋) =>
-    toReal b.1 ≤ s) _ _ (h []) fun b hb t _ => ?_
-  show toReal (maximum b.1 _) ≤ s
+  refine List.foldlRecOn (motive := fun b : 𝕋 => toReal b ≤ s) _ _ (h []) fun b hb α _ => ?_
   rw [toReal_maximum]
   exact max_le hb (h _)
 

@@ -704,7 +704,8 @@ def nnLayerOpNames : List String :=
 
 /-- Every op of `neuralNetwork.`, without the prefix. -/
 def neuralNetworkOpNames : List String :=
-  [ "evaluate", "backwardBound", "evaluateGraph", "rootCheck", "evaluatePoint",
+  [ "evaluate", "backwardBound", "crownBounds", "slopeGradient", "evaluateGraph", "rootCheck",
+    "evaluatePoint",
     "isCounterexample", "windowBounds", "verifyCases", "sameForms", "evaluateTaylm", "normalForm",
     "propagateBounds", "backpropIntervalBatch", "backprop", "sensitivity", "backpropZonotopeBatch",
     "computeFGSMAttack", "getInputNeuronOrder", "verifyZonotack",
@@ -753,6 +754,8 @@ def handleNeuralNetworkOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
     aux_run dops op req (← aux_method op req) (← aux_errorForm op req)
       (← arrField req "layers").toList)
   | "backwardBound" => some (crownBackwardBoundOp dops req)
+  | "crownBounds" => some (crownBoundsOp dops req)
+  | "slopeGradient" => some (slopeGradientOp dops req)
   | "evaluateGraph" => some (evaluateGraphOp dops req)
   | "rootCheck" => some (rootCheckOp dops req)
   -- a network at a point, and bounds on the windows of a convolution chain

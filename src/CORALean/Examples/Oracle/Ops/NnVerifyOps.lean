@@ -918,6 +918,37 @@ def verifyPgdOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     ("evaluations", Lean.toJson run.evaluations), ("candidates", Lean.toJson run.candidates),
     ("descents", Json.arr descents.toArray), ("drawn", Lean.toJson run.drawn)])
 
+/-- `neuralNetwork.slopeGradient`: the output zonotope `Z` of the box `x`, `r` at the `slopes` of
+the crossing ReLUs, and the gradient in them of a function of `Z` with the derivatives `gc`, `gG`
+(`Float.ReluLayer.slopeGradient`, CORA.cpp's `priv_alpha_gradients`). -/
+@[noinline, nospecialize]
+def slopeGradientOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  let op := "slopeGradient"
+  checkFields op req ["layers", "x", "r", "slopes", "gc", "gG"]
+  let ⟨n, x⟩ ← parseVecDyn dops.readExact (← field req "x")
+  let r ← parseVecFixed dops.readExact n (← field req "r")
+  let layers ← aux_network dops op n (← arrField req "layers").toList
+  let offsets := aux_offsets layers
+  -- the slopes, after the entries that a layer carries
+  let given ← (← arrField req "slopes").toList.mapM fun j => do
+    let ⟨_, v⟩ ← parseVecDyn dops.readExact j
+    pure (Array.ofFn v)
+  if given.length ≠ offsets.size then
+    throw s!"{op}: `slopes` needs a column for each of the {offsets.size} ReLU layers"
+  let α := given.zipIdx.map fun (v, k) =>
+    Array.replicate (offsets.getD k 0) FloatOps.zero ++ v
+  -- the output's zonotope at them, and the derivatives in its center and generators
+  let Z := Zonotope.ofRadii (List.finRange n) (Vector.ofFn x) (Vector.ofFn r)
+  let Y := (Float.ReluLayer.encloseChain n layers [] α Z).materialise
+  let gc ← parseVecFixed dops.readExact (Float.ReluLayer.outDim n layers) (← field req "gc")
+  let G ← parseMatDyn dops.readExact (← field req "gG")
+  if G.r ≠ Float.ReluLayer.outDim n layers ∨ G.c ≠ Y.h then
+    throw s!"{op}: `gG` needs a row per output and a column for each of the {Y.h} generators"
+  let g := Float.ReluLayer.slopeGradient n layers α Z (Array.ofFn gc)
+    (Array.ofFn fun j => Array.ofFn fun i => G.M i j)
+  pure [("Z", printZonotope dops.showExact Y), ("gradient", Json.arr (g.zipIdx.map fun (v, k) =>
+    aux_column dops (v.toList.drop (offsets.getD k 0))).toArray)]
+
 end CORALean.Oracle
 
 

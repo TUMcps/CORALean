@@ -235,12 +235,15 @@ private theorem aux_feasible (boxRows : Bool) (cZ : ConZonotope 𝕋 (Vec 𝕋 n
       rw [hentry, if_neg h0, toReal_zero, zero_mul]
     · simp
   -- the bounds as rows, or as the solver's bounds
-  cases boxRows with
-  | true =>
+  by_cases hrows : (boxRows || !ltStrict zero (divUp one zero : 𝕋)) = true
+  · rw [ConZonotope.step_excessProgram, if_pos hrows] at *
     exact ⟨aux_point cZ t x β, (LinProg.withBoundRows_feasible (cZ.step_excessRows P) _ _
       (show 0 < 1 + (n + cZ.h) by omega) (aux_point cZ t x β)).mpr
       ⟨h.1, h.2, fun v => ⟨hlo v, hup v⟩⟩, hcost⟩
-  | false =>
+  · have hinf : ltStrict zero (divUp one zero : 𝕋) = true := by
+      simp only [Bool.or_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, not_or] at hrows
+      simpa using hrows.2
+    rw [ConZonotope.step_excessProgram, if_neg hrows]
     -- a finite entry of the solver's bounds is a bound, an infinite one none
     have hget : ∀ (b d : 𝕋) (v : Fin (1 + (n + cZ.h))),
         ((cZ.step_excessBound b).map (·.getD d)).getD v zero
@@ -266,7 +269,8 @@ private theorem aux_feasible (boxRows : Bool) (cZ : ConZonotope 𝕋 (Vec 𝕋 n
         -- an infinity is not a finite bound
         | none =>
           rw [hb] at hfin
-          simp only [Option.getD_none, LinProg.isFiniteBound, Bool.and_eq_true] at hfin
+          simp only [Option.getD_none, LinProg.isFiniteBound, hinf, Bool.not_true, Bool.false_or,
+            Bool.and_eq_true] at hfin
           exact absurd (toReal_lt_of_ltStrict hfin.2.1) (lt_irrefl _)
       · exact absurd hl (by simp)
     -- the upper bounds likewise
@@ -284,7 +288,8 @@ private theorem aux_feasible (boxRows : Bool) (cZ : ConZonotope 𝕋 (Vec 𝕋 n
         -- an infinity is not a finite bound
         | none =>
           rw [hb] at hfin
-          simp only [Option.getD_none, LinProg.isFiniteBound, Bool.and_eq_true] at hfin
+          simp only [Option.getD_none, LinProg.isFiniteBound, hinf, Bool.not_true, Bool.false_or,
+            Bool.and_eq_true] at hfin
           exact absurd (toReal_lt_of_ltStrict hfin.2.2) (lt_irrefl _)
       · exact absurd hu (by simp)
 

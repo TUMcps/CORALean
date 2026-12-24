@@ -1,6 +1,7 @@
 module
 
 public import CORALean.HybridDynamics.Theorems.CalcBasisBoxOrthogonal
+public import CORALean.HybridDynamics.Theorems.CalcBasisFlowFloatMemberMem
 public import CORALean.HybridDynamics.Theorems.CalcBasisPcaFloatMemberMem
 public import CORALean.HybridDynamics.Theorems.ExprLocationSoundVisitFloatEnclosesStays
 public import CORALean.HybridDynamics.Theorems.ExprReachSoundFloatOuter

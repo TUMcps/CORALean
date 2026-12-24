@@ -177,6 +177,7 @@ public import CORALean.NN.Theorems.CrownNetMeetsSplit
 public import CORALean.NN.Theorems.CrownNetNodeBoundHolds
 public import CORALean.NN.Theorems.CrownNetGuidedBoundHolds
 public import CORALean.NN.Theorems.CrownNetRootNodeMeets
+public import CORALean.NN.Theorems.CrownNetTightenLayerBoundsHold
 public import CORALean.NN.Theorems.CrownNetTightenTraces
 public import CORALean.NN.Theorems.EvaluateGraphContainsAt
 public import CORALean.NN.Theorems.EvaluateGraphEncloses

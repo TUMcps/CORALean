@@ -27,9 +27,9 @@ variable {𝕋 : Type} [FloatOps 𝕋]
 
 
 -- ==========================================  `eqAt`  ========================================== --
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 /-- The entry `(i, j)` of the equality rows, `zero` where missing. -/
@@ -52,9 +52,11 @@ def ineqAt (lp : LinProg 𝕋) (i j : ℕ) : 𝕋 := lp.Aineq.getD (i * lp.n + j
 -- Last update:   ---
 -- Reviewed:      ---
 
-/-- Whether a stored bound is finite, the solver's test: `-∞ < a < ∞`. -/
+/-- Whether `a` is finite: `-∞ < a < ∞` where `1/0` is an infinity; a scalar with a guarantee has
+none (`1/0` is not positive there), all its values are finite. -/
 def isFiniteBound (a : 𝕋) : Bool :=
-  ltStrict (neg (divUp one zero)) a && ltStrict a (divUp one zero)
+  !ltStrict zero (divUp one zero : 𝕋) ||
+    (ltStrict (neg (divUp one zero)) a && ltStrict a (divUp one zero))
 
 
 -- ========================================  `lowerAt`  ========================================= --

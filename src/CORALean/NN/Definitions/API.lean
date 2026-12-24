@@ -64,6 +64,7 @@ public import CORALean.NN.Definitions.CrownNetFloat
 public import CORALean.NN.Definitions.GraphEnv
 public import CORALean.NN.Definitions.GraphNet
 public import CORALean.NN.Definitions.GraphNetFloat
+public import CORALean.NN.Definitions.CrownNetLayerInputs
 public import CORALean.NN.Definitions.CrownNetTraces
 public import CORALean.NN.Definitions.CrownNetMeets
 public import CORALean.NN.Definitions.GraphSlots

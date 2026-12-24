@@ -37,8 +37,9 @@ arithmetic -- never floats:
   `nnLayer.softmaxUpperLine`: `1 / s` is below its line; `neuralNetwork.rootCheck`: no corner of a
   verified box is unsafe; `nnLayer.softmaxSumBounds`: the sums of the exponentials at a
   grid of the box lie in the box; `conZonotope.dualBound`: `h <= w' beta` at the feasible points of a grid of the box;
-  `neuralNetwork.backwardBound`: `lower <= C N(x)` at the corners and the center of the input box,
-  where every ReLU's input lies in its box `[l, u]` (else the fixture itself is wrong).
+  `neuralNetwork.backwardBound`: `lower <= C N(x)`, of every step too, at points of the input box,
+  where every ReLU's input lies in its box `[l, u]` (else the fixture itself is wrong);
+  `neuralNetwork.crownBounds`: the inputs there lie in the bounds of the reply.
 * `neuralNetwork.verifyZonotack` (`SetBasedNet.verify_encloseChain_verified`, with the bounding
   `zonotope-alpha` `SetBasedNet.verify_crownBounding_verified`): `unsat` leaves the
   exact network's output at the corners and the center of every case's box above a row of each of
@@ -1285,34 +1286,143 @@ def check_dual_bound(req, resp, fails):
                 return
 
 
-def check_backward_bound(req, resp, fails):
-    """`neuralNetwork.backwardBound`: at the corners and the center of the box `|x - x0| <= r`, the
-    exact network (`Fraction`) keeps every ReLU's input in its box and `lower <= C N(x)`."""
+def check_backward_bound(op, req, resp, fails):
+    """`neuralNetwork.backwardBound` and `crownBounds`: at the corners, the center and some points
+    of the box `|x - x0| <= r`, the exact network (`Fraction`) keeps every ReLU's input in its box,
+    in the reply's too, and every lower bound, of a step as well, is at most `C N(x)`."""
     import itertools
     x0, r = parse_vec(req["x"]), parse_vec(req["r"])
-    _, _, C = parse_mat(req["C"])
-    lower = parse_vec(resp["lower"])
+    n, rid = len(x0), req.get("id")
     pts = [list(x0)] + [[x0[j] + s_ * r[j] for j, s_ in enumerate(sg)]
-                        for sg in itertools.product([-1, 1], repeat=len(x0))]
+                        for sg in itertools.product([-1, 1], repeat=n)]
+    pts += [[x0[j] + F((7 * i + 5 * j) % 17 - 8, 8) * r[j] for j in range(n)] for i in range(17)]
+    crown = op == "neuralNetwork.crownBounds"
+    cut = [(parse_vec(b["l"]), parse_vec(b["u"])) for b in resp["layers"]] if crown else None
+    lower = [] if crown else [parse_vec(resp["lower"])]
+    # the bounds of every step, one list per step
+    if not crown and resp.get("steps"):
+        rows = [[parse_scalar(s_["lower"]) for s_ in row] for row in resp["steps"]]
+        lower += [list(v) for v in zip(*rows)]
+    if crown and len(cut) != sum(la["kind"] == "relu" for la in req["layers"]):
+        fails.append(f"id {rid}: {op}: not a pair of bounds per ReLU layer")
+        return
     for x in pts:
+        at = 0
         for layer in req["layers"]:
             if layer["kind"] == "linear":
                 _, _, W = parse_mat(layer["W"])
                 b = parse_vec(layer["b"])
                 x = [sum(W[i][j] * x[j] for j in range(len(x))) + b[i] for i in range(len(W))]
-            else:
-                lo, hi = parse_vec(layer["l"]), parse_vec(layer["u"])
-                if any(not (lo[i] <= x[i] <= hi[i]) for i in range(len(x))):
-                    fails.append(f"id {req.get('id')}: neuralNetwork.backwardBound: a ReLU input "
-                                 f"leaves its box [l, u] (the fixture is wrong)")
-                    return
-                x = [max(v, F(0)) for v in x]
-        for q, row in enumerate(C):
-            v = sum(row[i] * x[i] for i in range(len(x)))
-            if lower[q] > v:
-                fails.append(f"id {req.get('id')}: neuralNetwork.backwardBound: row {q}'s lower "
-                             f"bound {float(lower[q])} above C N(x) = {float(v)}")
+                continue
+            lo, hi = parse_vec(layer["l"]), parse_vec(layer["u"])
+            if any(not (lo[i] <= x[i] <= hi[i]) for i in range(len(x))):
+                fails.append(f"id {rid}: {op}: a ReLU input leaves its box [l, u] (the fixture is "
+                             "wrong)")
                 return
+            if crown and any(not (cut[at][0][i] <= x[i] <= cut[at][1][i]) for i in range(len(x))):
+                fails.append(f"id {rid}: {op}: an input of ReLU layer {at} leaves the bounds")
+                return
+            at += 1
+            carry = layer.get("carry", 0)
+            x = [v if i < carry else max(v, F(0)) for i, v in enumerate(x)]
+        if crown:
+            continue
+        for q, row in enumerate(parse_mat(req["C"])[2]):
+            v = sum(row[i] * x[i] for i in range(len(x)))
+            if any(low[q] > v for low in lower):
+                fails.append(f"id {rid}: {op}: row {q}'s lower bound above C N(x) = {float(v)}")
+                return
+
+
+def check_slope_gradient(req, resp, fails):
+    """`neuralNetwork.slopeGradient`: the outputs of the box's corners lie in the box of `Z`, and the
+    gradient is the difference quotient of `gc' c + sum gG . G` up to 2^-10, computed exactly."""
+    import itertools
+    rid, L = req.get("id"), req["layers"]
+    Ws, bs = [parse_mat(la["W"])[2] for la in L], [parse_vec(la["b"]) for la in L]
+    res = [[(e["source"], parse_mat(e["R"])[2]) for e in la.get("residuals", [])] for la in L]
+    x0, r = parse_vec(req["x"]), parse_vec(req["r"])
+    gc, gG = parse_vec(req["gc"]), parse_mat(req["gG"])[2]
+    mul = lambda M, v: [sum((a * w for a, w in zip(row, v)), F(0)) for row in M]
+    plus = lambda v, w: [a + b for a, b in zip(v, w)]
+
+    def forward(state, act):
+        outs = [state]
+        for k in range(len(L)):
+            S = [mul(Ws[k], g) for g in outs[-1]]
+            S[0] = plus(S[0], bs[k])
+            for j, M in res[k]:
+                for i, g in enumerate(outs[j + 1]):
+                    S[i] = plus(S[i], mul(M, g))
+            outs.append(act(k, S) if L[k]["activation"] == "relu" else S)
+        return outs[-1]
+
+    def value(slopes):
+        def act(k, S):
+            c, G, at = S[0], S[1:], sum(la["activation"] == "relu" for la in L[:k])
+            out, errs = [], []
+            for i in range(len(c)):
+                rad = sum((abs(g[i]) for g in G), F(0))
+                lo, hi, a = c[i] - rad, c[i] + rad, slopes[at][i]
+                m, h = (a, max(-a * lo, hi - a * hi) / 2) if lo < 0 < hi else (F(lo >= 0), F(0))
+                out.append((m, h))
+                errs.append([h if j == i else F(0) for j in range(len(c))])
+            Y = [[m * v for (m, _), v in zip(out, g)] for g in [c] + G]
+            Y[0] = plus(Y[0], [h for _, h in out])
+            return Y + errs
+        n = len(x0)
+        S = forward([x0] + [[r[i] if j == i else F(0) for j in range(n)] for i in range(n)], act)
+        return sum((a * b for a, b in zip(gc, S[0])), F(0)) + sum(
+            (gG[i][g] * S[g + 1][i] for g in range(len(S) - 1) for i in range(len(gc))), F(0))
+
+    # the outputs of the corners
+    c, Gd = parse_vec(resp["Z"]["c"]), parse_mat(resp["Z"]["G"])[2]
+    lo, hi = parse_vec(resp["Z"]["E"]["inf"]), parse_vec(resp["Z"]["E"]["sup"])
+    for sg in itertools.product([-1, 0, 1], repeat=len(x0)):
+        y = forward([[a + s_ * b for a, s_, b in zip(x0, sg, r)]],
+                    lambda k, S: [[max(v, F(0)) for v in S[0]]])[0]
+        if any(not (c[i] - sum(map(abs, Gd[i])) + lo[i] <= y[i] <= c[i] + sum(map(abs, Gd[i]))
+                    + hi[i]) for i in range(len(y))):
+            fails.append(f"id {rid}: slopeGradient: an output leaves the box of Z")
+            return
+    # the gradient
+    al, h = [parse_vec(a) for a in req["slopes"]], F(1, 2 ** 30)
+    for k, g in enumerate(resp["gradient"]):
+        for i, v in enumerate(parse_vec(g)):
+            up, dn = [list(a) for a in al], [list(a) for a in al]
+            up[k][i] += h
+            dn[k][i] -= h
+            d = (value(up) - value(dn)) / (2 * h)
+            if abs(d - v) > F(1, 2 ** 10) * (1 + abs(d)):
+                fails.append(f"id {rid}: slopeGradient: layer {k}, neuron {i}: {float(v)}, the "
+                             f"difference quotient is {float(d)}")
+                return
+
+
+def check_calc_basis(req, resp, fails):
+    """`location.calcBasis`: every basis is orthonormal up to 2^-30, and the first axis of `flow`
+    has the direction of `A x + c` at the mean of the centers, put onto the hyperplane."""
+    n, tol = req["n"], F(1, 2 ** 30)
+    names = req["enclose"] if isinstance(req["enclose"], list) else [req["enclose"]]
+    dot = lambda a, b: sum((x * y for x, y in zip(a, b)), F(0))
+    for name, Bj in zip(names, resp["B"]):
+        cols = list(zip(*parse_mat(Bj)[2]))
+        if any(abs(dot(cols[i], cols[j]) - (i == j)) > tol for i in range(n) for j in range(n)):
+            fails.append(f"id {req.get('id')}: calcBasis: the basis `{name}` is not orthonormal")
+        if name != "flow":
+            continue
+        cs = [parse_vec(Z["c"]) for Z in req["R"]]
+        x = [sum(c[i] for c in cs) / len(cs) for i in range(n)]
+        if req.get("hyperplane"):
+            a, d = parse_vec(req["hyperplane"]["normal"]), parse_scalar(req["hyperplane"]["d"])
+            s = (d - dot(a, x)) / dot(a, a)
+            x = [v + s * w for v, w in zip(x, a)]
+        c = parse_vec(req["c"]) if "c" in req else [F(0)] * n
+        f = [dot(row, x) + v for row, v in zip(parse_mat(req["A"])[2], c)]
+        # the squared cosine to the first axis is one, and the sign agrees
+        b = dot(f, cols[0])
+        if b <= 0 or abs(b * b - dot(f, f)) > tol * dot(f, f):
+            fails.append(f"id {req.get('id')}: calcBasis: the first axis does not follow the flow")
 
 
 def check_nn_forms(op, req, resp, fails):
@@ -1813,8 +1923,8 @@ def check_nn_op(op, req, resp, fails):
                         "neuralNetwork.sameForms"):
         check_batch17(op, req, resp, fails)
         return
-    if op == "neuralNetwork.backwardBound":
-        check_backward_bound(req, resp, fails)
+    if op in ("neuralNetwork.backwardBound", "neuralNetwork.crownBounds"):
+        check_backward_bound(op, req, resp, fails)
         return
     if op in ("nnLayer.mergeBuckets", "nnLayer.groupSort", "nnLayer.generatorReduction",
               "neuralNetwork.normalForm"):
@@ -5563,6 +5673,10 @@ def main() -> int:
                 check_support_trace(req, resp, fails)
             elif op in NEW_SET_OPS:
                 check_new_set_ops(req, resp, fails)
+            elif op == "neuralNetwork.slopeGradient":
+                check_slope_gradient(req, resp, fails)
+            elif op == "location.calcBasis":
+                check_calc_basis(req, resp, fails)
             elif op.startswith("polyZonotope.") or op in ("interval.polyZonotope",
                                                           "zonotope.polyZonotope"):
                 check_polyzono_op(op, req, resp, fails)

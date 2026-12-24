@@ -1,6 +1,7 @@
 import CORALean.NN.Operations.CrownNetWindowBounds
 import CORALean.NN.Layers.Operations.Conv2dGeometryMat
 import CORALean.NN.Layers.Operations.Conv2dGeometryReads
+import CORALean.Examples.Oracle.Ops.AscentCodec
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 
@@ -107,25 +108,12 @@ private def aux_slots (C P : ℕ) (pixels : List (Option ℕ)) : Array (Option �
 /-- The bounds of the channels of every window. -/
 def windowBoundsOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let op := "windowBounds"
-  checkFields op req ["layers", "x", "r", "windows", "steps", "step", "beta1_pow", "beta2_pow",
-    "adam_floor"]
+  checkFields op req (["layers", "x", "r", "windows"] ++ ascentFields)
   let ⟨n, x⟩ ← parseVecDyn dops.readExact (← field req "x")
   let r ← parseVecFixed dops.readExact n (← field req "r")
   let (gs, ⟨_, F⟩) ← aux_build dops n (← arrField req "layers").toList
   let some gk := gs.getLast? | throw s!"{op}: no layers"
-  -- Adam's numbers, none without steps
-  let list (name : String) : Except String (List 𝕋) := match fieldOpt req name with
-    | none => pure []
-    | some j => return List.ofFn (← parseVecDyn dops.readExact j).2
-  let scalar (name : String) : Except String 𝕋 :=
-    if (fieldOpt req name).isNone then pure FloatOps.zero
-    else return ← dops.readExact name (← scalarField req name)
-  let steps := ((fieldOpt req "steps").bind (·.getNat?.toOption)).getD 0
-  let o : SetBasedNet.AdamOptions 𝕋 := {
-    beta1Pow := ← list "beta1_pow", beta2Pow := ← list "beta2_pow"
-    adamFloor := ← scalar "adam_floor" }
-  if o.beta1Pow.length < steps ∨ o.beta2Pow.length < steps then
-    throw s!"{op}: `beta1_pow` and `beta2_pow` need a power per step, {steps}"
+  let (steps, step, o) ← ascentOf dops op req
   -- the windows' pixels, padded to the widest of the layer
   let entries ← (← arrField req "windows").toList.mapM fun j => do
     checkFields op j ["pixel", "channels"]
@@ -138,7 +126,6 @@ def windowBoundsOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let padded := pixels.map fun p => (p.zip widths).map fun (v, m) =>
     v.map some ++ List.replicate (m - v.length) none
   -- each window's bounds
-  let step ← scalar "step"
   let bounds ← (entries.zip padded).mapM fun (e, p) => do
     let I := aux_slots (gs.headD gk).C ((gs.headD gk).H * (gs.headD gk).Wd) (p.headD [])
     let O := ((gs.zip p.tail).dropLast.map fun (g, v) => aux_slots g.outC (g.Ho * g.Wo) v) ++

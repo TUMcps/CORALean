@@ -10,9 +10,10 @@ public import CORALean.Global.StepOf
 
 `lp` with the bounds `lo` and `up` (none where a side is unbounded) appended to its inequality rows,
 `-xⱼ ≤ -loⱼ` and `xⱼ ≤ upⱼ`, and no `lb` or `ub`. Its feasible set is the program with those
-bounds. A scalar with a guarantee has no infinity (`divUp one zero` is no bound there), so the
-solver's own test of a finite bound (`isFiniteBound`) fails for every value, and a program whose
-bounds are to count is handed to the solver and to `certify` this way.
+bounds. A scalar with a guarantee has no infinity (`divUp one zero` is a finite number there), so
+`lb` and `ub` cannot say that one side of one variable is unbounded: every entry of them is a bound
+(`isFiniteBound`). A program with some bounds missing is handed to the solver and to `certify` this
+way.
 
 ## Inputs
 * `lp` – the program, its `lb` and `ub` ignored
@@ -23,9 +24,9 @@ bounds are to count is handed to the solver and to `certify` this way.
 * the program with the bounds as rows
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
