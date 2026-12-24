@@ -209,6 +209,7 @@ public import CORALean.ContSet.Zonotope.Real.Operations.Mpower
 public import CORALean.ContSet.Zonotope.Real.Operations.Powers
 public import CORALean.ContSet.Zonotope.Real.Operations.Vertices
 public import CORALean.ContSet.Zonotope.Real.Operations.ZonotackFactors
+public import CORALean.ContSet.Zonotope.Real.Operations.TensorListsIsComplete
 
 /-!
 # What `Zonotope` computes

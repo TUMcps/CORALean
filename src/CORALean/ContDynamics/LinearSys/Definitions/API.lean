@@ -91,6 +91,13 @@ public import CORALean.ContDynamics.LinearSys.Definitions.KrylovStepsInFloat
 public import CORALean.ContDynamics.LinearSys.Definitions.KrylovTrackStep
 public import CORALean.ContDynamics.LinearSys.Definitions.AdaptiveSoundStep
 public import CORALean.ContDynamics.LinearSys.Definitions.IsFlow
+public import CORALean.ContDynamics.LinearSys.Definitions.StepMatricesNear
+public import CORALean.ContDynamics.LinearSys.Definitions.ReachStateNear
+public import CORALean.ContDynamics.LinearSys.Definitions.ReachStepNear
+public import CORALean.ContDynamics.LinearSys.Definitions.StepSolutionNear
+public import CORALean.ContDynamics.LinearSys.Definitions.AffineFlow
+public import CORALean.ContDynamics.LinearSys.Definitions.IsReachStateNear
+public import CORALean.ContDynamics.LinearSys.Definitions.IsReachStepNear
 
 /-!
 # What a continuous-time linear system means

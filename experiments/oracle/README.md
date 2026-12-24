@@ -251,7 +251,7 @@ Zonotope ops (fields besides `Z`; result `Z` unless said):
 | `quadMap` | `Q` | `Zonotope.quadMap` |
 | `quadMapTri` | `Q` | `Zonotope.quadMapTri` (CORA's `quadMap.m`: `N + N(N+1)/2` generators; below) |
 | `dominantDirections` | `filterLength1`, `filterLength2` | `Zonotope.dominantDirections`; `value` (`n x n` matrix or `null`) |
-| `encloseCut` | `Z2` | `Zonotope.encloseCut`: CORA.cpp's `Zonotope::enclose` in its generator order, at `nearest` only (nothing charged for the roundings; fixtures 11706-11707) |
+| `encloseCut` | `Z2` | `Zonotope.encloseCut`: CORA.cpp's `Zonotope::enclose` in its generator order, proved an enclosure at every sound dtype (`Zonotope.encloseCut_outer`); at `nearest` its numbers with the error box `0` (fixtures 11706-11707) |
 | `encloseMany` | `Zs`, `direction` (vector, no `Z`), `p` | `Zonotope.encloseMany`; `Z` or `null` |
 | `enclosePoints` | `points`, `U`, `method` (`stursberg`), no `Z` | `Zonotope.enclosePointsStursberg` |
 | `exactPlus` | `Z2`, `k` | `Zonotope.exactPlus` |
@@ -266,6 +266,7 @@ Zonotope ops (fields besides `Z`; result `Z` unless said):
 | `projectHighDim` | `N`, `dims` | `Zonotope.projectHighDim_` |
 | `minnorm` | `p` | `Zonotope.minnorm`; `value` or `null` |
 | `zonotopeNorm` | `p` (the point, a column; no tuning) | `Zonotope.zonotopeNorm`; `value`, a lower bound on `min {‖g‖∞ \| G g = p}` that is that value for a zonotope with `n` independent generators, or `"inf"` where `p` is certified outside the span of the generators (below) |
+| `zonotopeNormAt` | `p`, `a` (a direction) | `Zonotope.zonotopeNormAt` (`zonotopeNormAt_le`), `abs(a p) / sum_j abs(a g_j)` rounded down, a lower bound of the norm for every `a`; `0` for a direction orthogonal to all generators; `value` |
 | `tensorMultiplication` | `M`, `perm`, `map`, `C` | `Zonotope.tensorMultiplication`; `Z` |
 | `tensorMultiplication_zono` | `M` (`{"c": T, "G": [T, ...]}`), `perm`, `map`, `C` | `Zonotope.tensorMultiplication_zono`; `Z` |
 | `underapproximate` | `S` (array of columns) | `Zonotope.underapproximate` at `Zonotope.rightInvCandidate`; `V`, per direction `{"plus","minus"}`, a vector or `null` (below) |
@@ -344,7 +345,7 @@ Tuning CORA has no argument for is a required field: `k`, `p` (Newton steps, tri
 | `rescale` | `xiL`, `xiU` (the factor ranges, `h` entries) | `ConZonotope.rescale` at the ranges, which CORA finds by linear programs or Gauss-Jordan elimination and the caller sends; `cZ` |
 | `rescaleIter` | `eps` | `ConZonotope.rescaleIterFloat`: factor bounds proven over the original constraints (multipliers of an elimination of `[Ae I]`, one pass), then `rescale`; `cZ`, or `empty` |
 | `dim` | | the dimension; `value` |
-| `supportFunc` | `dir`, `type` (`upper`) | `ConZonotope.boundDot`; `value` |
+| `supportFunc` | `dir`, `type` (`upper`), or also `lambda` (one weight per equality row) and `mu` (per inequality row) | `ConZonotope.boundDot`; with weights `ConZonotope.boundDotDual` (`boundDotDual_le`), sound for every weight, no linear program: `d c + (mu b + (l+ b + (l- (-b) + sum_j abs r_j)))` with `r_j = d g_j + (-mu A_j + (-(l+ A_j) + l- A_j))`, every sum from the last term; `value` |
 | `vertices` | | `ConZonotope.vPolytopeBox`; `V`, `E` |
 | `zonotope`, `interval`, `zonoBundle` | | `ConZonotope.zonotope`, `.interval`, `.zonoBundle`; `Z`, `I`, `zB` |
 | `intervalTight` | `k` | `ConZonotope.intervalTight`: the box of `c + G beta + E` with the factors bounded by `k` Fourier-Motzkin passes on the constraint (`conZonotope.fourierMotzkinBounds` in one go, no linear program); `I`. Looser than CORA's `interval`, which solves two programs per coordinate, and tighter than `conZonotope.interval`, which drops the constraints. Pure float arithmetic, so another implementation can match it bit for bit |
@@ -394,7 +395,7 @@ carries no identifiers):
 | `replace` | `index`, `Z` | `ZonoBundle.replace` |
 | `split` | `Lambda` (`n x n`, the edge directions), `B` (a box in the transformed coordinates), `dim` | `ZonoBundle.split`; `zB1`, `zB2` (the float definition takes `Lambda` and `B` as arguments, it does not compute CORA's `box(Lambda^-1 Z)`) |
 | `shrink` | | `ZonoBundle.shrink` |
-| `supportFunc` | `dir`, `type` (`upper`) | `ZonoBundle.boundDotLP`; `value` |
+| `supportFunc` | `dir`, `type` (`upper`), or also `lambda` | `ZonoBundle.boundDotLP`; with `lambda` `ZonoBundle.boundDotDual` (`boundDotDual_le`), the bound above for the bundle's constrained zonotope, `n` rows `G_1 xi_1 - G_i xi_i = c_i - c_1` per further member; `value` |
 | `zonotope` | | `ZonoBundle.zonotope` at `minVolIdx`; `Z` |
 
 `probZonotope.` (`Ops/ProbZonotopeOps.lean`; operand `P`, `P2`, each `{"Z", "cov"}`: the zonotope of
@@ -440,7 +441,7 @@ means alone, so the two neither agree nor nest.
 | `minkDiff` | `I` (a box) or `Z` (a zonotope), the subtrahend | `HPolytope.minkDiffOf` with `Interval.boundDot`, `Zonotope.boundDot` as the row certificates; `P` |
 | `lift`, `projectHighDim` | `N`, `dims` (`projectHighDim`: both forms) | `HPolytope.lift_`, `.projectHighDim`, `VPolytope.projectHighDim` |
 | `minus` | `v` | `HPolytope.minus` |
-| `representsa` | `type` (`fullspace`), `tol` | `HPolytope.representsaFullspace`; `value` |
+| `representsa` | `type` (`fullspace` or `conHyperplane`), `tol` | `HPolytope.representsaFullspace`, `HPolytope.representsaConHyperplane` (`representsaConHyperplane_sound`: `true` for one nonzero equality row, or for two opposite inequality rows and no equality; exact, no tolerance); `value` |
 | `box`, `interval` (vertex form) | | `VPolytope.interval`; `I` |
 | `center` (vertex form) | | `VPolytope.centerBox`; `I` |
 | `convHull`, `or`, `plus` (vertex form) | `P2` | `VPolytope.convHull`, `.plus` |
@@ -599,6 +600,8 @@ at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA
 | `verifySupportFunc` | `A`, `x0`, `G0`, `B`, `uc`, `GU` (with `B`), `Cs`, `C`, `d`, `tFinal`, `minStep`, `fuel`, `growth` (optional, a list of `{"rate", "P"?}`), `steps` (optional, `128`), `shrink` (optional, `1*2^-2`) | `LinearSys.verifySupportReducedFloat`, `verifySupportFuncFloat` on the states that the rows see (`LinearSys.outputStates`), proved at every sound dtype for the whole system (`LinearSys.verifySupportReducedFloat_sound`): `verified`, `falsified` with `falsStep`, `falsSpec`, and `iterations`, `timeStep`, `nrSteps` |
 | `reachKrylovSound` | `A`, `B`, `C` (optional; none: no input, the identity), `x0`, `G0`, `uc`, `GU` (optional), `plans` (per vector: the center, the generators of `G0`, the columns of `B`, each `[[order, steps], …]`), `P`, `L`, `a`, `growth` (optional certificate of `A`), `eps`, `p`, `q`, `timeStep`, `steps`, `zonotopeOrder` | `LinearSys.reachKrylovSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachKrylovSoundFloat_outer`); `steps` (`timePoint`, `timeInterval`) of `C x`; every dtype |
 | `standardSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `order`, `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.standardStepsFloat`, CORA.cpp's `StandardSteps` in its order: the curvature `Cinput` is in the first set over a step, which later steps map (`e^{AΔt}`, `F` and the input solution of one step are inputs, `nearest` only); `steps`, each `R` (over the step) and `tp` (at its end) |
+| `initReachPost` | `A`, `X`, `eAdt`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `steps` (at least 1), `wrappingFree` (optional, `false`), and `B` with `U` (set) and `u` (column), both optional | `LinearSys.reachRunNear`, CORA.cpp's `initReach` and `steps - 1` calls of `post` in its order, proved an enclosure at every sound dtype (`LinearSys.IsCanonicalTrajectory.reachRunNear_outer`) for any `eAdt`: the distance of the caller's exponential from the certified enclosure is in the error boxes. `steps`, each `timeInterval`, `timePoint` and the state `hom`, `homTp`, `aux`, `par`, `trans`. Refused for a step that is not positive, fewer than 2 terms, and a set `U` not centered at 0. At `nearest` the centers and generators are CORA.cpp's, except `trans`, and from the third step `par`, of the wrapping-free run, where CORA.cpp omits the propagation of the constant part's rest; fixtures 15806-15813 |
+| `stepSolutions` | `A`, `timeStep`, `taylorTerms`, and any of `X` with `eAdt`, `V`, `P` with `integral` (optional) | the solutions of one step in CORA.cpp's order, each proved an enclosure at every sound dtype. `homogeneous` is `LinearSys.homogeneousSolutionNear` of `X`, `timeVarying` is `.particularTimeVaryingNear` of the input set `V`. `constant` is `.particularConstantNear` of the set `P` of constant inputs, by the matrix `integral` of `∫ e^{As} ds` if given, else by the series. `affine` is `.affineSolutionNear` of `X` and `P`. `timeVarying` is a zonotope, the others have `timePoint`, `timeInterval`, `curvature`; `null` where the set is not given. Fixtures 15814-15821 |
 | `wrappingFreeSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.wrappingFreeStepsFloat`, CORA.cpp's `WrappingFreeSteps` in its order (the inputs of `standardSteps`, `nearest` only); `steps`, each `tp` (at its end) and `R` (over the step) |
 | `blockStep` | `X`, `U`, `u`, `dt`, `eAdt`, `Ainv` (none for a singular `A`), `terms` (`A`, `w`: `Aⁱ` and `Δtⁱ⁺¹/(i+1)!`), `rem`, `F`, `G` (`inf`, `sup`) | `LinearSys.blockStepFloat`, CORA.cpp's `priv_one_step` on one block in its order, the enclosure of the hull `Zonotope.encloseCut` (the inputs are the exponential, the inverse, the powers with their weights and the remainder and correction matrices, `nearest` only); `sets`, each `Z`: at the end of the step, over it, the homogeneous ones, the time-varying and the constant solution, the curvatures |
 | `reachInner` | `X0`, `eAt`, `T` (the blocks of the exponential of `[A I; 0 0]Δt`), `order`, `steps`, `B` and `U` for an input, `C` for outputs | `LinearSys.reachInnerCora` (`.reachInnerStatesCora` without `C`), CORA.cpp's `Inner` in its order: per step `e^{AΔt} X + T B U` reduced by `reduceUnderApproxSumCora` (the exponential is an input, `nearest` only); `sets`, each `Z`, the initial set first |
@@ -614,6 +617,21 @@ at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA
 6. `Htp = [e^{AΔt}] X ⊞ Pu` (`[e^{AΔt}]` of step 4) and `Rtp = Htp ⊞ PU`. `[F]` is `intervalCorrectionMatrixEntrywise`: the orders `2..η` summed as `min(T_i.inf,0)` (`sumDown`) and `max(T_i.sup,0)` (`sumUp`), with `T_i = corrCoeffLowTight(i) · r^i/i! · Aⁱ` (`intervalCorrTerm`), widened by `W` (`subDown`/`addUp`). `[G]` takes the orders `1..η` of `intervalConstCorrTerm`, widened by `Δt W` (`mulUp Δt W`). Then `Hti = linComb(X, Htp) ⊞ [F] X` and `Rti = Hti ⊞ PU ⊞ [G] u`, each product `Zonotope.mtimesIntervalMat`.
 
 `Pu` is the Taylor form, no `A⁻¹` (CORA's constant input multiplies by `A⁻¹(e^{AΔt} − I)` for invertible `A`; here the singular-`A` branch is used for all `A`). The exponential is the *interval* Taylor sum with directed roundings, not a point sum or Padé.
+
+The runs and general output models of discrete-time and ARX systems (`Ops/OutputModelOps.lean`) are in CORA.cpp's order at every dtype, bit for bit at `nearest`. `K` is the number of time points. A signal is a matrix with a row per time point, zero if left out, as is a matrix of the system. A box is `{"inf","sup"}`; a list has one entry per time point, a list of lists one per time point and input. The trees `f`, `g` are those of `nonlinearSys` and refused where one is not certified smooth on the boxes of the run (`DynExpr.isRegularCheck`); `k` is the tuning of the interval functions (default 20). Fixtures 15767 to 15781.
+
+| op | fields | definition and result |
+|---|---|---|
+| `linearSysDT.simulate` | `A`, `B`, `c`, `C`, `D`, `k`, `E`, `F`, `x0`, `u`, `w` (`K - 1` rows), `v`, `K` | `LinearSysDT.simulateFloat` (`mem_simulateFloat`): `((A x + B u) + c) + E w` and `((C x + D u) + k) + F v`; the states `x`, the outputs `y` |
+| `linearSysDT.computeGO` | `A`, `B`, `C`, `D`, `K` | `LinearSysDT.generalOutputFloat` (`generalOutputFloat_outer`): `A[k]` is `A^(k+1)`, `B[k][j]` is `A^(k-j) B`, `C[k]` is `C A^k`, `D[k][j]` is `C (A^(k-1-j) B)`, `D` for `j = k` |
+| `linearARX.simulate` | `A` (lags 1 to `p`), `B` (lags 0 to `p`), `y0` (the first `p` outputs stacked), `u`, `K` | `LinearARX.simulateFloat` (`mem_simulateFloat`); `y` |
+| `linearARX.computeGO` | `A`, `B`, `K` | `LinearARX.generalOutputFloat` (`generalOutputFloat_outer`): the maps `C[k]` of the first outputs and `D[k][j]` of the inputs. CORA.cpp's `G.A`, `G.B` stack them |
+| `nonlinearSysDT.simulate` | `n`, `m`, `f`, `g` (default the state), `x0`, `u`, `K`, `k` | `NonlinearSysDT.simulateDynExpr` (`mem_simulateDynExpr`); `x`, `y` |
+| `nonlinearSysDT.computeGO` | `n`, `m`, `f`, `g`, `x0`, `u`, `K`, `k` | `NonlinearSysDT.generalOutputDynExpr` (`generalOutputDynExpr_outer`): the nominal run `x`, `y` and the maps `A`, `B`, `C`, `D` of its linearization |
+| `nonlinearARX.simulate` | `p`, `m`, `f` (trees of the window, oldest first, and of `u(k-p), …, u(k)`), `y0`, `u`, `K`, `k` | `NonlinearSysDT.simulateDynExpr` of `NonlinearARX.windowTrees` (`eval_windowTrees`); `y` |
+| `nonlinearARX.computeGO` | as `simulate` | `NonlinearARX.generalOutputDynExpr` (`generalOutputDynExpr_outer`): from the time point `p - 1` on the window `W` and its maps `A` of the first window, `B[j]` of the input `u(j)`, `F[j]` of the linearization error at `p + j`. CORA.cpp's `C`, `D`, `E` are the last blocks of the rows |
+| `nonlinearARX.nonlinearSysDT` | `p`, `m`, `f`, `x`, `u`, `k` | one step of `NonlinearARX.windowTrees` (`eval_windowTrees`): the next window `Y` |
+| `linearSys.nonlinearSys` | `A`, `X` | `LinearSys.nonlinearSysDynExpr` (`eval_nonlinearSysDynExpr`, `ofDynExpr_enclosesAt`): the box `Y` of `A x` over `X`, every row from the first term on, and the Jacobian `J` |
 
 `linearSysDT.` (`Ops/LinearSysDTOps.lean`) serves the set-based observers of CORA.cpp's
 `LinearSysDT::observe` in its order, at `nearest` only. Every request has the system (`A`; `C`,
@@ -1146,15 +1164,16 @@ minimal, so a reply is CORA.cpp's signal exactly when the values agree at every 
 | `finiteSignal.until` | `lhs`, `I`, `rhs`, `low`, `up`, `eps` (default `2^-52`) | `nearest`: `FiniteSignal.untilCora?`, CORA.cpp's `until(I, rhs, low, up)`, Boolean or Kleene. Sound dtypes: `FiniteSignal.untilFloat?` (Boolean, `low` false and `up` true only; true only where the exact until is, `untilFloat?_inner`) |
 | `finiteKleeneSignalBuilder.`: the constructor, `setPossiblyTrue`, `setPossiblyFalse`, `kleeneSignal` | `dur`; `possiblyTrue`, `possiblyFalse` (finite Boolean signals), `I` | `FiniteKleeneSignalBuilder.mk?`, `.setPossiblyTrue?`, `.setPossiblyFalse?` (an `I` from past the duration to `inf` changes nothing), `.kleeneSignal?`; the two signals, or the Kleene `sig` |
 | `atomicProposition.containsLoc` | `locs`, `loc` (0-based) | `AtomicProposition.containsLoc`; `value` |
+| `atomicProposition.evaluatePoint` | `set` (a box), `dims` (0-based), `locs`, `loc`, `x` | `AtomicProposition.evaluatePoint` (`evaluatePoint_sound`); `value` |
+| `atomicProposition.canBeTrue`, `canBeFalse` | the same with a box `S` for `x` | `AtomicProposition.canBeTrue`, `.canBeFalse` (`canBeTrue_sound`, `canBeFalse_sound`): `false` proves that no point of `S` satisfies, or violates, the proposition; `value` |
 
 Only `until` rounds, so every other op answers alike at every dtype. Bit for bit against CORA.cpp's
 Python bindings at `nearest`: fixtures 11000-11272 of `requests-unsound.jsonl` (11000-11089 of
 `requests.jsonl` at `binary64`), and 81,000 random cases:
 signals on the eighths and halves up to 8, a fifth of the times not dyadic (`0.1`, `1/3`,
-...), with the same draws for the intervals of `until`. Not served: `atomicProposition`'s
-`evaluatePoint`, `canBeTrue` and `canBeFalse`, whose set tests carry CORA.cpp's tolerance
-(`100 eps`, `within_tol` and `x + tol` rounded to nearest; the oracle's containment of a point or
-a set is exact); `findLast`, `allTrue` and `anyTrue` of Kleene and four-valued signals, which
+...), with the same draws for the intervals of `until`. The set tests of
+`evaluatePoint`, `canBeTrue` and `canBeFalse` are exact and for boxes only; CORA.cpp's carry a
+tolerance (`100 eps`, `within_tol` and `x + tol` rounded to nearest). Not served: `findLast`, `allTrue` and `anyTrue` of Kleene and four-valued signals, which
 CORALean does not define.
 
 RTL and the analyzers of CORA.cpp's PR #610 (`Ops/RtlOps.lean`, `Ops/AnalyzerOps.lean`,
@@ -1505,28 +1524,32 @@ The Taylor-model ops (`taylm.*`, `Ops/TaylmOps.lean`): a model is `{"vars", "max
 
 | op | fields | definition; reply |
 |---|---|---|
+| `interval` | `T`, `method` (`int`, `bnb`, `bnbAdv`, `bernstein`; default `int`), `eps` (default `2^-10`), `fuel` (default 32) | `Taylm.boundsMono`, `Taylm.optBnb`, `Taylm.optBnbAdv`, `Taylm.optBernstein` (`optBnb_mem` and its siblings): the monomial bounds, branch and bound without and with the re-expansion of every box, or the Bernstein coefficients (at most 20000). Any `eps` and `fuel` is sound; `fuel` caps the steps; `I`. Every dtype |
+| `reexpand` | `T`, `m`, `r` | `Taylm.reexpand` (`reexpand_outer`): the model at `m + r s`, equal monomials not merged. An error unless every `abs m + abs r` is at most 1, rounded up; `T`. Every dtype |
 | `sum`, `prod` | `T`, an array of models of one number of variables | `Taylm.sumMerged`, `Taylm.prodMerged` (`sumMerged_outer`, `prodMerged_outer`): the models added or multiplied from the first to the last, each product at the running order; `T` |
 | `trace` | `A`, a square array of rows of models | `Taylm.traceMerged` (`traceMerged_outer`), `sumMerged` of the diagonal; `T` |
 | `det` | `A` | `Taylm.detMerged` (`detMerged_outer`), CORA.cpp's Laplace expansion along the first row (`A_00 det M_0`, then `plus` / `minus` of `A_0j det M_j`); `T` |
-| `sin`, `cos`, `tan`, `exp`, `log`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `sqrt` | `T` | `Taylm.elemLagrange`: CORA.cpp's domain check on the hull of the expansion, then `Taylm.composeLagrange` and the remainder added; `T`. `nearest` only |
-| `rdivide`, `mrdivide` | `T` and `Q` (`T / Q`), `T` and `s` (`T / s`), or `s` and `Q` (`s / Q`) | `Taylm.rdivideLagrange` (`T` times the model of `1 / Q`), `T.scale (1 / s)`, the model of `1 / Q` scaled by `s`; `T`. `nearest` only |
+| `sin`, `cos`, `tan`, `exp`, `log`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `sqrt` | `T` | `Taylm.elemLagrange` (`elemLagrange_outer`): `Taylm.composeLagrange` and the remainder added; `T`. An error where the function is not certified smooth on the hull of the expansion. Every dtype |
+| `rdivide`, `mrdivide` | `T` and `Q` (`T / Q`), `T` and `s` (`T / s`), or `s` and `Q` (`s / Q`) | `Taylm.rdivideLagrange` (`rdivideLagrange_outer`: `T` times the model of `1 / Q`), `Taylm.divScalar` (`divScalar_outer`), the model of `1 / Q` scaled by `s`; `T`. Every dtype |
 | `affine` | `I`, a bounded box | `Taylm.affine`, CORA.cpp's `from_interval` at order 1: `mid + rad a_i` per coordinate, zero terms left out; `Y`, one model per coordinate. `nearest` only |
 | `evaluate` | `f` (a tree as in `nonlinearSys.*`, on `{"x": i}`), `x` (one model per variable), `p` | `DynExpr.evalTaylm` (`evalTaylm_encloses`), CORA.cpp's `Taylm::evaluate`: `plusMerged`, `minusMerged`, `timesMerged`, `uminus`, `powBinary`; a divisor of at most one term whose range is a point: `scale` by its reciprocal; else `fromRange` of the operation on the operands' `boundsMono`. An error where that range is not certified regular, for `sqrt` also at a lower end `0`, for `exp` at a dtype without its own exponential; `T`. Every dtype |
 | `fromZonotope` | `Z`, `maxOrder` | `Zonotope.taylm`, exact (`Zonotope.taylm_exact`): `T`, per coordinate the center and one linear term per generator, zero coefficients kept; the box of `Z` in `Ierr`. Every dtype |
 | `fromPolyZonotope` | `P` (no error box), `maxOrder` (default 6) | `PolyZonotope.taylmCora`, CORA.cpp's `from_poly_zonotope`. The variables are `1 a_j` for the factors, then one per independent generator. The monomial of each dependent generator is `1 a_k^E_kl` by `timesMerged` and `powBinary`, and coordinate `i` is `c_i` plus `G_li` times each monomial plus `GI_ji` times each `a_(p+j)` (`scale`, `plusMerged`, left to right); `T`, one model per coordinate. `nearest` only |
 | `polyZonotope`, `conPolyZono` | `T`, an array of models of one number of variables | `Taylm.polyZonotopeCora`, CORA.cpp's `poly_zonotope`: the terms of degree at least 1 as generators, the constant terms and the midpoints of the remainders in the center, the radii as independent generators, then CORA's constructor (zero generators dropped); `P` on the identifiers `1..k`; `cPZ` the same without rows (`PolyZonotope.conPolyZono`). `nearest` only (`Taylm.polyZonotope` is the sound one) |
 
-`Taylm.composeLagrange` is CORA.cpp's `priv_compose` step for step: around the constant term `c`, the
-series `sum_k a_k (T - c)^k` up to the model's order with the centers of the coefficients at `c`, and
-the Lagrange remainder `a B((T - c)^(N+1))`, `a` the coefficient `N + 1` over the hull of `c` and the
-range of `T`, `B` the monomial bounds of the power formed at the order `2N`. The coefficients are
+`Taylm.composeLagrange` is CORA.cpp's `priv_compose`: around the constant term `c`, the series
+`sum_k a_k (T - c)^k` up to the model's order with the centers of the coefficients at `c`, and the
+Lagrange remainder `a B((T - c)^(N+1))`. Here `a` is the coefficient `N + 1` over the hull of `c` and the
+range of `T`, and `B` the monomial bounds of the power formed at the order `2N`. The coefficients are
 `Taylm.taylorCoefRange`, CORA.cpp's `priv_taylor_coefficients`: the ranges of the closed forms of the
-derivatives (`sin`, `cos`, `exp`, `log`, `sinh`, `cosh`, `1 / x`) as CORA.cpp's `Expr` encloses them,
-and the recurrences of `tan`, `tanh`, `asin`, `acos`, `atan`. They take binary64's `pi`
-(`piBinary64`) and keep only the centers at `c`, so they are CORA.cpp's computation and no enclosure:
-served at `nearest` only, where they agree with CORA.cpp bit for bit (fixtures 10600-10702, built
-and run by CORA.cpp). A model outside a function's domain (`log`, `asin`, `acos`, `tan`, the divisor) is an
-error, as in CORA.cpp.
+derivatives (`sin`, `cos`, `exp`, `log`, `sinh`, `cosh`, `1 / x`) and the recurrences of `tan`, `tanh`,
+`asin`, `acos`, `atan`.
+
+At `nearest` they agree with CORA.cpp bit for bit (fixtures 10600-10702, built and run by CORA.cpp; 15782-15805 at guaranteed dtypes). At a
+guaranteed dtype three terms are added that vanish at `nearest`: the distance of a coefficient from the
+center of its interval times the range of the power, an enclosure of `pi` (`Interval.piRange`), and both roundings
+of every constant and running product. The result is an enclosure (`Taylm.elemLagrange_outer`). A model
+outside a function's domain (`log`, `asin`, `acos`, `tan`, the divisor) is an error, as in CORA.cpp.
 
 `sqrt`'s coefficients are CORA.cpp's `aux_sqrt`: `C(1/2, k) k!` the running product of the
 `1/2 - (i - 1)`, the power `x^k` the running product of the ends from `1`, the range
@@ -1832,10 +1855,14 @@ and `a.p != 0` proves that no `g` reaches `p`; a `p` outside the span with no su
 gets a finite lower bound. `Zonotope.zonotopeNormE` is the `Inf`-valued definition of the real layer.
 
 `tensorMultiplication` reads CORA's `options.list`: `perm`, the rows `[i, j, k]` of generator
-indices (0-based, of the zonotope with its error box made generators, so `h + n` of them), `map`, the
-combination of each row (0-based) and `C`, the number of combinations. `M` is the third-order tensor
+indices (0-based; an error box that is not zero counts as `n` further generators), `map`, the
+combination of each row (0-based) and `C`, the number of combinations. At a guaranteed dtype the
+lists must be complete (`TensorLists.isComplete`): every triple exactly once, the rows of a
+combination reorderings of one another, at most 12 generators. `M` is the third-order tensor
 `{M_1, ..., M_n}`: `n` blocks, each an array of `n` matrices `n x n`, `M{i}(j, k, l)` the entry `(k, l)`
-of the `j`-th matrix of block `i`; `Z` has the center `0` CORA requires.
+of the `j`-th matrix of block `i`; `Z` has the center `0` CORA requires. Every column is the plain sum
+of CORA.cpp's products, `M_ijkl ((g_1j g_2k) g_3l)` over the triples from the last to the first
+(`Zonotope.tripleTerms`), at `nearest` bit for bit; the rounding is in the error box.
 
 `underapproximate` gives, per direction `S_i`, the vertices `c +- sum_j sign(S_i . g_j) g_j`, `null`
 where `Zonotope.underapproximate` certifies none: the candidate is returned if
@@ -2172,6 +2199,40 @@ reply `empty`, else `lo`, `hi`. `intersectSound`: `Float.LevelSet.intersectSound
 `empty`, `box` (with `lo`, `hi`), else `Z`. Both take `p`, `k` (elementary functions and `pi`,
 default 20 and 8) and `steps` (bisection of the roots, default 60). Fixtures 13506-13512, at
 `nearest` 13513-13515.
+
+## `polyZonotope.stack`, `polyZonotope.subs` and `conZonotope.minkDiffV`
+
+At every dtype. `polyZonotope.stack` (`P`, `Q`): one set above the other, the factors of equal
+identifiers shared, `PolyZonotope.stack` (`stack_outer`) and CORA's constructor. `polyZonotope.subs`
+(`P`, `Q`, `idu`): the factors `idu` of `P` replaced by the coordinates of `Q`, `PolyZonotope.subs`
+(`subs_outer`), then the replaced factors removed (`rmUnused_outer`), the constructor and the
+constants folded into the center. `Q` must have neither independent generators nor an error box.
+Both reply `P`, at `nearest` bit for bit that of CORA.cpp when the operands are sent as its
+constructor stores them, equal exponents merged (45 random calls each).
+
+`conZonotope.minkDiffV` (`Z`, `V`, one vertex per column): the zonotope minus the hull of the
+vertices, `ConZonotope.minkDiffV` (`minkDiffV_outer`), the translated zonotopes intersected in turn;
+reply `cZ`. Fixtures 15851-15870 are these, the methods of `taylm.interval`, `taylm.reexpand` and
+`atomicProposition`.
+
+## `syntaxTree.contract`
+
+`SyntaxTree.contractFloat` (`contractFloat_sound`), at every dtype: the forward-backward contraction
+of CORA's `syntaxTree.m` for one expression, with every operator of that class. Fields: `tree`, the
+box `B` (`inf`, `sup`), the interval `target` (dimension 1), and optionally `p`, `k` (elementary
+functions and `pi`, default 20 and 8) and `steps` (bisection of the roots, default 60).
+
+A tree is `{"x": i}` or `{"op": name, "args": [...]}`. The operators of two trees are `add`, `sub`
+and `mul`, one operand of which may be a number `{"const": c}`. Those of one tree are `power` and
+`mpower` (with a natural `k`), `exp`, `log`, `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`,
+`sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `neg`, `uplus`. `sum` and `prod` fold any number
+of trees from the left; `mtimes` takes a row and a column of trees and is one entry of the product.
+
+Reply: `value`, the range of the expression over the box, and `status`. `ok` comes with `box`, which
+holds every point of `B` whose value lies in the target; `emptySet` and `outOfDomain` say that there
+is none. A node that is not certified refuses the request: an operand outside the domain, below 1
+for `log`, off the principal branch for `tan`, or a value above `2^p / 2` for the functions with a
+series. Fixtures 15822-15843, at `nearest` 50 more.
 
 ## `levelSet.decideBox`
 

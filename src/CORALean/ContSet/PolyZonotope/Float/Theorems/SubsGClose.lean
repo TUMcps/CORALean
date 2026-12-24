@@ -53,8 +53,8 @@ theorem PolyZonotope.subsG_close (pZ : PolyZonotope (Vec 𝕋 n)) {nu : ℕ}
     (h₁ : toReal ((pZ.subsTerms pZin idu).get l).2.1.inf ≤ ρ)
     (h₂ : ρ ≤ toReal ((pZ.subsTerms pZin idu).get l).2.1.sup) : -- --- CONCL ---
     |ρ * toReal (pZ.G ((pZ.subsTerms pZin idu).get l).1 r)
-        - toReal (pZ.step_subsGDown pZin idu r l)|
-      ≤ toReal (pZ.step_subsGDiff pZin idu r l) := by -- --- PROOF ---
+        - toReal (pZ.step_subsGDown (pZ.subsTerms pZin idu) r l)|
+      ≤ toReal (pZ.step_subsGDiff (pZ.subsTerms pZin idu) r l) := by -- --- PROOF ---
   have hb := Real.Interval.mul_between_corners h₁ h₂
     (le_refl (toReal (pZ.G ((pZ.subsTerms pZin idu).get l).1 r)))
     (le_refl (toReal (pZ.G ((pZ.subsTerms pZin idu).get l).1 r)))
@@ -62,7 +62,7 @@ theorem PolyZonotope.subsG_close (pZ : PolyZonotope (Vec 𝕋 n)) {nu : ℕ}
   have hhi := le_trans hb.2 (Interval.le_mulHi _ _ _ _)
   have hgap := sub_le_subUp (Interval.mulHi ((pZ.subsTerms pZin idu).get l).2.1.inf
     ((pZ.subsTerms pZin idu).get l).2.1.sup (pZ.G ((pZ.subsTerms pZin idu).get l).1 r)
-    (pZ.G ((pZ.subsTerms pZin idu).get l).1 r)) (pZ.step_subsGDown pZin idu r l)
+    (pZ.G ((pZ.subsTerms pZin idu).get l).1 r)) (pZ.step_subsGDown (pZ.subsTerms pZin idu) r l)
   rw [abs_le]
   simp only [PolyZonotope.step_subsGDiff, PolyZonotope.step_subsGDown] at hgap ⊢
   constructor <;> linarith [hlo, hhi, hgap]

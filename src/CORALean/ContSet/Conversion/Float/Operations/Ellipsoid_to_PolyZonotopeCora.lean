@@ -70,7 +70,7 @@ def Ellipsoid.step_variableCora (i : Fin n) (lo hi : 𝕋) : Taylm 𝕋 n :=
 `cos` and `sin` never are. -/
 @[step_of Ellipsoid.polyZonotopeCora]
 def Ellipsoid.step_elemCora (f : Taylm.TaylorFunction) (T : Taylm 𝕋 n) : Taylm 𝕋 n :=
-  (Taylm.elemLagrange 0 0 f T).getD T
+  (Taylm.elemLagrange 20 20 f T).getD T
 
 /-- The unit ball in spherical coordinates: angle `i` multiplies `b_{i-1}` by its cosine and
 `b_i, …, b_{n-1}` by its sine. -/

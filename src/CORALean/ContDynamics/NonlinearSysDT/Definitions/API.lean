@@ -10,6 +10,8 @@ public import CORALean.ContDynamics.NonlinearSysDT.Definitions.GOFloat
 public import CORALean.ContDynamics.NonlinearSysDT.Definitions.FloatJacModel
 public import CORALean.ContDynamics.NonlinearSysDT.Definitions.ConsistentSet
 public import CORALean.ContDynamics.NonlinearSysDT.Definitions.ExactUncertainSet
+public import CORALean.ContDynamics.NonlinearSysDT.Definitions.FloatJacModelEnclosesAt
+public import CORALean.ContDynamics.NonlinearSysDT.Definitions.OfDynExpr
 
 /-!
 # What `NonlinearSysDT` means beyond the system itself

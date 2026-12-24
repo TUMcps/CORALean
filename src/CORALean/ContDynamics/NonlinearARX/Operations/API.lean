@@ -10,6 +10,8 @@ public import CORALean.ContDynamics.NonlinearARX.Operations.ToNonlinearSysDT
 public import CORALean.ContDynamics.NonlinearARX.Operations.ToNonlinearSysDTFloat
 public import CORALean.ContDynamics.NonlinearARX.Operations.FloatJacModelToNonlinearSysDTFloat
 public import CORALean.ContDynamics.NonlinearARX.Operations.RevBlocks
+public import CORALean.ContDynamics.NonlinearARX.Operations.WindowTrees
+public import CORALean.ContDynamics.NonlinearARX.Operations.GeneralOutputDynExpr
 
 /-!
 # Nonlinear ARX models: the conversion

@@ -15,6 +15,12 @@ import CORALean.Specification.FiniteSignal.Operations.Set
 import CORALean.Specification.FiniteSignal.Operations.UntilCora
 import CORALean.Specification.FiniteSignal.Operations.UntilFloat
 import CORALean.Specification.Kleene.Operations.Basic
+import CORALean.Specification.Instances
+import CORALean.Specification.AtomicProposition.Operations.EvaluatePoint
+import CORALean.Specification.AtomicProposition.Operations.CanBeTrue
+import CORALean.Specification.AtomicProposition.Operations.CanBeFalse
+import CORALean.Examples.Oracle.Ops.SetCodec
+import CORALean.ContSet.Interval.Float.Instances
 
 /-!
 # The finite-signal ops: CORA's finiteSignal, finiteKleeneSignalBuilder, atomicProposition
@@ -228,8 +234,27 @@ def handleFiniteKleeneSignalBuilderOp (dops : DtypeOps 𝕋) (op : String) (req 
     pure [("sig", printFinite dops s)])
   | _ => none
 
+/-- The containment of boxes, end by end. -/
+private instance {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] (k : ℕ) :
+    Contains (ℐ𝒱[𝕋] k) (ℐ𝒱[𝕋] k) := containsBoxOuter (S := ℐ𝒱[𝕋])
+
+/-- The test for boxes without a common point. -/
+private instance {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] (k : ℕ) :
+    IsDisjoint (ℐ𝒱[𝕋] k) (ℐ𝒱[𝕋] k) := isDisjointBoxOuter (S := ℐ𝒱[𝕋])
+
+/-- The proposition of a box `set` read at the 0-based dimensions `dims` of `n`, in `locs`. -/
+private def aux_proposition {𝕋 : Type} [FloatOps 𝕋] (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
+    Except String (AtomicProposition ℐ𝒱[𝕋] n) := do
+  let dims ← natArrField req "dims"
+  let I ← parseIntervalVecFixed dops.readExact dims.size (← field req "set")
+  let locs ← natArrField req "locs"
+  if h : ∀ k : Fin dims.size, dims[k] < n then
+    pure ⟨dims.size, I, fun k => ⟨dims[k], h k⟩, locs.toList⟩
+  else throw s!"`dims` must be below {n}, the dimension"
+
 /-- `op` of `atomicProposition.`, run; `none` for a name this file does not serve. -/
-def handleAtomicPropositionOp (op : String) (req : Json) : Option Resp :=
+def handleAtomicPropositionOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
+    (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "containsLoc" => some (do
     checkFields op req ["locs", "loc"]
@@ -237,6 +262,20 @@ def handleAtomicPropositionOp (op : String) (req : Json) : Option Resp :=
     let loc ← natField req "loc"
     let ap : AtomicProposition (fun _ => Unit) 0 := ⟨0, (), Fin.elim0, locs.toList⟩
     valueBool (ap.containsLoc loc))
+  -- a point, and a box of points: `true` only where some point satisfies or violates it
+  | "evaluatePoint" => some (do
+    checkFields op req ["set", "dims", "locs", "loc", "x"]
+    let ⟨n, x⟩ ← parseVecDyn dops.readExact (← field req "x")
+    let ap ← aux_proposition dops n req
+    valueBool (ap.evaluatePoint x (← natField req "loc")))
+  | "canBeTrue" | "canBeFalse" => some (do
+    checkFields op req ["set", "dims", "locs", "loc", "S"]
+    let n ← natField (← field (← field req "S") "inf") "rows"
+    let S ← parseIntervalVecFixed dops.readExact n (← field req "S")
+    let ap ← aux_proposition dops n req
+    let loc ← natField req "loc"
+    valueBool (if op == "canBeTrue" then ap.canBeTrue (𝕋 := 𝕋) S loc
+      else ap.canBeFalse (𝕋 := 𝕋) S loc))
   | _ => none
 
 /-- Every op of `finiteSignal.`, without the prefix. -/
@@ -249,7 +288,8 @@ def finiteKleeneSignalBuilderOpNames : List String :=
   [ "finiteKleeneSignalBuilder", "setPossiblyTrue", "setPossiblyFalse", "kleeneSignal" ]
 
 /-- Every op of `atomicProposition.`, without the prefix. -/
-def atomicPropositionOpNames : List String := [ "containsLoc" ]
+def atomicPropositionOpNames : List String :=
+  [ "containsLoc", "evaluatePoint", "canBeTrue", "canBeFalse" ]
 
 end CORALean.Oracle
 

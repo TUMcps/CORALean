@@ -32,6 +32,7 @@ public import CORALean.ContSet.ZonoBundle.Float.Operations.ReduceCombined
 public import CORALean.ContSet.ZonoBundle.Float.Operations.Shrink
 public import CORALean.ContSet.ZonoBundle.Float.Operations.EncloseTight
 public import CORALean.ContSet.ZonoBundle.Float.Operations.Materialise
+public import CORALean.ContSet.ZonoBundle.Float.Operations.BoundDotDual
 
 /-!
 # What a float zonotope bundle computes, collected

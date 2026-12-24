@@ -93,6 +93,7 @@ public import CORALean.ContSet.Conversion.Float.Theorems.IntervalMatPolytopeCont
 public import CORALean.ContSet.Conversion.Float.Theorems.ZonotopeMatPolytopeContains
 public import CORALean.ContSet.Conversion.Float.Theorems.VPolytopeIntervalMatrixContains
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeFoldContains
+public import CORALean.ContSet.Conversion.Float.Theorems.AddMemZonotopeWithError
 
 /-!
 # The guarantees of the Float conversions, collected

@@ -189,7 +189,7 @@ Rulings on borderline cases:
 | [polytope](contSet/polytope.md) | contSet | 58 | 3 | 39 | 0 | 3 | 1 | 12 | 10 |
 | [probZonotope](contSet/probZonotope.md) | contSet | 28 | 2 | 15 | 0 | 2 | 0 | 9 | 5 |
 | [spectraShadow](contSet/spectraShadow.md) | contSet | 33 | 0 | 24 | 0 | 0 | 0 | 9 | 6 |
-| [taylm](contSet/taylm.md) | contSet | 51 | 1 | 27 | 0 | 11 | 0 | 12 | 1 |
+| [taylm](contSet/taylm.md) | contSet | 51 | 1 | 36 | 0 | 2 | 0 | 12 | 1 |
 | [zonoBundle](contSet/zonoBundle.md) | contSet | 44 | 3 | 31 | 0 | 3 | 0 | 7 | 6 |
 | [zonotope](contSet/zonotope.md) | contSet | 80 | 3 | 58 | 0 | 5 | 0 | 14 | 16 |
 | [zoo](contSet/zoo.md) | contSet | 12 | 0 | 10 | 0 | 0 | 0 | 2 | 2 |

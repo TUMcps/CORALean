@@ -414,6 +414,7 @@ public import CORALean.ContSet.Zonotope.Real.Theorems.VecVolumeEqZero
 public import CORALean.ContSet.Zonotope.Real.Theorems.InterIneqsEqEmptyOfRow
 public import CORALean.ContSet.Zonotope.Real.Theorems.NegSumAbsLeSumMul
 public import CORALean.ContSet.Zonotope.Real.Theorems.ZonotackFactorsIsLeast
+public import CORALean.ContSet.Zonotope.Real.Theorems.TensorListsOfIsComplete
 
 /-!
 # What `Zonotope` guarantees

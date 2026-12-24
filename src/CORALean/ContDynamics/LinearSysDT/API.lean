@@ -39,6 +39,7 @@ public import CORALean.ContDynamics.LinearSysDT.Definitions.IsFaultRadiusLmiGain
 public import CORALean.ContDynamics.LinearSysDT.Definitions.IsHMinusLmiGain
 public import CORALean.ContDynamics.LinearSysDT.Definitions.IsHMinusLmiPhi
 public import CORALean.ContDynamics.LinearSysDT.Definitions.IsHMinusStepPositive
+public import CORALean.ContDynamics.LinearSysDT.Definitions.GeneralOutput
 
 /-!
 # Discrete-time linear systems, collected

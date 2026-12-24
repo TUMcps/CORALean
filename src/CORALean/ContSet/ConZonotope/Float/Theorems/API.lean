@@ -50,6 +50,7 @@ public import CORALean.ContSet.ConZonotope.Float.Theorems.SplitWithOuter
 public import CORALean.ContSet.ConZonotope.Float.Theorems.UnionSubsetLinComb
 public import CORALean.ContSet.ConZonotope.Float.Theorems.ZeroFeasibleNonempty
 public import CORALean.ContSet.ConZonotope.Float.Theorems.DualBoundLe
+public import CORALean.ContSet.ConZonotope.Float.Theorems.BoundDotDualLe
 
 /-!
 # What the float `ConZonotope` guarantees

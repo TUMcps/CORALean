@@ -181,6 +181,20 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.DivRowsOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ExistsMemOneParam
 public import CORALean.ContSet.Zonotope.Float.Theorems.OfOneParamPolyOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.CubMapMonomialBracket
+public import CORALean.ContSet.Zonotope.Float.Theorems.MemOfError
+public import CORALean.ContSet.Zonotope.Float.Theorems.MtimesNearOuter
+public import CORALean.ContSet.Zonotope.Float.Theorems.ExistsWithoutErrorAdd
+public import CORALean.ContSet.Zonotope.Float.Theorems.ZeroMemOfIsCentered
+public import CORALean.ContSet.Zonotope.Float.Theorems.EqZeroOfIsOriginStored
+public import CORALean.ContSet.Zonotope.Float.Theorems.AddMemPlus
+public import CORALean.ContSet.Zonotope.Float.Theorems.MemReduce
+public import CORALean.ContSet.Zonotope.Float.Theorems.MulVecMemMtimes
+public import CORALean.ContSet.Zonotope.Float.Theorems.ToRealVecMemPoint
+public import CORALean.ContSet.Zonotope.Float.Theorems.MemPointZero
+public import CORALean.ContSet.Zonotope.Float.Theorems.EncloseCutOuter
+public import CORALean.ContSet.Zonotope.Float.Theorems.TripleTermsBracket
+public import CORALean.ContSet.Zonotope.Float.Theorems.AbsDotLeDirReach
+public import CORALean.ContSet.Zonotope.Float.Theorems.ZonotopeNormAtLe
 
 /-!
 # What `Zonotope` guarantees

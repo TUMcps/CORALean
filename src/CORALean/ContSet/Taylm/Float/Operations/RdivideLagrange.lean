@@ -9,9 +9,9 @@ public import CORALean.ContSet.Taylm.Float.Operations.ElemLagrange
 
 The quotient of two Taylor models as CORA.cpp's `Taylm::rdivide` computes it: the model of `1 / S`
 (`Taylm.elemLagrange` of `inverse`), then the product of `T` with it at the order of `T`
-(`Taylm.timesMerged`); `none` where the hull of the divisor's expansion holds
-`0`. Bit for bit CORA.cpp's at round-to-nearest; no enclosure at a guaranteed
-format (see `Taylm.composeLagrange`).
+(`Taylm.timesMerged`); `none` where the hull of the divisor's expansion may hold `0`. Bit for bit
+CORA.cpp's at round-to-nearest, and an enclosure at every guaranteed format
+(`Taylm.rdivideLagrange_outer`).
 
 ## Inputs
 * `p` – the first tuning parameter of the interval functions
@@ -25,7 +25,7 @@ format (see `Taylm.composeLagrange`).
 
 -- Authors:       Claude Opus 5.5
 -- Written:       15-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 

@@ -1,6 +1,7 @@
 import CORALean.ContDynamics.LinearSys.Operations.ReachStandardPolySoundFloat
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.AdmissibleOrderFloat
+import CORALean.Examples.Oracle.Ops.InitReachOps
 import CORALean.Examples.Oracle.Ops.LinErrorBoundOps
 import CORALean.Examples.Oracle.Ops.ReachAdaptiveOps
 import CORALean.Examples.Oracle.Ops.StandardStepsOps
@@ -990,7 +991,7 @@ def linearSysOpNames : List String :=
     "blockStep", "reachInner",
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
     "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov",
-    "reachKrylovSound" ]
+    "reachKrylovSound", "initReachPost", "stepSolutions" ]
 
 /-- `op` of `linearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -1021,6 +1022,8 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
   | "reachKrylov" => some (handleLinearSysReachKrylov dops req)
   | "reachKrylovSound" => some (handleLinearSysReachKrylovSound dops req)
   | "standardSteps" => some (handleStandardSteps dops req)
+  | "initReachPost" => some (handleInitReachPost dops req)
+  | "stepSolutions" => some (handleStepSolutions dops req)
   | "wrappingFreeSteps" => some (handleWrappingFreeSteps dops req)
   | "blockStep" => some (handleBlockStep dops req)
   | "reachInner" => some (handleReachInner dops req)

@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContSet.Zonotope.Float.Operations.ZonotopeNorm
+public import CORALean.ContSet.Zonotope.Float.Theorems.ZonotopeNormAtLe
 public import CORALean.ContSet.Zonotope.Real.Theorems.ZonotopeNormETop
 
 @[expose] public section
@@ -48,67 +49,11 @@ local notation "ZR[" Z "]" =>
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- `|a·p|` is at most `s` times the rounded `Σ_j |a·g_j|`, where `G γ = p` and `|γ_j| ≤ s`. -/
-private theorem aux_abs_dot_le (Z : Zonotope (Vec 𝕋 (n + 1))) (a p : Vec 𝕋 (n + 1))
-    (γ : Fin Z.h → ℝ) (hγ : ∀ k, ∑ j, toReal (Z.G j k) * γ j = toReal (p k)) (s : ℝ)
-    (hs0 : 0 ≤ s) (hs : ∀ j, |γ j| ≤ s) : -- --- CONCL ---
-    |∑ k, toReal (a k) * toReal (p k)| ≤ s * toReal (Z.step_dirReach a) := by -- --- PROOF ---
-  have hterm : ∀ j, |∑ k, toReal (a k) * toReal (Z.G j k)|
-      ≤ toReal (maximum (dotUp a (Z.G j)) (neg (dotDown a (Z.G j)))) := fun j => by
-    rw [toReal_maximum, toReal_neg]
-    have h1 := le_dotUp a (Z.G j)
-    have h2 := dotDown_le a (Z.G j)
-    have h3 := le_max_left (toReal (dotUp a (Z.G j))) (-toReal (dotDown a (Z.G j)))
-    have h4 := le_max_right (toReal (dotUp a (Z.G j))) (-toReal (dotDown a (Z.G j)))
-    rw [abs_le]
-    exact ⟨by linarith, by linarith⟩
-  -- `a·p` is the sum of `γ_j (a·g_j)`
-  have heq : ∑ k, toReal (a k) * toReal (p k)
-      = ∑ j, γ j * ∑ k, toReal (a k) * toReal (Z.G j k) := by
-    have : ∀ k, toReal (a k) * toReal (p k)
-        = ∑ j, γ j * (toReal (a k) * toReal (Z.G j k)) := fun k => by
-      rw [← hγ k, Finset.mul_sum]
-      exact Finset.sum_congr rfl fun j _ => by ring
-    rw [Finset.sum_congr rfl fun k _ => this k, Finset.sum_comm]
-    exact Finset.sum_congr rfl fun j _ => by rw [Finset.mul_sum]
-  -- each term is at most `s` times the rounded `|a·g_j|`
-  have hbound : ∀ j, |γ j * ∑ k, toReal (a k) * toReal (Z.G j k)|
-      ≤ s * toReal (maximum (dotUp a (Z.G j)) (neg (dotDown a (Z.G j)))) := fun j => by
-    rw [abs_mul]
-    exact mul_le_mul (hs j) (hterm j) (abs_nonneg _) hs0
-  rw [heq]
-  refine le_trans (Finset.abs_sum_le_sum_abs _ _)
-    (le_trans (Finset.sum_le_sum fun j _ => hbound j) ?_)
-  rw [← Finset.mul_sum]
-  exact mul_le_mul_of_nonneg_left (sum_le_sumUp _) hs0
-
-/-- Every direction's bound is at most the norm of a coefficient vector reaching `p`. -/
-private theorem aux_normAt_le (Z : Zonotope (Vec 𝕋 (n + 1))) (p a : Vec 𝕋 (n + 1))
-    (γ : Fin Z.h → ℝ) (hγ : ∀ k, ∑ j, toReal (Z.G j k) * γ j = toReal (p k)) (s : ℝ)
-    (hs0 : 0 ≤ s) (hs : ∀ j, |γ j| ≤ s) : -- --- CONCL ---
-    toReal (Z.step_zonotopeNormAt p a) ≤ s := by -- --- PROOF ---
-  unfold Zonotope.step_zonotopeNormAt
-  split_ifs with hr
-  · have hr' : 0 < toReal (Z.step_dirReach a) := by
-      simpa [toReal_zero] using toReal_lt_of_ltStrict hr
-    have hab := aux_abs_dot_le Z a p γ hγ s hs0 hs
-    have h1 := dotDown_le a p
-    have h2 := le_dotUp a p
-    rw [toReal_maximum]
-    refine max_le ?_ ?_
-    · refine le_trans (divDown_le_div _ _ hr') ?_
-      rw [div_le_iff₀ hr']
-      linarith [le_abs_self (∑ k, toReal (a k) * toReal (p k))]
-    · refine le_trans (divDown_le_div _ _ hr') ?_
-      rw [div_le_iff₀ hr', toReal_neg]
-      linarith [neg_abs_le (∑ k, toReal (a k) * toReal (p k))]
-  · rw [toReal_zero]; exact hs0
-
 /-- A folded maximum of such bounds stays below `s`. -/
 private theorem aux_foldl_le (Z : Zonotope (Vec 𝕋 (n + 1))) (p : Vec 𝕋 (n + 1)) (s : ℝ)
-    (hb : ∀ a, toReal (Z.step_zonotopeNormAt p a) ≤ s) : -- --- CONCL ---
+    (hb : ∀ a, toReal (Z.zonotopeNormAt p a) ≤ s) : -- --- CONCL ---
     ∀ (l : List (Vec 𝕋 (n + 1))) (init : 𝕋), toReal init ≤ s →
-      toReal (l.foldl (fun best a => maximum best (Z.step_zonotopeNormAt p a)) init)
+      toReal (l.foldl (fun best a => maximum best (Z.zonotopeNormAt p a)) init)
         ≤ s := by -- --- PROOF ---
   intro l
   induction l with
@@ -148,7 +93,7 @@ theorem Zonotope.zonotopeNorm_le (Z : Zonotope (Vec 𝕋 (n + 1)))
     have hs : ∀ j, |γ j| ≤ ‖γ‖ := fun j => by
       simpa [Real.norm_eq_abs] using norm_le_pi_norm γ j
     -- the direction is orthogonal to every generator, so `a·p = 0`
-    have hab := aux_abs_dot_le Z a p γ (hreach γ hγ) ‖γ‖ (norm_nonneg _) hs
+    have hab := Zonotope.abs_dot_le_dirReach Z a p γ (hreach γ hγ) ‖γ‖ (norm_nonneg _) hs
     have hr := toReal_le_of_le ha.1
     rw [toReal_zero] at hr
     have h0 : |∑ k, toReal (a k) * toReal (p k)| ≤ 0 :=
@@ -177,7 +122,7 @@ theorem Zonotope.zonotopeNorm_le (Z : Zonotope (Vec 𝕋 (n + 1)))
     have hs : ∀ j, |γ j| ≤ ‖γ‖ := fun j => by
       simpa [Real.norm_eq_abs] using norm_le_pi_norm γ j
     refine EReal.coe_le_coe_iff.mpr (aux_foldl_le Z p ‖γ‖ (fun a =>
-      aux_normAt_le Z p a γ (hreach γ hγ) ‖γ‖ (norm_nonneg _) hs) _ _ ?_)
+      Zonotope.zonotopeNormAt_le Z p a γ (hreach γ hγ) ‖γ‖ (norm_nonneg _) hs) _ _ ?_)
     rw [toReal_zero]; exact norm_nonneg _
   · -- `none` is returned only where no coefficient vector reaches the point
     by_cases hex : ∃ γ : Vec ℝ ZR[Z].h, ZR[Z].genMap γ = toRealVec p

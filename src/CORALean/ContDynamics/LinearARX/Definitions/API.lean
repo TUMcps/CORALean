@@ -1,7 +1,9 @@
 module
 
+public import CORALean.ContDynamics.LinearARX.Definitions.Basic
 public import CORALean.ContDynamics.LinearARX.Definitions.GO
 public import CORALean.ContDynamics.LinearARX.Definitions.GOFloat
+public import CORALean.ContDynamics.LinearARX.Definitions.IsOutputMap
 public import CORALean.ContDynamics.LinearARX.Definitions.ReachOutExact
 public import CORALean.ContDynamics.LinearARX.Definitions.ReachWindowExact
 

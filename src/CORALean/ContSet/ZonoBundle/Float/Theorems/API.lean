@@ -30,6 +30,7 @@ public import CORALean.ContSet.ZonoBundle.Float.Theorems.RepresentsaEmptySetSoun
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.ShrinkOuter
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.SplitOuter
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.UnionSubsetLinComb
+public import CORALean.ContSet.ZonoBundle.Float.Theorems.BoundDotDualLe
 
 /-!
 # What a float zonotope bundle guarantees, collected

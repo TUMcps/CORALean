@@ -3,6 +3,8 @@ module
 public import CORALean.Specification.SyntaxTree.Operations.Backpropagation
 public import CORALean.Specification.SyntaxTree.Operations.BackpropagationFloat
 public import CORALean.Specification.SyntaxTree.Operations.Basic
+public import CORALean.Specification.SyntaxTree.Operations.BuildFloat
+public import CORALean.Specification.SyntaxTree.Operations.ContractFloat
 public import CORALean.Specification.SyntaxTree.Operations.FunHanAcos
 public import CORALean.Specification.SyntaxTree.Operations.FunHanAcosFloat
 public import CORALean.Specification.SyntaxTree.Operations.FunHanAcosh
@@ -45,6 +47,7 @@ public import CORALean.Specification.SyntaxTree.Operations.Interval
 public import CORALean.Specification.SyntaxTree.Operations.IntervalFloat
 public import CORALean.Specification.SyntaxTree.Operations.Mtimes
 public import CORALean.Specification.SyntaxTree.Operations.MtimesFloat
+public import CORALean.Specification.SyntaxTree.Operations.NodeFloat
 public import CORALean.Specification.SyntaxTree.Operations.Nthroot
 public import CORALean.Specification.SyntaxTree.Operations.NthrootFloat
 public import CORALean.Specification.SyntaxTree.Operations.NthrootZ

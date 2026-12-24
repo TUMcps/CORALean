@@ -10,6 +10,8 @@ public import CORALean.Specification.SyntaxTree.Definitions.IsSound
 public import CORALean.Specification.SyntaxTree.Definitions.IsSoundFloat
 public import CORALean.Specification.SyntaxTree.Definitions.IsUnarySound
 public import CORALean.Specification.SyntaxTree.Definitions.IsUnarySoundFloat
+public import CORALean.Specification.SyntaxTree.Definitions.ShapeEvalFloat
+public import CORALean.Specification.SyntaxTree.Definitions.ShapeFloat
 public import CORALean.Specification.SyntaxTree.Definitions.SyntaxTreeFloat
 
 /-!

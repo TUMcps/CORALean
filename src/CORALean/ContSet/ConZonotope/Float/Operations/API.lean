@@ -57,6 +57,7 @@ public import CORALean.ContSet.ConZonotope.Float.Operations.CubMap
 public import CORALean.ContSet.ConZonotope.Float.Operations.Materialise
 public import CORALean.ContSet.ConZonotope.Float.Operations.DualBound
 public import CORALean.ContSet.ConZonotope.Float.Operations.KsiIterativeFloat
+public import CORALean.ContSet.ConZonotope.Float.Operations.BoundDotDual
 
 /-!
 # What the float `ConZonotope` computes

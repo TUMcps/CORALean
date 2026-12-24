@@ -3,6 +3,7 @@ import CORALean.ContSet.Taylm.Float.Operations.Affine
 import CORALean.ContSet.Taylm.Float.Operations.BoundsMono
 import CORALean.ContSet.Taylm.Float.Operations.Basic
 import CORALean.ContSet.Taylm.Float.Operations.DetMerged
+import CORALean.ContSet.Taylm.Float.Operations.DivScalar
 import CORALean.ContSet.Taylm.Float.Operations.ElemLagrange
 import CORALean.ContSet.Taylm.Float.Operations.FromRange
 import CORALean.ContSet.Taylm.Float.Operations.PlusScalar
@@ -18,6 +19,10 @@ import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Codec
+import CORALean.ContSet.Taylm.Float.Operations.Reexpand
+import CORALean.ContSet.Taylm.Float.Operations.OptBnbAdv
+import CORALean.ContSet.Taylm.Float.Operations.OptBnb
+import CORALean.ContSet.Taylm.Float.Operations.OptBernstein
 
 /-!
 # The Taylor-model ops: CORA's `taylm` arithmetic as CORA.cpp computes it
@@ -26,10 +31,10 @@ CORA.cpp's `Taylm` methods over the float definitions `taylm.md` links, terms in
 is `{"vars", "maxOrder", "terms": [{"c", "e"}], "rem"}`, a response adds `"Ierr"`. Served: `plus`,
 `minus` (`Q` or `s`), `uminus`, `uplus`, `times` (`Q` or `s`), `power` (`k`), `interval` (`'int'`),
 `constant` (`c`), `fromRange` (`lo`, `hi`), `fromZonotope` (`Z`), `sum`, `prod` (`T`), `trace`,
-`det` (`A`), `evaluate` (`f`, `x`, `p`). At `nearest` only, being no enclosure: `sin`, ..., `tanh`,
-`sqrt` (`Taylm.elemLagrange`), `rdivide`, `mrdivide` (`T / Q`, `T / s`, `s / Q`), `affine` (`I`;
-reply `Y`), and the conversions `fromPolyZonotope` (`P`, `maxOrder`; reply `T`), `polyZonotope`,
-`conPolyZono` (`T`; reply `P`, `cPZ`). Out of a function's domain, an error.
+`det` (`A`), `evaluate` (`f`, `x`, `p`), `sin`, ..., `tanh`, `sqrt` (`Taylm.elemLagrange`),
+`rdivide`, `mrdivide` (`T / Q`, `T / s`, `s / Q`). At `nearest` only: `affine` (`I`; reply `Y`),
+and the conversions `fromPolyZonotope` (`P`, `maxOrder`; reply `T`), `polyZonotope`, `conPolyZono`
+(`T`; reply `P`, `cPZ`). Out of a function's domain, an error.
 
 ## Inputs
 * none
@@ -172,9 +177,9 @@ private def aux_toSet (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp :
       ((Array.range k).map (· + 1)))]
   else pure [("cPZ", printConPolyZono dops.showExact (PolyZonotope.conPolyZono P).materialise)]
 
-/-- The tuning parameters of the interval functions: ignored at `nearest`, the one dtype these
-ops are served at, which computes the functions itself. -/
-private def aux_pk : Nat × Nat := (0, 0)
+/-- The tuning parameters of the interval functions, ignored at `nearest`, which computes the
+functions itself. -/
+private def aux_pk : Nat × Nat := (26, 26)
 
 /-- The second operand: a model `Q` of the same variables, or a number `s`. -/
 private def aux_operand (dops : DtypeOps 𝕋) (op : String) (n : Nat) (req : Json) :
@@ -187,15 +192,35 @@ private def aux_operand (dops : DtypeOps 𝕋) (op : String) (n : Nat) (req : Js
   | none, some _ => do pure (.inr (← dops.readExact "s" (← scalarField req "s")))
   | _, _ => throw s!"{op}: needs exactly one of `Q` and `s`"
 
+/-- The range of a model by the request's `method`: the monomial bounds, branch and bound without
+or with the re-expansion, or the Bernstein coefficients. -/
+private def aux_bounds (dops : DtypeOps 𝕋) (d : DynTaylm 𝕋) (req : Json) :
+    Except String (Interval 𝕋) := do
+  let method ← match fieldOpt req "method" with
+    | none => pure "int"
+    | some _ => strField req "method"
+  let search : Except String (𝕋 × Nat) := do
+    pure (← scalarOrDefault dops req "eps" 1 (-10), ← natOrDefault req "fuel" 32)
+  match method with
+  | "int" => pure d.T.boundsMono
+  | "bnb" => let (eps, fuel) ← search; pure (d.T.optBnb eps fuel)
+  | "bnbAdv" => let (eps, fuel) ← search; pure (d.T.optBnbAdv eps fuel)
+  -- the grid of the Bernstein coefficients has `(N + 1) ^ n` points
+  | "bernstein" =>
+    let N : Nat := (d.T.terms.map fun a => Finset.univ.sup a.2).foldr max 0
+    if (N + 1) ^ d.n > 20000 then throw "interval: more than 20000 Bernstein coefficients"
+    pure d.T.optBernstein
+  | m => throw s!"interval: no method `{m}`, one of int, bnb, bnbAdv, bernstein"
+
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- Every op of `taylm.`, without the prefix. -/
 def taylmOpNames : List String :=
-  ["plus", "minus", "uminus", "uplus", "times", "power", "interval", "constant", "fromRange",
-    "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh", "tanh", "sqrt",
-    "rdivide", "mrdivide", "sum", "prod", "trace", "det", "affine", "fromPolyZonotope",
-    "fromZonotope", "evaluate", "polyZonotope", "conPolyZono"]
+  ["plus", "minus", "uminus", "uplus", "times", "power", "interval", "reexpand", "constant",
+    "fromRange", "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh",
+    "tanh", "sqrt", "rdivide", "mrdivide", "sum", "prod", "trace", "det", "affine",
+    "fromPolyZonotope", "fromZonotope", "evaluate", "polyZonotope", "conPolyZono"]
 
 /-- `op` of `taylm.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -236,11 +261,21 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
     let d ← aux_parse dops (← field req "T")
     pure (aux_print dops (d.T.powBinary (← natField req "k"))))
   | "interval" => some (do
-    checkFields op req ["T"]
+    checkFields op req ["T", "method", "eps", "fuel"]
     let d ← aux_parse dops (← field req "T")
-    let B := d.T.boundsMono
+    let B ← aux_bounds dops d req
     let I : Interval (Vec 𝕋 1) := ⟨fun _ => B.inf, fun _ => B.sup⟩
     pure [("I", printIntervalVec dops.showExact I)])
+  -- the model over a sub-box
+  | "reexpand" => some (do
+    checkFields op req ["T", "m", "r"]
+    let d ← aux_parse dops (← field req "T")
+    let m ← parseVecFixed dops.readExact d.n (← field req "m")
+    let r ← parseVecFixed dops.readExact d.n (← field req "r")
+    if !((List.finRange d.n).all fun k => FloatOps.le (FloatOps.addUp (absolute (m k))
+        (absolute (r k))) FloatOps.one) then
+      throw "reexpand: the box must lie in [-1, 1], |m| + |r| <= 1 rounded up"
+    pure (aux_print dops (d.T.reexpand m r)))
   -- the constructors CORA.cpp's network evaluation builds a neuron from
   | "constant" => some (do
     checkFields op req ["c", "vars", "maxOrder"]
@@ -273,7 +308,6 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
     pure (aux_print dops (Taylm.detMerged A)))
   -- CORA.cpp's quotients: `T / Q`, `T / s` and `s / Q`
   | "rdivide" | "mrdivide" => some (do
-    dops.requireUnguaranteed s!"taylm.{op}"
     checkFields op req ["T", "Q", "s"]
     match fieldOpt req "T", fieldOpt req "Q", fieldOpt req "s" with
     -- a model by a model: the product with the model of `1 / Q`
@@ -284,13 +318,13 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
         | some R => pure (aux_print dops R)
         | none => throw s!"{op}: the range of the divisor holds 0"
       | .inr _ => throw s!"{op}: needs exactly two of `T`, `Q` and `s`"
-    -- a model by a number: the model scaled by `1 / s`
+    -- a model by a number: `Taylm.divScalar`
     | some t, none, some _ => do
       let d ← aux_parse dops t
       let s ← dops.readExact "s" (← scalarField req "s")
-      if FloatOps.le s FloatOps.zero && FloatOps.le FloatOps.zero s then
-        throw s!"{op}: the divisor must not be 0"
-      pure (aux_print dops (d.T.scale (FloatOps.divUp FloatOps.one s)))
+      match d.T.divScalar s with
+      | some R => pure (aux_print dops R)
+      | none => throw s!"{op}: the divisor must not be 0"
     -- a number by a model: the model of `1 / Q` scaled by `s`
     | none, some q, some _ => do
       let d ← aux_parse dops q
@@ -327,7 +361,6 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
   | "polyZonotope" | "conPolyZono" => some (aux_toSet dops op req)
   -- the elementary functions, CORA.cpp's expansion
   | name => (aux_function name).map fun f => do
-    dops.requireUnguaranteed s!"taylm.{op}"
     checkFields op req ["T"]
     let d ← aux_parse dops (← field req "T")
     match Taylm.elemLagrange aux_pk.1 aux_pk.2 f d.T with

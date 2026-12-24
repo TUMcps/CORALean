@@ -38,6 +38,7 @@ import CORALean.ContSet.VPolytope.Float.Operations.ProjectHighDim
 import CORALean.ContSet.VPolytope.Float.Operations.SupportBound
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Specification.Instances
+import CORALean.ContSet.HPolytope.Float.Operations.RepresentsaConHyperplane
 
 /-!
 # The polytope ops: CORA's `polytope` methods
@@ -442,9 +443,12 @@ def handlePolytopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "representsa" => some (do
       checkFields op req ["P", "type", "tol"]
       checkTol op req
-      checkStrOption op req "type" "fullspace"
       let d ← aux_h op dops req "P"
-      valueBool (HPolytope.representsaFullspace d.P))
+      let type ← if (fieldOpt req "type").isSome then strField req "type" else pure "fullspace"
+      match type with
+      | "fullspace" => valueBool (HPolytope.representsaFullspace d.P)
+      | "conHyperplane" => valueBool (HPolytope.representsaConHyperplane d.P)
+      | t => throw s!"representsa: `type` must be fullspace or conHyperplane, not `{t}`")
   -- the arms from `supportFunc` on
   | "supportFunc" => some (handlePolySupportFunc dops req)
   -- the conversions of a vertex polytope

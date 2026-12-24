@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Taylm.Float.Definitions.Basic
 public import CORALean.ContSet.Taylm.Float.Definitions.TaylorFunction
 
 /-!

@@ -33,6 +33,8 @@ public import CORALean.ContDynamics.LinearARX.Theorems.IdentifyBlocksMulVec
 public import CORALean.ContDynamics.LinearARX.Theorems.IdentifyCandidateFit
 public import CORALean.ContDynamics.LinearARX.Theorems.IdentifyCandidateLeastSquares
 public import CORALean.ContDynamics.LinearARX.Theorems.IdentifyLeCandidate
+public import CORALean.ContDynamics.LinearARX.Theorems.MemSimulateFloat
+public import CORALean.ContDynamics.LinearARX.Theorems.GeneralOutputFloatOuter
 
 /-!
 # What the conversion guarantees

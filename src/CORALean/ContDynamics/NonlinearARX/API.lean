@@ -7,6 +7,8 @@ public import CORALean.ContDynamics.NonlinearARX.Definitions.FloatJacModel
 public import CORALean.ContDynamics.NonlinearARX.Operations.API
 public import CORALean.ContDynamics.NonlinearARX.Theorems.API
 public import CORALean.ContDynamics.NonlinearARX.Counterexamples.API
+public import CORALean.ContDynamics.NonlinearARX.Definitions.WindowMaps
+public import CORALean.ContDynamics.NonlinearARX.Definitions.IsLinearized
 
 /-!
 # Nonlinear ARX models, collected

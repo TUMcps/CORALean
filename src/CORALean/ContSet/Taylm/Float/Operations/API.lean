@@ -81,6 +81,7 @@ public import CORALean.ContSet.Taylm.Float.Operations.TimesMerged
 public import CORALean.ContSet.Taylm.Float.Operations.PowBinary
 public import CORALean.ContSet.Taylm.Float.Operations.ConstSparse
 public import CORALean.ContSet.Taylm.Float.Operations.FromRange
+public import CORALean.ContSet.Taylm.Float.Operations.DivScalar
 
 /-!
 # Float Taylor model operations, collected

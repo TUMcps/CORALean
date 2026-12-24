@@ -92,6 +92,11 @@ public import CORALean.ContSet.Taylm.Float.Theorems.TimesMergedOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.PowBinaryOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.ConstSparseOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.FromRangeOuter
+public import CORALean.ContSet.Taylm.Float.Theorems.TaylorCoefRangeMem
+public import CORALean.ContSet.Taylm.Float.Theorems.ComposeLagrangeOuter
+public import CORALean.ContSet.Taylm.Float.Theorems.ElemLagrangeOuter
+public import CORALean.ContSet.Taylm.Float.Theorems.RdivideLagrangeOuter
+public import CORALean.ContSet.Taylm.Float.Theorems.DivScalarOuter
 
 /-!
 # Float Taylor model guarantees, collected
