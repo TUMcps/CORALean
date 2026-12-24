@@ -7,6 +7,7 @@ import CORALean.ContDynamics.LinearSys.MatExp.Operations.TaylorCoeffBoundsFloat
 import CORALean.ContSet.Interval.Float.Operations.MatMul
 import CORALean.ContSet.Interval.Float.Operations.Power
 import CORALean.ContSet.Interval.Float.Operations.Smul
+import CORALean.Global.Float.DirectedNear
 import CORALean.Examples.Oracle.Ops.OpCommon
 
 /-!
@@ -17,6 +18,8 @@ The float layer's primitives one call at a time, for CORA.cpp's copies of them
 `{"f": name, ...}`; the reply `values` has one value per call, a scalar or a list of them. Matrices
 are `n` by `n`, row-major. A scalar is `"m*2^e"`, `null` for NaN, `"inf"` or `"-inf"`; an
 interval is `[lo, hi]`. At `nearest` only: CORA.cpp computes these at nearest.
+`floatPrimitives.directed`: the directed operations of `scalar_interval.h` on the pairs of two lists
+of doubles, at every dtype the same (`DirectedNear.lean`, sound by `DirectedNearSound.lean`).
 
 ## Inputs
 * `dops` – dtype operations
@@ -173,14 +176,56 @@ def handleFloatPrimitives (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       compute at nearest; use dtype `nearest`"
   pure [("values", Json.arr (← (← arrField req "calls").mapM (aux_call dops)))]
 
+/-- A double of the wire, as `DirectedNear` takes it; another number is refused. -/
+private def aux_double (j : Json) : Except String (Dyadic 53) := do
+  match ← scalarField (Json.mkObj [("x", j)]) "x" with
+  | .dy ⟨m, e⟩ =>
+    -- the nearest double to it, itself
+    if e > 1100 ∨ e < -1100 - m.natAbs.log2 then throw "directed: a number out of range"
+    let x : Dyadic 53 := ⟨m, e⟩
+    let d := nearestDyadic x.toRat
+    if d.toRat = x.toRat ∧ |x.toRat| < 2 ^ (1024 : ℤ) then pure d
+    else throw "directed: a number that is no double"
+  | .decNeg _ _ => throw "directed: a decimal fraction is no double"
+
+/-- A directed result: `null` where the rounded one `r` overflows, `"inf"` or `"-inf"` where the
+move does. -/
+private def aux_directed (r : ℚ) (x : Dyadic 53) : Json :=
+  let top : ℚ := 2 ^ (1024 : ℤ)
+  if top ≤ |(nearestDyadic r).toRat| then Json.null
+  else if top ≤ x.toRat then Json.str "inf"
+  else if x.toRat ≤ -top then Json.str "-inf"
+  else Json.str (showExactDyadic ⟨x.mantissa, x.exponent⟩)
+
+/-- `floatPrimitives.directed`: per operation of `scalar_interval.h` its results on the pairs
+`(a[i], b[i])`, `null` for NaN; `widen` takes the pair as an interval. -/
+def handleDirected (req : Json) : Resp := do
+  checkFields "directed" req ["a", "b"]
+  let as ← (← arrField req "a").mapM aux_double
+  let bs ← (← arrField req "b").mapM aux_double
+  if as.size ≠ bs.size then throw "directed: `a` and `b` need one entry per pair each"
+  let ps := as.zip bs
+  let two (r : ℚ → ℚ → ℚ) (f : Dyadic 53 → Dyadic 53 → Dyadic 53) : Json :=
+    Json.arr (ps.map fun (a, b) => aux_directed (r a.toRat b.toRat) (f a b))
+  pure [("addUp", two (· + ·) addUpNear), ("addDown", two (· + ·) addDownNear),
+    ("subUp", two (· - ·) subUpNear), ("subDown", two (· - ·) subDownNear),
+    ("mulUp", two (· * ·) mulUpNear), ("mulDown", two (· * ·) mulDownNear),
+    ("divDown", Json.arr (ps.map fun (a, b) => match divDownNear a b with
+      | some q => aux_directed (a.toRat / b.toRat) q
+      | none => Json.null)),
+    ("widen", Json.arr (ps.map fun (a, b) =>
+      let I := widenNear (a, b)
+      Json.arr #[aux_directed 0 I.1, aux_directed 0 I.2]))]
+
 /-- Every op of this file, without the `floatPrimitives.` prefix. -/
-def floatPrimitivesOpNames : List String := ["calls"]
+def floatPrimitivesOpNames : List String := ["calls", "directed"]
 
 /-- `op` of `floatPrimitives.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleFloatPrimitivesOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "calls" => some (handleFloatPrimitives dops req)
+  | "directed" => some (handleDirected req)
   | _ => none
 
 end CORALean.Oracle

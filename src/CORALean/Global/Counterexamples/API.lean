@@ -1,9 +1,11 @@
 module
 
 public import CORALean.Global.Counterexamples.CoeffNormBallEq
+public import CORALean.Global.Counterexamples.DivDownResidual
 public import CORALean.Global.Counterexamples.Dmdc
 public import CORALean.Global.Counterexamples.DoubleSumPosDef
 public import CORALean.Global.Counterexamples.EllipsotopeRounding
+public import CORALean.Global.Counterexamples.ExprFoldNe
 public import CORALean.Global.Counterexamples.GadgetRadiusIff
 public import CORALean.Global.Counterexamples.GadgetSigma
 public import CORALean.Global.Counterexamples.HorizonErrorBudget

@@ -30,11 +30,11 @@ import CORALean.ContSet.Taylm.Float.Operations.OptBernstein
 CORA.cpp's `Taylm` methods over the float definitions `taylm.md` links, terms in map order; a model
 is `{"vars", "maxOrder", "terms": [{"c", "e"}], "rem"}`, a response adds `"Ierr"`. Served: `plus`,
 `minus` (`Q` or `s`), `uminus`, `uplus`, `times` (`Q` or `s`), `power` (`k`), `interval` (`'int'`),
-`constant` (`c`), `fromRange` (`lo`, `hi`), `fromZonotope` (`Z`), `sum`, `prod` (`T`), `trace`,
-`det` (`A`), `evaluate` (`f`, `x`, `p`), `sin`, ..., `tanh`, `sqrt` (`Taylm.elemLagrange`),
-`rdivide`, `mrdivide` (`T / Q`, `T / s`, `s / Q`). At `nearest` only: `affine` (`I`; reply `Y`),
-and the conversions `fromPolyZonotope` (`P`, `maxOrder`; reply `T`), `polyZonotope`, `conPolyZono`
-(`T`; reply `P`, `cPZ`). Out of a function's domain, an error.
+`constant` (`c`), `fromRange` (`lo`, `hi`), `fromZonotope` (`Z`), `fromInterval` (`I`), `sum`,
+`prod` (`T`), `trace`, `det` (`A`), `evaluate` (`f`, `x`, `p`), `sin`, ..., `tanh`, `sqrt`
+(`Taylm.elemLagrange`), `rdivide`, `mrdivide` (`T / Q`, `T / s`, `s / Q`). At `nearest` only:
+`affine` (`I`; reply `Y`), `fromPolyZonotope` (`P`, `maxOrder`; reply `T`), `polyZonotope`,
+`conPolyZono` (`T`; reply `P`, `cPZ`). Out of a function's domain, an error.
 
 ## Inputs
 * none
@@ -43,9 +43,9 @@ and the conversions `fromPolyZonotope` (`P`, `maxOrder`; reply `T`), `polyZonoto
 * the names of the ops served, or the response fields of an op
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       20-November-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -220,7 +220,7 @@ def taylmOpNames : List String :=
   ["plus", "minus", "uminus", "uplus", "times", "power", "interval", "reexpand", "constant",
     "fromRange", "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh",
     "tanh", "sqrt", "rdivide", "mrdivide", "sum", "prod", "trace", "det", "affine",
-    "fromPolyZonotope", "fromZonotope", "evaluate", "polyZonotope", "conPolyZono"]
+    "fromPolyZonotope", "fromZonotope", "fromInterval", "evaluate", "polyZonotope", "conPolyZono"]
 
 /-- `op` of `taylm.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -350,6 +350,12 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
     let d ← parseZonotope dops.readExact (← field req "Z")
     let T := Zonotope.taylm d.Z (← natField req "maxOrder")
     pure [("T", Json.arr ((List.finRange d.n).toArray.map fun i => aux_model dops (T i)))])
+  -- a box, each coordinate its center plus its radius times its variable
+  | "fromInterval" => some (do
+    checkFields op req ["I", "maxOrder"]
+    let ⟨n, I⟩ ← parseBox dops.readExact (← field req "I")
+    let T := I.taylm (← natField req "maxOrder")
+    pure [("T", Json.arr ((List.finRange n).toArray.map fun i => aux_model dops (T i)))])
   -- a tree of the dynamics at one model per variable
   | "evaluate" => some (do
     checkFields op req ["f", "x", "p"]

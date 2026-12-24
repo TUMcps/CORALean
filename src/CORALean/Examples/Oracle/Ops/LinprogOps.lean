@@ -1,5 +1,6 @@
 import CORALean.Global.LinProg.LinprogFloat
 import CORALean.Global.LinProg.Certify.Operations.Certify
+import CORALean.Global.LinProg.Certify.Operations.ScaleRows
 import CORALean.Global.LinProg.Certify.Operations.WithBoundRows
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.WireScalars
@@ -13,8 +14,8 @@ error CORA.cpp raises. At `nearest` per cost `status`, `x`, `fval`, `dualIneq`, 
 guaranteed dtype the bounds are rows (`LinProg.withBoundRows`) and the answers are checked
 (`LinProg.certify_sound`): per cost `lower` (below every feasible cost), `x` (a feasible point),
 `upper` (above its cost), `empty` (no feasible point), `null` or `false` where unproved. With
-`certify` true the answers are checked at `nearest` too, CORA.cpp's `linprog_certify`: the program
-as it is, its bounds `lb`, `ub` read as the solver reads them (the dtype has the infinities).
+`certify` true they are checked at `nearest` too (`linprog_certify`), the bounds as the solver's.
+`global.linprogScale` scales the rows of a program (`LinProg.scaleRows_feasible`).
 
 ## Inputs
 * `dops` – dtype operations
@@ -24,9 +25,9 @@ as it is, its bounds `lb`, `ub` read as the solver reads them (the dtype has the
 * the response fields, or an error message
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       16-December-2026
--- Last update:   21-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -61,6 +62,19 @@ private def aux_showCertificate (dops : DtypeOps 𝕋) (q : LinProgCertificate �
     ("empty", Json.bool q.empty)]
 
 
+/-- The program of the request: matrices of `n` columns and as many rows as right-hand sides. -/
+private def aux_program (dops : DtypeOps 𝕋) (req : Json) : Except String (LinProg 𝕋) := do
+  let lp : LinProg 𝕋 :=
+    { n := ← natField req "n", f := #[], Aineq := ← readFloatScalars dops req "Aineq",
+      bineq := ← readFloatScalars dops req "bineq", Aeq := ← readFloatScalars dops req "Aeq",
+      beq := ← readFloatScalars dops req "beq", lb := ← readFloatScalars dops req "lb",
+      ub := ← readFloatScalars dops req "ub" }
+  if lp.Aineq.size ≠ 0 && lp.Aineq.size ≠ lp.n * lp.bineq.size ||
+      lp.Aeq.size ≠ 0 && lp.Aeq.size ≠ lp.n * lp.beq.size then
+    throw "linprog: `Aineq` and `Aeq` must have `n` columns and a row per right-hand side"
+  pure lp
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `global.linprog`: CORA.cpp's solver on the program for each cost. -/
@@ -68,17 +82,9 @@ def handleLinprog (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "linprog" req ["n", "Aineq", "bineq", "Aeq", "beq", "lb", "ub", "costs", "certify"]
   let certify ← certifyField req
   -- the program and its costs
-  let lp : LinProg 𝕋 :=
-    { n := ← natField req "n", f := #[], Aineq := ← readFloatScalars dops req "Aineq",
-      bineq := ← readFloatScalars dops req "bineq", Aeq := ← readFloatScalars dops req "Aeq",
-      beq := ← readFloatScalars dops req "beq", lb := ← readFloatScalars dops req "lb",
-      ub := ← readFloatScalars dops req "ub" }
+  let lp ← aux_program dops req
   let costs ← (← arrField req "costs").toList.mapM fun c =>
     readFloatScalars dops (Json.mkObj [("cost", c)]) "cost"
-  -- the matrices have `n` columns and as many rows as right-hand sides
-  if lp.Aineq.size ≠ 0 && lp.Aineq.size ≠ lp.n * lp.bineq.size ||
-      lp.Aeq.size ≠ 0 && lp.Aeq.size ≠ lp.n * lp.beq.size then
-    throw "linprog: `Aineq` and `Aeq` must have `n` columns and a row per right-hand side"
   if (lp.lb.size ≠ 0 && lp.lb.size ≠ lp.n) || (lp.ub.size ≠ 0 && lp.ub.size ≠ lp.n) ||
       costs.any (fun c => c.size ≠ 0 && c.size ≠ lp.n) then
     throw "linprog: `lb`, `ub` and every cost must have `n` entries or none"
@@ -97,6 +103,16 @@ def handleLinprog (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     | .error e => pure [("raised", Json.str e), ("results", Json.arr #[])]
     | .ok rs =>
       pure [("raised", Json.null), ("results", Json.arr (rs.map (aux_showResult dops)).toArray)]
+
+/-- `global.linprogScale`: the rows of the program scaled by powers of two, CORA.cpp's
+`linprog_scale_rows` with `keep` (`LinProg.scaleRows`). -/
+def handleLinprogScale (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "linprogScale" req ["n", "Aineq", "bineq", "Aeq", "beq", "keep"]
+  let keep := ToRat.toRat (← readFloatScalar dops "keep" (← field req "keep"))
+  let S := (← aux_program dops req).scaleRows keep
+  let show' := showFloatScalars dops
+  pure [("Aineq", show' S.Aineq), ("bineq", show' S.bineq), ("Aeq", show' S.Aeq),
+    ("beq", show' S.beq)]
 
 end CORALean.Oracle
 

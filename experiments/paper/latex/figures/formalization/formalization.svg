@@ -85,14 +85,14 @@
 <text x="548" y="260">not yet</text>
 <text x="150" y="280" font-weight="bold">(c) Lean theorems</text>
 <text x="142" y="299" text-anchor="end">Lean theorems</text>
-<rect x="150.0" y="288" width="84.0" height="14" fill="rgb(0,114,189)"/>
-<text x="192.0" y="299" text-anchor="middle" font-size="9" fill="#fff">1892</text>
-<rect x="234.0" y="288" width="161.5" height="14" fill="rgb(42,92,173)"/>
-<text x="314.8" y="299" text-anchor="middle" font-size="9" fill="#000">3637</text>
-<rect x="395.5" y="288" width="156.9" height="14" fill="rgb(84,69,158)"/>
-<text x="474.0" y="299" text-anchor="middle" font-size="9" fill="#000">3534</text>
-<rect x="552.4" y="288" width="117.6" height="14" fill="rgb(126,47,142)"/>
-<text x="611.2" y="299" text-anchor="middle" font-size="9" fill="#000">2648</text>
+<rect x="150.0" y="288" width="83.6" height="14" fill="rgb(0,114,189)"/>
+<text x="191.8" y="299" text-anchor="middle" font-size="9" fill="#fff">1892</text>
+<rect x="233.6" y="288" width="160.9" height="14" fill="rgb(42,92,173)"/>
+<text x="314.0" y="299" text-anchor="middle" font-size="9" fill="#000">3641</text>
+<rect x="394.5" y="288" width="158.3" height="14" fill="rgb(84,69,158)"/>
+<text x="473.7" y="299" text-anchor="middle" font-size="9" fill="#000">3583</text>
+<rect x="552.8" y="288" width="117.2" height="14" fill="rgb(126,47,142)"/>
+<text x="611.4" y="299" text-anchor="middle" font-size="9" fill="#000">2652</text>
 <rect x="150" y="288" width="520.0" height="14" fill="none" stroke="#000" stroke-width="0.8"/>
 <rect x="150" y="314" width="12" height="12" fill="rgb(0,114,189)" stroke="#000" stroke-width="0.8"/>
 <text x="168" y="324">paper theorems</text>

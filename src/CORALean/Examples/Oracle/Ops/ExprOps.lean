@@ -1,5 +1,5 @@
 import CORALean.Global.ExprEvalFloat
-import CORALean.Global.ExprSubstituteExact
+import CORALean.Global.ExprSubstituteFloat
 import CORALean.Global.ExprSystemFloat
 import CORALean.ContSet.Interval.Float.Operations.ExprEncloseNonzeroFloat
 import CORALean.Examples.Oracle.Ops.OpCommon
@@ -27,7 +27,7 @@ followed by the steps of the system's derivatives (`ExprSystemFloat.lean`). `nea
 
 -- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       17-December-2026
--- Last update:   23-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -81,7 +81,7 @@ private def aux_step (dops : DtypeOps 𝕋) (built : Array (Except String (ExprD
   | "pow" => let n ← aux_int step "n"; return (do pure ((← x).powIntFloat n))
   | "rpow" =>
     let p ← readFloatScalar dops "p" (← field step "p")
-    return (do (← x).powRealFloat p)
+    return (do pure ((← x).powRealFloat p))
   | "diff" => let i ← natField step "i"; return (do (← x).diffFloat i)
   | "fn" =>
     let name ← strField step "f"
@@ -221,8 +221,8 @@ def exprProgram (dops : DtypeOps 𝕋) (steps : Array Json) :
   steps.foldlM (fun acc step => do pure (acc.push (← aux_step dops acc step))) #[]
 
 /-- `global.exprSubstitute`: the steps `f` of `program` with the variable `i` replaced by the step
-`values[i]` (`ExprData.substituteFloat`): `trees`, `raised`, and `exact` where no fold rounds and
-the tree is the composition (`ExprData.eval_substituteFloat`). -/
+`values[i]` (`ExprData.substituteFloat`): `trees` and `raised`. The tree is the composition
+(`ExprData.eval_substituteFloat`). -/
 def handleExprSubstitute (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "exprSubstitute" req ["program", "f", "values"]
   let steps ← arrField req "program"
@@ -244,8 +244,7 @@ def handleExprSubstitute (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       | .error _ => Json.null)),
     ("raised", Json.arr (out.map fun r => match r with
       | .ok _ => Json.null
-      | .error e => Json.str e)),
-    ("exact", Json.arr (fs.map fun f => Json.bool (f.substituteExact values)))]
+      | .error e => Json.str e))]
 
 end CORALean.Oracle
 

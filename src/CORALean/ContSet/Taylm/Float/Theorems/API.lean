@@ -93,6 +93,7 @@ public import CORALean.ContSet.Taylm.Float.Theorems.PowBinaryOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.ConstSparseOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.FromRangeOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.TaylorCoefRangeMem
+public import CORALean.ContSet.Taylm.Float.Theorems.TaylorCoefRangeTrigMem
 public import CORALean.ContSet.Taylm.Float.Theorems.ComposeLagrangeOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.ElemLagrangeOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.RdivideLagrangeOuter

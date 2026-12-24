@@ -11,6 +11,7 @@ public import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
 public import CORALean.Global.LinProg.Certify.Operations.SolveQ
 public import CORALean.Global.LinProg.Certify.Operations.WithBoundRows
 public import CORALean.Global.LinProg.Certify.Operations.KeepRowsCertified
+public import CORALean.Global.LinProg.Certify.Operations.ScaleRows
 
 /-!
 # The solver's answer checked: the operations, collected

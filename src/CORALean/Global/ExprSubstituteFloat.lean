@@ -11,8 +11,8 @@ The expression with variable `i` replaced by `values[i]`, rebuilt bottom-up thro
 constructors (`ExprFloat.lean`), so the constants fold again: a constant stays, a variable becomes
 its value, every operation is applied to its substituted operands. CORA.cpp substitutes a node
 shared by several expressions once; the trees are the same. A variable without a value raises
-`dimension_mismatch`, and a division by a constant `0` or a real power of a constant raises as
-the constructor does.
+`dimension_mismatch`, and a division by a constant `0` raises as the constructor does. The value
+is that of the composition (`ExprData.eval_substituteFloat`).
 
 ## Inputs
 * `values` – the expression of each variable
@@ -33,7 +33,7 @@ namespace CORALean
 
 open CORALean.Float FloatOps
 
-variable {𝕋 : Type} [FloatOps 𝕋]
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -53,7 +53,7 @@ def ExprData.substituteFloat (values : List (ExprData 𝕋)) :
   | .div a b => do ExprData.rdivideFloat (← substituteFloat values a) (← substituteFloat values b)
   | .neg a => do pure (ExprData.negFloat (← substituteFloat values a))
   | .pow a n => do pure ((← substituteFloat values a).powIntFloat n)
-  | .rpow a p => do (← substituteFloat values a).powRealFloat p
+  | .rpow a p => do pure ((← substituteFloat values a).powRealFloat p)
   | .fn f a => do pure (.fn f (← substituteFloat values a))
 
 end CORALean
