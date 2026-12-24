@@ -52,9 +52,9 @@ slots, the slopes, the multipliers and the splits play no part.
 * a row of `p` is above the margin at the real network's output of `z`
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -99,7 +99,7 @@ private theorem CrownNet.aux_roots {n k : ℕ} (F : CrownNet 𝕋 n k) (A : Fin 
     (hx : ∀ j, |x j - toReal (x₀ j)| ≤ toReal (r j))
     (h : F.Traces x y) {p : Fin P} (hp : p ∈ opens) : -- --- CONCL ---
     (∃ i, toReal o.margin < ∑ j, toReal (A p i j) * y j - toReal (b p i)) ∨
-      p ∈ F.step_roots A b o x₀ r opens guide := by -- --- PROOF ---
+      p ∈ (F.step_roots A b o x₀ r opens guide).1 := by -- --- PROOF ---
   by_contra hcon
   rw [not_or] at hcon
   obtain ⟨hrow, hnot⟩ := hcon
@@ -135,11 +135,11 @@ private theorem CrownBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : 
     (hpc : pc p = c) : -- --- CONCL ---
     (∃ i, toReal o.margin <
       ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j - toReal (b p i)) ∨
-    (p ∈ (CrownBab.step_root n L gens slots A b pc o guides x r c).2.2 ∧
+    (p ∈ (CrownBab.step_root n L gens slots A b pc o guides x r c).2.2.1 ∧
       (CrownBab.step_root n L gens slots A b pc o guides x r c).1.Traces z
         (ReluLayer.chainReal n L z)) := by -- --- PROOF ---
   unfold CrownBab.step_root
-  extract_lets x₀ r₀ Z F₀ F lower excluded best opens
+  extract_lets x₀ r₀ Z F₀ F lower excluded best opens together
   obtain ⟨β, hβ, hZ⟩ := Zonotope.containsAt_ofRadii gens x r hz
   have h₀ : F₀.Traces z (ReluLayer.chainReal n L z) := ReluLayer.record_traces n L slots _ hβ hZ
   have hF : F.Traces z (ReluLayer.chainReal n L z) := by
@@ -158,7 +158,7 @@ private theorem CrownBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : 
     rw [List.mem_mergeSort, List.mem_filter]
     exact ⟨List.mem_finRange p, by simp only [excluded, this, Bool.not_false]⟩
   refine Or.inr ⟨?_, hF⟩
-  dsimp only
+  simp only [together]
   split_ifs
   · exact (F.aux_roots A b o.toOptions x₀ r₀ opens (guides.roots c) hz hF hopen).resolve_left hrow
   · exact hopen
@@ -167,21 +167,22 @@ private theorem CrownBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : 
 private theorem CrownNet.aux_polytope {n k : ℕ} {C : Type} (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k)
     (b : Vec 𝕋 K) (x₀ r : Vec 𝕋 n) (o : CrownBab.VerifyOptions 𝕋)
     (check : List (Vector 𝕋 n) → Option C) (guide : Option (CrownBab.Guide 𝕋))
-    (affine : Option (AffineGuide 𝕋)) (next : Option CrownBab.Branching)
-    (hv : (F.step_polytope A b x₀ r o check guide affine next).1 = .verified)
+    (affine : Option (AffineGuide 𝕋)) (next : Option CrownBab.Branching) (q : ℕ)
+    (hv : (F.step_polytope q A b x₀ r o check guide affine next).1 = .verified)
     {x : Vec ℝ n} {y : Vec ℝ k}
     (hx : ∀ j, |x j - toReal (x₀ j)| ≤ toReal (r j)) (h : F.Traces x y) : -- --- CONCL ---
     ∃ i, toReal o.margin < ∑ j, toReal (A i j) * y j - toReal (b i) := by -- --- PROOF ---
   unfold CrownNet.step_polytope at hv
   split at hv
-  rename_i done nodes hdone
+  rename_i done nodes affineBounds hdone
   split at hv
   · -- the search on the affine forms verified the one row
     rename_i ht
     subst ht
     split at hdone
     · rename_i i _ _
-      exact ⟨i, F.affineBab_verified _ (A i) (b i) x₀ r o.margin _ affine (by rw [hdone]) hx h⟩
+      exact ⟨i, F.affineBab_verified _ (A i) (b i) x₀ r o.margin _ affine
+        (congrArg Prod.fst hdone) hx h⟩
     · simp at hdone
   · exact F.crownBab_verified A b x₀ r o.toOptions check guide next hv hx h
 
@@ -215,7 +216,7 @@ theorem SetBasedNet.verifyCrownBab_verified (n : ℕ) (L : List (ReluLayer 𝕋)
   -- the root excludes the polytope, or its search is verified
   rcases CrownBab.aux_root n L gens slots A b pc o guides hx hpc with h | ⟨hp, ht⟩
   · exact h
-  · exact CrownNet.aux_polytope _ (A p) (b p) _ _ o _ _ _ _
+  · exact CrownNet.aux_polytope _ (A p) (b p) _ _ o _ _ _ _ _
       (CrownBab.aux_all _ _ hbox p hp) hx ht
 
 end CORALean.Float

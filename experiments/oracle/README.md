@@ -2034,6 +2034,13 @@ where there are steps, `alpha_step_size`, `adam_floor` and the powers `beta1_pow
 (`0.9^t`, `0.999^t` from `t = 1`). `unsat` is then `SetBasedNet.verify_crownBounding_verified`, at any
 slopes (12450-12452 at nearest, 12453-12458 at sound dtypes).
 
+With `trace` (default `false`; the reply grows with the steps) every set of `batches` adds `alpha_lower`, the
+columns of the rows' bounds that the steps on the slopes took, `K` entries per polytope; `lower` is the bound
+before them. With `"crown"` it is one column, the best over the ascent, none where the box was closed before;
+a polytope that the box had excluded keeps its bound (CORA.cpp bounds it too where another box of the batch
+leaves it open; only the open ones' numbers agree). With `"zonotope"` it is a column per step in which the box
+was open, all rows of the zonotope at that step's slopes. Fixtures 16108-16111 and 16158-16161.
+
 Fewer generators: `num_init_gens` (the input dimensions with one), `num_approx_err` (the error slots
 per ReLU layer) and `approx_error_order` (`"sensitivity*length"`, default `"length"`), CORA.cpp's
 choices bit for bit with the `input_split_heuristic` `"zono-norm-gradient"` for limited inputs; not
@@ -2115,6 +2122,28 @@ which one pass in float64 bounds a node. `guides` hands these numbers in, a list
 Fixtures 13212-13214 at nearest are CORA.cpp's runs, 13215 splits neurons in an arbitrary order; 13216-13219
 are the same at a sound dtype.
 
+With `trace` (default `false`; the reply grows with the nodes) the reply adds `boxes`, the bounds that the run
+takes, the values the verdict is decided on, in the order of the run; boxes and searches that the run does not
+reach are absent. Per box:
+
+* `case`;
+* `record_bounds` and `layer_bounds`, per ReLU layer `l` and `u`, the bounds of its neurons' inputs (without the
+  entries that a graph's layer carries on): of the zonotope's record, and those at which the run goes on, after
+  CROWN's bounds cut them. They are equal at `relu_bab_crown_rounds` 0;
+* `roots`, where more than one polytope is open: `polytopes`, the weakest first, and `bounds`, the column of
+  their rows' bounds at the root, `K` entries per polytope;
+* `searches`, per polytope that stays open: `polytope` and
+  * `affine`, if the search on the affine forms ran: `root`, the row's bound on the whole box, and `nodes`. A
+    node has `empty` (a side has no factor) and `values`. By Polyak's steps that is one bound. With `guides` it
+    is two, at the guide's multipliers and at none, and the node is closed if one exceeds the margin. A node
+    that is not evaluated has none;
+  * `crown`, if the search with CROWN's bound ran: `root`, the column of the `K` rows' bounds, and `nodes`, a
+    row per node bounded below the root and a column per row of the polytope: the best bound of the node and
+    the nodes above it. The order: per batch the children on the inactive side, then on the active one.
+
+CORA.cpp's `affine_bab` value of a node is the larger of `values`, `+inf` where `empty`, `-inf` where `values` is
+empty. CORA.cpp bounds the roots' rows in chunks where its memory budget demands; this run takes them at once.
+
 ## `neuralNetwork.verifyReluBab`
 
 CORA.cpp's verify at `refinement_method` `"relu-bab"`, the preset relusplitter:
@@ -2124,7 +2153,9 @@ CORA.cpp's names (`relu_bab_init_gens`, `relu_bab_crown_rounds` (0 or 1), `relu_
 `verified_margin`); `beta1_pow`, `beta2_pow`, `adam_floor` as there. Reply: `status` (`unsat` or `unknown`),
 `open_polytopes`, `nodes` and `verified_nodes` (with the searches' roots, which CORA.cpp's statistics leave
 out), and `bounds`, the best row's bound of every node: a node before its children, the child at most
-zero first.
+zero first. With `trace` (default `false`) `boxes` adds per box run `case`, `record_bounds` and `layer_bounds`,
+as at `verifyCrownBab`, and `searches`: `polytope` and `nodes` per search, in the order run. `bounds` is the
+searches' bounds one after the other, `nodes` entries each.
 
 The steps on the multipliers and the order of the splits only choose where the bound is taken. `guides` hands
 them in, a list of an object per search:

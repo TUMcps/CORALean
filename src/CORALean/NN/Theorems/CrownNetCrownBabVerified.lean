@@ -36,9 +36,9 @@ lies in a node that some row verified. Which neuron is split, the ascent and the
 * some row exceeds its offset by more than the margin at `y`
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -85,20 +85,20 @@ private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
     (guide : Option (CrownBab.Guide 𝕋)) (next : Option CrownBab.Branching)
     {x : Vec ℝ n} {y : Vec ℝ k} (hx : ∀ j, |x j - toReal (x₀ j)| ≤ toReal (r j))
     (h : F.Traces x y) (fuel : ℕ) (stack : List (List (CrownBab.Node 𝕋 n K))) (m c : ℕ)
-    (margin : Option 𝕋)
-    (hv : (F.step_search A b x₀ r o check guide next fuel stack m c margin).1 = .verified)
+    (margin : Option 𝕋) (seen : List (List 𝕋))
+    (hv : (F.step_search A b x₀ r o check guide next fuel stack m c margin seen).1 = .verified)
     {N : CrownBab.Node 𝕋 n K} (hN : N ∈ stack.flatten) (hin : F.Meets N.signs x)
     (hb : ∀ i, toReal (N.best.get i) ≤
       ∑ j, toReal (A i j) * y j - toReal (b i)) : -- --- CONCL ---
     ∃ i, toReal o.margin < ∑ j, toReal (A i j) * y j - toReal (b i) := by -- --- PROOF ---
-  induction fuel generalizing stack m c margin N with
+  induction fuel generalizing stack m c margin seen N with
   | zero => cases stack <;> simp_all [CrownNet.step_search]
   | succ fuel ih =>
     cases stack with
     | nil => simp at hN
     | cons top stack =>
       rw [CrownNet.step_search] at hv
-      extract_lets children opens nodes closed sorted low at hv
+      extract_lets children opens nodes closed seen' sorted low at hv
       set keep := top.length - max 1 (o.batch / 2) with hkeep
       set parents := top.drop keep with hparents
       set rest := if keep = 0 then stack else top.take keep :: stack with hrest'
@@ -123,10 +123,10 @@ private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
           · exact List.mem_append_right _ hN
       -- a node of the stack that goes on, by induction
       have hrest : ∀ st, (∀ N ∈ rest.flatten, N ∈ st.flatten) →
-          ∀ m c margin,
-          (F.step_search A b x₀ r o check guide next fuel st m c margin).1 = .verified →
+          ∀ m c margin seen,
+          (F.step_search A b x₀ r o check guide next fuel st m c margin seen).1 = .verified →
           N ∈ rest.flatten → ∃ i, toReal o.margin < ∑ j, toReal (A i j) * y j - toReal (b i) :=
-        fun st hst m c margin hv hN => ih st m c margin hv (hst N hN) hin hb
+        fun st hst m c margin seen hv hN => ih st m c margin seen hv (hst N hN) hin hb
       -- a parent: the child that holds the input is verified or open
       have hchild : N ∈ parents →
           (∃ i, toReal o.margin < ∑ j, toReal (A i j) * y j - toReal (b i)) ∨
@@ -167,7 +167,7 @@ private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
       · -- no child is open
         rename_i hopen
         rcases hcase with hN | hN
-        · exact hrest _ (fun _ h => h) _ _ _ hv hN
+        · exact hrest _ (fun _ h => h) _ _ _ _ hv hN
         · rcases hchild hN with h' | ⟨M, hM, -⟩
           · exact h'
           · simp [List.isEmpty_iff.mp hopen] at hM
@@ -178,10 +178,10 @@ private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
           · -- the open children are on the stack
             rcases hcase with hN | hN
             · exact hrest _ (fun _ h => by
-                rw [List.flatten_cons]; exact List.mem_append_right _ h) _ _ _ hv hN
+                rw [List.flatten_cons]; exact List.mem_append_right _ h) _ _ _ _ hv hN
             · rcases hchild hN with h' | ⟨M, hM, hs, hMb⟩
               · exact h'
-              · exact ih _ _ _ _ hv
+              · exact ih _ _ _ _ _ hv
                   (by rw [List.flatten_cons]; exact List.mem_append_left _ hM) hs hMb
 
 
@@ -212,7 +212,7 @@ theorem CrownNet.crownBab_verified (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b
     exact CrownBab.aux_closed hbest (List.all_eq_true.mp hall _ hmem)
   · split at hv
     · simp at hv
-    · refine CrownNet.aux_search F A b x₀ r o check guide next hx h o.batches _ _ _ _ hv
+    · refine CrownNet.aux_search F A b x₀ r o check guide next hx h o.batches _ _ _ _ _ hv
         (N := F.step_next next 0 R.own) ?_ (by cases next <;> exact hin)
         (by cases next <;> exact hbest)
       simpa using ⟨_, hmem, rfl⟩

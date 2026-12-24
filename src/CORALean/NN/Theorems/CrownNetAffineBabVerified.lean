@@ -35,9 +35,9 @@ input of it. No hypothesis on the slopes, the order of the splits or the options
 * the row less its offset exceeds the margin at `y`
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -279,7 +279,7 @@ private theorem CrownNet.aux_node {N : ℕ} (o : AffineOptions 𝕋) {d : Vector
       s.own = t.own → i = j)
     {S : Array (AffineSide 𝕋 N)} (hS : CrownNet.aux_Node D e splits S) : -- --- CONCL ---
     ((CrownNet.step_node o d c₀ margin S).1 = true → toReal margin < c + ∑ g, D g * e g) ∧
-      CrownNet.aux_Node D e splits (CrownNet.step_node o d c₀ margin S).2 := by -- --- PROOF ---
+      CrownNet.aux_Node D e splits (CrownNet.step_node o d c₀ margin S).2.1 := by -- --- PROOF ---
   have hgood : CrownNet.aux_Good D e (S.map AffineSide.step_rows) S :=
     ⟨fun j hj => ⟨by simp [hj], (hS j hj).2⟩,
       fun i j hi hj h => hinj i j _ _ (hS i hi).1 (hS j hj).1 h⟩
@@ -339,7 +339,8 @@ private theorem CrownNet.aux_guided {N : ℕ} (o : AffineOptions 𝕋) {d : Vect
       s.own = t.own → i = j) (g : Bool × Array (𝕋 × 𝕋))
     {S : Array (AffineSide 𝕋 N)} (hS : CrownNet.aux_Node D e splits S) : -- --- CONCL ---
     ((CrownNet.step_guided o d c₀ margin g S).1 = true → toReal margin < c + ∑ g, D g * e g) ∧
-      CrownNet.aux_Node D e splits (CrownNet.step_guided o d c₀ margin g S).2 := by -- --- PROOF ---
+      CrownNet.aux_Node D e splits
+        (CrownNet.step_guided o d c₀ margin g S).2.1 := by -- --- PROOF ---
   have hT := fun p : ℕ → 𝕋 × 𝕋 =>
     CrownNet.aux_moved hS (fun j => maximum (p j).1 zero) (fun j => maximum (p j).2 zero)
   unfold CrownNet.step_guided
@@ -361,11 +362,13 @@ private theorem CrownNet.aux_search {N : ℕ} (o : AffineOptions 𝕋) {d : Vect
     (hsplits : ∀ s ∈ splits, ∃ off, ∀ p q, (⟨s, off, p, q⟩ : AffineSide 𝕋 N).aux_Holds D e)
     (guide : Option (AffineGuide 𝕋)) (fuel : ℕ)
     (stack : List (List (Array (AffineSide 𝕋 N)))) (held nodes : ℕ)
-    (hv : (CrownNet.step_affineSearch o d c₀ margin splits guide fuel stack held nodes).1 = true)
+    (seen : List (AffineValue 𝕋))
+    (hv : (CrownNet.step_affineSearch o d c₀ margin splits guide fuel stack held nodes seen).1 =
+      true)
     {S : Array (AffineSide 𝕋 N)} (hS : S ∈ stack.flatten)
     (hin : CrownNet.aux_Node D e splits S) : -- --- CONCL ---
     toReal margin < c + ∑ g, D g * e g := by -- --- PROOF ---
-  induction fuel generalizing stack held nodes S with
+  induction fuel generalizing stack held nodes seen S with
   | zero => cases stack <;> simp_all [CrownNet.step_affineSearch]
   | succ fuel ih =>
     cases stack with
@@ -376,7 +379,7 @@ private theorem CrownNet.aux_search {N : ℕ} (o : AffineOptions 𝕋) {d : Vect
       set batch := part.drop keep with hbatch
       set rest := if keep = 0 then stack else part.take keep :: stack with hrest
       set bounded := CrownNet.step_bounded o d c₀ margin guide nodes batch with hbounded
-      set opens := (bounded.filter (!·.1)).map (·.2) with hopens
+      set opens := (bounded.filter (!·.1)).map (·.2.1) with hopens
       -- the node is not of this batch, or in it
       have hcase : S ∈ rest.flatten ∨ S ∈ batch := by
         rw [List.flatten_cons, List.mem_append] at hS
@@ -400,7 +403,7 @@ private theorem CrownNet.aux_search {N : ℕ} (o : AffineOptions 𝕋) {d : Vect
         -- its bound, by the steps or at the guide's numbers
         obtain ⟨T, hT, h1, h2⟩ : ∃ T ∈ bounded,
             (T.1 = true → toReal margin < c + ∑ g, D g * e g) ∧
-              CrownNet.aux_Node D e splits T.2 := by
+              CrownNet.aux_Node D e splits T.2.1 := by
           rw [hbounded]
           cases guide with
           | none => exact ⟨_, List.mem_map_of_mem hS, CrownNet.aux_node o hD hc he margin hinj hin⟩
@@ -416,7 +419,7 @@ private theorem CrownNet.aux_search {N : ℕ} (o : AffineOptions 𝕋) {d : Vect
       · -- no node is open
         rename_i hopen
         rcases hcase with hS | hS
-        · exact ih _ _ _ hv hS hin
+        · exact ih _ _ _ _ hv hS hin
         · rcases hmove hS with h | ⟨T, hT, -⟩
           · exact h
           · simp [List.isEmpty_iff.mp hopen] at hT
@@ -426,7 +429,7 @@ private theorem CrownNet.aux_search {N : ℕ} (o : AffineOptions 𝕋) {d : Vect
         · rename_i hlimit
           rw [Bool.or_eq_true, not_or] at hlimit
           rcases hcase with hS | hS
-          · exact ih _ _ _ hv (by rw [List.flatten_cons]; exact List.mem_append_right _ hS) hin
+          · exact ih _ _ _ _ hv (by rw [List.flatten_cons]; exact List.mem_append_right _ hS) hin
           · rcases hmove hS with h | ⟨T, hT, hTin⟩
             · exact h
             · -- the child on the side of the next neuron
@@ -436,7 +439,7 @@ private theorem CrownNet.aux_search {N : ℕ} (o : AffineOptions 𝕋) {d : Vect
               obtain ⟨off, hoff⟩ := hsplits splits[T.size] (Array.getElem_mem hsize)
               have hchild : child off T = T.push ⟨splits[T.size], off, zero, zero⟩ := by
                 simp only [child, Array.getElem?_eq_getElem hsize]
-              refine ih _ _ _ hv (S := child off T) ?_ ?_
+              refine ih _ _ _ _ hv (S := child off T) ?_ ?_
               · rw [List.flatten_cons, List.mem_append, List.mem_append]
                 cases off
                 · exact Or.inl (Or.inr (List.mem_map_of_mem hT))
@@ -555,7 +558,7 @@ theorem CrownNet.affineBab_verified (F : CrownNet 𝕋 n k) (α : List (Array �
   · rename_i s rest
     obtain ⟨off, hoff⟩ := hsplits s List.mem_cons_self
     refine CrownNet.aux_search o hD hc₀ he margin hinj (fun s h => hsplits s (by simpa using h))
-      guide o.batches _ _ _ hv (S := #[⟨s, off, zero, zero⟩]) ?_ ?_
+      guide o.batches _ _ _ _ hv (S := #[⟨s, off, zero, zero⟩]) ?_ ?_
     · cases off <;> simp
     · intro j hj
       obtain rfl : j = 0 := by simpa using hj

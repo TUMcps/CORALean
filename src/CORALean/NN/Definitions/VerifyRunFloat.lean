@@ -20,9 +20,9 @@ run.
       Representations, 2026.](../../../../references/2026/koller-iclr-latent-space.md)
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       03-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -39,8 +39,9 @@ structure SetBasedNet.VerifyRun (𝕋 : Type) (n k : ℕ) where
   falsified : Option (Vec 𝕋 n × Vec 𝕋 k)
   /-- `VERIFIED`: the queue ran empty. -/
   verified : Bool
-  /-- The batches in order: per set its center, radius, case and lower bounds. -/
-  batches : List (List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋))
+  /-- The batches in order: per set its center, radius, case, lower bounds, and the rows' bounds of
+  the steps on the slopes. -/
+  batches : List (List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List (Array 𝕋)))
   /-- The batches of the last branch and bound (`iterations`). -/
   iterations : ℕ
   /-- The sets of all batches (`boxes`). -/

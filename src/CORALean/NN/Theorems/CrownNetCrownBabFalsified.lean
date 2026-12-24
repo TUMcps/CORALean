@@ -26,9 +26,9 @@ public import CORALean.NN.Operations.CrownNetCrownBab
 * the check returned `f` for some points
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -46,21 +46,22 @@ private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
     (x r : Vec 𝕋 n) (o : CrownBab.Options 𝕋) (check : List (Vector 𝕋 n) → Option C)
     (guide : Option (CrownBab.Guide 𝕋)) (next : Option CrownBab.Branching) {f : C}
     (fuel : ℕ) (stack : List (List (CrownBab.Node 𝕋 n K))) (m c : ℕ) (margin : Option 𝕋)
-    (h : (F.step_search A b x r o check guide next fuel stack m c margin).1 =
+    (seen : List (List 𝕋))
+    (h : (F.step_search A b x r o check guide next fuel stack m c margin seen).1 =
       .falsified f) : -- --- CONCL ---
     ∃ pts, check pts = some f := by -- --- PROOF ---
-  induction fuel generalizing stack m c margin with
+  induction fuel generalizing stack m c margin seen with
   | zero => cases stack <;> simp [CrownNet.step_search] at h
   | succ fuel ih =>
     cases stack with
     | nil => simp [CrownNet.step_search] at h
     | cons top stack =>
       rw [CrownNet.step_search] at h
-      extract_lets children opens nodes closed sorted low at h
+      extract_lets children opens nodes closed seen' sorted low at h
       split at h
       · simp at h
       split at h
-      · exact ih _ _ _ _ h
+      · exact ih _ _ _ _ _ h
       split at h
       · -- the corners' check
         rename_i c' hc
@@ -68,7 +69,7 @@ private theorem CrownNet.aux_search (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
         split at hc
         · simp at hc
         · exact ⟨_, h ▸ hc⟩
-      · split at h <;> split at h <;> first | exact ih _ _ _ _ h | simp at h
+      · split at h <;> split at h <;> first | exact ih _ _ _ _ _ h | simp at h
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
@@ -86,7 +87,7 @@ theorem CrownNet.crownBab_falsified (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (
     · rename_i c hc
       simp only [CrownBab.Verdict.falsified.injEq] at h
       exact ⟨_, h ▸ hc⟩
-    · exact CrownNet.aux_search F A b x r o check guide next _ _ _ _ _ h
+    · exact CrownNet.aux_search F A b x r o check guide next _ _ _ _ _ _ h
 
 end CORALean.Float
 

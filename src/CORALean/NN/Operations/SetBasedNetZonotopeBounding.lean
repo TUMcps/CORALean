@@ -26,9 +26,9 @@ lower bounds, and nothing more.
       Representations, 2026.](../../../../references/2026/koller-iclr-latent-space.md)
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -46,7 +46,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n P : ℕ}
 def SetBasedNet.zonotopeBounding (K : ℕ) (margin : 𝕋) (pc : Fin P → ℕ) :
     SetBasedNet.Bounding 𝕋 n :=
   fun sets => sets.map fun (_, _, c, lower, _) =>
-    (lower, SetBasedNet.excluded K margin pc lower c)
+    (lower, SetBasedNet.excluded K margin pc lower c, [])
 
 end CORALean.Float
 

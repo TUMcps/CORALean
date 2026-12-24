@@ -1,6 +1,7 @@
 module
 
 public import CORALean.NN.Operations.CrownNetFreeze
+public import CORALean.NN.Operations.CrownNetLayerBounds
 public import CORALean.NN.Operations.CrownNetTighten
 public import CORALean.NN.Operations.CrownNetWithNode
 public import CORALean.NN.Operations.CrownBackwardBoundFloat
@@ -41,9 +42,9 @@ checks on the way are not part of it.
 * whether every polytope is excluded, and the counts
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -62,12 +63,13 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P K : ℕ}
 @[step_of SetBasedNet.verifyReluBab]
 def ReluBab.step_all {α : Type} (f : α → Bool × ReluBab.Counts 𝕋) :
     List α → Bool × ReluBab.Counts 𝕋
-  | [] => (true, ⟨0, 0, 0, []⟩)
+  | [] => (true, ⟨0, 0, 0, [], [], []⟩)
   | a :: l =>
     let (v, s) := f a
     if v then
       let (w, t) := ReluBab.step_all f l
-      (w, ⟨s.opened + t.opened, s.nodes + t.nodes, s.verified + t.verified, s.bounds ++ t.bounds⟩)
+      (w, ⟨s.opened + t.opened, s.nodes + t.nodes, s.verified + t.verified, s.bounds ++ t.bounds,
+        s.searches ++ t.searches, s.boxes ++ t.boxes⟩)
     else (v, s)
 
 /-- The root of the box `(x, r)` of case `c`: the frozen chain, and the polytopes that neither its
@@ -77,25 +79,26 @@ def ReluBab.step_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n)
     (slots : List (GraphSlots 𝕋))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : ReluBab.Options 𝕋) (x r : Vector 𝕋 n) (c : ℕ) :
-    FrozenNet 𝕋 n (ReluLayer.outDim n L) × List (Fin P) :=
+    FrozenNet 𝕋 n (ReluLayer.outDim n L) × List (Fin P) × List (Array 𝕋 × Array 𝕋) ×
+      List (Array 𝕋 × Array 𝕋) :=
   let x₀ : Vec 𝕋 n := fun j => x.get j
   let r₀ : Vec 𝕋 n := fun j => r.get j
   -- 1. the bounds of the layers' inputs, the zonotope's cut by CROWN's, and the zonotope at them
   let Z := Zonotope.ofRadii gens x r
-  let F := ReluLayer.record n L slots Z
-  let F := if o.bounds then F.tighten x₀ r₀ o.toAdamOptions o.boundSteps o.boundStep else F
+  let F₀ := ReluLayer.record n L slots Z
+  let F := if o.bounds then F₀.tighten x₀ r₀ o.toAdamOptions o.boundSteps o.boundStep else F₀
   let R := F.freeze slots Z
   -- 2. the polytopes that no row of the zonotope excludes, nor one's bound backwards
   let lower := SetBasedNet.rowLowerBounds A b R.set
   let excluded := SetBasedNet.excluded K o.margin pc lower c
-  let F₀ := R.net.withNode [] [] []
+  let N := R.net.withNode [] [] []
   let back (p : Fin P) : Bool := o.backward && (List.finRange K).any fun i =>
-    ltStrict o.margin (subDown (F₀.backwardBound (A p i) x₀ r₀) (b p i))
+    ltStrict o.margin (subDown (N.backwardBound (A p i) x₀ r₀) (b p i))
   -- 3. the weakest first
   let best (p : Fin P) : 𝕋 := (SetBasedNet.largest ((List.finRange K).map fun i =>
     lower.getD (p.val * K + i.val) zero)).getD zero
   (R, ((List.finRange P).filter fun p => !excluded.getD p.val true && !back p).mergeSort fun p q =>
-    le (best p) (best q))
+    le (best p) (best q), F₀.layerBounds, F.layerBounds)
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -113,11 +116,13 @@ def SetBasedNet.verifyReluBab (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List
     | (B, _) :: _ => SetBasedNet.crossingSlots n L (Zonotope.ofRadii gens B.1 B.2)
   -- 2. box by box, and there open polytope by open polytope
   ReluBab.step_all (fun ((x, r), c) =>
-    let (R, opens) := ReluBab.step_root n L gens slots A b pc o x r c
+    let (R, opens, record, layers) := ReluBab.step_root n L gens slots A b pc o x r c
     let (v, counts) := ReluBab.step_all (fun p =>
       let run := R.reluBab (A p) (b p) o.margin o.faces (guides c p.val)
-      (run.closed, ⟨0, run.nodes, run.verified, run.bounds⟩)) opens
-    (v, { counts with opened := opens.length })) boxes
+      (run.closed, ⟨0, run.nodes, run.verified, run.bounds, [(p.val, run.nodes)], []⟩)) opens
+    (v, { counts with
+      opened := opens.length, searches := [], boxes := [⟨c, record, layers, counts.searches⟩] }))
+    boxes
 
 end CORALean.Float
 

@@ -12,9 +12,9 @@ that crosses zero, below and above, every neuron's input and every output row is
 in `[-1, 1]`: one per input, one per crossing neuron.
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -66,6 +66,12 @@ structure AffineSide (𝕋 : Type) (N : ℕ) where
   off : Bool
   p : 𝕋
   q : 𝕋
+
+/-- What a node is compared by: whether a side of it is empty, and its bounds, one by the steps and
+two at a guide's numbers (at the multipliers and at none); none where it is not evaluated. -/
+structure AffineValue (𝕋 : Type) where
+  empty : Bool
+  values : List 𝕋
 
 /-- The options (CORA.cpp's `affine_bab_*`). -/
 structure AffineOptions (𝕋 : Type) where

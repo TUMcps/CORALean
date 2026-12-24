@@ -37,9 +37,9 @@ ascent of the slopes and when it stops play no part.
 * the bounding excludes no polytope that the real network reaches
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -162,7 +162,7 @@ private theorem SetBasedNet.aux_crownSlopes {n : ℕ} {L : List (ReluLayer 𝕋)
       margin S.1 S.2.1 S.2.2.1 S.2.2.2.2 e) : -- --- CONCL ---
     SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b pc margin
       S.1 S.2.1 S.2.2.1 S.2.2.2.2 (SetBasedNet.step_crownSlopes n L S.2.2.2.2 gens slots A b pc
-        margin o S.1 S.2.1 S.2.2.1 S.2.2.2.1 e) := by -- --- PROOF ---
+        margin o S.1 S.2.1 S.2.2.1 S.2.2.2.1 e).1 := by -- --- PROOF ---
   unfold SetBasedNet.step_crownSlopes
   split_ifs
   · exact he
@@ -208,18 +208,20 @@ private theorem SetBasedNet.aux_zonotopeSlopes {n : ℕ} {L : List (ReluLayer �
         (ReluLayer.chainReal n L) A b pc margin S.1 S.2.1 S.2.2.1 S.2.2.2.2 T.2.2.2.2)
       sets boxes) : -- --- CONCL ---
     List.Forall₂ (fun S e => SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L)
-      (ReluLayer.chainReal n L) A b pc margin S.1 S.2.1 S.2.2.1 S.2.2.2.2 e) sets
+      (ReluLayer.chainReal n L) A b pc margin S.1 S.2.1 S.2.2.1 S.2.2.2.2 e.1) sets
       (SetBasedNet.step_zonotopeSlopes n L gens slots A b pc margin o boxes) := by -- --- PROOF ---
   -- the invariant of the steps: every box's exclusions so far are sound
   let Inv := fun (S : Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List SetBasedNet.Side)
       (T : List Bool × List (Array 𝕋 × Array 𝕋 × Array 𝕋) ×
-        Zonotope (Vec 𝕋 (ReluLayer.outDim n L))) =>
+        Zonotope (Vec 𝕋 (ReluLayer.outDim n L)) × List (Array 𝕋)) =>
     SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b pc margin S.1
       S.2.1 S.2.2.1 S.2.2.2.2 T.1
+  -- the steps keep it: a box that is closed stays, an open one adds what a zonotope excludes
   unfold SetBasedNet.step_zonotopeSlopes
   rw [List.forall₂_map_right_iff]
   refine List.foldlRecOn (motive := fun (s : List (List Bool × List (Array 𝕋 × Array 𝕋 × Array 𝕋) ×
-    Zonotope (Vec 𝕋 (ReluLayer.outDim n L))) × ℕ) => List.Forall₂ Inv sets s.1) _ _ ?_ ?_
+    Zonotope (Vec 𝕋 (ReluLayer.outDim n L)) × List (Array 𝕋)) × ℕ) =>
+    List.Forall₂ Inv sets s.1) _ _ ?_ ?_
   · rw [List.forall₂_map_right_iff]
     exact h.imp fun _ _ h => h.2.2.2.2
   · intro s hs t _
@@ -282,7 +284,9 @@ theorem SetBasedNet.crownBounding_keepsReached (n : ℕ) (L : List (ReluLayer �
     · exact hS S hmem
   -- what the slopes exclude after it is sound as well, box by box
   rw [List.forall₂_map_right_iff]
-  refine SetBasedNet.aux_zipRight hchecked ?_
+  refine SetBasedNet.aux_zipRight (Q := fun S (e : List Bool × List (Array 𝕋)) =>
+    SetBasedNet.KeepsReached (ReluLayer.HoldsSide n L) (ReluLayer.chainReal n L) A b pc margin S.1
+      S.2.1 S.2.2.1 S.2.2.2.2 e.1) hchecked ?_
   split_ifs
   · -- no slopes
     rw [List.forall₂_map_right_iff]

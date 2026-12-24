@@ -14,9 +14,9 @@ CORA.cpp's `crown-bab` (`priv_crown_bab.cpp`): a node is a sign
 per ReLU neuron, and per row of the property the slopes and multipliers of the row's best bound.
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -58,8 +58,33 @@ structure CrownBab.VerifyOptions (𝕋 : Type) extends CrownBab.Options 𝕋 whe
   row, or none. -/
   affine : Option (AffineOptions 𝕋)
 
+/-- The bounds of the search of one open polytope, in the order of the run. -/
+structure CrownBab.Search (𝕋 : Type) where
+  /-- The polytope. -/
+  polytope : ℕ
+  /-- The search on the affine forms, if it ran: the row's bound on the whole box and what its nodes
+  were compared by. -/
+  affine : Option (𝕋 × List (AffineValue 𝕋))
+  /-- The search with CROWN's bound, if it ran: the rows' bounds at its root and per node, in the
+  order in which the nodes are bounded, the rows' best bounds with those of the nodes above it. -/
+  crown : Option (List 𝕋 × List (List 𝕋))
+
+/-- The bounds of one box, in the order of the run. -/
+structure CrownBab.Box (𝕋 : Type) where
+  /-- The box. -/
+  case : ℕ
+  /-- The bounds of the ReLUs' inputs, per ReLU layer the lower and the upper ones: of the recorded
+  chain, and those at which the run goes on, after CROWN's bounds cut them. -/
+  record : List (Array 𝕋 × Array 𝕋)
+  layers : List (Array 𝕋 × Array 𝕋)
+  /-- The polytopes whose rows are bounded at the root together, and these rows' bounds, polytope by
+  polytope; none where only one is open. -/
+  roots : Option (List ℕ × List 𝕋)
+  /-- The searches of the open polytopes. -/
+  searches : List (CrownBab.Search 𝕋)
+
 /-- What a run counts: the polytopes left open by the root's zonotope, the nodes bounded and those
-of them verified, and the least root margin of a search. -/
+of them verified, the least root margin of a search, and the bounds it took. -/
 structure CrownBab.Counts (𝕋 : Type) where
   opened : ℕ
   nodes : ℕ
@@ -68,6 +93,9 @@ structure CrownBab.Counts (𝕋 : Type) where
   /-- The polytopes that the search on the affine forms verified, and its nodes. -/
   affineVerified : ℕ
   affineNodes : ℕ
+  /-- The searches of the box at hand, and the boxes. -/
+  searches : List (CrownBab.Search 𝕋)
+  boxes : List (CrownBab.Box 𝕋)
 
 /-- What a node knows of one row of the property. -/
 structure CrownBab.Row (𝕋 : Type) (n : ℕ) where
@@ -106,6 +134,8 @@ structure CrownBab.Result (𝕋 α : Type) (K : ℕ) where
   nodes : ℕ
   verified : ℕ
   openMargin : Option 𝕋
+  /-- Per node below the root, in the order in which they are bounded, its rows' best bounds. -/
+  bounds : List (List 𝕋)
 
 end CORALean.Float
 
