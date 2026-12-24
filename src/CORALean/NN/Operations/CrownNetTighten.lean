@@ -3,6 +3,7 @@ module
 public import CORALean.NN.Operations.CrownNetAlphaBound
 public import CORALean.NN.Operations.CrownNetReads
 public import CORALean.NN.Operations.CrownNetWindowBounds
+public import CORALean.Global.LinProg.Certify.Operations.Basic
 public import CORALean.Global.StepOf
 
 @[expose] public section
@@ -68,10 +69,10 @@ def CrownNet.step_window [SoundFloatArithmetic 𝕋] (x r : Vec 𝕋 n)
   (pre.windowBounds x r o steps step w.1 w.2).bind fun L =>
     (L.find? fun b => b.1 == some i.val).map (·.2)
 
-/-- The window's bound `a`, or `c` where it overflowed or is NaN: `0 a = 0` for finite `a` only. -/
+/-- The window's bound `a`, or `c` where it overflowed or is NaN. -/
 @[step_of CrownNet.tighten]
 def CrownNet.step_finite (a c : 𝕋) : 𝕋 :=
-  if le (mulUp zero a) zero && le zero (mulUp zero a) then a else c
+  if LinProg.isFiniteBound a then a else c
 
 /-- The bounds `l`, `u` of the outputs of `pre`, cut by CROWN's bounds where they cross zero. -/
 @[step_of CrownNet.tighten]

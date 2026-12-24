@@ -7,6 +7,7 @@ import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.HybridDynamics.Operations.CalcBasisBox
+import CORALean.HybridDynamics.Operations.CalcBasisFlowFloat
 import CORALean.HybridDynamics.Operations.CalcBasisPcaFloat
 import CORALean.HybridDynamics.Operations.GuardGroups
 import CORALean.HybridDynamics.Operations.CheckFlowFloat
@@ -178,11 +179,11 @@ def handleLocationPotInt (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   pure [("hits", Json.arr (hits.toArray.map fun (i, j) =>
     Json.arr #[Lean.toJson i, Lean.toJson j]))]
 
-/-- `location.calcBasis`: `Location.calcBasisBox`, the `box` basis `eye(n)`, and
-`Location.calcBasisPcaFloat` for `pca` (the sets `R` and the guard's hyperplane `normal`; `k` steps
-of the square root where the format has no root of its own, default 8). -/
+/-- `location.calcBasis`: `box`, and at the sets `R` `pca` and `flow` (the flow `A`, `c`), the
+`hyperplane` a `normal` and for `flow` an offset `d`; `k` steps of the square root where the format
+has no root of its own, default 8. -/
 def handleLocationCalcBasis (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "calcBasis" req ["n", "enclose", "R", "hyperplane", "k"]
+  checkFields "calcBasis" req ["n", "enclose", "R", "hyperplane", "k", "A", "c"]
   let n ← natField req "n"
   let names ← match ← field req "enclose" with
     | .arr a => a.mapM fun j => match j.getStr? with
@@ -191,6 +192,7 @@ def handleLocationCalcBasis (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     | .str s => pure #[s]
     | _ => throw "calcBasis: `enclose` must be a string or a list of strings"
   let k ← if (fieldOpt req "k").isSome then natField req "k" else pure 8
+  -- one basis per name
   let Bs ← names.mapM fun s =>
     if s = "box" then pure (printMat dops.showExact (Location.calcBasisBox 𝕋 n))
     else if s = "pca" then do
@@ -199,7 +201,23 @@ def handleLocationCalcBasis (dops : DtypeOps 𝕋) (req : Json) : Resp := do
         | some hp => pure (some (← parseVecFixed dops.readExact n (← field hp "normal")))
         | none => pure none
       pure (printMat dops.showExact (Location.calcBasisPcaFloat k Rs hyp))
-    else throw s!"calcBasis: `{s}` has no float definition, only `box` and `pca`"
+    else if s = "flow" then do
+      -- the linear flow, and the guard if it is a hyperplane
+      let Rs ← aux_zonos dops req "R" n
+      if Rs.isEmpty then throw "calcBasis: `flow` needs a set in `R`"
+      let ⟨r, A⟩ ← parseMatColsFixed dops.readExact n (← field req "A")
+      let A : Mat 𝕋 n n ← if h : r = n then pure (h ▸ A)
+        else throw s!"calcBasis: `A` has {r} rows, expected {n}"
+      let c ← if (fieldOpt req "c").isNone then pure fun _ => FloatOps.zero
+        else parseVecFixed dops.readExact n (← field req "c")
+      let hyp ← match fieldOpt req "hyperplane" with
+        | some hp => pure (some (← parseVecFixed dops.readExact n (← field hp "normal"),
+            ← dops.readExact "d" (← scalarField hp "d")))
+        | none => pure none
+      match Location.calcBasisFlowFloat k A c Rs hyp with
+      | some B => pure (printMat dops.showExact B)
+      | none => throw "calcBasis: the flow vanishes at the mean of the centers"
+    else throw s!"calcBasis: `{s}` has no float definition, only `box`, `pca` and `flow`"
   pure [("B", Json.arr Bs)]
 
 /-- `location.checkFlow`: `Location.checkFlowFloat`, per set. -/

@@ -25,9 +25,9 @@ are `LinProg.inHullCertified` and `LinProg.extremePointsCertified`.
 * each operation's result, or the error `linprogFloat` raises
 -/
 
--- Authors:       Claude Sonnet 5.5, Claude Opus 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       16-December-2026
--- Last update:   23-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -142,7 +142,8 @@ def step_chebyshevProgramFloat (H : HalfspaceRows 𝕋) : LinProg 𝕋 :=
   let eqRows := H.Ae.map fun row => row.push zero
   { n := H.n + 1, f := (Array.replicate H.n zero).push (neg one),
     Aineq := step_flattenFloat rows, bineq := H.b, Aeq := step_flattenFloat eqRows, beq := H.be,
-    lb := (Array.replicate H.n (neg inf)).push zero, ub := #[] }
+    -- without an infinity (`1/0` is none) no bounds: `-inf` would read as the bound `0`
+    lb := if ltStrict zero inf then (Array.replicate H.n (neg inf)).push zero else #[], ub := #[] }
 
 /-- The program over the rows of a single polytope and the box `[lb, ub]`. -/
 @[step_of boxProgramsFloat]

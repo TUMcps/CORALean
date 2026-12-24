@@ -245,7 +245,7 @@ at any slopes
 CORA does not have, is
 [`SetBasedNet.verifyCrownBab`](../../../src/CORALean/NN/Operations/VerifyCrownBab.lean), CORA.cpp's bit for bit at
 round-to-nearest: per box CROWN's bounds of the layers' inputs
-([`CrownNet.tighten_traces`](../../../src/CORALean/NN/Theorems/CrownNetTightenTraces.lean)), the zonotope at them, its errors'
+([`CrownNet.tighten_layerBounds_hold`](../../../src/CORALean/NN/Theorems/CrownNetTightenLayerBoundsHold.lean)), the zonotope at them, its errors'
 generators only at crossing neurons
 ([`CrownNet.enclose_containsAt`](../../../src/CORALean/NN/Theorems/CrownNetEncloseContainsAt.lean)), and per open polytope a
 branch and bound over the signs of ReLU neurons

@@ -113,7 +113,7 @@ def ConZonotope.step_excessBound (cZ : ConZonotope 𝕋 (Vec 𝕋 n)) (b : 𝕋)
     | .inr (.inr _) => some b
     | _ => none
 
-/-- The program with the bounds of the factors, as rows or as the solver's bounds, where an
+/-- The program with the bounds of the factors, as rows, or as the solver's bounds where an
 infinity stands for none. -/
 @[step_of ConZonotope.excessHPolytope]
 def ConZonotope.step_excessProgram (boxRows : Bool) (cZ : ConZonotope 𝕋 (Vec 𝕋 n))
@@ -121,7 +121,8 @@ def ConZonotope.step_excessProgram (boxRows : Bool) (cZ : ConZonotope 𝕋 (Vec 
   let lo := cZ.step_excessBound (neg one)
   let up := cZ.step_excessBound one
   let lp := cZ.step_excessRows P
-  if boxRows then lp.withBoundRows lo up
+  -- rows as well where no infinity stands for a missing bound
+  if boxRows || !ltStrict zero (divUp one zero : 𝕋) then lp.withBoundRows lo up
   else { lp with
     lb := lo.map (·.getD (neg (divUp one zero))), ub := up.map (·.getD (divUp one zero)) }
 

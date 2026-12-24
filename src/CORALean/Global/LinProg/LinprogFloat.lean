@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.LinProg.Certify.Operations.Basic
 public import CORALean.Global.LinProg.LinearProgram
 public import CORALean.Global.Float.FloatOps
 public import CORALean.Global.Float.RatUp
@@ -26,9 +27,9 @@ artificial). Untrusted, as `Simplex` is: nothing is proved, a caller checks what
   its upper bound (`wrong_value`), a phase that needs more than 200000 pivots (`special_error`)
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       16-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -95,16 +96,16 @@ ones (column, `ub - lb`); refused if a lower bound exceeds its upper bound. -/
 def step_varMapFloat (lp : LinProg 𝕋) :
     Except String (Array (𝕋 × Option (ℕ × 𝕋) × Option (ℕ × 𝕋)) × ℕ × Array (ℕ × 𝕋)) :=
   (List.range lp.n).foldlM (fun (map, cols, bounds) j => do
-    let lo := if lp.lb.isEmpty then neg step_infFloat else step_atFloat lp.lb j
-    let hi := if lp.ub.isEmpty then step_infFloat else step_atFloat lp.ub j
-    if ltStrict hi lo then throw "wrong_value: a lower bound exceeds its upper bound"
+    if !lp.lb.isEmpty && !lp.ub.isEmpty && ltStrict (step_atFloat lp.ub j) (step_atFloat lp.lb j)
+      then throw "wrong_value: a lower bound exceeds its upper bound"
     -- shifted to its lower bound, else mirrored at its upper one, else split in two
-    if step_isFiniteFloat lo then
-      let bounds := if step_isFiniteFloat hi then bounds.push (cols, subUp hi lo) else bounds
+    match lp.lowerAt j, lp.upperAt j with
+    | some lo, hi =>
+      let bounds := match hi with | some hi => bounds.push (cols, subUp hi lo) | none => bounds
       pure (map.push (lo, some (cols, one), none), cols + 1, bounds)
-    else if step_isFiniteFloat hi then
-      pure (map.push (hi, some (cols, neg one), none), cols + 1, bounds)
-    else pure (map.push (zero, some (cols, one), some (cols + 1, neg one)), cols + 2, bounds))
+    | none, some hi => pure (map.push (hi, some (cols, neg one), none), cols + 1, bounds)
+    | none, none =>
+      pure (map.push (zero, some (cols, one), some (cols + 1, neg one)), cols + 2, bounds))
     (#[], 0, #[])
 
 /-- A constraint row `a` (from offset `off`) in the variables of `map`, in `N` columns, and its
