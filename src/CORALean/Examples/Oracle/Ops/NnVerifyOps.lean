@@ -36,9 +36,9 @@ each of `A`, `b` with their `cases`; the splits a score's or `split_choices`. At
 * the verdict (`status`, with `x`, `y` for `sat`), the batches and the counts; the scores
 -/
 
--- Authors:       Claude Opus 5.5, Claude Opus 5.6
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       03-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -143,7 +143,7 @@ private def aux_round32 (dops : DtypeOps 𝕋) (x : 𝕋) : 𝕋 :=
   | _ => x
 
 /-- The rows of the matrix `j` as vectors of length `n`, checked. -/
-private def aux_rows (dops : DtypeOps 𝕋) (name : String) (n : ℕ) (j : Json) :
+private def aux_matrix (dops : DtypeOps 𝕋) (name : String) (n : ℕ) (j : Json) :
     Except String (List (Vec 𝕋 n)) := do
   let d ← parseMatDyn dops.readExact j
   if d.c ≠ n then throw s!"verifyZonotack: `{name}` has {d.c} columns, not the input's {n}"
@@ -171,8 +171,8 @@ private def aux_problem (dops : DtypeOps 𝕋) (op : String) (req : Json) :
   -- the boxes
   let ld ← parseMatDyn dops.readExact (← field req "lo")
   let n := ld.c
-  let lo ← aux_rows dops "lo" n (← field req "lo")
-  let hi ← aux_rows dops "hi" n (← field req "hi")
+  let lo ← aux_matrix dops "lo" n (← field req "lo")
+  let hi ← aux_matrix dops "hi" n (← field req "hi")
   if lo.length ≠ hi.length then throw s!"{op}: `lo` and `hi` need one row per case each"
   let round32 := aux_round32 dops
   if (lo ++ hi).any fun v => (List.finRange n).any fun j => !(FloatOps.le (round32 (v j)) (v j) &&
@@ -325,11 +325,15 @@ private def aux_vec (dops : DtypeOps 𝕋) {n : ℕ} (v : Vector 𝕋 n) : Json 
 
 /-- The batches on the wire: objects of `sets`, per set `x`, `r`, `case` and its lower bounds
 `lower`. -/
-private def aux_batches (dops : DtypeOps 𝕋) {n : ℕ}
-    (bs : List (List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋))) : Json :=
-  Json.arr (bs.map fun batch => Json.mkObj [("sets", Json.arr (batch.map fun (x, r, c, lw) =>
-    Json.mkObj [("x", aux_vec dops x), ("r", aux_vec dops r), ("case", Lean.toJson c),
-      ("lower", aux_vec dops (Vector.ofFn (n := lw.size) fun i => lw[i]))]).toArray)]).toArray
+private def aux_batches (dops : DtypeOps 𝕋) (trace : Bool) {n : ℕ}
+    (bs : List (List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List (Array 𝕋)))) : Json :=
+  let column (v : Array 𝕋) := aux_vec dops (Vector.ofFn (n := v.size) fun i => v[i])
+  Json.arr (bs.map fun batch => Json.mkObj [("sets",
+    Json.arr (batch.map fun (x, r, c, lw, steps) => Json.mkObj <|
+      [("x", aux_vec dops x), ("r", aux_vec dops r), ("case", Lean.toJson c),
+        ("lower", column lw)] ++
+      if trace then [("alpha_lower", Json.arr (steps.map column).toArray)] else []).toArray)]
+    ).toArray
 
 
 /-- The draws of the request: matrices of `n` columns, a row per sample. -/
@@ -349,7 +353,8 @@ private def aux_mat (dops : DtypeOps 𝕋) {n : ℕ} (xs : Array (Vector 𝕋 n)
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `neuralNetwork.verifyZonotack`: `Float.SetBasedNet.verify` on the chain and the property of
-the request; `status` (`sat`, `unsat`, `unknown`), `x`, `y` for `sat`, `batches`, the counts. -/
+the request; `status` (`sat`, `unsat`, `unknown`), `x`, `y` for `sat`, `batches` (with `trace`, per
+set the rows' bounds of the steps on the slopes), the counts. -/
 @[noinline, nospecialize]
 def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let op := "verifyZonotack"
@@ -361,8 +366,10 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     "heuristic_gradient", "num_relu_constraints", "relu_constraints_all", "bounding_method",
     "backward_bound", "alpha_method", "alpha_iterations", "alpha_step_size", "alpha_patience",
     "beta1_pow", "beta2_pow", "adam_floor", "num_init_gens", "num_approx_err", "approx_error_order",
-    "fourier_motzkin_order", "split_choices", "relu_row_choices", "remember_point_splits_only"]
+    "fourier_motzkin_order", "split_choices", "relu_row_choices", "remember_point_splits_only",
+    "trace"]
   let ⟨n, layers, lo, hi, Kr, _, A, b, pc⟩ ← aux_problem dops op req
+  let trace ← aux_bool req "trace" false
   let o ← aux_options dops req
   step_requireProvedVerify dops s!"neuralNetwork.{op}" o.margin
   -- the network's enclosures and function
@@ -415,7 +422,7 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     | some (x, y) => [("x", printVec dops.showExact x), ("y", printVec dops.showExact y)]
     | none => []
   pure ([("status", Json.str status)] ++ found ++
-    [("batches", aux_batches dops run.batches), ("iterations", Lean.toJson run.iterations),
+    [("batches", aux_batches dops trace run.batches), ("iterations", Lean.toJson run.iterations),
       ("boxes", Lean.toJson run.boxes), ("check_verified", Lean.toJson run.checkVerified),
       ("empty_children", Lean.toJson run.emptyChildren),
       ("point_children", Lean.toJson run.pointChildren),
@@ -484,8 +491,54 @@ private def aux_guides (dops : DtypeOps 𝕋) (req : Json) (offsets : Array ℕ)
   pure { roots := fun c => r.lookup c, search := fun c p => s.lookup (c, p)
          affine := fun c p => a.lookup (c, p), branching := fun c p => b.lookup (c, p) }
 
+/-- A list of scalars on the wire, a column. -/
+private def aux_column (dops : DtypeOps 𝕋) (xs : List 𝕋) : Json :=
+  let v := xs.toArray
+  printVec dops.showExact (n := v.size) fun i => v[i]
+
+/-- Rows of `K` scalars on the wire, a matrix of a row each. -/
+private def aux_nodeRows (dops : DtypeOps 𝕋) (K : ℕ) (xs : List (List 𝕋)) : Json :=
+  let v := (xs.map List.toArray).toArray
+  printMat dops.showExact (r := v.size) (c := K) fun i j => (v[i]).getD j.val FloatOps.zero
+
+/-- The bounds of the layers' inputs on the wire, per ReLU layer `l` and `u`, without the entries
+that the layer carries on (`offsets`). -/
+private def aux_layerBounds (dops : DtypeOps 𝕋) (offsets : Array ℕ)
+    (layers : List (Array 𝕋 × Array 𝕋)) : Json :=
+  Json.arr (layers.zipIdx.map fun ((l, u), k) => Json.mkObj
+    [("l", aux_column dops (l.toList.drop (offsets.getD k 0))),
+      ("u", aux_column dops (u.toList.drop (offsets.getD k 0)))]).toArray
+
+/-- The bounds of a box of `verifyCrownBab` on the wire, `K` rows per polytope. -/
+private def aux_crownBox (dops : DtypeOps 𝕋) (offsets : Array ℕ) (K : ℕ) (B : CrownBab.Box 𝕋) :
+    Json :=
+  -- a search: the affine forms' values and CROWN's bounds
+  let search (s : CrownBab.Search 𝕋) : Json := Json.mkObj <|
+    [("polytope", Lean.toJson s.polytope)] ++
+    (match s.affine with
+      | some (root, nodes) => [("affine", Json.mkObj
+          [("root", Json.str (dops.showExact root)),
+            ("nodes", Json.arr (nodes.map fun v => Json.mkObj [("empty", Json.bool v.empty),
+              ("values", Json.arr (v.values.map fun a => Json.str (dops.showExact a)).toArray)]
+              ).toArray)])]
+      | none => []) ++
+    (match s.crown with
+      | some (root, nodes) => [("crown", Json.mkObj
+          [("root", aux_column dops root), ("nodes", aux_nodeRows dops K nodes)])]
+      | none => [])
+  -- the box: its layers' bounds, the joint root and the searches
+  Json.mkObj <| [("case", Lean.toJson B.case),
+      ("record_bounds", aux_layerBounds dops offsets B.record),
+      ("layer_bounds", aux_layerBounds dops offsets B.layers)] ++
+    (match B.roots with
+      | some (polytopes, bounds) => [("roots", Json.mkObj
+          [("polytopes", Lean.toJson polytopes), ("bounds", aux_column dops bounds)])]
+      | none => []) ++
+    [("searches", Json.arr (B.searches.map search).toArray)]
+
 /-- `neuralNetwork.verifyCrownBab`: `Float.SetBasedNet.verifyCrownBab` on the chain and the property
-of the request; `status`, `x`, `y` for `sat`, and what CORA.cpp counts. -/
+of the request; `status`, `x`, `y` for `sat`, what CORA.cpp counts and, with `trace`, the bounds
+that the run takes, box by box. -/
 @[noinline, nospecialize]
 def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let op := "verifyCrownBab"
@@ -496,8 +549,9 @@ def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     "relu_bab_crown_step", "relu_bab_crown_windows", "max_candidates",
     "frontier", "batches", "beta1_pow", "beta2_pow",
     "adam_floor", "affine_bab", "affine_bab_slopes", "affine_bab_polyak", "affine_bab_batch",
-    "affine_target", "frontier_bytes", "machine_eps", "empty_side", "tiny", "guides"]
-  let ⟨n, layers, lo, hi, _, _, A, b, pc⟩ ← aux_problem dops op req
+    "affine_target", "frontier_bytes", "machine_eps", "empty_side", "tiny", "guides", "trace"]
+  let ⟨n, layers, lo, hi, Kr, _, A, b, pc⟩ ← aux_problem dops op req
+  let trace ← aux_bool req "trace" false
   -- a pass on a neuron's window leaves out exact zeros: its bound is that of the whole pass here
   let _ ← aux_bool req "relu_bab_crown_windows" false
   -- the options: CROWN's bounds of the layers' inputs, and the search
@@ -539,9 +593,13 @@ def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     ("nodes", Lean.toJson counts.nodes),
     ("verified_nodes", Lean.toJson counts.verified)] ++
     (if o.affine.isSome then [("affine_verified", Lean.toJson counts.affineVerified),
-      ("affine_nodes", Lean.toJson counts.affineNodes)] else []) ++ match counts.root with
+      ("affine_nodes", Lean.toJson counts.affineNodes)] else []) ++ (match counts.root with
       | some m => [("root_margin", Json.str (dops.showExact m))]
-      | none => [])
+      | none => []) ++
+    (if trace then
+      [("boxes",
+        Json.arr (counts.boxes.map (aux_crownBox dops (aux_offsets layers) Kr)).toArray)]
+    else []))
 
 /-- The guides of the request (CORA.cpp's steps in float32): objects of a `case`, a `polytope`, the
 `order` of the splits, the `slopes` of their chords and `nodes`, as the oracle's README lists
@@ -581,16 +639,26 @@ private def aux_reluGuides (dops : DtypeOps 𝕋) (req : Json) (offsets : Array 
   -- without a guide the polytope stays open
   pure fun c p => (found.lookup (c, p)).getD ⟨[], fun _ => none⟩
 
+/-- The bounds of a box of `verifyReluBab` on the wire. -/
+private def aux_reluBox (dops : DtypeOps 𝕋) (offsets : Array ℕ) (B : ReluBab.Box 𝕋) : Json :=
+  Json.mkObj [("case", Lean.toJson B.case),
+    ("record_bounds", aux_layerBounds dops offsets B.record),
+    ("layer_bounds", aux_layerBounds dops offsets B.layers),
+    ("searches", Json.arr (B.searches.map fun (p, nodes) =>
+      Json.mkObj [("polytope", Lean.toJson p), ("nodes", Lean.toJson nodes)]).toArray)]
+
 /-- `neuralNetwork.verifyReluBab`: `Float.SetBasedNet.verifyReluBab` on the chain, the property and
-the guides of the request; `status`, the counts, and every node's best bound. -/
+the guides of the request; `status`, the counts, every node's best bound and, with `trace`, the
+bounds of the layers' inputs and the searches box by box. -/
 @[noinline, nospecialize]
 def verifyReluBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let op := "verifyReluBab"
   checkFields op req ["layers", "lo", "hi", "A", "b", "K", "cases", "verified_margin",
     "backward_bound", "relu_bab_faces", "relu_bab_init_gens", "relu_bab_crown_rounds",
     "relu_bab_crown_iterations", "relu_bab_crown_step", "relu_bab_crown_windows",
-    "beta1_pow", "beta2_pow", "adam_floor", "guides"]
+    "beta1_pow", "beta2_pow", "adam_floor", "guides", "trace"]
   let ⟨n, layers, lo, hi, _, _, A, b, pc⟩ ← aux_problem dops op req
+  let trace ← aux_bool req "trace" false
   -- a pass on a neuron's window leaves out exact zeros, as at `verifyCrownBab`
   let _ ← aux_bool req "relu_bab_crown_windows" false
   -- the options: CROWN's bounds of the layers' inputs and of the rows, and the search
@@ -613,10 +681,14 @@ def verifyReluBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     (← aux_reluGuides dops req (aux_offsets layers))
   -- the verdict, the counts and the bounds
   let bounds := counts.bounds.toArray
-  pure [("status", Json.str (if verified then "unsat" else "unknown")),
+  pure ([("status", Json.str (if verified then "unsat" else "unknown")),
     ("open_polytopes", Lean.toJson counts.opened), ("nodes", Lean.toJson counts.nodes),
     ("verified_nodes", Lean.toJson counts.verified),
-    ("bounds", printVec dops.showExact (n := bounds.size) fun i => bounds[i])]
+    ("bounds", printVec dops.showExact (n := bounds.size) fun i => bounds[i])] ++
+    (if trace then
+      [("boxes",
+        Json.arr (counts.boxes.map (aux_reluBox dops (aux_offsets layers))).toArray)]
+    else []))
 
 /-- `neuralNetwork.verifyHeuristic`: the scores of the heuristic `name` on the bounds `l`, `u`, the
 errors `er`, the sensitivities `sens` and the gradients `grad` (absent: zero), with the ids split

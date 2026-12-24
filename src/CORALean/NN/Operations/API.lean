@@ -132,6 +132,7 @@ public import CORALean.NN.Operations.CrownNetCrownBab
 public import CORALean.NN.Operations.CrownNetEnclose
 public import CORALean.NN.Operations.CrownNetNodeBound
 public import CORALean.NN.Operations.CrownNetGuidedBound
+public import CORALean.NN.Operations.CrownNetLayerBounds
 public import CORALean.NN.Operations.CrownNetRootNode
 public import CORALean.NN.Operations.CrownNetStartSlopes
 public import CORALean.NN.Operations.CrownNetSweep

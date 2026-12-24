@@ -18,9 +18,9 @@ the guides, and its statistics `relu_bab_*`.
 * the types
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -44,13 +44,26 @@ structure ReluBab.Options (𝕋 : Type) extends SetBasedNet.AdamOptions 𝕋 whe
   margin : 𝕋
   faces : ℕ
 
+/-- What a run says of one box: the box, per ReLU layer the lower and the upper bounds of its
+inputs, of the recorded chain and after CROWN's bounds cut them, and per searched polytope its
+number and the nodes of its search, in the order of the searches. -/
+structure ReluBab.Box (𝕋 : Type) where
+  case : ℕ
+  record : List (Array 𝕋 × Array 𝕋)
+  layers : List (Array 𝕋 × Array 𝕋)
+  searches : List (ℕ × ℕ)
+
 /-- The polytopes left open by the roots, the nodes bounded and those of them closed, the searches'
-roots included, and the best row's bound of every node, a node before its children. -/
+roots included, the best row's bound of every node, a node before its children, and the boxes'
+bounds. -/
 structure ReluBab.Counts (𝕋 : Type) where
   opened : ℕ
   nodes : ℕ
   verified : ℕ
   bounds : List 𝕋
+  /-- The searches of the box at hand, and the boxes, in the order of the run. -/
+  searches : List (ℕ × ℕ)
+  boxes : List (ReluBab.Box 𝕋)
 
 end CORALean.Float
 

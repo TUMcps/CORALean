@@ -35,9 +35,9 @@ sound dtype: the search reports only what the check confirms (`CrownNet.crownBab
 * `f` is a counterexample of a case, for `Φ`
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -72,7 +72,8 @@ private theorem CrownNet.aux_falsified {n k : ℕ} {C : Type} (F : CrownNet 𝕋
     (b : Vec 𝕋 K) (x r : Vec 𝕋 n) (o : CrownBab.VerifyOptions 𝕋)
     (check : List (Vector 𝕋 n) → Option C) (guide : Option (CrownBab.Guide 𝕋))
     (affine : Option (AffineGuide 𝕋)) (next : Option CrownBab.Branching) {f : C}
-    (h : (F.step_polytope A b x r o check guide affine next).1 = .falsified f) : -- --- CONCL ---
+    (q : ℕ)
+    (h : (F.step_polytope q A b x r o check guide affine next).1 = .falsified f) : -- --- CONCL ---
     (F.crownBab A b x r o.toOptions check guide next).verdict = .falsified f := by -- --- PROOF ---
   unfold CrownNet.step_polytope at h
   split at h
@@ -99,7 +100,7 @@ theorem SetBasedNet.verifyCrownBab_falsified (n : ℕ) (L : List (ReluLayer 𝕋
   obtain ⟨⟨⟨x, r⟩, c⟩, h⟩ := CrownBab.aux_first _ _ hv
   obtain ⟨p, hp⟩ := CrownBab.aux_first _ _ h
   obtain ⟨pts, hpts⟩ := CrownNet.crownBab_falsified _ _ _ _ _ _ _ _ _
-    (CrownNet.aux_falsified _ _ _ _ _ _ _ _ _ _ hp)
+    (CrownNet.aux_falsified _ _ _ _ _ _ _ _ _ _ _ hp)
   exact SetBasedNet.checkPoints_confirmed Φ round32 lo hi A b pc _ _ f hpts
 
 end CORALean.Float

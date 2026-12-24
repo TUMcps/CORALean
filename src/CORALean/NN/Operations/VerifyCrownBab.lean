@@ -2,6 +2,7 @@ module
 
 public import CORALean.NN.Operations.CrownNetAffineBab
 public import CORALean.NN.Operations.CrownNetCrownBab
+public import CORALean.NN.Operations.CrownNetLayerBounds
 public import CORALean.NN.Operations.CrownNetTighten
 public import CORALean.NN.Operations.CrownNetEnclose
 public import CORALean.NN.Operations.ReluLayerRecord
@@ -38,12 +39,12 @@ weakest first. The run ends at the first that is not verified.
 * `guides` – where the numbers and the neurons split next come from
 
 ## Output
-* the verdict and the counts
+* the verdict, and the counts with the bounds in the order of the run
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -58,46 +59,51 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P K : ℕ}
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
 
-/-- The runs of `f` one after the other until one is not verified, with the sums of the counts. -/
+/-- The runs of `f` one after the other until one is not verified, with the sums of the counts and
+the bounds in this order. -/
 @[step_of SetBasedNet.verifyCrownBab]
 def CrownBab.step_all {α C : Type} (f : α → CrownBab.Verdict C × CrownBab.Counts 𝕋) :
     List α → CrownBab.Verdict C × CrownBab.Counts 𝕋
-  | [] => (.verified, ⟨0, 0, 0, none, 0, 0⟩)
+  | [] => (.verified, ⟨0, 0, 0, none, 0, 0, [], []⟩)
   | a :: l =>
     match f a with
     | (.verified, s) =>
       let (v, t) := CrownBab.step_all f l
       (v, ⟨s.opened + t.opened, s.nodes + t.nodes, s.verified + t.verified,
         SetBasedNet.least (s.root.toList ++ t.root.toList),
-        s.affineVerified + t.affineVerified, s.affineNodes + t.affineNodes⟩)
+        s.affineVerified + t.affineVerified, s.affineNodes + t.affineNodes,
+        s.searches ++ t.searches, s.boxes ++ t.boxes⟩)
     | r => r
 
 /-- The polytopes of `opens` that no row's bound at the root of the search excludes, all rows
-bounded at once. -/
+bounded at once, and these rows' bounds. -/
 @[step_of SetBasedNet.verifyCrownBab]
 def CrownNet.step_roots {n k : ℕ} (F : CrownNet 𝕋 n k) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K)
     (o : CrownBab.Options 𝕋) (x r : Vec 𝕋 n) (opens : List (Fin P))
-    (guide : Option (CrownBab.Guide 𝕋)) : List (Fin P) :=
+    (guide : Option (CrownBab.Guide 𝕋)) : List (Fin P) × List 𝕋 :=
   let rows := opens.flatMap fun p => (List.finRange K).map fun i => (p, i)
   let nodes := F.guidedBound (fun j : Fin rows.length => A rows[j].1 rows[j].2)
     (fun j => b rows[j].1 rows[j].2) x r o o.rootSteps guide 0 [F.rootNode x]
-  opens.filter fun p => !nodes.any fun N => (List.finRange rows.length).any fun j =>
-    rows[j].1 = p && ltStrict o.margin (N.rows.get j).best
+  (opens.filter fun p => !nodes.any fun N => (List.finRange rows.length).any fun j =>
+      rows[j].1 = p && ltStrict o.margin (N.rows.get j).best,
+    nodes.flatMap fun N => (List.finRange rows.length).map fun j => (N.rows.get j).best)
 
 /-- The root of the box `(x, r)` of case `c`: the recorded chain at its bounds, the number of the
-polytopes its zonotope leaves open, and those that their rows' roots leave open too. -/
+polytopes its zonotope leaves open, those that their rows' roots leave open too, the bounds of
+these roots, and the bounds of the layers' inputs of the recorded chain. -/
 @[step_of SetBasedNet.verifyCrownBab]
 def CrownBab.step_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (slots : List (GraphSlots 𝕋))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : CrownBab.VerifyOptions 𝕋) (guides : CrownBab.Guides 𝕋) (x r : Vector 𝕋 n) (c : ℕ) :
-    CrownNet 𝕋 n (ReluLayer.outDim n L) × ℕ × List (Fin P) :=
+    CrownNet 𝕋 n (ReluLayer.outDim n L) × ℕ × List (Fin P) × Option (List ℕ × List 𝕋) ×
+      List (Array 𝕋 × Array 𝕋) :=
   let x₀ : Vec 𝕋 n := fun j => x.get j
   let r₀ : Vec 𝕋 n := fun j => r.get j
   -- 1. the bounds of the layers' inputs, the zonotope's cut by CROWN's
   let Z := Zonotope.ofRadii gens x r
-  let F := ReluLayer.record n L slots Z
-  let F := if o.bounds then F.tighten x₀ r₀ o.toAdamOptions o.boundSteps o.boundStep else F
+  let F₀ := ReluLayer.record n L slots Z
+  let F := if o.bounds then F₀.tighten x₀ r₀ o.toAdamOptions o.boundSteps o.boundStep else F₀
   -- 2. the polytopes that the zonotope at these bounds leaves open, the weakest first
   let lower := SetBasedNet.rowLowerBounds A b (F.enclose slots Z)
   let excluded := SetBasedNet.excluded K o.margin pc lower c
@@ -106,8 +112,10 @@ def CrownBab.step_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n
   let opens := ((List.finRange P).filter fun p => !excluded.getD p.val true).mergeSort fun p q =>
     le (best p) (best q)
   -- 3. all their rows at the root of the search
-  (F, opens.length, if 1 < opens.length then
-    F.step_roots A b o.toOptions x₀ r₀ opens (guides.roots c) else opens)
+  let together := if 1 < opens.length then
+    some (F.step_roots A b o.toOptions x₀ r₀ opens (guides.roots c)) else none
+  (F, opens.length, (together.map (·.1)).getD opens,
+    together.map fun t => (opens.map (·.val), t.2), F₀.layerBounds)
 
 /-- The slopes of a row's affine forms: the best of the root's ascent, all its steps taken, and the
 chord's, `-1`, where the row's upper line is read. -/
@@ -119,23 +127,26 @@ def CrownNet.step_affineSlopes {n k : ℕ} (F : CrownNet 𝕋 n k) (Λ : Vec �
       List.zipWith (fun α (layer : Array 𝕋 × Array 𝕋 × Array 𝕋) => α.mapIdx fun i a =>
         if ltStrict zero (layer.2.2.getD i zero) then neg one else a) R.α R.layers
 
-/-- The search of one open polytope: of one row first on the affine forms, then with CROWN's
-bound. -/
+/-- The search of the open polytope number `p`: of one row first on the affine forms, then with
+CROWN's bound. -/
 @[step_of SetBasedNet.verifyCrownBab]
-def CrownNet.step_polytope {n k : ℕ} {C : Type} (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k) (b : Vec 𝕋 K)
+def CrownNet.step_polytope {n k : ℕ} {C : Type} (p : ℕ) (F : CrownNet 𝕋 n k) (A : Mat 𝕋 K k)
+    (b : Vec 𝕋 K)
     (x r : Vec 𝕋 n) (o : CrownBab.VerifyOptions 𝕋) (check : List (Vector 𝕋 n) → Option C)
     (guide : Option (CrownBab.Guide 𝕋)) (affine : Option (AffineGuide 𝕋))
     (next : Option CrownBab.Branching) :
     CrownBab.Verdict C × CrownBab.Counts 𝕋 :=
-  let (done, nodes) := match o.affine, List.finRange K with
+  let (done, nodes, affineBounds) := match o.affine, List.finRange K with
     | some ao, [i] =>
       let α := if ao.chord then [] else F.step_affineSlopes (A i) (b i) x r o.toOptions
-      F.affineBab α (A i) (b i) x r o.margin ao affine
-    | _, _ => (false, 0)
-  if done then (.verified, ⟨0, 0, 0, none, 1, nodes⟩) else
+      let run := F.affineBab α (A i) (b i) x r o.margin ao affine
+      (run.1, run.2.1, some run.2.2)
+    | _, _ => (false, 0, none)
+  if done then (.verified, ⟨0, 0, 0, none, 1, nodes, [⟨p, affineBounds, none⟩], []⟩) else
     let run := F.crownBab A b x r o.toOptions check guide next
-    (run.verdict, ⟨0, run.nodes, run.verified,
-      SetBasedNet.largest ((List.finRange K).map run.root.get), 0, nodes⟩)
+    let root := (List.finRange K).map run.root.get
+    (run.verdict, ⟨0, run.nodes, run.verified, SetBasedNet.largest root, 0, nodes,
+      [⟨p, affineBounds, some (root, run.bounds)⟩], []⟩)
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -155,11 +166,13 @@ def SetBasedNet.verifyCrownBab (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : Lis
   CrownBab.step_all (fun ((x, r), c) =>
     let check pts := SetBasedNet.checkPoints Φ round32 lo hi A b pc o.maxCandidates
       (pts.map fun p => (p, c))
-    let (F, opens) := CrownBab.step_root n L gens slots A b pc o guides x r c
+    let (F, opened, opens, roots, record) := CrownBab.step_root n L gens slots A b pc o guides x r c
     let (verdict, counts) := CrownBab.step_all (fun p =>
-      F.step_polytope (A p) (b p) (fun j => x.get j) (fun j => r.get j) o check
-        (guides.search c p.val) (guides.affine c p.val) (guides.branching c p.val)) opens.2
-    (verdict, { counts with opened := opens.1 })) boxes
+      F.step_polytope p.val (A p) (b p) (fun j => x.get j) (fun j => r.get j) o check
+        (guides.search c p.val) (guides.affine c p.val) (guides.branching c p.val)) opens
+    (verdict, { counts with
+      opened := opened, searches := [],
+      boxes := [⟨c, record, F.layerBounds, roots, counts.searches⟩] })) boxes
 
 end CORALean.Float
 

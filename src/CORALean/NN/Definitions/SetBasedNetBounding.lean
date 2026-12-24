@@ -29,9 +29,9 @@ excluded. How the bounds came about (CROWN's lines, slopes from an ascent) does 
       Representations, 2026.](../../../../references/2026/koller-iclr-latent-space.md)
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -47,10 +47,11 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n k P K : �
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- From the boxes of a batch, each its center, radii, case, lower bounds of the rows and the sides
-it remembers, per box its lower bounds after the bounding and whether it excludes each polytope. -/
+it remembers, per box its lower bounds after the bounding, whether it excludes each polytope, and
+the rows' bounds that its steps on the slopes took, which only report. -/
 abbrev SetBasedNet.Bounding (𝕋 : Type) (n : ℕ) : Type :=
   List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List SetBasedNet.Side) →
-    List (Array 𝕋 × List Bool)
+    List (Array 𝕋 × List Bool × List (Array 𝕋))
 
 /-- Whether the lower bounds of the box `S` hold for `f` at every input of the box on its sides,
 `H a z` whether `z` is on the side `a`. -/
@@ -76,7 +77,7 @@ def SetBasedNet.Bounding.KeepsReached (B : SetBasedNet.Bounding 𝕋 n)
     (H : SetBasedNet.Side → Vec ℝ n → Prop) (f : Vec ℝ n → Vec ℝ k) (A : Fin P → Mat 𝕋 K k)
     (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ) (margin : 𝕋) : Prop :=
   ∀ sets, (∀ S ∈ sets, SetBasedNet.RowsHold H f A b S) → List.Forall₂ (fun S T =>
-    SetBasedNet.KeepsReached H f A b pc margin S.1 S.2.1 S.2.2.1 S.2.2.2.2 T.2) sets (B sets)
+    SetBasedNet.KeepsReached H f A b pc margin S.1 S.2.1 S.2.2.1 S.2.2.2.2 T.2.1) sets (B sets)
 
 end CORALean.Float
 

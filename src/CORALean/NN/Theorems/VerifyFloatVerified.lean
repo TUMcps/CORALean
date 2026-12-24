@@ -56,9 +56,9 @@ runs empty only when every box left it in a batch.
       Representations, 2026.](../../../../references/2026/koller-iclr-latent-space.md)
 -/
 
--- Authors:       Claude Opus 5.5, Claude Opus 5.6
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -161,14 +161,15 @@ private theorem SetBasedNet.aux_batch {E : SetBasedNet.Enclosures 𝕋 n k}
   simp only [not_exists, not_lt] at hcon
   let gens := E.openGens B.1 B.2.1
   obtain ⟨β, hβ, hX⟩ := Zonotope.containsAt_ofRadii gens B.1 B.2.1 hz
-  obtain ⟨⟨lower, e⟩, hmem, hkeep⟩ := SetBasedNet.aux_zipMem _ hall hB'
+  obtain ⟨⟨lower, e, steps⟩, hmem, hkeep⟩ := SetBasedNet.aux_zipMem _ hall hB'
   have hopen := hkeep z hz hσ p hpc hcon
   -- its position `j` among the open boxes
   have hin := List.mem_map_of_mem (f := fun x :
-      (Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side) × Array 𝕋 × List Bool =>
+      (Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side) × Array 𝕋 × List Bool ×
+        List (Array 𝕋) =>
         (x.1.1, x.1.2.1, x.1.2.2.1, x.1.2.2.2, (E.openEnclose x.1.1 x.1.2.2.2 (Zonotope.ofRadii
-        (E.openGens x.1.1 x.1.2.1) x.1.1 x.1.2.1)).materialise, x.2.2))
-    (List.mem_filter (p := fun x => x.2.2.any (!·)).mpr ⟨hmem, List.any_eq_true.mpr
+        (E.openGens x.1.1 x.1.2.1) x.1.1 x.1.2.1)).materialise, x.2.2.1))
+    (List.mem_filter (p := fun x => x.2.2.1.any (!·)).mpr ⟨hmem, List.any_eq_true.mpr
       ⟨false, SetBasedNet.aux_memFalse hopen, rfl⟩⟩)
   obtain ⟨j, hj⟩ := List.getElem?_of_mem hin
   let X := Zonotope.ofRadii gens B.1 B.2.1

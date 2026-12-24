@@ -48,9 +48,9 @@ rounds the rescaling outward (`SetBasedNet.verify_verified`).
       Representations, 2026.](../../../../references/2026/koller-iclr-latent-space.md)
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -324,7 +324,7 @@ def SetBasedNet.step_batchCora (enclose : Zonotope (Vec 𝕋 n) → Zonotope (Ve
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋) (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ)) :
     Option (Vec 𝕋 n × Vec 𝕋 k) × List (Vector 𝕋 n × Vector 𝕋 n × ℕ) ×
-      List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋) × ℕ × ℕ × ℕ × ℕ :=
+      List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List (Array 𝕋)) × ℕ × ℕ × ℕ × ℕ :=
   let check := SetBasedNet.step_checkCora Φ round32 lo hi A b pc o.maxCandidates
   -- 6. `Y_i ← enclose(Φ, X_i)`
   let Ys := batch.map fun (x, r, _) => (enclose (SetBasedNet.step_inputCora x r)).materialise
@@ -332,7 +332,7 @@ def SetBasedNet.step_batchCora (enclose : Zonotope (Vec 𝕋 n) → Zonotope (Ve
   let lowers := Ys.map (SetBasedNet.step_lowerCora A b)
   let sets := (batch.zip (Ys.zip lowers)).map fun ((x, r, c), Y, lw) =>
     (x, r, c, Y, SetBasedNet.step_excludedCora K o.margin pc lw c)
-  let trace := (batch.zip lowers).map fun ((x, r, c), lw) => (x, r, c, lw)
+  let trace := (batch.zip lowers).map fun ((x, r, c), lw) => (x, r, c, lw, [])
   let opened := sets.filter fun (_, _, _, _, e) => e.any (!·)
   -- 10-13. the candidates of the open sets, `FALSIFIED(x̃)` if one is confirmed
   let cands := opened.flatMap fun (x, r, c, Y, e) =>

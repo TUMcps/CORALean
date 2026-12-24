@@ -51,9 +51,9 @@ slots, the order of the splits, the chords' slopes and the multipliers play no p
 * a row of `p` is above the margin at the real network's output of `z`
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       22-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -98,13 +98,13 @@ private theorem ReluBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : L
     (hpc : pc p = c) : -- --- CONCL ---
     let S := ReluBab.step_root n L gens slots A b pc o x r c
     ((∃ i, toReal o.margin <
-      ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j - toReal (b p i)) ∨ p ∈ S.2) ∧
+      ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j - toReal (b p i)) ∨ p ∈ S.2.1) ∧
       ∃ β : ℕ → ℝ, (∀ j, |β j| ≤ 1) ∧
         S.1.set.ContainsAt (fun j => β j.1) (ReluLayer.chainReal n L z) ∧
         ∀ N ∈ S.1.neurons, ∀ (i : ℕ) (ν : FactorNeuron 𝕋), N[i]? = some (some ν) →
           ∃ v, ν.Holds S.1.set.h β v := by -- --- PROOF ---
   unfold ReluBab.step_root
-  extract_lets x₀ r₀ Z F₁ F R lower excluded F₀ back best S
+  extract_lets x₀ r₀ Z F₁ F R lower excluded N back best S
   obtain ⟨β, hβ, hZ⟩ := Zonotope.containsAt_ofRadii gens x r hz
   have h₁ : F₁.Traces z (ReluLayer.chainReal n L z) := ReluLayer.record_traces n L slots _ hβ hZ
   have hF : F.Traces z (ReluLayer.chainReal n L z) := by

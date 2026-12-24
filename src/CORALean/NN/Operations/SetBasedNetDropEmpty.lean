@@ -25,9 +25,9 @@ zero. A box that the bounding `B` verifies, or that remembers no side, is as `B`
 * the bounding: `B`'s bounds, and `B`'s excluded polytopes or all of them
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       23-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -44,9 +44,9 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 def SetBasedNet.dropEmpty (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
     (slots : List (GraphSlots 𝕋)) (B : SetBasedNet.Bounding 𝕋 n) : SetBasedNet.Bounding 𝕋 n :=
-  fun sets => List.zipWith (fun (x, r, _, _, σ) (lower, e) =>
+  fun sets => List.zipWith (fun (x, r, _, _, σ) (lower, e, steps) =>
     if !e.all id && ReluLayer.sidesEmpty n L slots (Zonotope.ofRadii gens x r) σ
-    then (lower, e.map fun _ => true) else (lower, e)) sets (B sets)
+    then (lower, e.map fun _ => true, steps) else (lower, e, steps)) sets (B sets)
 
 end CORALean.Float
 

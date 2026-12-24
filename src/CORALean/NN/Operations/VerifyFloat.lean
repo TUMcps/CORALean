@@ -51,9 +51,9 @@ round-to-nearest the rounding terms are zero and the run is CORA.cpp's, bit for 
       Representations, 2026.](../../../../references/2026/koller-iclr-latent-space.md)
 -/
 
--- Authors:       Claude Opus 5.5, Claude Opus 5.6
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       03-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -273,16 +273,17 @@ def SetBasedNet.step_batch (E : SetBasedNet.Enclosures 𝕋 n k)
     (o : SetBasedNet.VerifyOptions 𝕋) (it : ℕ)
     (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side)) :
     Option (Vec 𝕋 n × Vec 𝕋 k) × List (Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side) ×
-      List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋) × ℕ × ℕ × ℕ × ℕ :=
+      List (Vector 𝕋 n × Vector 𝕋 n × ℕ × Array 𝕋 × List (Array 𝕋)) × ℕ × ℕ × ℕ × ℕ :=
   let check := SetBasedNet.checkPoints Φ round32 lo hi A b pc o.maxCandidates
   -- 6. `Y_i ← enclose(Φ, X_i)`
   let Ys := batch.map fun (x, r, _, σ) => (E.enclose σ (Zonotope.ofRadii E.gens x r)).materialise
   -- 7. the lower bounds of the rows, the bounding's, and the polytopes each set excludes (8)
   let checked := bounding ((batch.zip (Ys.map (SetBasedNet.rowLowerBounds A b))).map
     fun ((x, r, c, σ), lower) => (x, r, c, lower, σ))
-  let trace := (batch.zip checked).map fun ((x, r, c, _), lower, _) => (x, r, c, lower)
-  let opened := ((batch.zip checked).filter fun (_, _, e) => e.any (!·)).map
-    fun ((x, r, c, σ), _, e) =>
+  let trace := (batch.zip checked).map fun ((x, r, c, _), lower, _, steps) =>
+    (x, r, c, lower, steps)
+  let opened := ((batch.zip checked).filter fun (_, _, e, _) => e.any (!·)).map
+    fun ((x, r, c, σ), _, e, _) =>
       let X := Zonotope.ofRadii (E.openGens x r) x r
       (x, r, c, σ, (E.openEnclose x σ X).materialise, e)
   -- 10-13. the candidates of the open sets, `FALSIFIED(x̃)` if one is confirmed
