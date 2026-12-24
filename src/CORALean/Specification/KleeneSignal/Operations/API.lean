@@ -8,6 +8,7 @@ public import CORALean.Specification.KleeneSignal.Operations.Or
 public import CORALean.Specification.KleeneSignal.Operations.ToBoolSignal
 public import CORALean.Specification.KleeneSignal.Operations.Until
 public import CORALean.Specification.KleeneSignal.Operations.UntilCora
+public import CORALean.Specification.KleeneSignal.Operations.UntilExact
 public import CORALean.Specification.KleeneSignal.Operations.UntilFloat
 
 /-!

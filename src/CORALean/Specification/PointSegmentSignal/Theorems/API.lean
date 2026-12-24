@@ -54,6 +54,7 @@ public import CORALean.Specification.PointSegmentSignal.Theorems.ListLeOfMemTake
 public import CORALean.Specification.PointSegmentSignal.Theorems.ListLengthTakeWhileEqOfPairwiseLt
 public import CORALean.Specification.PointSegmentSignal.Theorems.ListLtOfMemTake
 public import CORALean.Specification.PointSegmentSignal.Theorems.ListLtOfPairwiseGetElemSucc
+public import CORALean.Specification.PointSegmentSignal.Theorems.MapTimeToExact
 public import CORALean.Specification.PointSegmentSignal.Theorems.MemMatlabFind
 public import CORALean.Specification.PointSegmentSignal.Theorems.MemTakeDrop
 public import CORALean.Specification.PointSegmentSignal.Theorems.NonnegOfMemTimePoints
@@ -72,6 +73,8 @@ public import CORALean.Specification.PointSegmentSignal.Theorems.SuccTimeAtValId
 public import CORALean.Specification.PointSegmentSignal.Theorems.SuffixAt
 public import CORALean.Specification.PointSegmentSignal.Theorems.TakeWhileLePos
 public import CORALean.Specification.PointSegmentSignal.Theorems.TimePointsGetDMapTime
+public import CORALean.Specification.PointSegmentSignal.Theorems.UntilExactExact
+public import CORALean.Specification.PointSegmentSignal.Theorems.UntilFloatExactRat
 public import CORALean.Specification.PointSegmentSignal.Theorems.UntilFloatInner
 public import CORALean.Specification.PointSegmentSignal.Theorems.UntilFloatOuter
 public import CORALean.Specification.PointSegmentSignal.Theorems.UntilMono

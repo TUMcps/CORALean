@@ -123,6 +123,7 @@ public import CORALean.HybridDynamics.Operations.StepTimeFloat
 public import CORALean.HybridDynamics.Operations.LevelSetFunHanFloat
 public import CORALean.HybridDynamics.Operations.LevelSetContainsBoxFloat
 public import CORALean.HybridDynamics.Operations.LevelSetIsIntersectingBoxFloat
+public import CORALean.HybridDynamics.Operations.NonlinearResetFloatModelOfDynExpr
 
 /-!
 # What a hybrid automaton computes, collected

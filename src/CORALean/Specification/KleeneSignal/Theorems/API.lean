@@ -17,6 +17,7 @@ public import CORALean.Specification.KleeneSignal.Theorems.FromBoolSignalSpec
 public import CORALean.Specification.KleeneSignal.Theorems.IndicatorMapTime
 public import CORALean.Specification.KleeneSignal.Theorems.IndicatorSpec
 public import CORALean.Specification.KleeneSignal.Theorems.IsRefinedByIff
+public import CORALean.Specification.KleeneSignal.Theorems.MapTimeToExact
 public import CORALean.Specification.KleeneSignal.Theorems.MinMaxSpec
 public import CORALean.Specification.KleeneSignal.Theorems.NotAnti
 public import CORALean.Specification.KleeneSignal.Theorems.OrMapTime
@@ -31,6 +32,8 @@ public import CORALean.Specification.KleeneSignal.Theorems.ToBoolSignalOptionMap
 public import CORALean.Specification.KleeneSignal.Theorems.ToBoolSignalSpec
 public import CORALean.Specification.KleeneSignal.Theorems.UntilBetweenRefinements
 public import CORALean.Specification.KleeneSignal.Theorems.UntilCoraFf
+public import CORALean.Specification.KleeneSignal.Theorems.UntilExactExact
+public import CORALean.Specification.KleeneSignal.Theorems.UntilFloatExactRat
 public import CORALean.Specification.KleeneSignal.Theorems.UntilFloatSound
 public import CORALean.Specification.KleeneSignal.Theorems.UntilMono
 public import CORALean.Specification.KleeneSignal.Theorems.UntilSpec

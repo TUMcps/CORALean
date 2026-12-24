@@ -57,6 +57,11 @@ arithmetic -- never floats:
 * `linearSys.reachStandardSound`: the same runs over its fixed steps (`check_standard_reach`).
 * `linearSys.reachStandardPolySound`: runs from points of the initial set lie in the sets at the
   factors of their start (`check_standard_poly_reach`).
+* `pointSegmentSignal`, `kleeneSignal`, `fourValuedSignal.untilExact`: the until by its definition
+  at every time of the reply and between them (`check_until_exact`).
+* `linearReset.*Sound`, `nonlinearReset.*Box`, `transition.synchronizeSound`: the exact reset at
+  points of the boxes, or its coefficients (`check_resets`).
+* `zonotope.cubMap`: the exact image at factors of the operand, up to the box `E`.
 * `zonotope.containsBox`, `zonotope.containsFacets`: a `true` holds along all directions with entries
   -1, 0 and 1 (`check_contains`).
 * `linParamSys.reachZono`: the same runs at five values of the parameter (`check_param_reach`),
@@ -3646,6 +3651,187 @@ def check_intersect_factors(req, resp, fails):
                 return
 
 
+def check_until_exact(op, req, resp, fails):
+    """`*.untilExact`: the reply at its times and between them is the until by its definition, the
+    best over the witnesses `t'` of the values of the right signal at `t'` and the left before it."""
+    time = lambda x: parse_scalar(x) if x != "inf" else None
+    def flat(j):
+        return [parse_scalar(x) for x in j["timePoints"]], j["values"]
+    def at(sig, t):
+        times, values = sig
+        k = sum(1 for x in times if x <= t) - 1
+        return values[2 * k] if times[k] == t else values[2 * k + 1]
+    lhs, rhs, out, I = flat(req["lhs"]), flat(req["rhs"]), flat(resp["sig"]), req["I"]
+    lo, hi = time(I["lb"]), time(I["ub"])
+    lc, rc = I.get("lc", True), I.get("rc", True)
+    def until(t, f):
+        cuts = sorted({t, t + lo} | ({t + hi} if hi is not None else set())
+                      | {x for x in lhs[0] + rhs[0] if x > t})
+        cuts.append(cuts[-1] + 1)
+        points = sorted(set(cuts) | {(a + b) / 2 for a, b in zip(cuts, cuts[1:])})
+        # between two of these times too: the left signal counts right after `t`
+        before = points + [(a + b) / 2 for a, b in zip(points, points[1:])]
+        best = 0
+        for w in points:
+            d = w - t
+            if d < lo or (d == lo and not lc) or (hi is not None and (d > hi or (d == hi and not rc))):
+                continue
+            best = max(best, min([f(at(rhs, w))] + [f(at(lhs, x)) for x in before if t < x < w]))
+        return best
+    ends = out[0] + [out[0][-1] + 1]
+    for t in ends + [(a + b) / 2 for a, b in zip(ends, ends[1:])]:
+        if op.startswith("fourValuedSignal"):
+            # inconclusive read as false and as true; where the two differ, inconclusive
+            low, high = until(t, lambda v: {2: 0}.get(v, v)), until(t, lambda v: {2: 3}.get(v, v))
+            want = low if low == high else 2
+        else:
+            want = until(t, lambda v: v)
+        if at(out, t) != want:
+            fails.append(f"id {req.get('id')}: {op}: {at(out, t)} at {t}, the until is {want}")
+            return
+
+
+def check_zono_cubmap(req, resp, fails):
+    """`zonotope.cubMap`: at factors of the operand the exact image lies in `c + G g + E` with the
+    monomials `x <= y <= w` of the factors as `g`, in the order of the reply's columns."""
+    import itertools
+    c, h, G, lo, hi = parse_zonotope(req["Z"])
+    n, zc = len(c), parse_zonotope(resp["Z"])
+    # a box that is not zero is made into generators
+    if any(a != 0 or b != 0 for a, b in zip(lo, hi)):
+        rad = [max(abs(a), abs(b)) for a, b in zip(lo, hi)]
+        G, h = [list(G[i]) + [rad[i] * (i == j) for j in range(n)] for i in range(n)], h + n
+    tri = [t for t in itertools.combinations_with_replacement(range(h + 1), 3) if any(t)]
+    if len(tri) != zc[1]:
+        fails.append(f"id {req['id']}: zonotope.cubMap: {zc[1]} generators, {len(tri)} monomials")
+        return
+    T = [[parse_mat(M)[2] for M in row] for row in req["T"]]
+    corners = [[F(1) if k & (1 << j) else F(-1) for j in range(h)] for k in range(1, 2**min(h, 6), 3)]
+    for beta in [[F(0)] * h, [F(j + 1, h + 2) for j in range(h)], *corners]:
+        x = [c[i] + sum(map(F.__mul__, G[i], beta), F(0)) for i in range(n)]
+        b = [F(1), *beta]
+        g = [2 * b[w] ** 2 - 1 if a == 0 and v == w else b[a] * b[v] * b[w] for a, v, w in tri]
+        for i, Ti in enumerate(T):
+            y = sum(x[k] * x[a] * Ti[k][a][d] * x[d] for k in range(n) for a in range(n)
+                    for d in range(n))
+            gap = y - zc[0][i] - sum(map(F.__mul__, zc[2][i], g), F(0))
+            if not zc[3][i] <= gap <= zc[4][i]:
+                fails.append(f"id {req['id']}: zonotope.cubMap: output {i} misses a point")
+
+
+def check_resets(op, req, resp, fails):
+    """`linearReset.*Sound`, `nonlinearReset.*Box`, `transition.synchronizeSound`: the coefficients
+    of the exact reset lie in the reply's, and its values at the corners and the centers of the
+    boxes in `Y` (a tree with an elementary function up to 1e-12)."""
+    import itertools
+    import math
+    rid = req.get("id")
+    mat, vec = lambda j: parse_mat(j)[2], parse_vec
+
+    def tree(t, x, u):
+        if "x" in t:
+            return x[t["x"]]
+        if "u" in t:
+            return u[t["u"]]
+        if "const" in t:
+            return parse_scalar(t["const"])
+        a = [tree(b, x, u) for b in t["args"]]
+        exact = {"add": lambda: a[0] + a[1], "sub": lambda: a[0] - a[1], "mul": lambda: a[0] * a[1],
+                 "div": lambda: a[0] / a[1], "neg": lambda: -a[0],
+                 "pow": lambda: a[0] ** t["exponent"]}
+        return exact[t["op"]]() if t["op"] in exact else F(getattr(math, t["op"])(float(a[0])))
+
+    def inside(name, got, lo, hi, tol=F(0)):
+        if not lo - tol <= got <= hi + tol:
+            fails.append(f"id {rid}: {op}: `{name}` misses {float(got)}")
+
+    def coefficients(name, M):
+        lo, hi = mat(resp[name]["inf"]), mat(resp[name]["sup"])
+        for i, row in enumerate(M):
+            for j, v in enumerate(row):
+                inside(name, v, lo[i][j], hi[i][j])
+
+    def points(name):
+        lo, hi = vec(req[name]["inf"]), vec(req[name]["sup"])
+        return [*itertools.product(*zip(lo, hi)), tuple((a + b) / 2 for a, b in zip(lo, hi))]
+
+    def values(reset):
+        lo, hi = vec(resp["Y"]["inf"]), vec(resp["Y"]["sup"])
+        for x in points("X"):
+            for u in points("U") if "U" in req else [()]:
+                for i, v in enumerate(reset(x, u)):
+                    inside("Y", v, lo[i], hi[i], F(1, 10**12))
+
+    def sources(comps, x, v, out):
+        """The input of every component from the global input `v` and the outputs `out`."""
+        return [[v[i] if c < 0 else out[c][i] for c, i in k["inputBinds"]] for k in comps]
+
+    name = op.split(".")[1]
+    if name == "synchronizeSound":
+        parts = req["resets"] if "resets" in req else req["transitions"]
+        A = [mat(p["A"]) for p in parts]
+        n = len(A[0])
+        ids = req["idStates"]
+        coefficients("A", [[sum(M[i][j] for M in A) + (i == j and i in ids) for j in range(n)]
+                           for i in range(n)])
+        coefficients("c", [[sum(vec(p["c"])[i] for p in parts)] for i in range(n)])
+        if "transitions" in req:
+            target = list(req["locID"])
+            for p in parts:
+                target[p["component"]] = p["target"]
+            if resp["target"] != target:
+                fails.append(f"id {rid}: {op}: the target")
+    elif name == "resolveSound":
+        # the resolved reset read off at the unit states and inputs
+        A, B, c, comps = mat(req["A"]), mat(req["B"]), vec(req["c"]), req["components"]
+        N, g = len(A), len(mat(resp["B"]["inf"])[0]) if mat(resp["B"]["inf"]) else 0
+        def reset(x, v):
+            out = []
+            free = sources([{"inputBinds": [b if b[0] < 0 else [-1, g] for b in k["inputBinds"]]}
+                            for k in comps], x, list(v) + [F(0)], out)
+            for k, w in zip(comps, free):
+                C, xs = mat(k["C"]), [x[s] for s in k["stateBind"]]
+                D = mat(k["D"]) if "D" in k else [[F(0)] * len(w)] * len(C)
+                q = vec(k["q"]) if "q" in k else [F(0)] * len(C)
+                out.append([sum(map(F.__mul__, C[l], xs), F(0)) + sum(map(F.__mul__, D[l], w), F(0))
+                            + q[l] for l in range(len(C))])
+            u = [e for w in sources(comps, x, v, out) for e in w]
+            return [sum(map(F.__mul__, A[i], x), F(0)) + sum(map(F.__mul__, B[i], u), F(0)) + c[i]
+                    for i in range(N)]
+        unit = lambda n, j: [F(int(i == j)) for i in range(n)]
+        base = reset(unit(N, -1), unit(g, -1))
+        coefficients("c", [[v] for v in base])
+        columns = [[a - b for a, b in zip(reset(unit(N, j), unit(g, -1)), base)] for j in range(N)]
+        coefficients("A", [list(row) for row in zip(*columns)])
+        columns = [[a - b for a, b in zip(reset(unit(N, -1), unit(g, j)), base)] for j in range(g)]
+        coefficients("B", [list(row) for row in zip(*columns)] if g else [])
+    elif name == "nonlinearResetBox":
+        A, c = mat(req["A"]), vec(req["c"])
+        values(lambda x, u: [sum(map(F.__mul__, r, x), F(0)) + b for r, b in zip(A, c)])
+    elif name == "evaluateBox":
+        values(lambda x, u: [tree(t, x, u) for t in req["f"]])
+    elif name == "liftBox":
+        def lifted(x, u):
+            y = list(x) if req.get("identity") else [F(0)] * req["N"]
+            xs, us = [x[s] for s in req["stateBind"]], [u[i] for i in req["inputBind"]]
+            for s, t in zip(req["stateBind"], req["f"]):
+                y[s] = tree(t, xs, us)
+            return y
+        values(lifted)
+    elif name == "synchronizeBox":
+        values(lambda x, u: [sum(tree(f[i], x, u) for f in req["resets"])
+                             + (x[i] if i in req["idStates"] else 0) for i in range(req["n"])])
+    else:
+        def resolved(x, v):
+            comps, out = req["components"], []
+            for k in comps:
+                w = [v[i] if c < 0 else F(0) for c, i in k["inputBinds"]]
+                out.append([tree(t, [x[s] for s in k["stateBind"]], w) for t in k["h"]])
+            u = [e for w in sources(comps, x, v, out) for e in w]
+            return [tree(t, x, u) for t in req["f"]]
+        values(resolved)
+
+
 def check_standard_reach(req, resp, fails):
     """`linearSys.reachStandardSound` (`LinearSys.reachStandardSoundFloat_outer`): one pair of sets
     per step, and the outputs of `linear_runs` lie in the hulls of their steps' sets."""
@@ -4067,10 +4253,17 @@ def main() -> int:
                 check_param_reach(req, resp, fails)
             elif op == "linearSys.reachStandardSound":
                 check_standard_reach(req, resp, fails)
+            elif op == "zonotope.cubMap":
+                check_zono_cubmap(req, resp, fails)
             elif op in ("zonotope.containsBox", "zonotope.containsFacets"):
                 check_contains(op, req, resp, fails)
             elif op == "conZonotope.intersectHPolytopeFactors":
                 check_intersect_factors(req, resp, fails)
+            elif op.endswith("Signal.untilExact"):
+                check_until_exact(op, req, resp, fails)
+            elif op.split(".")[0] in ("linearReset", "nonlinearReset", "transition") and (
+                    op.endswith("Sound") or op.endswith("Box")):
+                check_resets(op, req, resp, fails)
             elif op == "linearSys.reachStandardPolySound":
                 check_standard_poly_reach(req, resp, fails)
             elif op.startswith("interval."):

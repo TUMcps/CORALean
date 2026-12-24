@@ -18,6 +18,7 @@ import CORALean.Examples.Oracle.Ops.LinParamSysOps
 import CORALean.Examples.Oracle.Ops.LinearSysOps
 import CORALean.Examples.Oracle.Ops.LinearSysDTOps
 import CORALean.Examples.Oracle.Ops.ResetOps
+import CORALean.Examples.Oracle.Ops.ResetSoundOps
 import CORALean.Examples.Oracle.Ops.GlobalOps
 import CORALean.Examples.Oracle.Ops.MatZonotopeOps
 import CORALean.Examples.Oracle.Ops.NnOps
@@ -107,11 +108,14 @@ def classOpNames : List String :=
   linearSysDTOpNames.map ("linearSysDT." ++ ·) ++
   locationOpNames.map ("location." ++ ·) ++
   linearResetOpNames.map ("linearReset." ++ ·) ++
+  linearResetSoundOpNames.map ("linearReset." ++ ·) ++
   nonlinearResetOpNames.map ("nonlinearReset." ++ ·) ++
+  nonlinearResetBoxOpNames.map ("nonlinearReset." ++ ·) ++
   parallelHybridAutomatonOpNames.map ("parallelHybridAutomaton." ++ ·) ++
   linParamSysOpNames.map ("linParamSys." ++ ·) ++ nonlinearSysOpNames.map ("nonlinearSys." ++ ·) ++
   nonlinDASysOpNames.map ("nonlinDASys." ++ ·) ++
   transitionOpNames.map ("transition." ++ ·) ++
+  transitionSoundOpNames.map ("transition." ++ ·) ++
   hybridAutomatonOpNames.map ("hybridAutomaton." ++ ·) ++
   intervalConversionNames.map ("interval." ++ ·) ++
   zonotopeConversionNames.map ("zonotope." ++ ·) ++ nnLayerOpNames.map ("nnLayer." ++ ·) ++
@@ -152,13 +156,16 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "linearSysDT" => handleLinearSysDTOp dops name req
   | "krylov" => handleKrylovOp dops name req
   | "location" => handleLocationOp dops name req
-  | "linearReset" => handleLinearResetOp dops name req
-  | "nonlinearReset" => handleNonlinearResetOp dops name req
+  | "linearReset" => (handleLinearResetOp dops name req).orElse fun _ =>
+    handleLinearResetSoundOp dops name req
+  | "nonlinearReset" => (handleNonlinearResetOp dops name req).orElse fun _ =>
+    handleNonlinearResetBoxOp dops name req
   | "parallelHybridAutomaton" => handleParallelHybridAutomatonOp dops name req
   | "linParamSys" => handleLinParamSysOp dops name req
   | "nonlinearSys" => handleNonlinearSysOp dops name req
   | "nonlinDASys" => handleNonlinDASysOp dops name req
-  | "transition" => handleTransitionOp dops name req
+  | "transition" => (handleTransitionOp dops name req).orElse fun _ =>
+    handleTransitionSoundOp dops name req
   | "hybridAutomaton" => handleHybridAutomatonOp dops name req
   | "specification" => handleSpecificationOp dops name req
   | "stl" => handleStlOp dops name req

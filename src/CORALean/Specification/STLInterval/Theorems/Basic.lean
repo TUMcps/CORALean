@@ -1,7 +1,10 @@
 module
 
+public import CORALean.Global.Float.Instances.Rational.Instances
 public import CORALean.Specification.STLInterval.Definitions.Representsa
 public import CORALean.Specification.STLInterval.Operations.Basic
+public import CORALean.Specification.STLInterval.Operations.Minus
+public import CORALean.Specification.STLInterval.Operations.MinusInward
 public import CORALean.Specification.STLInterval.Operations.ToRealInterval
 public import CORALean.Specification.STLInterval.STLInterval
 public import CORALean.Specification.STLInterval.Theorems.RawSetNonemptyOf
@@ -31,6 +34,18 @@ namespace CORALean
 /-- `dim` of an STL interval is `1`: its times are a subset of `ℝ`. -/
 theorem STLInterval.dim_eq_one {𝕋 : Type} [Float.FloatOps 𝕋] [Float.SoundFloatArithmetic 𝕋]
     (I : STLInterval 𝕋) : I.dim = 1 := rfl
+
+
+-- ===============================  `STLInterval.minus_exactRat`  =============================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       24-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Over exact rationals the difference is the one rounded inward. -/
+theorem STLInterval.minus_exactRat (I J : STLInterval Float.ExactRat) :
+    I.minus J = I.minusInward J := by
+  cases I <;> cases J <;> rfl
 
 
 -- =============================  `STLInterval.rawSet_closed_coe`  ============================== --

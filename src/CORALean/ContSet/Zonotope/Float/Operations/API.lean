@@ -102,6 +102,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotope
 public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeWitness
 public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeBox
 public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeFacets
+public import CORALean.ContSet.Zonotope.Float.Operations.ContainsZonotopeFullDim
 public import CORALean.ContSet.Zonotope.Float.Operations.Underapproximate
 public import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffAligned
 public import CORALean.ContSet.Zonotope.Float.Operations.MinkDiffRep

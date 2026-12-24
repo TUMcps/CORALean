@@ -15,7 +15,7 @@ public import Mathlib.Tactic.Linarith
 /-!
 # What `set` computes
 
-For a valid signal whose first cell is not empty (`time(1) > 0`) and an interval `[lo,hi]` with
+For a valid signal and an interval `[lo,hi]` with
 `max(lo,0) < min(hi,duration)`, `set` returns a valid signal of the same duration whose value is
 `value` on `[lb, ub)` (and at the duration if `ub` is the duration), where `lb = max(lo,0)` and
 `ub = min(hi,duration)`, and the signal's own value elsewhere.
@@ -29,7 +29,6 @@ For a valid signal whose first cell is not empty (`time(1) > 0`) and an interval
 
 ## Hypotheses
 * `hs` – the signal is valid
-* `hpos` – the first time is positive
 * `hlt` – the clipped interval is nonempty
 
 ## Conclusion
@@ -116,7 +115,7 @@ private theorem aux_value_prefix {V : Type} (L : List (ℝ × V)) (k : ℕ) (hk 
 /-- The left part of the result of `set`: valid, ending before `a` with a value other than `value`,
 and acting as the signal before `a`. -/
 private theorem aux_set_left {V : Type} [DecidableEq V] (s : FiniteSignal ℝ V) (hs : s.IsValid)
-    (hpos : ∀ b ∈ s.time.head?, 0 < b) (a : ℝ) (ha0 : 0 ≤ a) (value : V) (sI : ℕ)
+    (a : ℝ) (ha0 : 0 ≤ a) (value : V) (sI : ℕ)
     (hsI : sI < s.time.length) (hT1 : ∀ i (hi : i < sI), s.time[i]'(by omega) ≤ a)
     (hT2 : a < s.time[sI]) (A : ℕ) (nT : List ℝ) (nV : List V)
     (h : s.step_setLower a value sI = (A, nT, nV)) : -- --- CONCL ---
@@ -313,8 +312,28 @@ private theorem aux_set_left {V : Type} [DecidableEq V] (s : FiniteSignal ℝ V)
           rw [e1, e2, hdrop sI (by omega), FiniteSignal.valueAt_cons_of_lt _ _ t hta,
             FiniteSignal.valueAt_cons_of_lt _ _ t (hta.trans hT2)]
   · -- nothing is added at `a`
-    -- rewrite and simplify
     rw [if_neg c1] at h
+    by_cases c3 : 0 < sI ∧ s.value[sI - 1]? = some value
+    · -- the cell before has the value, so the cell of `a` has another one, and `a = 0`
+      rw [if_pos c3] at h
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      have hv1 : s.value[sI - 1]'(by omega) = value := by
+        have := c3.2; rwa [List.getElem?_eq_getElem (by omega), Option.some.injEq] at this
+      have ha : a ≤ 0 := not_lt.mp fun h2 => c1 ⟨fun hv => by
+        rw [hsv, Option.some.injEq] at hv
+        exact hadj' (sI - 1) sI (by omega) (by omega) (by rw [hv1, hv]), h2⟩
+      simp only [List.zip_nil_left, List.append_nil]
+      refine ⟨by omega, rfl, hsortk _, fun p hp' => ⟨hnnk _ p hp', hmem _ (by omega) p hp'⟩,
+        hchk _, fun p hp' => ?_, fun t ht0 hta => absurd (ht0.trans_lt hta) (not_lt.mpr ha)⟩
+      -- the value before the merged cell differs from it
+      rcases Nat.eq_zero_or_pos (sI - 1) with h0 | hpos'
+      · rw [h0] at hp'; simp at hp'
+      · have := hlastv _ hpos' (by omega) p hp'
+        rw [List.getElem?_eq_getElem (by omega), Option.some.injEq] at this
+        exact fun hpv => hadj' (sI - 1 - 1) (sI - 1) (by omega) (by omega)
+          (by rw [← this, hpv, hv1])
+    rw [if_neg c3] at h
     simp only [Prod.mk.injEq] at h
     obtain ⟨rfl, rfl, rfl⟩ := h
     simp only [List.zip_nil_left, List.append_nil]
@@ -329,15 +348,7 @@ private theorem aux_set_left {V : Type} [DecidableEq V] (s : FiniteSignal ℝ V)
       rcases Nat.eq_zero_or_pos sI with h0 | hpos'
       · rw [h0] at hp'; simp at hp'
       · have := hlastv _ hpos' le_rfl p hp'
-        rcases hc with hc | hc
-        · rw [List.getElem?_eq_getElem (by omega)] at this hc
-          rw [Option.some.injEq] at this hc
-          exact fun hpv => hadj' (sI - 1) sI (by omega) (by omega) (by rw [← this, hpv, hc])
-        · exfalso
-          -- the fact `h1`
-          have h1 := hT1 0 (by omega)
-          have h2 := hpos (s.time[0]'(by omega)) (by simp [List.head?_eq_getElem?])
-          linarith
+        exact fun hpv => c3 ⟨hpos', by rw [← this, hpv]⟩
     · -- before `a` the cell of `a` already has the value
       have hvs : s.value[sI]'(by omega) = value := by
         rcases hc with hc | hc
@@ -632,7 +643,7 @@ private theorem aux_set_assemble {V : Type} [DecidableEq V] (s : FiniteSignal �
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem FiniteSignal.set?_spec {V : Type} [DecidableEq V] (s : FiniteSignal ℝ V)
-    (hs : s.IsValid) (hpos : ∀ b ∈ s.time.head?, 0 < b) (lo hi : ℝ) (value : V)
+    (hs : s.IsValid) (lo hi : ℝ) (value : V)
     (hlt : Max.max lo 0 < Min.min hi s.duration) : -- --- CONCL ---
     ∃ r, s.set? lo hi value = some r ∧ r.IsValid ∧ r.duration = s.duration ∧
       ∀ t : ℝ, 0 ≤ t → t ≤ s.duration → r.at? t =
@@ -676,7 +687,7 @@ theorem FiniteSignal.set?_spec {V : Type} [DecidableEq V] (s : FiniteSignal ℝ 
   rw [hlow]
   dsimp only
   obtain ⟨-, hnl, lsort, ltimes, lchain, llast, lpoint⟩ :=
-    aux_set_left s hs hpos a ha0 value sI hsIlt hT1 hT2 A nT nV hlow
+    aux_set_left s hs a ha0 value sI hsIlt hT1 hT2 A nT nV hlow
   obtain ⟨rne, rhead, rsort, rtimes, rchain, rlast, rpoint⟩ := aux_set_right s hs b
     (ha0.trans hab.le) value hbD pI hpIle hP1 hP2
     (TimeOrder.Eqv b s.duration ∨ s.value[pI]? ≠ some value) Iff.rfl
