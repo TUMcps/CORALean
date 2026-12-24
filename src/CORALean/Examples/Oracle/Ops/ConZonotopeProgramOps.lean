@@ -88,8 +88,13 @@ private def aux_directionCertified (dops : DtypeOps 𝕋) (Z : HostConZonotope �
 
 /-- `conZonotope.factorPrograms` checked: emptiness, the factor ranges and the directions. -/
 private def aux_programsCertified (dops : DtypeOps 𝕋) (Z : HostConZonotope 𝕋)
-    (directions : Array (Array 𝕋)) : Resp := do
+    (directions : Array (Array 𝕋)) (finite : Bool) : Resp := do
   if Z.m = 0 then throw "factorPrograms: checked, the set needs a factor"
+  if !finite then
+    let nulls := Json.arr (Array.replicate Z.m Json.null)
+    let per := Json.mkObj [("range", Json.null), ("support", Json.null)]
+    return [("isEmpty", Json.null), ("directions", Json.arr (directions.map fun _ => per)),
+      ("factorRanges", Json.mkObj [("lower", nulls), ("upper", nulls)])]
   let lp := aux_factorProgram Z
   -- emptiness from the program of the cost zero: proved, refuted by a point, or neither
   let zeroQ ← lp.certify [Array.replicate Z.m zero]
@@ -119,7 +124,10 @@ def handleConZonotopePrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let Z ← aux_zonotope dops req
   -- per direction the range of dᵀ(c + G x) and its support
   let directions ← readFloatRows dops req "directions" Z.n
-  if ← certifyField req then return ← aux_programsCertified dops Z directions
+  if ← certifyField req then
+    let finite := finiteFields (← field req "Z") ["c", "G", "A", "b"] &&
+      finiteFields req ["directions"]
+    return ← aux_programsCertified dops Z directions finite
   let per ← directions.mapM fun d => do
     let r ← factorRangeFloat Z d
     let s ← factorSupportFloat Z d

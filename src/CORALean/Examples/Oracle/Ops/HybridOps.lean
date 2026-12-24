@@ -1,5 +1,6 @@
 import CORALean.ContDynamics.LinearSys.Operations.ReachFloatInput
 import CORALean.ContSet.ZonoBundle.Float.Instances
+import CORALean.Examples.Oracle.Ops.HybridGuardOps
 import CORALean.Examples.Oracle.Ops.LinearSysOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
@@ -17,6 +18,7 @@ import CORALean.HybridDynamics.Operations.GuardIntersectPolytopeHFloat
 import CORALean.HybridDynamics.Operations.GuardIntersectZonoGirardFloat
 import CORALean.HybridDynamics.Operations.InputSetFloat
 import CORALean.HybridDynamics.Operations.JumpFloat
+import CORALean.HybridDynamics.Operations.LocationGuardOrientFloat
 import CORALean.HybridDynamics.Operations.LocationPotInt
 import CORALean.HybridDynamics.Operations.LocationReachFloat
 import CORALean.HybridDynamics.Operations.ReachQueueFloat
@@ -212,6 +214,24 @@ def handleLocationCheckFlow (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     if (ℓ.checkFlowFloat nrm d [R]).isEmpty then none else some i
   pure [("keep", Json.arr (keep.toArray.map Lean.toJson))]
 
+/-- `location.guardOrient`: `Location.guardOrientFloat?`, the normal of a guard hyperplane out of
+the invariant; `normal` and `d` are `null` where neither side is certified. -/
+def handleLocationGuardOrient (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "guardOrient" req ["invariant", "hyperplane"]
+  let n ← natField (← field (← field req "invariant") "A") "cols"
+  let inv ← parseHPolytopeFixed dops.readExact n (← field req "invariant")
+  let hp ← field req "hyperplane"
+  let nrm ← parseVecFixed dops.readExact n (← field hp "normal")
+  let d ← dops.readExact "d" (← scalarField hp "d")
+  -- the orientation reads the invariant only: a location with the zero flow carries it
+  let sys : LinearSys 𝕋 n := ⟨0, 0, 0, 0, aux_zeroMat n n, aux_zeroMat n 0, fun _ => FloatOps.zero,
+    aux_zeroMat 0 n, aux_zeroMat 0 0, fun _ => FloatOps.zero, aux_zeroMat n 0, aux_zeroMat 0 0⟩
+  let ℓ := { aux_location sys (Zonotope.origin 0) (Zonotope.origin 0) [] with inv := inv }
+  match ℓ.guardOrientFloat? nrm d with
+  | some (nv, γ) => pure [("normal", printVec dops.showExact nv),
+      ("d", Json.str (dops.showExact γ))]
+  | none => pure [("normal", Json.null), ("d", Json.null)]
+
 /-- `location.guardIntersect_zonoGirard`: `Location.guardIntersectZonoGirardFloat`. -/
 def handleGuardZonoGirard (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "guardIntersect_zonoGirard" req ["Bs", "R0", "R", "normal", "gamma"]
@@ -330,7 +350,8 @@ def handleTransitionJump (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 /-- Every op of this file, without the `location.` and `transition.` prefixes. -/
 def locationOpNames : List String :=
   [ "potInt", "calcBasis", "checkFlow", "guardIntersect_zonoGirard", "guardIntersect_nondetGuard",
-    "guardIntersect_conZonotope", "guardGroups", "reach" ]
+    "guardIntersect_conZonotope", "guardGroups", "reach", "guardOrient", "guardInward",
+    "guardCut", "guardMiss" ]
 
 /-- `op` of `location.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -344,6 +365,10 @@ def handleLocationOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "guardIntersect_conZonotope" => some (handleGuardConZonotope dops req)
   | "guardGroups" => some (handleLocationGuardGroups dops req)
   | "reach" => some (handleLocationReach dops req)
+  | "guardOrient" => some (handleLocationGuardOrient dops req)
+  | "guardInward" => some (handleLocationGuardInward dops req)
+  | "guardCut" => some (handleLocationGuardCut dops req)
+  | "guardMiss" => some (handleLocationGuardMiss dops req)
   | _ => none
 
 /-- Every op of `transition.`. -/
@@ -557,23 +582,6 @@ def handleHybridAutomatonReachSoundNonlinear (dops : DtypeOps 𝕋) (req : Json)
         zonotope, or the queue did not empty in `fuel` passes"
     | some bs => aux_showBranches dops bs
 
-/-- A guard or an invariant: a polytope, or `constraints`, a list of `{f, op}` with the tree `f` and
-`op` `"eq"` for `f(x) = 0` or `"le"` for `f(x) ≤ 0`. -/
-private def aux_region (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
-    Except String (GuardRegion 𝕋 n) := do
-  if (fieldOpt j "constraints").isNone then
-    pure (.polytope (← parseHPolytopeFixed dops.readExact n j))
-  else
-    checkFields "reachSoundPoly" j ["constraints"]
-    let cs ← (← arrField j "constraints").toList.mapM fun c => do
-      checkFields "reachSoundPoly" c ["f", "op"]
-      let f ← parseDynExpr dops n 0 (← field c "f")
-      match ← strField c "op" with
-      | "eq" => pure (f, true)
-      | "le" => pure (f, false)
-      | s => throw s!"reachSoundPoly: `op` is \"eq\" or \"le\", not \"{s}\""
-    pure (.level cs)
-
 /-- A location of `reachSoundPoly`: `m`, the trees `f`, the input set `U` (the origin when absent),
 the invariant and the transitions `guard`, `W`, `w`, `target`. -/
 private def aux_regionLocation (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
@@ -587,11 +595,13 @@ private def aux_regionLocation (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
     let trans ← (← arrField j "transitions").toList.mapM fun t => do
       let ⟨r, W⟩ ← parseMatColsFixed dops.readExact n (← field t "W")
       if hr : r = n then
-        pure ({ guard := ← aux_region dops n (← field t "guard"), W := hr ▸ W,
+        let guard ← parseGuardRegion dops "reachSoundPoly" n (← field t "guard")
+        pure ({ guard, W := hr ▸ W,
                 w := ← parseVecFixed dops.readExact n (← field t "w"),
                 target := ← natField t "target" } : Transition (GuardRegion 𝕋) Nat 𝕋 n)
       else throw s!"`W` has {r} rows, expected {n}"
-    pure ⟨m, fun i => fs[i.val]'(h ▸ i.isLt), U, ← aux_region dops n (← field j "invariant"), trans⟩
+    let inv ← parseGuardRegion dops "reachSoundPoly" n (← field j "invariant")
+    pure ⟨m, fun i => fs[i.val]'(h ▸ i.isLt), U, inv, trans⟩
   else throw s!"`f` has {fs.size} components, expected n = {n}"
 
 /-- How a flow is stepped: `alg` `"lin"` (with `tensorOrder` and its orders) or `"poly"` (with

@@ -336,9 +336,16 @@ private theorem LevelSet.aux_contract {p k steps : ℕ} {f : DynExpr 𝕋}
   unfold LevelSet.step_contract
   split
   · next he =>
-    refine LevelSet.aux_backward hx f he _ B ?_ hx
-    rw [hf]
-    simp [Float.SyntaxTree.Dom.contains, Interval.point, toReal_zero]
+    obtain ⟨r, hr, hxr⟩ : ∃ r, LevelSet.step_backward p k steps B f
+        (Interval.point fun _ => zero) B = some r ∧ x ∈ r.toSet := by
+      refine LevelSet.aux_backward hx f he _ B ?_ hx
+      rw [hf]
+      simp [Float.SyntaxTree.Dom.contains, Interval.point, toReal_zero]
+    -- the cut, or the box it started from
+    refine ⟨_, by rw [hr]; rfl, ?_⟩
+    dsimp only
+    split
+    exacts [hxr, hx]
   · exact ⟨B, rfl, hx⟩
 
 

@@ -286,12 +286,14 @@ private theorem aux_lowerBound (cZ : ConZonotope 𝕋 (Vec 𝕋 n)) (a : Vec �
         -- the first answer is that of `a`
         have hd : r.1 = Array.ofFn a := by
           unfold LinProg.certifyAffine at hr
-          rcases hq : LinProg.certifyExact (𝕋 := 𝕋) _ _ with m | qs
-          · rw [hq] at hr; cases hr
-          · rw [hq] at hr
-            rcases qs with _ | ⟨q, qs⟩
-            · cases hr
-            · cases hr; rfl
+          -- with or without variables, the first answer carries the first direction
+          split at hr <;>
+          · rcases hq : LinProg.certifyExact (𝕋 := 𝕋) _ _ with m | qs
+            · rw [hq] at hr; cases hr
+            · rw [hq] at hr
+              rcases qs with _ | ⟨q, qs⟩
+              · cases hr
+              · cases hr; rfl
         -- the arrays read back
         rw [hd]
         show ∑ i : Fin (Array.ofFn cZ.c).size, _ = _

@@ -106,7 +106,8 @@ whose values are decimal and generally not dyadic once rounded (`0.01 + 0.01 =
 `"0*10^0"` at zero), documented in `Oracle/Dtype.lean`. The client is
 stateless and sends values it received back, so every value the oracle
 outputs is also accepted as input: `"m*10^e"` at `e ≥ 0` is accepted
-everywhere, being an integer.
+everywhere, being an integer. One exception: a NaN, which an overflow can leave
+in a result, is written `"nan"`, never as a number, and is not an input.
 
 At `e < 0` it is accepted only where the dtype
 is `fixedpoint:<k>` (decimal fractions with a genuine `5` in the denominator
@@ -728,6 +729,10 @@ and `R` are lists:
 | `location.potInt` | `guards` (polytopes), `targets` (target location of each guard), `finalLoc`, `R` (zonotopes) | `Location.potInt`; `hits`, `[transition, set]` pairs, 0-based. A guard's equality rows `Ae x = be` separate a set from either side, as the inequality rows do (batch 11; before, only `A x <= b` were tested, so a hyperplane guard listed every set) |
 | `location.calcBasis` | `n`, `enclose` (`"box"`, `"pca"`, or a list), for `pca` the sets `R` (zonotopes) and, for a hyperplane guard, `hyperplane` (`{"normal"}`), optionally `k` (square-root steps where the format has no root of its own, default 8) | `Location.calcBasisBox`; `Location.calcBasisPcaFloat` (ten cyclic Jacobi sweeps on `G Gᵀ`, columns by decreasing eigenvalue, orthogonal up to rounding only); `B`, one matrix per entry. `flow`: error, no float definition |
 | `location.guardGroups` | `hits`, `[transition, set]` pairs as `location.potInt` returns them | `Location.guardGroups`: CORA's `aux_groupSets` and `aux_removeGaps`; `groups`, one `{"transition","sets","minInd","maxInd"}` per crossing, in CORA's order (split-off parts to the front, newest first) |
+| `location.guardOrient` | `invariant` (`A`, `b`), `hyperplane` (`normal`, `d`) | `Location.guardOrientFloat?`: `normal`, `d` pointing out of the invariant where one of its rows certifies the side, else `null` (not CORA's test of a center; fixtures 18124-18135) |
+| `location.guardInward` | `n`, `m`, `f` (trees), `U`, `invariant`, `guard` (polytope or `constraints`), `R` (polynomial zonotopes), `split`, `p`, `piSteps`, `rootSteps` | `GuardRegion.inwardFloat`: `inward`, per set `true` where no stay of positive length leaves through the guard (`inwardFloat_sound`; `checkFlow` of a nonlinear flow; fixtures 18100-18109) |
+| `location.guardCut` | `n`, `guard` (`constraints`), `R`, `tol`, `p`, `piSteps`, `rootSteps` | `GuardRegion.cutFloat` of a level-set guard: `Z`, holding every state of the sets in the guard, `null` where there is none (`cutFloat_outer`; certified, not CORA.cpp's arithmetic; fixtures 18110-18117) |
+| `location.guardMiss` | `n`, `guard` (polytope or `constraints`), `R`, `split`, `p`, `piSteps`, `rootSteps` | `GuardRegion.missFloat`: `miss`, per set `true` where it is proved clear of the region (`missFloat_sound`; fixtures 18118-18123) |
 | `location.checkFlow` | `hyperplane` (`{"normal","d"}`), `R` | `Location.checkFlowFloat`; `keep`, the indices of the sets the flow may carry through |
 | `location.guardIntersect_zonoGirard` | `Bs`, `R0`, `R`, `normal`, `gamma` | `Location.guardIntersectZonoGirardFloat` (a dual bound, not Girard's dichotomic search); any bases, not only orthogonal ones: member `i` is `Bs[i] zonotope(I)` plus `[I - B Bᵀ] zonotope(X)` (`Location.zonoGirardMemberFloat`) unless the defect box is exactly zero; `zB` |
 | `location.guardIntersect_nondetGuard` | `Bs`, `R0`, `R`, `guard` (constrained zonotope, or a polytope `{"A","b","Ae","be"}`), `fmPasses`, `box` (polytope guard only) | `Location.guardIntersectNondetFloat`; for a polytope guard `Location.guardIntersectNondetHFloat`: the parallelotope cut by `ConZonotope.intersectHPolytope`, the cut boxed by `ConZonotope.box`. Any bases, not only orthogonal ones, as `location.guardIntersect_zonoGirard`. Evaluation order per basis `B`, with `X` the joined boxes of the sets `R0 :: R`: the box `I` of the sets in `B`, the parallelotope `P = orthDefect(B zonotope(I))`, the cut `P ∩ guard`, its box `I'` in `B`, the member `orthDefect(B zonotope(I'))`, where `orthDefect(Z)` is `Z` plus `[-r, r]` (`Location.orthDefectFloat`, `r_i = Σ_j max\|E_ij\| · max\|X_j\|`, `E = I - B Bᵀ` rounded outward) unless `E` is exactly zero. The box modes: `box` `"fm"` (default) is `intervalTight` with `fmPasses` passes, `"cert"` is `intervalCert` (no `fmPasses`), `"both"` the intersection of the two; `zB` |
@@ -1980,7 +1985,9 @@ serve the guaranteed dtypes by checking the solver's answers (`LinProg.certify`,
 `LinProg.certify_sound`; `check-axioms.lean` question 10). A lower bound comes from the
 multipliers by weak duality, in ℚ, after a repair of the residual on the columns without two
 bounds. A point is kept only if it is exactly feasible, and emptiness comes from the multipliers
-of a phase-1 program (Farkas). Each is `null` (or `false`) where the check fails.
+of a phase-1 program (Farkas). Each is `null` (or `false`) where the check fails. A row that
+cannot hold by itself (`0 ≤ b` with `b < 0`, `0 = b` with `b ≠ 0`, the coefficients exactly `0`)
+proves emptiness without the solver's multipliers (fixtures 18200-18238).
 
 A guaranteed dtype has no infinity, so
 the bounds `lb`, `ub` are rows there (`LinProg.withBoundRows`, `withBoundRows_feasible`: the same
@@ -2027,6 +2034,18 @@ unproved:
 takes `Gᵀd` and `dᵀc` exactly in the check, so a bound is rounded once, outward. `range` and
 `support` are `null` for factors proved not to exist. Fixtures 12600-12603 (`oracle-unsound`): a
 constrained set, one whose offset and cost round, an empty one, and one without constraints.
+
+A checked answer needs finite data: a NaN (`null`) or an infinity (`"inf"`, `"-inf"`) is read as
+another number. An inequality row with the offset `"inf"` bounds nothing and is left out; any other
+value that is not finite, in a cost, a coefficient or an offset of a row that is read, or in a point,
+claims nothing (`null`, `false`, every point extreme; `keepRows`: also an offset `"inf"`). The bounds
+`lb`, `ub` of a variable keep their meaning. Fixtures 17950-.
+
+With `c` (and `G`, row-major, `n` columns, a row per entry of `c`) `global.linprog` bounds the
+affine functions `dᵀ(c + Gx)`: each of `costs` is a direction `d`, the solver gets `Gᵀd` summed in
+the scalar and the check takes `Gᵀd` and `dᵀc` exactly (`LinProg.certifyAffine_sound`). They need
+`certify` (or a guaranteed dtype). With `n = 0` the reply is the lower bound `dᵀc` rounded down
+only, as CORA.cpp's certificate (fixtures 18300-).
 
 `global.linprog` takes `n`, `Aineq`, `bineq`, `Aeq`, `beq`, `lb`, `ub` (scalars, the matrices
 row-major with `n` columns) and `costs`. The reply is `raised` (CORA.cpp's error or `null`) and
@@ -2278,6 +2297,11 @@ unknown), `reached`, `verified_pieces`, `max_splits`, `boxes` and `leaves` (`{lo
 `cuts`. `nearest` only.
 
 ## `neurNetContrSys.verifyReach` and `neurNetContrSys.verifyReachPoly`
+
+`neurNetContrSys.checkReach` (`n`, `specs` as below, `timeSteps`, `X0`, `sets`, per step
+`{timeInterval, timePoint}` zonotopes) checks the specifications on the sets of any run from time `0`
+(`NeurNetContrSys.checkReachFloat`, `checkReachFloat_sound`): reply `value`. Windows are read
+exactly, without CORA's tolerance; `false` where no step meets a window (fixtures 18136-18153).
 
 The proven `verified` of `NeurNetContrSys::verify`: every verdict is computed here, at every dtype.
 `verifyReach`: the fields of `reach` without `sets`; `verifyReachPoly`: those of `reachPoly`. Both

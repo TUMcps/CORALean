@@ -15,9 +15,9 @@ is kept. A lower bound comes from the multipliers by weak duality with the bound
 `cᵀx ≥ -yᵀbineq - zᵀbeq + Σⱼ min rⱼxⱼ`, `r = c + Aineqᵀy + Aeqᵀz` (`y` clamped at `0`), which needs
 no exactly feasible multipliers; a column whose `rⱼ` has no bound to pay it is first repaired to
 `rⱼ = 0` over ℚ, on the solver's rows or one more. A point is kept if it is exactly feasible, its
-cost rounded up; emptiness is a positive lower bound for the cost `0` of a phase-1 program (Farkas).
-A rational becomes a scalar by checked candidates, the last cut to 53 bits (met at nearest too); a
-NaN or an infinity of the wrong side is none (`certifyExact_rounded`).
+cost rounded up; empty is a row that cannot hold, or a positive lower bound for the cost `0` of a
+phase-1 program (Farkas). A rational becomes a scalar by checked candidates, the last cut to 53
+bits (met at nearest too); NaN or an infinity of the wrong side is none (`certifyExact_rounded`).
 
 ## Inputs
 * `lp` – the program
@@ -209,6 +209,16 @@ def step_farkasProgram (lp : LinProg 𝕋) : LinProg 𝕋 :=
   F.withBoundRows ((List.range n).toArray.map lp.lowerAt ++ Array.replicate s (some zero))
     ((List.range n).toArray.map lp.upperAt)
 
+/-- Whether a row alone cannot hold, `0 ≤ b` with `b < 0` or `0 = b` with `b ≠ 0`, its
+coefficients exactly `0`: CORA.cpp's `aux_infeasible_zero_row`, before any multiplier. -/
+@[step_of certifyExact]
+def step_zeroRowEmpty (lp : LinProg 𝕋) : Bool :=
+  let zeros (a : ℕ → 𝕋) := (List.range lp.n).all fun j => decide (ToRat.toRat (a j) = 0)
+  ((List.range lp.rowsIneq).any fun i =>
+      zeros (lp.ineqAt i) && decide (ToRat.toRat (lp.bineq.getD i zero) < 0)) ||
+    (List.range lp.rowsEq).any fun k =>
+      zeros (lp.eqAt k) && decide (ToRat.toRat (lp.beq.getD k zero) ≠ 0)
+
 /-- Whether the feasible set is proved empty: the multipliers of `step_farkasProgram`, repaired,
 give the cost `0` a positive lower bound. -/
 @[step_of certifyExact]
@@ -249,8 +259,9 @@ def certifyExact (lp : LinProg 𝕋) (costs : List (Array 𝕋 × (ℕ → ℚ) 
     Except String (List ((Array 𝕋 × (ℕ → ℚ) × ℚ) × LinProgCertificate 𝕋)) := do
   -- 1. the solver's answers, for the rounded costs
   let rs ← linprogFloat lp (costs.map (·.1))
-  -- 2. a Farkas certificate, sought only where the solver found no point
-  let empty := rs.any (·.status == .infeasible) && lp.step_certifyEmpty
+  -- 2. a row that cannot hold, else a Farkas certificate where the solver found no point
+  let empty := lp.step_zeroRowEmpty ||
+    rs.any (·.status == .infeasible) && lp.step_certifyEmpty
   -- 3. each answer checked
   pure (costs.zipIdx.map fun (c, k) => (c, lp.step_certifyCost c.2.1 c.2.2 rs[k]? empty))
 

@@ -3640,6 +3640,39 @@ def check_lp_certificates(tag, n, rows, items, fails):
             fails.append(f"{where}: an upper bound without its point")
 
 
+def finite_wire(v):
+    """Whether a wire value, a list of them included, holds no `null`, `inf` or `-inf`."""
+    if isinstance(v, list):
+        return all(finite_wire(x) for x in v)
+    return v is not None and v not in ("inf", "-inf")
+
+
+def bounded_rows(data, A, b, width=None):
+    """`data` without the rows of offset `inf`, which bound nothing; `A` row-major with `width`
+    columns or a list of rows."""
+    rows, offsets = data.get(A) or [], data.get(b) or []
+    if len(rows) != (width or 1) * len(offsets):
+        return data
+    keep = [i for i, v in enumerate(offsets) if v != "inf"]
+    kept = [x for i in keep for x in rows[i * width:(i + 1) * width]] if width else \
+        [rows[i] for i in keep]
+    return dict(data, **{A: kept, b: [offsets[i] for i in keep]})
+
+
+def claims_nothing(op, resp):
+    """Whether no bound, point or emptiness is claimed."""
+    if op == "global.linprog":
+        return all(r["lower"] is None and r["upper"] is None and r["x"] is None and not r["empty"]
+                   for r in resp["results"])
+    if op == "polytope.programs":
+        boxes, extra = resp["boxBounds"], [resp["isEmpty"], resp["isBounded"]]
+        bounds = [v for d in resp["supports"] for v in (d["upper"], d["lower"])]
+    else:
+        boxes, extra = resp["bounds"], [resp["empty"]]
+        bounds = [v for r in resp["ranges"] for v in r] + [m["value"] for m in resp["maxima"]]
+    return all(v is None for v in bounds + extra + boxes["lower"] + boxes["upper"])
+
+
 def check_linprog_op(op, req, resp, fails):
     """`global.linprog`, `polytope.programs` and `polytope.boxPrograms` at a guaranteed dtype:
     every certified bound against the exact program (`fm_range`)."""
@@ -3647,19 +3680,46 @@ def check_linprog_op(op, req, resp, fails):
     if op == "global.linprog":
         if resp.get("raised") is not None:
             return
+        req = bounded_rows(req, "Aineq", "bineq", req["n"])
+        used = ["costs"] + [k for k in ("G", "c") if k in req] + (["Aineq", "bineq"] if req.get("Aineq") else []) \
+            + (["Aeq", "beq"] if req.get("Aeq") else [])
+        if not all(finite_wire(req[k]) for k in used):
+            if not claims_nothing(op, resp):
+                fails.append(f"{tag}: a claim on data that is not finite")
+            return
         n = req["n"]
         flat = lambda key: [parse_scalar(v) for v in (req.get(key) or [])]
-        A, b, Ae, be = flat("Aineq"), flat("bineq"), flat("Aeq"), flat("beq")
+        A, Ae = flat("Aineq"), flat("Aeq")
+        b, be = flat("bineq") if A else [], flat("beq") if Ae else []
         rows = lp_rows(n, [A[i * n:(i + 1) * n] for i in range(len(b)) if A],
                        b if A else [], [Ae[i * n:(i + 1) * n] for i in range(len(be)) if Ae],
                        be if Ae else [], [lp_bound(v) for v in (req.get("lb") or [])],
                        [lp_bound(v) for v in (req.get("ub") or [])])
         costs = [[parse_scalar(v) for v in c] or [F(0)] * n for c in req["costs"]]
+        results = resp["results"]
+        if "c" in req:
+            # the affine form d'(c + Gx) as a cost over (x, w) with the row w = 1
+            c, G = flat("c"), flat("G")
+            directions = [[parse_scalar(v) for v in d] or [F(0)] * len(c) for d in req["costs"]]
+            costs = [[sum(d[i] * G[i * n + j] for i in range(len(c))) for j in range(n)]
+                     + [sum(a * b for a, b in zip(d, c))] for d in directions]
+            rows = lp_rows(n + 1, [A[i * n:(i + 1) * n] + [F(0)] for i in range(len(b))], b,
+                           [Ae[i * n:(i + 1) * n] + [F(0)] for i in range(len(be))]
+                           + [[F(0)] * n + [F(1)]], be + [F(1)],
+                           [lp_bound(v) for v in (req.get("lb") or [None] * n)] + [None],
+                           [lp_bound(v) for v in (req.get("ub") or [None] * n)] + [None])
+            results = [dict(r, x=None if r["x"] is None else r["x"] + ["1*2^0"]) for r in results]
+            n += 1
         items = [(f, r["lower"], r["upper"], r["x"], r["empty"])
-                 for f, r in zip(costs, resp["results"])]
+                 for f, r in zip(costs, results)]
         check_lp_certificates(tag, n, rows, items, fails)
         return
-    P = req["P"]
+    P = bounded_rows(req["P"], "A", "b")
+    extra = req["costs"] if op == "polytope.boxPrograms" else req.get("directions") or []
+    if not (finite_wire(extra) and all(finite_wire(P.get(k) or []) for k in ("A", "b", "Ae", "be"))):
+        if not claims_nothing(op, resp):
+            fails.append(f"{tag}: a claim on data that is not finite")
+        return
     n = P["n"]
     mat = lambda key: [[parse_scalar(v) for v in row] for row in (P.get(key) or [])]
     vec = lambda key: [parse_scalar(v) for v in (P.get(key) or [])]

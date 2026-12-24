@@ -107,12 +107,21 @@ private def aux_box (dops : DtypeOps 𝕋) (qs : List (Array 𝕋 × LinProgCert
     ("upper", Json.arr (b.map (showCertified dops ·.2)).toArray)],
     b.all fun (lo, hi) => lo.isSome && hi.isSome)
 
+/-- The polytope `P` of a checked program without its rows of offset `"inf"`, and whether the rest
+is finite. -/
+private def aux_checkedPolytope (dops : DtypeOps 𝕋) (req : Json) :
+    Except String (HalfspaceRows 𝕋 × Bool) := do
+  let P := dropVacuousRows (← field req "P") "A" "b"
+  let H ← aux_polytope dops (Json.mkObj [("P", P)]) "P"
+  pure (H, finiteFields P ["A", "b", "Ae", "be"])
+
 /-- `polytope.programs` at a guaranteed dtype: the supports and the box certified. -/
 private def aux_programsCertified (dops : DtypeOps 𝕋) (H : HalfspaceRows 𝕋)
-    (directions : Array (Array 𝕋)) : Resp := do
+    (directions : Array (Array 𝕋)) (finite : Bool) : Resp := do
   if H.n = 0 then throw "programs: checked, the polytope needs a coordinate"
   -- the programs of the directions and of the coordinates, checked
-  let qs ← (LinProg.ofHalfspaces H #[] #[]).certify (aux_costs H.n directions.toList)
+  let qs ← if !finite then pure [] else
+    (LinProg.ofHalfspaces H #[] #[]).certify (aux_costs H.n directions.toList)
   let supports := (List.range directions.size).map fun k =>
     let (lo, hi) := aux_bounds qs k
     Json.mkObj [("upper", showCertified dops hi), ("lower", showCertified dops lo)]
@@ -124,10 +133,10 @@ private def aux_programsCertified (dops : DtypeOps 𝕋) (H : HalfspaceRows 𝕋
 /-- `polytope.boxPrograms` checked: the ranges, maxima and bounds certified, over the program `lp`
 of the polytope and the box. -/
 private def aux_boxProgramsCertified (dops : DtypeOps 𝕋) (H : HalfspaceRows 𝕋) (lp : LinProg 𝕋)
-    (costs : Array (Array 𝕋)) : Resp := do
+    (costs : Array (Array 𝕋)) (finite : Bool) : Resp := do
   if H.n = 0 then throw "boxPrograms: checked, the polytope needs a coordinate"
   -- the programs of the costs and of the coordinates, checked
-  let qs ← lp.certify (aux_costs H.n costs.toList)
+  let qs ← if !finite then pure [] else lp.certify (aux_costs H.n costs.toList)
   let ranges := (List.range costs.size).map fun k =>
     let (l, u) := aux_bounds qs k
     Json.arr #[showCertified dops l, showCertified dops u]
@@ -146,9 +155,11 @@ private def aux_boxProgramsCertified (dops : DtypeOps 𝕋) (H : HalfspaceRows �
 /-- `polytope.programs`: CORA.cpp's `priv_linear_programs.cpp` on a polytope. -/
 def handlePolytopePrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "programs" req ["P", "directions", "certify"]
-  let H ← aux_polytope dops req "P"
   if dops.guaranteed || (← certifyField req) then
+    let (H, finite) ← aux_checkedPolytope dops req
     return ← aux_programsCertified dops H (← aux_points dops req "directions")
+      (finite && finiteFields req ["directions"])
+  let H ← aux_polytope dops req "P"
   -- the support functions along the directions, to the upper and the lower side
   let supports ← (← aux_points dops req "directions").mapM fun d => do
     let up ← supportFloat H d true
@@ -172,6 +183,10 @@ def handlePolytopeHullPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let points ← aux_points dops req "points"
   -- checked at `nearest`: a membership only with weights that hold exactly
   if ← certifyField req then
+    -- not finite: no membership is claimed and every point stays
+    if !finiteFields req ["points", "queries"] then
+      return [("inHull", Json.arr ((← aux_points dops req "queries").map fun _ => Json.bool false)),
+        ("extreme", Json.arr ((List.range points.size).map fun i => Json.num (i : Nat)).toArray)]
     let inHull ← (← aux_points dops req "queries").mapM fun x => do
       pure (Json.bool (← LinProg.inHullCertified points x))
     let extreme ← LinProg.extremePointsCertified points
@@ -189,22 +204,25 @@ def handlePolytopeHullWeights (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "hullWeights" req ["points", "x", "support"]
   let x ← readFloatScalars dops req "x"
   let support ← (← arrField req "support").toList.mapM fun j => j.getNat?
+  let finite := finiteFields req ["points", "x"]
   pure [("inHull",
-    Json.bool (LinProg.hullWeights (← aux_points dops req "points") x support).isSome)]
+    Json.bool (finite && (LinProg.hullWeights (← aux_points dops req "points") x support).isSome))]
 
 /-- `polytope.boxPrograms`: `Polytope::linear_programs`, the programs over a polytope and a box. -/
 def handlePolytopeBoxPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "boxPrograms" req ["P", "lb", "ub", "costs", "certify"]
-  let H ← aux_polytope dops req "P"
   -- checked: at a guaranteed dtype with the box as rows, at `nearest` as the solver's bounds
-  if dops.guaranteed then
-    let lp := LinProg.ofHalfspaces H (← readFloatBounds dops req "lb")
-      (← readFloatBounds dops req "ub")
+  let certify ← if dops.guaranteed then pure false else certifyField req
+  if dops.guaranteed || certify then
+    let (H, finite) ← aux_checkedPolytope dops req
+    let lp ← if dops.guaranteed then
+        pure (LinProg.ofHalfspaces H (← readFloatBounds dops req "lb")
+          (← readFloatBounds dops req "ub"))
+      else pure { LinProg.ofHalfspaces H #[] #[] with
+        lb := ← readFloatScalars dops req "lb", ub := ← readFloatScalars dops req "ub" }
     return ← aux_boxProgramsCertified dops H lp (← aux_points dops req "costs")
-  if ← certifyField req then
-    let lp := { LinProg.ofHalfspaces H #[] #[] with
-      lb := ← readFloatScalars dops req "lb", ub := ← readFloatScalars dops req "ub" }
-    return ← aux_boxProgramsCertified dops H lp (← aux_points dops req "costs")
+      (finite && finiteFields req ["costs"])
+  let H ← aux_polytope dops req "P"
   let programs := boxProgramsFloat H (← readFloatScalars dops req "lb")
     (← readFloatScalars dops req "ub")
   let costs ← aux_points dops req "costs"
@@ -264,7 +282,8 @@ def handlePolytopeKeepRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let H ← aux_polytope dops req "P"
   if H.n = 0 then throw "keepRows: the polytope needs a coordinate"
   let keep ← (← arrField req "keep").toList.mapM fun j => j.getNat?
-  pure [("proved", Json.bool (LinProg.keepRowsCertified H keep).isSome)]
+  let finite := finiteFields (← field req "P") ["A", "b", "Ae", "be"]
+  pure [("proved", Json.bool (finite && (LinProg.keepRowsCertified H keep).isSome))]
 
 /-- `polytope.isIntersectingExact`: CORA.cpp's exact test of a polytope and a zonotope `Z` or a
 constrained zonotope `cZ` (`ConZonotope.isDisjointHPolytopeLP`), `threshold` its `kPolytopeMeet`,
