@@ -1,4 +1,8 @@
 import CORALean.NN.Operations.VerifyFloat
+import CORALean.NN.Operations.ActNetEnclosures
+import CORALean.NN.Operations.ActNetCrownBounding
+import CORALean.Global.Float.Exp
+import CORALean.Global.Float.Hyperbolic
 import CORALean.NN.Operations.VerifyCrownBab
 import CORALean.NN.Operations.VerifyReluBab
 import CORALean.NN.Operations.VerifyHeuristicFloat
@@ -154,18 +158,27 @@ private structure VerifyProblem (𝕋 : Type) where
   b : Fin P → Vec 𝕋 K
   pc : Fin P → ℕ
 
-/-- The property and the network of the request, checked. -/
-private def aux_problem (dops : DtypeOps 𝕋) (op : String) (req : Json) :
-    Except String (VerifyProblem 𝕋) := do
-  -- the boxes
+/-- The boxes of the request, one per case. -/
+private def aux_boxes (dops : DtypeOps 𝕋) (op : String) (req : Json) :
+    Except String (Σ n, List (Vec 𝕋 n) × List (Vec 𝕋 n)) := do
   let ld ← parseMatDyn dops.readExact (← field req "lo")
   let n := ld.c
   let lo ← aux_matrix dops "lo" n (← field req "lo")
   let hi ← aux_matrix dops "hi" n (← field req "hi")
   if lo.length ≠ hi.length then throw s!"{op}: `lo` and `hi` need one row per case each"
-  -- the chain
-  let layers ← aux_network dops op n (← arrField req "layers").toList
-  let k := Float.ReluLayer.outDim n layers
+  pure ⟨n, lo, hi⟩
+
+/-- The `P` polytopes of the request, `K` rows each on `k` outputs, with their cases. -/
+private structure VerifyPolytopes (𝕋 : Type) (k : ℕ) where
+  K : ℕ
+  P : ℕ
+  A : Fin P → Mat 𝕋 K k
+  b : Fin P → Vec 𝕋 K
+  pc : Fin P → ℕ
+
+/-- The polytopes of the request on `k` outputs, their cases among the `boxes` boxes. -/
+private def aux_polytopes (dops : DtypeOps 𝕋) (op : String) (req : Json) (k boxes : ℕ) :
+    Except String (VerifyPolytopes 𝕋 k) := do
   -- the polytopes, `K` rows each
   let K ← natField req "K"
   let Ad ← parseMatDyn dops.readExact (← field req "A")
@@ -174,26 +187,21 @@ private def aux_problem (dops : DtypeOps 𝕋) (op : String) (req : Json) :
   let cases := (← natArrField req "cases").toList
   if K = 0 ∨ Ad.r ≠ cases.length * K then
     throw s!"{op}: `A` needs `K` > 0 rows for each of the {cases.length} polytopes of `cases`"
-  if cases.any (· ≥ lo.length) then throw s!"{op}: a polytope of a case without a box"
-  pure { n, layers, lo, hi, K, P := cases.length
+  if cases.any (· ≥ boxes) then throw s!"{op}: a polytope of a case without a box"
+  pure { K, P := cases.length
          A := fun p r j => if h : p.val * K + r.val < Ad.r ∧ j.val < Ad.c then
            Ad.M ⟨_, h.1⟩ ⟨j.val, h.2⟩ else FloatOps.zero
          b := fun p r => if h : p.val * K + r.val < Ad.r then bv ⟨_, h⟩ else FloatOps.zero
          pc := fun p => cases.getD p.val 0 }
 
-/-- The boxes that the search starts from, `outer`, where one is not the property's: those
-that also hold the ends rounded to binary32 (`SetBasedNet.outerBox`). -/
-private def aux_outer (dops : DtypeOps 𝕋) {n : ℕ} (lo hi : List (Vec 𝕋 n)) : List (String × Json) :=
-  let boxes := (List.zipWith (fun l u =>
-    let B := SetBasedNet.outerBox (roundings32 dops).near l u
-    (Vector.ofFn B.1, Vector.ofFn B.2)) lo hi).toArray
-  let inside := (lo.zip hi).zipIdx.all fun ((l, u), c) => match boxes[c]? with
-    | some B => (List.finRange n).all fun j =>
-      FloatOps.le (l j) (B.1.get j) && FloatOps.le (B.2.get j) (u j)
-    | none => true
-  if inside then [] else [("outer", Json.mkObj
-    [("lo", printMat dops.showExact (c := n) fun i : Fin boxes.size => (boxes[i]).1.get),
-      ("hi", printMat dops.showExact (c := n) fun i : Fin boxes.size => (boxes[i]).2.get)])]
+/-- The property and the network of the request, checked. -/
+private def aux_problem (dops : DtypeOps 𝕋) (op : String) (req : Json) :
+    Except String (VerifyProblem 𝕋) := do
+  let ⟨n, lo, hi⟩ ← aux_boxes dops op req
+  -- the chain
+  let layers ← aux_network dops op n (← arrField req "layers").toList
+  let ⟨K, P, A, b, pc⟩ ← aux_polytopes dops op req (Float.ReluLayer.outDim n layers) lo.length
+  pure { n, layers, lo, hi, K, P, A, b, pc }
 
 /-- The chain as a function of its input. -/
 private def aux_function (n : ℕ) (layers : List (Float.ReluLayer 𝕋)) (x : Vec 𝕋 n) :
@@ -349,7 +357,117 @@ private def aux_mat (dops : DtypeOps 𝕋) {n : ℕ} (xs : Array (Vector 𝕋 n)
   printMat dops.showExact (r := xs.size) (c := n) fun i j => (xs[i]).get j
 
 
+/-- The layers `{W, b, activation}` of a chain with sigmoid or tanh, `n` inputs first. -/
+private def aux_actNet (dops : DtypeOps 𝕋) (op : String) :
+    (n : ℕ) → List Json → Except String (Σ k, ActNet 𝕋 n k)
+  | n, [] => pure ⟨n, .nil⟩
+  | n, layer :: rest => do
+    checkFields "layer" layer ["W", "b", "activation", "k"]
+    let ⟨m, W⟩ ← parseMatColsFixed dops.readExact n (← field layer "W")
+    let b ← parseVecFixed dops.readExact m (← field layer "b")
+    let act ← match ← strField layer "activation" with
+      | "identity" => pure ActKind.identity
+      | "relu" => pure ActKind.relu
+      | "sigmoid" => pure (ActKind.sigmoid (← natField layer "k"))
+      | "tanh" => pure (ActKind.tanh (← natField layer "k"))
+      | a => throw s!"{op}: a layer's `activation` must be identity, relu, sigmoid or tanh, \
+        not `{a}`"
+    let ⟨k, tail⟩ ← aux_actNet dops op m rest
+    pure ⟨k, .layer W b act tail⟩
+
+/-- The sigmoid at a point as CORA.cpp evaluates it, `1 / (exp(-x) + 1)`. -/
+private def aux_sigmoid (p : ℕ) (x : 𝕋) : 𝕋 :=
+  FloatOps.divUp FloatOps.one (FloatOps.addUp (expUp p (FloatOps.neg x)) FloatOps.one)
+
+/-- The chain at a point; `tanhUp`, at `nearest` the machine's `tanh` as CORA.cpp's. The point's
+exponential takes 26 halvings whatever the lines' `k`: a shallow one would confirm no
+counterexample. -/
+private def aux_actPoint : {n k : ℕ} → ActNet 𝕋 n k → Vector 𝕋 n → Vector 𝕋 k
+  | _, _, .nil, x => x
+  | _, _, .layer W b act rest, x =>
+    aux_actPoint rest <| Vector.ofFn fun i =>
+      let z := FloatOps.addUp (dotUp (W i) fun j => x.get j) (b i)
+      match act with
+      | .identity => z
+      | .relu => if FloatOps.ltStrict FloatOps.zero z then z else FloatOps.zero
+      | .sigmoid _ => aux_sigmoid 26 z
+      | .tanh _ => tanhUp 26 z
+
+/-- Whether a layer of the request is a sigmoid or a tanh. -/
+private def aux_smooth (layers : Array Json) : Bool :=
+  layers.any fun l => match (fieldOpt l "activation").bind (·.getStr?.toOption) with
+    | some a => a == "sigmoid" || a == "tanh"
+    | none => false
+
+/-- The boxes that the search starts from, `outer`, where one is not the property's: those
+that also hold the ends rounded to binary32 (`SetBasedNet.outerBox`). -/
+private def aux_outer (dops : DtypeOps 𝕋) {n : ℕ} (lo hi : List (Vec 𝕋 n)) : List (String × Json) :=
+  let boxes := (List.zipWith (fun l u =>
+    let B := SetBasedNet.outerBox (roundings32 dops).near l u
+    (Vector.ofFn B.1, Vector.ofFn B.2)) lo hi).toArray
+  let inside := (lo.zip hi).zipIdx.all fun ((l, u), c) => match boxes[c]? with
+    | some B => (List.finRange n).all fun j =>
+      FloatOps.le (l j) (B.1.get j) && FloatOps.le (B.2.get j) (u j)
+    | none => true
+  if inside then [] else [("outer", Json.mkObj
+    [("lo", printMat dops.showExact (c := n) fun i : Fin boxes.size => (boxes[i]).1.get),
+      ("hi", printMat dops.showExact (c := n) fun i : Fin boxes.size => (boxes[i]).2.get)])]
+
+/-- The reply of a run of `verifyZonotack`. -/
+private def aux_verifyReply (dops : DtypeOps 𝕋) (trace : Bool) {n k : ℕ} (lo hi : List (Vec 𝕋 n))
+    (run : SetBasedNet.VerifyRun 𝕋 n k) (reluRows : ℕ) : List (String × Json) :=
+  let status := if run.falsified.isSome then "sat" else if run.verified then "unsat" else "unknown"
+  let found : List (String × Json) := match run.falsified with
+    | some (x, y) => [("x", printVec dops.showExact x), ("y", printVec dops.showExact y)]
+    | none => []
+  [("status", Json.str status)] ++ aux_outer dops lo hi ++ found ++
+    [("batches", aux_batches dops trace run.batches), ("iterations", Lean.toJson run.iterations),
+      ("boxes", Lean.toJson run.boxes), ("check_verified", Lean.toJson run.checkVerified),
+      ("empty_children", Lean.toJson run.emptyChildren),
+      ("point_children", Lean.toJson run.pointChildren),
+      ("refined_children", Lean.toJson run.refinedChildren),
+      ("queue_peak", Lean.toJson run.queuePeak), ("relu_rows", Lean.toJson reluRows)]
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
+
+/-- `neuralNetwork.verifyZonotack` on a chain with sigmoid or tanh: `Float.SetBasedNet.verify` with
+`ActNet.enclosures`, and with `backward_bound` `ActNet.crownBounding`. Every input and every
+neuron's error has a generator; the splits are of the input only. -/
+@[noinline, nospecialize]
+def verifyActNetOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  let op := "verifyZonotack"
+  checkFields op req ["layers", "lo", "hi", "A", "b", "K", "cases", "mini_batch_size",
+    "max_verif_iter", "verify_dequeue_type", "verify_enqueue_type", "bab_falsification_method",
+    "falsification_order", "root_check_first", "max_candidates", "num_splits", "num_dimensions",
+    "input_split_heuristic", "refinement_max_iter", "refinement_min_move",
+    "polytope_bound_approx_max_iter", "verified_margin", "project_stale_factors", "frad_smoothing",
+    "heuristic_gradient", "bounding_method", "poly_method", "backward_bound", "trace"]
+  -- the zonotope's bounding and the lines by the secant only
+  if ← aux_choice req "bounding_method" "zonotope-alpha" "conzonotope" then
+    throw s!"{op}: sigmoid and tanh are served with the bounding conzonotope only"
+  if ← aux_choice req "poly_method" "singh" "bounds" then
+    throw s!"{op}: sigmoid and tanh are served with the `poly_method` bounds only"
+  -- the problem and the options
+  let ⟨n, lo, hi⟩ ← aux_boxes dops op req
+  let ⟨k, net⟩ ← aux_actNet dops op n (← arrField req "layers").toList
+  let ⟨Kr, _, A, b, pc⟩ ← aux_polytopes dops op req k lo.length
+  let trace ← aux_bool req "trace" false
+  let o ← aux_options dops req
+  step_requireProvedVerify dops s!"neuralNetwork.{op}" o.margin
+  let backward ← aux_bool req "backward_bound" false
+  -- CORA.cpp's backward pass keeps a ReLU's own lines, which the record does not hold
+  if backward && (← arrField req "layers").any fun l =>
+      (fieldOpt l "activation").bind (·.getStr?.toOption) == some "relu" then
+    throw s!"{op}: `backward_bound` is served without relu layers next to sigmoid or tanh"
+  -- the run
+  let Φ : Vec 𝕋 n → Vec 𝕋 k := fun x => (aux_actPoint net (Vector.ofFn x)).get
+  let bounding : SetBasedNet.Bounding 𝕋 n :=
+    if backward then net.crownBounding (List.finRange n) A b pc o.margin
+    else SetBasedNet.zonotopeBounding Kr o.margin pc
+  let run := SetBasedNet.verify (net.enclosures (List.finRange n) (SetBasedNet.scoreSplits o))
+    bounding Φ (roundings32 dops) lo hi A b pc o
+  pure (aux_verifyReply dops trace lo hi run 0)
 
 /-- `neuralNetwork.verifyZonotack`: `Float.SetBasedNet.verify` on the chain and the property of
 the request; `status` (`sat`, `unsat`, `unknown`), `x`, `y` for `sat`, `batches` (with `trace`, per
@@ -357,6 +475,7 @@ set the rows' bounds of the steps on the slopes), the counts. -/
 @[noinline, nospecialize]
 def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let op := "verifyZonotack"
+  if aux_smooth (← arrField req "layers") then return ← verifyActNetOp dops req
   checkFields op req ["layers", "lo", "hi", "A", "b", "K", "cases", "mini_batch_size",
     "max_verif_iter", "verify_dequeue_type", "verify_enqueue_type", "bab_falsification_method",
     "falsification_order", "root_check_first", "max_candidates", "num_splits", "num_dimensions",
@@ -415,17 +534,7 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     (layers.filter (·.relu)).foldr (fun L acc => L.m - aux_carried L + acc) 0 else reluCount
   if reluRows > 0 ∧ run.refinedChildren > 0 ∧ rowChoices.isNone then
     throw s!"{op}: the run refines with {reluRows} ReLU rows, but `relu_row_choices` is missing"
-  let status := if run.falsified.isSome then "sat" else if run.verified then "unsat" else "unknown"
-  let found : List (String × Json) := match run.falsified with
-    | some (x, y) => [("x", printVec dops.showExact x), ("y", printVec dops.showExact y)]
-    | none => []
-  pure ([("status", Json.str status)] ++ aux_outer dops lo hi ++ found ++
-    [("batches", aux_batches dops trace run.batches), ("iterations", Lean.toJson run.iterations),
-      ("boxes", Lean.toJson run.boxes), ("check_verified", Lean.toJson run.checkVerified),
-      ("empty_children", Lean.toJson run.emptyChildren),
-      ("point_children", Lean.toJson run.pointChildren),
-      ("refined_children", Lean.toJson run.refinedChildren),
-      ("queue_peak", Lean.toJson run.queuePeak), ("relu_rows", Lean.toJson reluRows)])
+  pure (aux_verifyReply dops trace lo hi run reluRows)
 
 /-- The options of the search on the affine forms, none without `affine_bab`. -/
 private def aux_affineOptions (dops : DtypeOps 𝕋) (req : Json) :
