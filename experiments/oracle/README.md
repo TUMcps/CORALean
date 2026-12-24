@@ -598,7 +598,7 @@ at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA
 | `reachAdaptiveSound` | `A`, `B`, `C` (optional; none: no input, the identity), `x0`, `G0`, `uc`, `GU` (with `B`), `P`, `L`, `a`, `growth` (optional certificate of `A`; `growth` `0` if absent), `curvature` (optional, below), `tFinal`, `error`, `levels` (the finest step is `tFinal / 2^levels`), `skip` (optional, `[[from, to], …]` in cells `tFinal / 2^levels`: no sets needed), `maxTrials` | `LinearSys.reachAdaptiveSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachAdaptiveSoundFloat_outer`), every dtype. Returns `steps`, each `start`, `width` (in cells), `timeStep`, `budget`, `error`, `errorEnd` and the sets `timeInterval`, `timePoint` of `C x` (`c`, `G` a list of generators, `r` a box; `null` where skipped) |
 | `reachStandardSound` | `A`, `B`, `C`, `x0`, `G0`, `uc`, `GU`, `P`, `L`, `a`, `growth`, `curvature` as `reachAdaptiveSound`, `timeStep`, `steps`, `zonotopeOrder` (of the varying input's solution) | `LinearSys.reachStandardSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachStandardSoundFloat_outer`), every dtype; a step whose series are refused takes its enclosures from substeps. Returns `steps`, each with the sets `timeInterval` and `timePoint` of `C x` (`c`, `G` a list of generators, `r` a box) |
 | `reachStandardPolySound` | as `reachStandardSound`, with `X0` (polynomial zonotope, no error box) for `x0`, `G0` | `LinearSys.reachStandardPolySoundFloat` (`reachStandardPolySoundFloat_outer`): the run from the zonotope of all generators, the dependent ones first. Returns `steps`, each with the polynomial zonotopes `timeInterval` and `timePoint` over the factors of `X0` (`id`, `Exp` kept), the box in `E`: a point `x(0)` at the factors `a` has its outputs in the sets at `a`; every dtype; fixtures 15620-15622 |
-| `verifySupportFunc` | `A`, `x0`, `G0`, `B`, `uc`, `GU` (with `B`), `Cs`, `C`, `d`, `tFinal`, `minStep`, `fuel`, `growth` (optional, a list of `{"rate", "P"?}`), `steps` (optional, `128`), `shrink` (optional, `1*2^-2`) | `LinearSys.verifySupportReducedFloat`, `verifySupportFuncFloat` on the states that the rows see (`LinearSys.outputStates`), proved at every sound dtype for the whole system (`LinearSys.verifySupportReducedFloat_sound`): `verified`, `falsified` with `falsStep`, `falsSpec`, and `iterations`, `timeStep`, `nrSteps` |
+| `verifySupportFunc` | `A`, `x0`, `G0`, `B`, `uc`, `GU` (with `B`), `Cs`, `C`, `d`, `tFinal`, `minStep`, `fuel`, `growth` (optional, a list of `{"rate", "P"?}`), `steps` (optional, `128`), `shrink` (optional, `1*2^-2`), `trace` (optional) | `LinearSys.verifySupportReducedFloat`, `verifySupportFuncFloat` on the states that the rows see (`LinearSys.outputStates`), proved at every sound dtype for the whole system (`LinearSys.verifySupportReducedFloat_sound`): `verified`, `falsified` with `falsStep`, `falsSpec`, and `iterations`, `timeStep`, `nrSteps`; with `trace` the quantities of each pass (below) |
 | `reachKrylovSound` | `A`, `B`, `C` (optional; none: no input, the identity), `x0`, `G0`, `uc`, `GU` (optional), `plans` (per vector: the center, the generators of `G0`, the columns of `B`, each `[[order, steps], …]`), `P`, `L`, `a`, `growth` (optional certificate of `A`), `eps`, `p`, `q`, `timeStep`, `steps`, `zonotopeOrder` | `LinearSys.reachKrylovSoundFloat`, proved an enclosure at every sound dtype (`LinearSys.reachKrylovSoundFloat_outer`); `steps` (`timePoint`, `timeInterval`) of `C x`; every dtype |
 | `standardSteps` | `X0`, `eAdt`, `F` (`inf`, `sup`), `order`, `steps`, and `PU`, `Pu` (column), `Cinput` for an input | `LinearSys.standardStepsFloat`, CORA.cpp's `StandardSteps` in its order: the curvature `Cinput` is in the first set over a step, which later steps map (`e^{AΔt}`, `F` and the input solution of one step are inputs, `nearest` only); `steps`, each `R` (over the step) and `tp` (at its end) |
 | `initReachPost` | `A`, `X`, `eAdt`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `steps` (at least 1), `wrappingFree` (optional, `false`), and `B` with `U` (set) and `u` (column), both optional | `LinearSys.reachRunInput`, CORA.cpp's `initReach` and `steps - 1` calls of `post` in its order (the center of `U` first joins `u`, rounded as `u + c`, its rounding error in the error box), proved an enclosure at every sound dtype (`LinearSys.IsCanonicalTrajectory.reachRunInput_outer`) for any `eAdt`: the distance of the caller's exponential from the certified enclosure is in the error boxes. `steps`, each `timeInterval`, `timePoint` and the state `hom`, `homTp`, `aux`, `par`, `trans`. Refused for a step that is not positive, fewer than 2 terms, and a set `U` whose error box leaves 0 out. At `nearest` the centers and generators are CORA.cpp's, except `trans`, and from the third step `par`, of the wrapping-free run, where CORA.cpp omits the propagation of the constant part's rest; fixtures 15806-15813 |
@@ -2490,7 +2490,41 @@ set `A x - b <= 0`, each equality row as two, `HPolytope.levelSet` (`levelSet_ex
 
 `taylm.representsa` (`T`, an array of models; `type` `emptySet` or `point`): `value` `true` proves it
 (`representsa_emptySet_sound`, `representsa_point_sound`). `taylm.supportFunc` (`T`, `dir`, `type`
-`upper`, the default, or `lower`): `value`, `Taylm.boundDot` (`boundDot_le`).
+`upper`, the default, or `lower`): `value`, `Taylm.boundDot` (`boundDot_le`): the scaled models are
+added merging equal monomials, `Taylm.sumMerged`, so that terms cancel.
+
+## `polyZonotope.contains` and `.innerApprox`
+
+At every dtype. Both propose a preconditioner by `Zonotope.basisInverse`, which the test checks.
+
+`polyZonotope.contains` takes `P` and either `point` (with optional `start`) or a polynomial
+zonotope `S` (with optional `fuel`). `value` `true` proves it
+(`PolyZonotope.containsPointApprox_sound`, `containsSetApprox_sound`), `false` says nothing. `iter`
+is at most 100, default 10. `start`, one value per column of `Exp` and of `GI`, is CORA's `fmincon`
+guess of the factors of the point. Without it the search starts at the center of the cube and finds
+only points near `c`. An `S` is proven only if its independent generators span the space. `fuel`,
+the split rounds, is at most 10, default 4. An `S` that is not contained takes all of them, and the
+time grows fast with each.
+
+`polyZonotope.innerApprox` (`P`, `tol`, `iter`, `depth` at most 12, default 6): `Z`, zonotopes each
+inside `P` (`PolyZonotope.innerApprox_inner`), possibly none.
+
+## `linParamSys.errorSolution`
+
+At every dtype. `A` (a square matrix zonotope), `V` (a zonotope), `timeStep`, `taylorTerms` from 2 to
+1000. Reply `Z`: what an input with values in `V`, from 0 to `timeStep`, adds to the state at the time `timeStep`
+(not at earlier times), at any matrix of `A`,
+`LinParamSys.inputSolutionZonoFloat` (`inputReach_subset_inputSolutionZonoFloat`). A `taylorTerms`
+too small for the step is refused.
+
+## The `trace` of `linearSys.verifySupportFunc`
+
+`trace` `true` adds `trace`, one object per pass of `LinearSys.verifySupportPassFloat` on the reduced
+system, computed only when asked: `timeStep`, `nrSteps`, `outcome` (`notConverged`, `noBound`,
+`falsified`, `decided`), and, where the pass ran, the scalars `rD`, `Y`, `f`, `betaF`, `betaW`,
+`betaG`, `betaU` and one matrix per quantity, a column per halfspace. `E` and `up` have a row per
+time, from `t_0`; `curv`, `inputG`, `cw`, `cwd`, `cov`, `cin`, `low` a row per step; `flag` is an
+array of booleans per step. A falsified pass lists the steps up to the falsification.
 
 ## Self-test
 

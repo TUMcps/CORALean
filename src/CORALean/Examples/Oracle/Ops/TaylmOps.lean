@@ -250,7 +250,8 @@ def taylmOpNames : List String :=
     "representsa", "supportFunc"]
 
 /-- `taylm.representsa` (`emptySet` or `point`, `true` proves it) and `taylm.supportFunc` (the
-`upper` bound of `dir · x` over the range, or the `lower` one, `Taylm.boundDot`). -/
+`upper` bound of `dir · x` over the range, or the `lower` one, `Taylm.boundDot`, which adds the
+scaled models merging equal monomials). -/
 private def aux_query (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp := do
   checkFields op req (if op = "representsa" then ["T", "type"] else ["T", "dir", "type"])
   let ⟨_, k, T⟩ ← aux_parseList dops op (← arrField req "T").toList

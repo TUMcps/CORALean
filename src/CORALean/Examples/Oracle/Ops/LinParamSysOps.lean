@@ -1,3 +1,4 @@
+import CORALean.ContDynamics.LinParamSys.Operations.InputSolutionZonoFloat
 import CORALean.ContDynamics.Reach.Operations.Horizon
 import CORALean.ContDynamics.LinParamSys.Operations.ReachFloat
 import CORALean.ContDynamics.LinParamSys.Operations.ReachFloatInput
@@ -181,8 +182,29 @@ def handleLinParamSysReachZono (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     else throw s!"`B` has {rows} rows, expected {n}"
   else throw s!"`A` must be square, not {n}×{cols}"
 
+/-- `linParamSys.errorSolution`: what an input in `V` adds to the state at the end of one step
+at any `A` of the matrix zonotope, `LinParamSys.inputSolutionZonoFloat`; its order is checked. -/
+private def aux_errorSolution (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "errorSolution" req ["A", "V", "timeStep", "taylorTerms"]
+  let ⟨n, cols, A⟩ ← parseMatZonotope dops.readExact (← field req "A")
+  if hA : cols = n then
+    let A : Zonotope (Mat 𝕋 n n) := hA ▸ A
+    let sys : LinParamSys 𝕄𝒵[𝕋] n := ⟨A, 0, ⟨0, fun _ j => Fin.elim0 j, Fin.elim0,
+      Interval.point fun _ _ => FloatOps.zero⟩, fun _ => 0⟩
+    let V ← parseZonotopeFixed dops.readExact n (← field req "V")
+    let Δt ← dops.readExact "timeStep" (← scalarField req "timeStep")
+    let η ← natField req "taylorTerms"
+    if FloatOps.le Δt FloatOps.zero then throw "errorSolution: `timeStep` must be positive"
+    if η < 2 || 1000 < η then throw "errorSolution: `taylorTerms` must be from 2 to 1000"
+    let norm := MatExp.normUpperBound (Interval.smul Δt Δt sys.A.matInterval)
+    let ratio := FloatOps.divUp norm (nsmulDown (η + 2) (FloatOps.one : 𝕋))
+    if !FloatOps.le ratio (FloatOps.half FloatOps.one) then
+      throw "errorSolution: `taylorTerms` is too small for this `timeStep`"
+    pure [("Z", printZonotope dops.showExact (sys.inputSolutionZonoFloat Δt η V))]
+  else throw s!"`A` must be square, not {n}×{cols}"
+
 /-- Every op of this file, without the `linParamSys.` prefix. -/
-def linParamSysOpNames : List String := [ "reach", "reachZono", "inputSeries" ]
+def linParamSysOpNames : List String := [ "reach", "reachZono", "inputSeries", "errorSolution" ]
 
 /-- `op` of `linParamSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -191,6 +213,7 @@ def handleLinParamSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
   | "reach" => some (handleLinParamSysReach dops req)
   | "reachZono" => some (handleLinParamSysReachZono dops req)
   | "inputSeries" => some (handleInputSeries dops req)
+  | "errorSolution" => some (aux_errorSolution dops req)
   | _ => none
 
 end CORALean.Oracle

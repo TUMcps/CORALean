@@ -1,3 +1,7 @@
+import CORALean.ContSet.PolyZonotope.Float.Operations.ContainsPointApprox
+import CORALean.ContSet.PolyZonotope.Float.Operations.ContainsSetApprox
+import CORALean.ContSet.PolyZonotope.Float.Operations.InnerApprox
+import CORALean.ContSet.Zonotope.Float.Operations.BasisInverse
 import CORALean.ContSet.PolyZonotope.Float.Operations.IsIntersectingHPolytope
 import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
 import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ZonotopeFold
@@ -106,6 +110,47 @@ private def aux_ofZonotope {n : Nat} (Z : Zonotope (Vec 𝕋 n)) : PolyZonotope 
 private def aux_plusZ (dops : DtypeOps 𝕋) (d : DynPolyZonotope 𝕋) (z : Zonotope (Vec 𝕋 d.n)) :
     List (String × Json) :=
   [("P", printPolyZonotopeIds dops.showExact (d.pZ.plus (Zonotope.ofIndep z)).materialise d.id)]
+
+/-- A count with a default and an upper limit, which bounds the work. -/
+private def aux_count (req : Json) (name : String) (dflt max : Nat) : Except String Nat := do
+  let k ← match fieldOpt req name with
+    | some _ => natField req name
+    | none => pure dflt
+  if max < k then throw s!"`{name}` is at most {max}"
+  pure k
+
+/-- `polyZonotope.contains`: CORA's `contains_(pZ, S, 'approx')` for a point or a polynomial
+zonotope `S`; `true` proves it. The inverse is Gauss-Jordan's, a proposal the test checks. -/
+private def aux_contains (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "contains" req ["P", "point", "S", "start", "iter", "fuel"]
+  let d ← aux_parse dops (← field req "P")
+  let iter ← aux_count req "iter" 10 100
+  let inv : {k : ℕ} → Mat 𝕋 k k → Mat 𝕋 k k := fun M => Zonotope.basisInverse M
+  match fieldOpt req "point", fieldOpt req "S" with
+  | some pj, none => do
+    let s ← parseVecFixed dops.readExact d.n pj
+    -- the factor search starts at the center of the cube unless `start` is given
+    let start ← match fieldOpt req "start" with
+      | some v => parseVecFixed dops.readExact (d.pZ.p + d.pZ.q) v
+      | none => pure fun _ => FloatOps.zero
+    valueBool (d.pZ.containsPointApprox s start inv iter)
+  | none, some sj => do
+    let S ← parsePolyZonotopeFixed dops.readExact d.n sj
+    -- a piece that is never proven is split in every round, so the work grows with `fuel`
+    let fuel ← aux_count req "fuel" 4 10
+    let cube : Interval (Vec 𝕋 (d.pZ.p + d.pZ.q)) :=
+      ⟨fun _ => FloatOps.neg FloatOps.one, fun _ => FloatOps.one⟩
+    valueBool (d.pZ.containsSetApprox S (fun _ => cube) inv iter fuel)
+  | _, _ => throw "contains: needs exactly one of `point` and `S`"
+
+/-- `polyZonotope.innerApprox`: zonotopes inside the set, at most `2 ^ depth` of them. -/
+private def aux_innerApprox (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "innerApprox" req ["P", "tol", "iter", "depth"]
+  let d ← aux_parse dops (← field req "P")
+  let tol ← dops.readExact "tol" (← scalarField req "tol")
+  let zs := d.pZ.innerApprox tol (fun M => Zonotope.basisInverse M)
+    (← aux_count req "iter" 10 100) (← aux_count req "depth" 6 12)
+  pure [("Z", Json.arr (zs.toArray.map (printZonotope dops.showExact)))]
 
 /-- The exponent matrix as rows of columns. -/
 private def aux_rows {n : Nat} (P : PolyZonotope (Vec 𝕋 n)) : Array (Array Nat) :=
@@ -249,12 +294,14 @@ def polyZonotopeOpNames : List String :=
   [ "constructor", "plus", "mtimes", "zonotope", "interval", "reduce", "enclose", "dim",
     "evalPowers", "center", "cartProd", "exactPlus",
     "isIntersecting", "splitDepFactor", "splitLongestGen", "quadMap", "project", "compact",
-    "stack", "subs" ]
+    "stack", "subs", "contains", "innerApprox" ]
 
 /-- `op` of `polyZonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handlePolyZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  | "contains" => some (aux_contains dops req)
+  | "innerApprox" => some (aux_innerApprox dops req)
   -- CORA's `polyZonotope(c, G, GI, E, id)`
   | "constructor" => some (do
     checkFields op req ["P"]
