@@ -1318,7 +1318,7 @@ requires them in the output (`check_polyzono_op`).
 | `neuralNetwork.backwardBound` | `layers` (`linear`; `relu` with `l`, `u`, `alpha`), `x`, `r`, `C`, `steps`, `step`, `beta1_pow`, `beta2_pow`, `adam_floor` | `Float.CrownNet.backwardBound` (`Float.CrownNet.backwardBound_le`, `crownReluLines_holds`; CROWN, below); `lower`, one per row of `C`. With `steps`, `Float.CrownNet.alphaBound` (`CrownNet.alphaBound_le`; CORA.cpp's `priv_backward_alpha`) and `steps`, fixtures 15926, 15927 |
 | `neuralNetwork.crownBounds` | `layers` (`linear`; `relu` with `l`, `u`, `carry`), `x`, `r`, `windows`, `steps`, `step`, `beta1_pow`, `beta2_pow`, `adam_floor` | `Float.CrownNet.tighten` (`CrownNet.tighten_layerBounds_hold`; CORA.cpp's `priv_crown_bounds`, below); `layers`, per ReLU layer `l` and `u`, fixtures 15928, 15929 |
 | `neuralNetwork.slopeGradient` | `layers` (as `verifyZonotack`), `x`, `r`, `slopes` (a column per ReLU layer), `gc` (column), `gG` (a row per output, a column per generator) | `Float.ReluLayer.encloseChain` at the slopes (`ReluLayer.encloseChain_enclosesSharing`, at any slopes) and `Float.ReluLayer.slopeGradient`, CORA.cpp's `priv_alpha_gradients`; `Z`, the output set with a generator per input and per ReLU neuron, and `gradient`, the derivatives in the slopes of a function of `Z` with the derivatives `gc`, `gG`. The gradient only steers and has no theorem; fixtures 15932, 15933 |
-| `neuralNetwork.evaluateGraph` | `layers` (`W`, `b`, `source`, `residuals`, `activation`, `slots`, `p`, `tiny`), `Z` | `Float.GraphNet.evaluateGraph` (`GraphNet.evaluateGraph_encloses`; CORA.cpp's `ZonoNet::forward`, below); `Z`, the last output |
+| `neuralNetwork.evaluateGraph` | `layers` (`W`, `b`, `source`, `residuals`, `activation`, `slots`, `p`, `tiny`, `k`), `Z` | `Float.GraphNet.evaluateGraph` (`GraphNet.evaluateGraph_encloses`; CORA.cpp's `ZonoNet::forward`, below); `Z`, the last output |
 | `neuralNetwork.rootCheck` | `layers` (as `evaluateGraph`), `lo`, `hi`, `A`, `b`, `K`, `verified_margin` | `Float.GraphNet.rootSafe` (`GraphNet.rootSafe_sound`; CORA.cpp's `lean_root_check`); `verified` |
 | `neuralNetwork.evaluatePoint` | `layers` (`W`, `b`, `source`, `residuals`, `activation`), `x`, `k` | `Float.NamedNet.evaluateBox` at the point (`NamedNet.evaluateBox_encloses`; CORA.cpp's `priv_evaluate_points`, below); `Y` (`{inf, sup}`), fixture 15886 |
 | `neuralNetwork.isCounterexample` | as `evaluatePoint`, and `lo`, `hi` (a row per case), `A`, `b`, `K`, `cases` | `Float.NamedNet.violatesAt` (`NamedNet.violatesAt_sound`; CORA.cpp's confirm check of `sat`); `value`, fixture 15887 |
@@ -1333,7 +1333,7 @@ requires them in the output (`check_polyzono_op`).
 | `neuralNetwork.propagateBounds` | `layers` (`W`, `b`, `activation` `relu` or `identity`), `bounds` (`{l, u}` or `null`, one per layer), `i` | `Float.IntervalChain.fwd` from layer `i`'s ReLU to the next ReLU layer, met with its stored bounds (`IntervalChain.fwd_outer`; CORA's `propagateBounds`); `bounds` |
 | `neuralNetwork.backpropIntervalBatch` | `layers` (as above), `l`, `u`, `gl`, `gu` | `Float.IntervalChain.backprop` (`IntervalChain.backprop_outer`; CORA's `backpropIntervalBatch`); `gl`, `gu` as boxes |
 | `neuralNetwork.backprop` | `layers` (as above), `x`, `g` | the same at the point `x` and the gradient `g` (CORA's `backprop`); `g` as a box |
-| `neuralNetwork.sensitivity` | `layers` (as above), `x` | `Float.IntervalChain.sensitivity` (`IntervalChain.sensitivity_outer`; CORA's `calcSensitivity`); `J` as a box |
+| `neuralNetwork.sensitivity` | `layers` (as above), `x`, `floor` | `Float.IntervalChain.sensitivityStack` (`IntervalChain.sensitivityStack_outer`, no smoothness; CORA's `calcSensitivity`); `J` as a box. With `floor` also `input`, `layer_sum`, `layer_max` of CORA.cpp's `ZonoNet::sensitivity` (`max_i max(\|S_ij\|, floor)`, `sum_i \|S_ij\|`, per ReLU layer; they order slots and have no theorem), fixtures 16224, 16225 |
 | `neuralNetwork.backpropZonotopeBatch` | `layers` (as above), `Z` (`c`, `G`; no `E`), `gc`, `gG` (`k x q`, one column per generator of the output), `exact` (absent or `false`) | `Float.HeldChain.backprop` of `W` and the forward pass's slopes (`HeldChain.backprop_outer`; CORA's `backpropZonotopeBatch` without `exact_backprop`); `gc` as a box, `gG` (`n x h`, the input's generators) as a box, `slopes` (per layer, `null` without a ReLU) |
 | `nnLayer.backpropZonotopeBatch` | `layer` (`{"kind":"linear","W","b"}` or `{"kind":"relu"}`), `Z` (the ReLU's input set), `gc`, `gG`, `exact` | the same for one layer: `W' gc`, `W' gG`; or `m .* gc`, `m .* gG` at the input's `h` generators, `m` the slopes at the bounds of `Z`; `gc`, `gG` as boxes, `slopes` for a ReLU |
 | `neuralNetwork.computeFGSMAttack` | `layers` (as above), `x`, `t`, `epsilon`, `k` (the exponential's depth, default 10; ignored at `nearest`) | `Float.IntervalChain.fgsmAttack` with `softmaxLossDer` (`IntervalChain.fgsmAttack_outer`, `softmaxLossDer_encloses`; CORA's `computeFGSMAttack` with its default loss); `z` as a box |
@@ -1518,8 +1518,14 @@ zonotope per output, whose generators are a prefix of one list of factors, and t
    itself, with `rho = max(E.sup, -E.inf)` the radii and the margin `(2 (q + 2) + 16) 2^-52` at `q` generators.
    With `slots` `all` (the default) the box becomes one generator per neuron after the others (`Interval.zonotope`); with
    `none` its center goes to `c` and `[-r, r]` to `E` (CORA.cpp's `num_approx_err` at `inf` and at `0`).
+4. The activations of a softmax (`GraphAct.elementary`, `GraphAct.elementary_images`): `exp` (`k`, `p`, `tiny`),
+   `reciprocal`, `cube` and `inverse` (`p`), with the lines of `nnLayer.`. A layer of `reciprocal`, `cube` or `inverse`
+   without residuals whose source is `exp`, `cube` or `relu` also cuts its box to the image of the source's output box
+   (`aux_range`, `aux_box_image`; `widenedImage_encloses`), at the margin `(n + 4) 2^-52` of a source of `n`. The request
+   is refused where a box leaves the domain of a line (`GraphNet.inDomain`: `exp`'s upper bounds at most `2^k / 2`,
+   `inverse`'s lower bounds above zero). Fixtures 16220 to 16223.
 
-The first cut of CORA.cpp's options: no splits, alpha slopes or source ranges, and slots all or none. At `nearest` every
+The first cut of CORA.cpp's options: no splits or alpha slopes, and slots all or none. At `nearest` every
 rounding gap is `+0`, `E` stays zero without an interval center, and the result is CORA.cpp's. A dot product `a . b` is a
 `product` layer followed by a sum, MaxPool `max(a, b)` the layer `relu(a - b)` with `b` as a residual of the next.
 

@@ -40,9 +40,9 @@ error box (`Zonotope.containsAt_ofRadii`); the network's zonotope holds its outp
 * a row of `p` is above the margin at the output of `z`
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       23-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -68,6 +68,7 @@ theorem GraphNet.rootSafe_sound {k : ℕ} {F : GraphNet 𝕋 [n] k} {R : Real.Gr
   simp only [not_exists, not_lt] at hcon
   unfold GraphNet.rootSafe at h
   dsimp only at h
+  obtain ⟨hdom, h⟩ := Bool.and_eq_true_iff.mp h
   -- the box is in the zonotope, so the output is in the network's
   have hget : ∀ (v : Vec 𝕋 n) j, (Vector.ofFn v).get j = v j := fun v j => by
     rw [Vector.get]; simp
@@ -80,7 +81,7 @@ theorem GraphNet.rootSafe_sound {k : ℕ} {F : GraphNet 𝕋 [n] k} {R : Real.Gr
     rw [abs_le]
     constructor <;> linarith [(hz j).1, (hz j).2]
   have hY := GraphNet.evaluateGraph_encloses hF (Zonotope.ofRadii gens B.1 B.2)
-    (Zonotope.mem_toSet_iff_containsAt.mpr ⟨_, hX⟩)
+    (Zonotope.mem_toSet_iff_containsAt.mpr ⟨_, hX⟩) hdom
   rw [← Zonotope.materialise_eq (F.evaluateGraph _)] at hY
   obtain ⟨γ, hγ⟩ := Zonotope.mem_toSet_iff_containsAt.mp hY
   -- so `p` is not excluded

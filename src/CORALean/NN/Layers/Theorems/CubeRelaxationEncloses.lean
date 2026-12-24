@@ -1,5 +1,7 @@
 module
 
+public import CORALean.NN.Layers.Theorems.PowLeCubeUp
+public import CORALean.NN.Layers.Theorems.CubeDownLePow
 public import CORALean.NN.Layers.Operations.CubeRelaxation
 public import CORALean.NN.Layers.Theorems.OfBandEnclosesWhere
 public import CORALean.Global.Float.SqrtDownCoraLe
@@ -28,9 +30,9 @@ pair bounds `g` at the clamped point. The margin is not negative, so
 * the relaxation is sound for `x ↦ x³`
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -139,36 +141,6 @@ private theorem aux_pair_lower {m a b c : ℝ} (hm : 0 ≤ m) (hac : a ≤ c)
       (by nlinarith [sq_nonneg (c + a)] : (0 : ℝ) ≤ c ^ 2 + c * a + a ^ 2)]
   nlinarith [mul_le_mul_of_nonneg_left hcb hm]
 
-/-- The cube from above. -/
-private theorem aux_cubeUp (x : 𝕋) : -- --- CONCL ---
-    toReal x ^ 3 ≤ toReal (step_cubeUp x) := by -- --- PROOF ---
-  unfold step_cubeUp
-  rw [toReal_maximum]
-  rcases le_total 0 (toReal x) with hx | hx
-  · have h1 := mul_le_mulUp x x
-    have h2 := mul_le_mulUp (mulUp x x) x
-    refine le_trans ?_ (le_max_left _ _)
-    nlinarith [mul_le_mul_of_nonneg_right h1 hx]
-  · have h1 := mulDown_le_mul x x
-    have h2 := mul_le_mulUp (mulDown x x) x
-    refine le_trans ?_ (le_max_right _ _)
-    nlinarith [mul_le_mul_of_nonpos_right h1 hx]
-
-/-- The cube from below. -/
-private theorem aux_cubeDown (x : 𝕋) : -- --- CONCL ---
-    toReal (step_cubeDown x) ≤ toReal x ^ 3 := by -- --- PROOF ---
-  unfold step_cubeDown
-  rw [toReal_minimum]
-  rcases le_total 0 (toReal x) with hx | hx
-  · have h1 := mulDown_le_mul x x
-    have h2 := mulDown_le_mul (mulDown x x) x
-    refine le_trans (min_le_left _ _) ?_
-    nlinarith [mul_le_mul_of_nonneg_right h1 hx]
-  · have h1 := mul_le_mulUp x x
-    have h2 := mulDown_le_mul (mulUp x x) x
-    refine le_trans (min_le_right _ _) ?_
-    nlinarith [mul_le_mul_of_nonpos_right h1 hx]
-
 /-- For `m > 0` the computed roots bracket `√(m / 3)`. -/
 private theorem aux_roots (p : ℕ) (l u : 𝕋)
     (hm : 0 < toReal (step_cubeSlope l u)) : -- --- CONCL ---
@@ -230,15 +202,15 @@ theorem cubeRelaxation_encloses (p : ℕ) {w : 𝕋} (hw : 0 ≤ toReal w) : -- 
     -- `g` over a pair, both ways, at any `m`
     have hpU : ∀ a b : 𝕋, toReal b ^ 3 - toReal m * toReal a ≤ toReal (step_cubeGUp m a b) := by
       intro a b
-      have h1 := aux_cubeUp b
-      have h2 := sub_le_subUp (step_cubeUp b) (mulDown m a)
+      have h1 := pow_le_cubeUp b
+      have h2 := sub_le_subUp (cubeUp b) (mulDown m a)
       have h3 := mulDown_le_mul m a
       unfold step_cubeGUp
       linarith
     have hpD : ∀ a b : 𝕋, toReal (step_cubeGDown m a b) ≤ toReal a ^ 3 - toReal m * toReal b := by
       intro a b
-      have h1 := aux_cubeDown a
-      have h2 := subDown_le_sub (step_cubeDown a) (mulUp m b)
+      have h1 := cubeDown_le_pow a
+      have h2 := subDown_le_sub (cubeDown a) (mulUp m b)
       have h3 := mul_le_mulUp m b
       unfold step_cubeGDown
       linarith

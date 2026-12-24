@@ -2,6 +2,8 @@ module
 
 public import CORALean.NN.Layers.Operations.RelaxationOfBand
 public import CORALean.Global.Float.SqrtDownCora
+public import CORALean.NN.Layers.Operations.CubeUp
+public import CORALean.NN.Layers.Operations.CubeDown
 public import CORALean.Global.StepOf
 
 @[expose] public section
@@ -24,9 +26,9 @@ with CORA.cpp's margin `w max(|l|, |u|)³`; at round to nearest this is CORA.cpp
 * the chord relaxation of the cube
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -40,16 +42,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
-
-/-- `x³` from above, as CORA.cpp's `x² x`: the square rounded either way, the larger product. -/
-@[step_of cubeRelaxation]
-def step_cubeUp (x : 𝕋) : 𝕋 :=
-  maximum (mulUp (mulUp x x) x) (mulUp (mulDown x x) x)
-
-/-- `x³` from below: the square rounded either way, the smaller product. -/
-@[step_of cubeRelaxation]
-def step_cubeDown (x : 𝕋) : 𝕋 :=
-  minimum (mulDown (mulDown x x) x) (mulDown (mulUp x x) x)
 
 /-- The chord's slope `(l² + l u) + u²`. -/
 @[step_of cubeRelaxation]
@@ -76,11 +68,11 @@ def step_cubeClamp (l u x : 𝕋) : 𝕋 := minimum (maximum x l) u
 
 /-- `g(x) = x³ - m x` over `[a, b]` from above (for `m ≥ 0`; at any `m` where `a = b`). -/
 @[step_of cubeRelaxation]
-def step_cubeGUp (m a b : 𝕋) : 𝕋 := subUp (step_cubeUp b) (mulDown m a)
+def step_cubeGUp (m a b : 𝕋) : 𝕋 := subUp (cubeUp b) (mulDown m a)
 
 /-- `g` over `[a, b]` from below (for `m ≥ 0`; at any `m` where `a = b`). -/
 @[step_of cubeRelaxation]
-def step_cubeGDown (m a b : 𝕋) : 𝕋 := subDown (step_cubeDown a) (mulUp m b)
+def step_cubeGDown (m a b : 𝕋) : 𝕋 := subDown (cubeDown a) (mulUp m b)
 
 /-- The largest of `g` at `l`, `u`, the clamped root and its clamped negative, rounded up. -/
 @[step_of cubeRelaxation]

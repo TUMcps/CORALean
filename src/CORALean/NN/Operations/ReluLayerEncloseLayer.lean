@@ -27,9 +27,9 @@ Any slope is sound: `reluRelaxation` clamps it into `[0, 1]`.
 * the zonotope of the layer's outputs
 -/
 
--- Authors:       Claude Opus 5.6
+-- Authors:       Claude Opus 5.6, Claude Sonnet 5.6
 -- Written:       21-December-2026
--- Last update:   22-December-2026
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 

@@ -1,5 +1,8 @@
 module
 
+public import CORALean.NN.Layers.Theorems.CubeDownLePow
+public import CORALean.NN.Layers.Theorems.PowLeCubeUp
+public import CORALean.NN.Layers.Theorems.WidenedImageEncloses
 public import CORALean.NN.Layers.Theorems.PolyZonotopeRangeContains
 public import CORALean.NN.Layers.Theorems.AbsSubEvalPolyDerivLe
 public import CORALean.NN.Layers.Theorems.AbsSubLeSpread

@@ -1,5 +1,7 @@
 module
 
+public import CORALean.NN.Theorems.IntervalChainSensitivityStackFloatOuter
+public import CORALean.NN.Theorems.GraphActElementaryImages
 public import CORALean.NN.Theorems.SetBasedNetCrownExclusionsKeepsReached
 public import CORALean.NN.Theorems.SetBasedNetKeepsReachedOr
 public import CORALean.NN.Theorems.SetBasedNetExcludedKeepsReached
@@ -181,6 +183,10 @@ public import CORALean.NN.Theorems.CrownNetTightenLayerBoundsHold
 public import CORALean.NN.Theorems.CrownNetTightenTraces
 public import CORALean.NN.Theorems.EvaluateGraphContainsAt
 public import CORALean.NN.Theorems.EvaluateGraphEncloses
+public import CORALean.NN.Theorems.GraphActImagesTotal
+public import CORALean.NN.Theorems.GraphNetRunContainsAt
+public import CORALean.NN.Theorems.GraphNetRunLinearGenerators
+public import CORALean.NN.Theorems.GraphNetRunTotal
 public import CORALean.NN.Theorems.ReluLayerEncloseChainEnclosesSharing
 public import CORALean.NN.Theorems.GraphNetMaxPoolEval
 public import CORALean.NN.Theorems.GraphNetMaxPoolEncloses
@@ -197,7 +203,6 @@ public import CORALean.NN.Theorems.ReluLayerHeldChainEnclosesSharing
 public import CORALean.NN.Theorems.ReluLayerHeldRecordTraces
 public import CORALean.NN.Theorems.ReluLayerHoldChainReal
 public import CORALean.NN.Theorems.ReluLayerHoldOutDim
-public import CORALean.NN.Theorems.EvaluateGraphLinearGenerators
 public import CORALean.NN.Theorems.ReluLayerEncloseLayerGenerators
 public import CORALean.NN.Theorems.ReluLayerReluRowsEncloseChain
 public import CORALean.NN.Theorems.ReluLayerRecordTraces

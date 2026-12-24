@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Definitions.GraphElementary
 public import CORALean.NN.Definitions.ActNet
 public import CORALean.NN.Definitions.Chain
 public import CORALean.NN.Definitions.FactorNeuron
