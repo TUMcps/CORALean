@@ -44,6 +44,11 @@ public import CORALean.Global.Float.HalfRounded
 public import CORALean.Global.Float.InvSqrtOneSub
 public import CORALean.Global.Float.MidRad
 public import CORALean.Global.Float.ToExact
+public import CORALean.Global.Float.SumTree
+public import CORALean.Global.Float.SumTreeError
+public import CORALean.Global.Float.SumTreeErrorComputed
+public import CORALean.Global.Float.SumTreeFilter
+public import CORALean.Global.Float.LeadingExponent
 
 /-!
 # The floating-point scalar, collected

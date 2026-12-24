@@ -1,7 +1,8 @@
 module
 
 public import CORALean.Global.Tensor
-public import CORALean.ContSet.Zonotope.Float.Operations.CubContractDown
+public import CORALean.ContSet.Zonotope.Float.Operations.TripleTerms
+public import CORALean.Global.Float.ListSum
 public import CORALean.ContSet.Zonotope.Float.Zonotope
 public import CORALean.ContSet.Zonotope.Real.Operations.TensorLists
 
@@ -12,8 +13,9 @@ public import CORALean.ContSet.Zonotope.Real.Operations.TensorLists
 
 The generators of `tensorMultiplication` on the stored floats, rounded down: column `cInd` of `H`
 is the sum of `tildeH`, the product of three generators through `M`, over the permutations `p` that
-`map` sends to `cInd`. The product is `cubContractDown` with the tensor's slices `M iDim ind1` as
-the matrices.
+`map` sends to `cInd`. The product is the plain sum of `Zonotope.tripleTerms`, from the last
+    triple to
+the first, as CORA.cpp multiplies `M` with the matrix of the triple products.
 
 ## Inputs
 * `M` – third-order tensor
@@ -47,7 +49,8 @@ def Zonotope.tensorHDown (M : Tensor3 𝕋 n) (Z : Zonotope (Vec 𝕋 n))
     -- `tildeH` of each permutation, those mapped to `cInd` summed
     sumDown fun p : Fin L.P =>
       if L.map p = cInd then
-        Zonotope.cubContractDown M (Z.G (L.perm p 0)) (Z.G (L.perm p 1)) (Z.G (L.perm p 2)) iDim
+        listSumDown ((Zonotope.tripleTerms M (Z.G (L.perm p 0)) (Z.G (L.perm p 1))
+          (Z.G (L.perm p 2)) iDim).map (·.inf))
       else zero
 
 end CORALean.Float

@@ -7,8 +7,10 @@ public import CORALean.Specification.SyntaxTree.Theorems.BackpropagationSound
 public import CORALean.Specification.SyntaxTree.Theorems.BackpropagationUnaryOk
 public import CORALean.Specification.SyntaxTree.Theorems.BackpropagationVarOk
 public import CORALean.Specification.SyntaxTree.Theorems.Basic
+public import CORALean.Specification.SyntaxTree.Theorems.BuildFloatSound
 public import CORALean.Specification.SyntaxTree.Theorems.ContainsOfImage
 public import CORALean.Specification.SyntaxTree.Theorems.ContainsTimes
+public import CORALean.Specification.SyntaxTree.Theorems.ContractFloatSound
 public import CORALean.Specification.SyntaxTree.Theorems.CosSound
 public import CORALean.Specification.SyntaxTree.Theorems.CoshSound
 public import CORALean.Specification.SyntaxTree.Theorems.EnclosesAcos
@@ -64,6 +66,7 @@ public import CORALean.Specification.SyntaxTree.Theorems.LogSound
 public import CORALean.Specification.SyntaxTree.Theorems.MeetContains
 public import CORALean.Specification.SyntaxTree.Theorems.MeetContainsFloat
 public import CORALean.Specification.SyntaxTree.Theorems.MinusSound
+public import CORALean.Specification.SyntaxTree.Theorems.NodeFloatSound
 public import CORALean.Specification.SyntaxTree.Theorems.NthrootFloatContains
 public import CORALean.Specification.SyntaxTree.Theorems.NthrootZFloatContains
 public import CORALean.Specification.SyntaxTree.Theorems.PeriodicContains

@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContSet.Zonotope.Float.Operations.FacetNormal
+public import CORALean.ContSet.Zonotope.Float.Operations.ZonotopeNormAt
 public import CORALean.Global.StepOf
 
 @[expose] public section
@@ -57,25 +58,11 @@ def Zonotope.step_zonotopeNormDirs (Z : Zonotope (Vec 𝕋 (n + 1))) : List (Vec
     ((List.finRange Z.h).sublistsLen n).attach.map fun l =>
       Z.facetNormal fun j => l.1.get ⟨j, by rw [(List.mem_sublistsLen.mp l.2).2]; exact j.isLt⟩
 
-/-- `Σ_j |a·g_j|`, rounded up. -/
-@[step_of Zonotope.zonotopeNorm]
-def Zonotope.step_dirReach (Z : Zonotope (Vec 𝕋 (n + 1))) (a : Vec 𝕋 (n + 1)) : 𝕋 :=
-  sumUp fun j => maximum (dotUp a (Z.G j)) (neg (dotDown a (Z.G j)))
-
 /-- The direction `a` proves that `p` is out of reach: every generator is orthogonal to it and `p`
 is not. -/
 @[step_of Zonotope.zonotopeNorm]
 def Zonotope.step_zonotopeNormCert (Z : Zonotope (Vec 𝕋 (n + 1))) (p a : Vec 𝕋 (n + 1)) : Bool :=
-  le (Z.step_dirReach a) zero && (ltStrict zero (dotDown a p) || ltStrict (dotUp a p) zero)
-
-/-- The lower bound `|a·p| / Σ_j |a·g_j|` the direction `a` gives, `0` where the sum is not
-certified positive. -/
-@[step_of Zonotope.zonotopeNorm]
-def Zonotope.step_zonotopeNormAt (Z : Zonotope (Vec 𝕋 (n + 1))) (p a : Vec 𝕋 (n + 1)) : 𝕋 :=
-  if ltStrict zero (Z.step_dirReach a) = true then
-    maximum (divDown (dotDown a p) (Z.step_dirReach a))
-      (divDown (neg (dotUp a p)) (Z.step_dirReach a))
-  else zero
+  le (Z.dirReach a) zero && (ltStrict zero (dotDown a p) || ltStrict (dotUp a p) zero)
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -85,7 +72,7 @@ def Zonotope.step_zonotopeNormAt (Z : Zonotope (Vec 𝕋 (n + 1))) (p a : Vec �
 def Zonotope.zonotopeNorm (Z : Zonotope (Vec 𝕋 (n + 1))) (p : Vec 𝕋 (n + 1)) : Option 𝕋 :=
   if (Z.step_zonotopeNormDirs.any fun a => Z.step_zonotopeNormCert p a) = true then none
   else some (Z.step_zonotopeNormDirs.foldl
-    (fun best a => maximum best (Z.step_zonotopeNormAt p a)) zero)
+    (fun best a => maximum best (Z.zonotopeNormAt p a)) zero)
 
 end CORALean.Float
 

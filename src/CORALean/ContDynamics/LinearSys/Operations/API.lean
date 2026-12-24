@@ -226,6 +226,17 @@ public import CORALean.ContDynamics.LinearSys.Operations.ReachStandardPolySoundF
 public import CORALean.ContDynamics.LinearSys.Operations.StandardReduceFloat
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoPolyZonotope
 public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonoToZonotope
+public import CORALean.ContDynamics.LinearSys.Operations.NonlinearSysDynExpr
+public import CORALean.ContDynamics.LinearSys.Operations.StepMatricesNear
+public import CORALean.ContDynamics.LinearSys.Operations.ParticularTimeVaryingNear
+public import CORALean.ContDynamics.LinearSys.Operations.IntegralSumNear
+public import CORALean.ContDynamics.LinearSys.Operations.ConstantByMatrixNear
+public import CORALean.ContDynamics.LinearSys.Operations.HomogeneousSolutionNear
+public import CORALean.ContDynamics.LinearSys.Operations.ParticularConstantNear
+public import CORALean.ContDynamics.LinearSys.Operations.AffineSolutionNear
+public import CORALean.ContDynamics.LinearSys.Operations.InitReachNear
+public import CORALean.ContDynamics.LinearSys.Operations.PostNear
+public import CORALean.ContDynamics.LinearSys.Operations.ReachRunNear
 
 /-!
 # What a continuous-time linear system computes

@@ -27,6 +27,7 @@ import CORALean.ContSet.ZonoBundle.Float.Operations.Shrink
 import CORALean.ContSet.ZonoBundle.Float.Operations.Split
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Specification.Instances
+import CORALean.ContSet.ZonoBundle.Float.Operations.BoundDotDual
 
 /-!
 # The zonotope-bundle ops: CORA's `zonoBundle` methods
@@ -104,12 +105,18 @@ def handleBundleEnclose (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- `zonoBundle.supportFunc`: the upper bound of `dir · x`, `ZonoBundle.boundDotLP`. -/
 def handleBundleSupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "supportFunc" req ["zB", "dir", "type"]
+  checkFields "supportFunc" req ["zB", "dir", "type", "lambda"]
   checkStrOption "supportFunc" req "type" "upper"
   let d ← parseZonoBundle dops.readExact (← field req "zB")
   let ⟨hk⟩ ← aux_nonempty "supportFunc" d.zB
   let a ← parseVecFixed dops.readExact d.n (← field req "dir")
-  valueScalar dops.showExact (d.zB.boundDotLP hk (c := rowFunctional a) a fun _ => rfl).val
+  match fieldOpt req "lambda" with
+  | none =>
+    valueScalar dops.showExact (d.zB.boundDotLP hk (c := rowFunctional a) a fun _ => rfl).val
+  -- the weights of the rows of `conZonotopeAll` given
+  | some j =>
+    let l ← parseVecFixed dops.readExact _ j
+    valueScalar dops.showExact (d.zB.boundDotDual hk (c := rowFunctional a) a (fun _ => rfl) l).val
 
 /-- `zonoBundle.replace`: member `index` replaced by `Z`. -/
 def handleBundleReplace (dops : DtypeOps 𝕋) (req : Json) : Resp := do

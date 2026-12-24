@@ -3,42 +3,44 @@ import CORALean.Examples.Oracle.Ops.CapsuleOps
 import CORALean.Examples.Oracle.Ops.ConPolyZonoOps
 import CORALean.Examples.Oracle.Ops.ConZonotopeOps
 import CORALean.Examples.Oracle.Ops.ConZonotopeProgramOps
+import CORALean.Examples.Oracle.Ops.ConversionOps
 import CORALean.Examples.Oracle.Ops.EllipsoidOps
 import CORALean.Examples.Oracle.Ops.EmptySetOps
 import CORALean.Examples.Oracle.Ops.FiniteSignalOps
 import CORALean.Examples.Oracle.Ops.FloatPrimitivesOps
 import CORALean.Examples.Oracle.Ops.FullspaceOps
+import CORALean.Examples.Oracle.Ops.GlobalOps
 import CORALean.Examples.Oracle.Ops.HybridOps
-import CORALean.Examples.Oracle.Ops.ConversionOps
 import CORALean.Examples.Oracle.Ops.IntervalMatrixOps
 import CORALean.Examples.Oracle.Ops.KrylovOps
 import CORALean.Examples.Oracle.Ops.LevelSetOps
-import CORALean.Examples.Oracle.Ops.LogicOps
 import CORALean.Examples.Oracle.Ops.LinParamSysOps
-import CORALean.Examples.Oracle.Ops.LinearSysOps
 import CORALean.Examples.Oracle.Ops.LinearSysDTOps
-import CORALean.Examples.Oracle.Ops.ResetOps
-import CORALean.Examples.Oracle.Ops.ResetSoundOps
-import CORALean.Examples.Oracle.Ops.GlobalOps
+import CORALean.Examples.Oracle.Ops.LinearSysOps
+import CORALean.Examples.Oracle.Ops.LogicOps
 import CORALean.Examples.Oracle.Ops.MatZonotopeOps
+import CORALean.Examples.Oracle.Ops.NeurNetContrSysOps
 import CORALean.Examples.Oracle.Ops.NnOps
 import CORALean.Examples.Oracle.Ops.NnSystemOps
 import CORALean.Examples.Oracle.Ops.NonlinDASysOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OnlineAnalyzerOps
+import CORALean.Examples.Oracle.Ops.OutputModelOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps
-import CORALean.Examples.Oracle.Ops.PolygonOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps2
+import CORALean.Examples.Oracle.Ops.PolygonOps
 import CORALean.Examples.Oracle.Ops.PolytopeOps
 import CORALean.Examples.Oracle.Ops.PolytopeProgramOps
 import CORALean.Examples.Oracle.Ops.ProbZonotopeOps
+import CORALean.Examples.Oracle.Ops.ResetOps
+import CORALean.Examples.Oracle.Ops.ResetSoundOps
 import CORALean.Examples.Oracle.Ops.RtlOps
 import CORALean.Examples.Oracle.Ops.SignalOps
 import CORALean.Examples.Oracle.Ops.SparseMatrixOps
-import CORALean.Examples.Oracle.Ops.NeurNetContrSysOps
 import CORALean.Examples.Oracle.Ops.SpecificationOps
 import CORALean.Examples.Oracle.Ops.StlIntervalOps
 import CORALean.Examples.Oracle.Ops.StlOps
+import CORALean.Examples.Oracle.Ops.SyntaxTreeOps
 import CORALean.Examples.Oracle.Ops.TaylmOps
 import CORALean.Examples.Oracle.Ops.ZonoBundleOps
 
@@ -96,7 +98,7 @@ def classOpNames : List String :=
   tentativeKleeneSignalOpNames.map ("tentativeKleeneSignal." ++ ·) ++
   finiteSignalOpNames.map ("finiteSignal." ++ ·) ++
   floatPrimitivesOpNames.map ("floatPrimitives." ++ ·) ++
-  levelSetOpNames.map ("levelSet." ++ ·) ++
+  levelSetOpNames.map ("levelSet." ++ ·) ++ syntaxTreeOpNames.map ("syntaxTree." ++ ·) ++
   finiteKleeneSignalBuilderOpNames.map ("finiteKleeneSignalBuilder." ++ ·) ++
   atomicPropositionOpNames.map ("atomicProposition." ++ ·) ++
   rtlOpNames.map ("rtl." ++ ·) ++
@@ -105,7 +107,7 @@ def classOpNames : List String :=
   onlineReachSetAnalyzerOpNames.map ("onlineReachSetAnalyzer." ++ ·) ++
   -- the systems and the networks
   linearSysOpNames.map ("linearSys." ++ ·) ++ krylovOpNames.map ("krylov." ++ ·) ++
-  linearSysDTOpNames.map ("linearSysDT." ++ ·) ++
+  linearSysDTOpNames.map ("linearSysDT." ++ ·) ++ outputModelOpNames ++
   locationOpNames.map ("location." ++ ·) ++
   linearResetOpNames.map ("linearReset." ++ ·) ++
   linearResetSoundOpNames.map ("linearReset." ++ ·) ++
@@ -152,8 +154,12 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "global" => handleGlobalOp dops name req
   | "sparseMatrix" => handleSparseMatrixOp dops name req
   -- the dynamics, flat and hybrid
-  | "linearSys" => handleLinearSysOp dops name req
-  | "linearSysDT" => handleLinearSysDTOp dops name req
+  | "linearSys" => (handleLinearSysOp dops name req).orElse fun _ =>
+    handleOutputModelOp dops cls name req
+  | "linearSysDT" => (handleLinearSysDTOp dops name req).orElse fun _ =>
+    handleOutputModelOp dops cls name req
+  -- the discrete-time and ARX systems
+  | "linearARX" | "nonlinearARX" | "nonlinearSysDT" => handleOutputModelOp dops cls name req
   | "krylov" => handleKrylovOp dops name req
   | "location" => handleLocationOp dops name req
   | "linearReset" => (handleLinearResetOp dops name req).orElse fun _ =>
@@ -180,8 +186,9 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "finiteSignal" => handleFiniteSignalOp dops name req
   | "floatPrimitives" => handleFloatPrimitivesOp dops name req
   | "levelSet" => handleLevelSetOp dops name req
+  | "syntaxTree" => handleSyntaxTreeOp dops name req
   | "finiteKleeneSignalBuilder" => handleFiniteKleeneSignalBuilderOp dops name req
-  | "atomicProposition" => handleAtomicPropositionOp name req
+  | "atomicProposition" => handleAtomicPropositionOp dops name req
   -- the temporal logic of reachable sets and the analyzers
   | "rtl" => handleRtlOp dops name req
   | "trajectoryAnalyzer" => handleTrajectoryAnalyzerOp dops name req

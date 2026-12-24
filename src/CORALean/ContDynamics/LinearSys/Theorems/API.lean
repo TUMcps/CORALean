@@ -361,6 +361,19 @@ public import CORALean.ContDynamics.LinearSys.Theorems.InputReachDiagScaling
 public import CORALean.ContDynamics.LinearSys.Theorems.IsTrajectoryDiagScaling
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachStandardPolySoundFloatOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoPolyZonotopeFiber
+public import CORALean.ContDynamics.LinearSys.Theorems.EvalNonlinearSysDynExpr
+public import CORALean.ContDynamics.LinearSys.Theorems.StepMatricesNearSpec
+public import CORALean.ContDynamics.LinearSys.Theorems.InputReachSubsetParticularTimeVaryingNear
+public import CORALean.ContDynamics.LinearSys.Theorems.SumMemIntegralSumNear
+public import CORALean.ContDynamics.LinearSys.Theorems.ExpIntegralMulVecMemConstantByMatrixNear
+public import CORALean.ContDynamics.LinearSys.Theorems.HomogeneousSolutionNearOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.ParticularConstantNearOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.AffineFlowAdd
+public import CORALean.ContDynamics.LinearSys.Theorems.AffineSolutionNearOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.IsReachStateNearPost
+public import CORALean.ContDynamics.LinearSys.Theorems.IsReachStepNearPost
+public import CORALean.ContDynamics.LinearSys.Theorems.IsReachStateNearInitReach
+public import CORALean.ContDynamics.LinearSys.Theorems.IsTrajectoryReachRunNearOuter
 
 /-!
 # What `LinearSys` guarantees

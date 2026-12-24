@@ -25,6 +25,10 @@ public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ConsistentSetInterSu
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ConsistentSetSubsetIInter
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ExactUncertainSetSubset
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ExactUncertainSetSucc
+public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ComputeGOFloatOuterOfEnclosesAt
+public import CORALean.ContDynamics.NonlinearSysDT.Theorems.FloatJacModelOfDynExprEnclosesAt
+public import CORALean.ContDynamics.NonlinearSysDT.Theorems.MemSimulateDynExpr
+public import CORALean.ContDynamics.NonlinearSysDT.Theorems.GeneralOutputDynExprOuter
 
 /-!
 # What `NonlinearSysDT` guarantees

@@ -1,7 +1,8 @@
 module
 
 public import CORALean.Global.Tensor
-public import CORALean.ContSet.Zonotope.Float.Operations.CubContractUp
+public import CORALean.ContSet.Zonotope.Float.Operations.TripleTerms
+public import CORALean.Global.Float.ListSum
 public import CORALean.ContSet.Zonotope.Float.Zonotope
 public import CORALean.ContSet.Zonotope.Real.Operations.TensorLists
 
@@ -43,7 +44,8 @@ def Zonotope.tensorHUp (M : Tensor3 𝕋 n) (Z : Zonotope (Vec 𝕋 n))
   fun iDim cInd =>
     sumUp fun p : Fin L.P =>
       if L.map p = cInd then
-        Zonotope.cubContractUp M (Z.G (L.perm p 0)) (Z.G (L.perm p 1)) (Z.G (L.perm p 2)) iDim
+        listSumUp ((Zonotope.tripleTerms M (Z.G (L.perm p 0)) (Z.G (L.perm p 1))
+          (Z.G (L.perm p 2)) iDim).map (·.sup))
       else zero
 
 end CORALean.Float

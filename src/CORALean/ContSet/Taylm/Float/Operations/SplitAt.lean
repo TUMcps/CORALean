@@ -41,7 +41,11 @@ def Taylm.splitAt (i : ℕ) (l : List (Fin n → Interval 𝕋)) : List (Fin n �
   | none => l
   | some B => match Taylm.widestCoord B with
     | none => l
-    | some β => l.set i (Taylm.halveBox B β).1 ++ [(Taylm.halveBox B β).2]
+    | some β =>
+      -- the halves as arrays, since every bound reads them again
+      let a := Vector.ofFn (Taylm.halveBox B β).1
+      let b := Vector.ofFn (Taylm.halveBox B β).2
+      l.set i (fun k => a[k.val]) ++ [fun k => b[k.val]]
 end CORALean.Float
 
 

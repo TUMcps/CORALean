@@ -1,10 +1,9 @@
 module
 
+public import CORALean.ContSet.HPolytope.Float.Theorems.ScaleRowsDivOuter
 public import CORALean.ContSet.HPolytope.Float.Operations.NormalizeRows
 public import CORALean.ContSet.HPolytope.Float.Theorems.AbsorbRoundingOuter
 public import CORALean.ContSet.HPolytope.Float.Theorems.ErrFreeOfIsErrFree
-public import CORALean.ContSet.HPolytope.Float.Theorems.ScaleRowsOuter
-public import CORALean.ContSet.HPolytope.Float.Theorems.RowScalePos
 
 @[expose] public section
 
@@ -45,15 +44,29 @@ open FloatOps SoundFloatArithmetic
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 
 
+-- ----------------------------------------  AUXILIARY  ----------------------------------------- --
+
+/-- The divisor of a row is positive, so the division keeps the halfspace. -/
+private theorem HPolytope.aux_rowDivisor_pos (p : ℕ) (a : Vec 𝕋 n) : -- --- CONCL ---
+    0 < toReal (HPolytope.step_rowDivisor p a) := by -- --- PROOF ---
+  simp only [HPolytope.step_rowDivisor]
+  split
+  · rename_i h
+    simpa [toReal_zero] using toReal_lt_of_ltStrict h
+  · rw [toReal_one]
+    exact one_pos
+
+
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem HPolytope.normalizeRows_outer (p : ℕ) (P : HPolytope 𝕋 (Vec 𝕋 n))
     (dom : Interval (Vec 𝕋 n)) :
     P.toSet ∩ dom.toSet ⊆ (P.normalizeRows p dom).toSet ∩ dom.toSet :=
-  fun _ hx => HPolytope.scaleRows_outer (if P.isErrFree then P else P.absorbRounding)
+  fun _ hx => HPolytope.scaleRowsDiv_outer (if P.isErrFree then P else P.absorbRounding)
     (by split <;> rename_i h
         exacts [HPolytope.errFree_of_isErrFree h, HPolytope.isErrFree_of_origin rfl rfl rfl]) _ _
-    (HPolytope.rowScale_pos p _) dom
+    (fun _ => HPolytope.aux_rowDivisor_pos p _)
+    (fun _ => .inr (HPolytope.aux_rowDivisor_pos p _)) dom
     ⟨by split
         exacts [hx.1, HPolytope.absorbRounding_outer P hx.1], hx.2⟩
 

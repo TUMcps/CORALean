@@ -12,6 +12,8 @@ public import CORALean.ContDynamics.NonlinearARX.Theorems.ToNonlinearSysDTStep
 public import CORALean.ContDynamics.NonlinearARX.Theorems.ToNonlinearSysDTIsTrajectory
 public import CORALean.ContDynamics.NonlinearARX.Theorems.FloatModelEnclosesToNonlinearSysDTFloat
 public import CORALean.ContDynamics.NonlinearARX.Theorems.FloatJacModelEnclosesToNonlinearSysDTFloat
+public import CORALean.ContDynamics.NonlinearARX.Theorems.EvalWindowTrees
+public import CORALean.ContDynamics.NonlinearARX.Theorems.GeneralOutputDynExprOuter
 
 /-!
 # What the conversion guarantees

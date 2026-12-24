@@ -174,6 +174,14 @@ public import CORALean.ContSet.Zonotope.Float.Operations.Unvec
 public import CORALean.ContSet.Zonotope.Float.Operations.Pick
 public import CORALean.ContSet.Zonotope.Float.Operations.DivRows
 public import CORALean.ContSet.Zonotope.Float.Operations.OfOneParamPoly
+public import CORALean.ContSet.Zonotope.Float.Operations.OfError
+public import CORALean.ContSet.Zonotope.Float.Operations.MtimesNear
+public import CORALean.ContSet.Zonotope.Float.Operations.WithoutError
+public import CORALean.ContSet.Zonotope.Float.Operations.IsCentered
+public import CORALean.ContSet.Zonotope.Float.Operations.IsOriginStored
+public import CORALean.ContSet.Zonotope.Float.Operations.TripleTerms
+public import CORALean.ContSet.Zonotope.Float.Operations.DirReach
+public import CORALean.ContSet.Zonotope.Float.Operations.ZonotopeNormAt
 
 /-!
 # What `Zonotope` computes

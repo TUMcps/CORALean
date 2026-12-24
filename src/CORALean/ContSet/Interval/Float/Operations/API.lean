@@ -93,6 +93,7 @@ public import CORALean.ContSet.Interval.Float.Operations.ContainsMat
 public import CORALean.ContSet.Interval.Float.Operations.Unvec
 public import CORALean.ContSet.Interval.Float.Operations.IntervalMatrix
 public import CORALean.ContSet.Interval.Float.Operations.ExactSquare
+public import CORALean.ContSet.Interval.Float.Operations.PiRange
 
 /-!
 # What `Interval` computes

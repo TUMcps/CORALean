@@ -37,6 +37,8 @@ import CORALean.ContSet.ContSet.Operations.Enclose
 import CORALean.ContSet.Zonotope.Float.Operations.RightInvCandidate
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Specification.Instances
+import CORALean.ContSet.ConZonotope.Float.Operations.MinkDiffV
+import CORALean.ContSet.ConZonotope.Float.Operations.BoundDotDual
 
 /-!
 # The constrained-zonotope ops: CORA's `conZonotope` methods
@@ -113,6 +115,17 @@ def handleConZonoConIntersect (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     pure [aux_set dops "cZ" (ConZonotope.conIntersect d.cZ d2.cZ (h ▸ M))]
   else throw s!"conIntersect: `R` has {r} rows, the second set has dimension {d2.n}"
 
+/-- `conZonotope.minkDiffV`: a zonotope minus the hull of the vertices `V`, at least one. -/
+def handleConZonoMinkDiffV (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "minkDiffV" req ["Z", "V"]
+  let d ← parseZonotope dops.readExact (← field req "Z")
+  let ⟨n, k, V⟩ ← parseMatDyn dops.readExact (← field req "V")
+  if h : n = d.n then
+    match k, V with
+    | _ + 1, V => pure [aux_set dops "cZ" (ConZonotope.minkDiffV d.Z fun j i => V (h ▸ i) j)]
+    | 0, _ => throw "minkDiffV: needs at least one vertex"
+  else throw s!"minkDiffV: `V` has {n} rows, the zonotope has dimension {d.n}"
+
 /-- `conZonotope.cartProd`. -/
 def handleConZonoCartProd (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "cartProd" req ["cZ", "cZ2"]
@@ -173,11 +186,20 @@ def handleConZonoIntersectHPolytopeFactors (dops : DtypeOps 𝕋) (req : Json) :
 
 /-- `conZonotope.supportFunc`: the upper bound of `dir · x`, `ConZonotope.boundDot`. -/
 def handleConZonoSupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "supportFunc" req ["cZ", "dir", "type"]
+  checkFields "supportFunc" req ["cZ", "dir", "type", "lambda", "mu"]
   checkStrOption "supportFunc" req "type" "upper"
   let d ← parseConZonotope dops.readExact (← field req "cZ")
   let a ← parseVecFixed dops.readExact d.n (← field req "dir")
-  valueScalar dops.showExact (d.cZ.boundDot (c := rowFunctional a) a fun _ => rfl).val
+  if (fieldOpt req "lambda").isNone && (fieldOpt req "mu").isNone then
+    return ← valueScalar dops.showExact (d.cZ.boundDot (c := rowFunctional a) a fun _ => rfl).val
+  -- the weights given, zero where only one kind is
+  let weights (name : String) (k : Nat) : Except String (Vec 𝕋 k) := match fieldOpt req name with
+    | none => pure fun _ => FloatOps.zero
+    | some j => parseVecFixed dops.readExact k j
+  let l ← weights "lambda" d.cZ.P.me
+  let mu ← weights "mu" d.cZ.P.m
+  valueScalar dops.showExact
+    (d.cZ.boundDotDual (c := rowFunctional a) a (fun _ => rfl) mu l).val
 
 /-- `conZonotope.reduce`: `order` the target order, `method` `girard`. -/
 def handleConZonoReduce (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -390,8 +412,9 @@ def conZonotopeOpNames : List String :=
   [ "and", "cartProd", "compact", "conIntersect", "contains", "convHull", "cubMap", "dim",
     "dualBound", "empty", "enclose", "fourierMotzkinBounds", "intersectHPolytope",
     "intersectHPolytopeFactors", "intersectStrip", "isBounded",
-    "isFullDim", "isIntersecting", "isequal", "ksiIterative", "lift", "mtimes", "origin", "plus",
-    "project", "quadMap", "reduce", "representsa", "rescale", "rescaleIter", "split",
+    "isFullDim", "isIntersecting", "isequal", "ksiIterative", "lift", "minkDiffV", "mtimes",
+    "origin", "plus", "project",
+    "quadMap", "reduce", "representsa", "rescale", "rescaleIter", "split",
     "supportFunc", "vertices",
     "zonotope", "interval", "intervalCert", "intervalTight", "zonoBundle" ]
 
@@ -428,6 +451,7 @@ def handleConZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       checkTol op req
       valueBool true)
   | "isFullDim" => some (handleConZonoIsFullDim dops req)
+  | "minkDiffV" => some (handleConZonoMinkDiffV dops req)
   -- the arms from `isIntersecting` on
   | "isIntersecting" => some (do
       checkFields op req ["cZ", "cZ2", "tol", "type"]

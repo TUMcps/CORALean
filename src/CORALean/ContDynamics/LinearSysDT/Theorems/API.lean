@@ -51,6 +51,8 @@ public import CORALean.ContDynamics.LinearSysDT.Theorems.ObserveStepOuter
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ObserveStripBasedOuter
 public import CORALean.ContDynamics.LinearSysDT.Theorems.IsTrajectoryCanonical
 public import CORALean.ContDynamics.LinearSysDT.Theorems.IsCanonicalTrajectoryIsTrajectoryCanonical
+public import CORALean.ContDynamics.LinearSysDT.Theorems.MemSimulateFloat
+public import CORALean.ContDynamics.LinearSysDT.Theorems.GeneralOutputFloatOuter
 
 /-!
 # What `LinearSysDT` guarantees

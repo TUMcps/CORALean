@@ -62,6 +62,8 @@ import CORALean.ContSet.Zonotope.Float.Operations.AbsorbRounding
 import CORALean.ContSet.Zonotope.Float.Operations.ZonotopeNorm
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Specification.Instances
+import CORALean.ContSet.Zonotope.Float.Operations.ZonotopeNormAt
+import CORALean.ContSet.Zonotope.Real.Theorems.TensorListsOfIsComplete
 
 /-!
 # The zonotope ops: CORA's `zonotope` methods
@@ -491,14 +493,40 @@ def handleZonoZonotopeNorm (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     | some x => pure [("value", Json.str (dops.showExact x))]
     | none => pure [("value", Json.str "inf")]
 
+/-- `zonotope.zonotopeNormAt`: `Zonotope.zonotopeNormAt`, the bound of the norm by the direction
+`a`. -/
+def handleZonoNormAt (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "zonotopeNormAt" req ["Z", "p", "a"]
+  let dz ← parseZonotope dops.readExact (← field req "Z")
+  match dz with
+  | ⟨0, _⟩ => throw "zonotopeNormAt: the zonotope must have dimension at least 1"
+  | ⟨_ + 1, Z⟩ =>
+    let pt ← parseVecFixed dops.readExact _ (← field req "p")
+    let a ← parseVecFixed dops.readExact _ (← field req "a")
+    pure [("value", Json.str (dops.showExact (Z.zonotopeNormAt pt a)))]
+
+/-- The hypotheses of `tensorMultiplication_outer` at a guaranteed dtype: the center zero and the
+lists complete. `nearest` claims nothing and takes any lists, as CORA.cpp. -/
+private def aux_checkTensor (dops : DtypeOps 𝕋) {n k : Nat} (Z : Zonotope (Vec 𝕋 n))
+    (L : Real.Zonotope.TensorLists k) : Except String Unit := do
+  if !dops.guaranteed then return
+  if !(List.finRange n).all fun i => FloatOps.le (Z.c i) FloatOps.zero &&
+      FloatOps.le FloatOps.zero (Z.c i) then
+    throw "the center of the zonotope must be zero"
+  if k > 12 then throw "at most 12 generators, the error box included"
+  if !L.isComplete then
+    throw s!"`perm` must hold every triple of the {k} generators exactly once, and `map` may join \
+      only triples of the same generators"
+
 /-- `zonotope.tensorMultiplication`: the zonotope `(0, H)` enclosing `{ M_ijkl x_j x_k x_l }`, over
-the generators of `Z` with its error box made generators (`Zonotope.absorbRounding`), which the
-indices of `perm` count. -/
+the generators of `Z`, its error box made generators unless it is zero
+(`Zonotope.absorbRoundingIfAny`), which the indices of `perm` count. -/
 def handleZonoTensorMultiplication (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "tensorMultiplication" req ["Z", "M", "perm", "map", "C"]
   let dz ← parseZonotope dops.readExact (← field req "Z")
   let M ← aux_tensor3 dops dz.n (← field req "M")
-  let L ← aux_tensorLists req dz.Z.absorbRounding.h
+  let L ← aux_tensorLists req dz.Z.absorbRoundingIfAny.h
+  aux_checkTensor dops dz.Z L
   pure [aux_zField dops "Z" (Zonotope.tensorMultiplication dz.Z M L)]
 
 /-- `zonotope.tensorMultiplication_zono`: the tensor is the matrix zonotope `M = {c, G}` over
@@ -511,7 +539,8 @@ def handleZonoTensorMultiplicationZono (dops : DtypeOps 𝕋) (req : Json) : Res
   let G ← (← arrField Mj "G").mapM (aux_tensor3 dops dz.n)
   let z0 : Tensor3 𝕋 dz.n := fun _ _ _ _ => FloatOps.zero
   let M : Zonotope (Tensor3 𝕋 dz.n) := ⟨G.size, c, fun j => G[j], ⟨z0, z0⟩⟩
-  let L ← aux_tensorLists req dz.Z.absorbRounding.h
+  let L ← aux_tensorLists req dz.Z.absorbRoundingIfAny.h
+  aux_checkTensor dops dz.Z L
   pure [aux_zField dops "Z" (Zonotope.tensorMultiplication_zono dz.Z M L)]
 
 /-- The right inverse of `Z`'s generators: the request's `H` (`Z.h × n`), else the library's
@@ -737,6 +766,7 @@ def zonotopeOpNames : List String :=
     "quadMapTri",
     "radius", "radiusCora", "representsa", "rotate", "separates", "split", "splitFirstGen",
     "splitLongestGen", "supportFunc", "tensorMultiplication", "tensorMultiplication_zono",
+    "zonotopeNormAt",
     "underapproximate", "vertices", "zonotopeNorm", "or", "minkDiff", "reduceUnderApprox",
     "reduceUnderApproxSum", "reducePCA" ]
 
@@ -747,10 +777,7 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "abs" => some (aux_unary op dops req [] fun Z => Zonotope.abs Z)
   | "and" => some (aux_binary op dops req fun Z S => Zonotope.and_ Z S)
   | "convHull" | "enclose" | "or" => some (aux_binary op dops req fun Z S => Zonotope.linComb Z S)
-  | "encloseCut" => some (if dops.guaranteed then
-      throw s!"encloseCut: not served at the guaranteed dtype `{dops.label}`: CORA.cpp's order \
-        charges nothing for its roundings; use dtype `nearest`, or `enclose` for the sound one"
-    else aux_binary op dops req fun Z S => Zonotope.encloseCut Z S)
+  | "encloseCut" => some (aux_binary op dops req fun Z S => Zonotope.encloseCut Z S)
   -- the unary set ops and conversions
   | "box" => some (do
       checkFields op req ["Z"]
@@ -838,6 +865,7 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "tensorMultiplication_zono" => some (handleZonoTensorMultiplicationZono dops req)
   | "underapproximate" => some (handleZonoUnderapproximate dops req)
   | "vertices" => some (handleZonoVertices dops req)
+  | "zonotopeNormAt" => some (handleZonoNormAt dops req)
   | "zonotopeNorm" => some (handleZonoZonotopeNorm dops req)
   | "minkDiff" => some (handleZonoMinkDiff dops req)
   | "reduceUnderApprox" => some (handleZonoReduceUnderApprox dops req)

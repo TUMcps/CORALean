@@ -30,6 +30,14 @@ import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.ContSet.Zonotope.Float.Instances
+import CORALean.ContSet.PolyZonotope.Float.Theorems.SubsOuter
+import CORALean.ContSet.PolyZonotope.Float.Theorems.StackOuter
+import CORALean.ContSet.PolyZonotope.Float.Theorems.FoldConstantsOuter
+import CORALean.ContSet.PolyZonotope.Float.Theorems.RmUnusedOuter
+import CORALean.ContSet.PolyZonotope.Float.Operations.Subs
+import CORALean.ContSet.PolyZonotope.Float.Operations.Stack
+import CORALean.ContSet.PolyZonotope.Float.Operations.FoldConstants
+import CORALean.ContSet.PolyZonotope.Float.Operations.RmUnused
 
 /-!
 # The polynomial-zonotope ops: CORA's `polyZonotope` methods
@@ -184,6 +192,55 @@ private def aux_enclose {n : Nat} (P Q : PolyZonotope (Vec 𝕋 n)) (idP idQ : A
       (hashedColumnOrder #[beta])).materialise
     pure (merged.construct (hashedColumnOrder #[]), ids.push (ids.foldl max 0 + 1))
 
+/-- Two sets of any dimensions, one above the other, over the union of their identifiers. -/
+private def aux_stack (dops : DtypeOps 𝕋) (d e : DynPolyZonotope 𝕋) : String × Json :=
+  let ids := (d.id ++ e.id).qsort (· < ·) |>.toList.eraseDups.toArray
+  let at' (rows : Array (Array Nat)) (idv : Array Nat) (id : Nat) (l : Nat) : Nat :=
+    match idv.findIdx? (· == id) with
+    | some r => (rows.getD r #[]).getD l 0
+    | none => 0
+  let rowsP := aux_rows d.pZ
+  let rowsQ := aux_rows e.pZ
+  -- the exponent rows of both placed at the same factors
+  let A : PolyZonotope (Vec 𝕋 d.n) :=
+    { d.pZ with p := ids.size, E := fun k l => at' rowsP d.id (ids[k.val]!) l.val }
+  let B : PolyZonotope (Vec 𝕋 e.n) :=
+    { e.pZ with p := ids.size, E := fun k l => at' rowsQ e.id (ids[k.val]!) l.val }
+  let R := PolyZonotope.nonzeroIndepGens
+    ((A.stack B rfl).materialise.construct (hashedColumnOrder #[]))
+  ("P", printPolyZonotopeIds dops.showExact R.materialise ids)
+
+/-- `subs(pZ, pZin, idu)`: the factors `idu` of `d` replaced by the coordinates of `e`, which has
+neither independent generators nor an error box; the factors are those kept, then the new ones. -/
+private def aux_subs (dops : DtypeOps 𝕋) (d e : DynPolyZonotope 𝕋) (idu : Array Nat) : Resp := do
+  if e.pZ.q ≠ 0 then throw "subs: the inner set must have no independent generators"
+  if !(List.finRange e.n).all fun i => [e.pZ.I_error.inf i, e.pZ.I_error.sup i].all fun x =>
+      FloatOps.le x FloatOps.zero && FloatOps.le FloatOps.zero x then
+    throw "subs: the inner set must have no error box"
+  if idu.toList.eraseDups.length ≠ idu.size then throw "subs: `idu` names a factor twice"
+  -- the places of the replaced factors, one per coordinate of the inner set
+  let ks ← idu.mapM fun i => match d.id.findIdx? (· == i) with
+    | some k => if h : k < d.pZ.p then pure (⟨k, h⟩ : Fin d.pZ.p)
+      else throw "subs: internal, the identifiers do not match the factors"
+    | none => throw s!"subs: {i} is not an identifier of the set"
+  if h : ks.size = e.n then
+    -- the factors of the inner set that are kept ones of the outer set
+    let share : Fin e.pZ.p → Option (Fin d.pZ.p) := fun j =>
+      let id := e.id.getD j.val 0
+      if idu.contains id then none else
+        (List.finRange d.pZ.p).find? fun k => d.id.getD k.val 0 == id
+    let R := (d.pZ.subs e.pZ (fun j => ks[j.val]'(by omega)) share).materialise
+    -- the replaced factors and the second copies of the shared ones, whose rows are zero
+    let gone : Finset (Fin R.p) := Finset.univ.filter fun k =>
+      if k.val < d.pZ.p then idu.contains (d.id.getD k.val 0)
+      else (List.finRange e.pZ.p).any fun j => j.val + d.pZ.p == k.val && (share j).isSome
+    let ids := (List.finRange R.p).filterMap fun k => if k ∈ gone then none
+      else (d.id ++ e.id)[k.val]?
+    let M := ((R.rmUnused gone).materialise.construct (hashedColumnOrder #[])).materialise
+    let out := PolyZonotope.nonzeroIndepGens M.foldConstants
+    pure [("P", printPolyZonotopeIds dops.showExact out.materialise ids.toArray)]
+  else throw s!"subs: {idu.size} factors for the {e.n} coordinates of the inner set"
+
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
@@ -191,7 +248,8 @@ private def aux_enclose {n : Nat} (P Q : PolyZonotope (Vec 𝕋 n)) (idP idQ : A
 def polyZonotopeOpNames : List String :=
   [ "constructor", "plus", "mtimes", "zonotope", "interval", "reduce", "enclose", "dim",
     "evalPowers", "center", "cartProd", "exactPlus",
-    "isIntersecting", "splitDepFactor", "splitLongestGen", "quadMap", "project", "compact" ]
+    "isIntersecting", "splitDepFactor", "splitLongestGen", "quadMap", "project", "compact",
+    "stack", "subs" ]
 
 /-- `op` of `polyZonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -324,6 +382,16 @@ def handlePolyZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
         ((A.P.exactPlus A.Q A.hp).construct (hashedColumnOrder #[]))
       pure [("P", printPolyZonotopeIds dops.showExact R.materialise A.ids)]
     else throw s!"exactPlus: the sets differ in dimension, {d.n} and {e.n}")
+  -- `stack(pZ, pZ2)`: one set above the other, the shared identifiers shared
+  | "stack" => some (do
+    checkFields op req ["P", "Q"]
+    let d ← aux_parse dops (← field req "P")
+    let e ← aux_parse dops (← field req "Q")
+    pure [aux_stack dops d e])
+  | "subs" => some (do
+    checkFields op req ["P", "Q", "idu"]
+    aux_subs dops (← aux_parse dops (← field req "P")) (← aux_parse dops (← field req "Q"))
+      (← natArrField req "idu"))
   -- `isIntersecting_(pZ, S, 'approx')`: `false` proves the sets apart
   | "isIntersecting" => some (do
     checkFields op req ["P", "S", "tol"]

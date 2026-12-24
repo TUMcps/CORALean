@@ -24,7 +24,7 @@ is the same set.
 * none
 
 ## Conclusion
-* `recipUp` is positive: `1 / a` rounded up for a certified positive `a`, and `1` otherwise
+* `step_recipUp` is positive: `1 / a` rounded up for a certified positive `a`, and `1` otherwise
 -/
 
 -- Authors:       Claude Opus 5.5
@@ -44,17 +44,17 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-/-- `recipUp` is positive: `1 / a` rounded up for a certified positive `a`, and `1` otherwise. -/
+/-- The scale is positive: `1 / a` rounded up for a certified positive `a`, and `1` otherwise. -/
 private theorem HPolytope.recipUp_pos (a : 𝕋) : -- --- CONCL ---
-    0 < toReal (HPolytope.recipUp a) := by -- --- PROOF ---
+    0 < toReal (HPolytope.step_recipUp a) := by -- --- PROOF ---
   by_cases h : ltStrict zero a = true
-  · simp only [HPolytope.recipUp, h, if_true]
+  · simp only [HPolytope.step_recipUp, h, if_true]
     have hpos := toReal_lt_of_ltStrict h
     rw [toReal_zero] at hpos
     refine lt_of_lt_of_le ?_ (div_le_divUp _ _ hpos)
     rw [toReal_one]
     exact one_div_pos.mpr hpos
-  · simp only [HPolytope.recipUp, h, if_false, Bool.false_eq_true]
+  · simp only [HPolytope.step_recipUp, h, if_false, Bool.false_eq_true]
     rw [toReal_one]
     exact one_pos
 

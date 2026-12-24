@@ -166,6 +166,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.PlusOfIndepE
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceCoraOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.TracksMtimesPlus
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.TracksTrans
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.RmUnusedOuter
 
 /-!
 # What `PolyZonotope` guarantees

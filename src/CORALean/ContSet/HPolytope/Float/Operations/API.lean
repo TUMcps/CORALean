@@ -48,7 +48,6 @@ public import CORALean.ContSet.HPolytope.Float.Operations.RowScale
 public import CORALean.ContSet.HPolytope.Float.Operations.ReduceOverDomain
 public import CORALean.ContSet.HPolytope.Float.Operations.EmptyWeights
 public import CORALean.ContSet.HPolytope.Float.Operations.IsFullDim
-public import CORALean.ContSet.HPolytope.Float.Operations.RecipUp
 public import CORALean.ContSet.HPolytope.Float.Operations.ScaleRows
 public import CORALean.ContSet.HPolytope.Float.Operations.NormalizeRows
 public import CORALean.ContSet.HPolytope.Float.Operations.NormalizeConstraints
@@ -67,6 +66,7 @@ public import CORALean.ContSet.HPolytope.Float.Operations.ExcludesPoint
 public import CORALean.ContSet.HPolytope.Float.Operations.FirstEquality
 public import CORALean.ContSet.HPolytope.Float.Operations.Materialise
 public import CORALean.ContSet.HPolytope.Float.Operations.SelectRows
+public import CORALean.ContSet.HPolytope.Float.Operations.RepresentsaConHyperplane
 
 /-!
 # What the float `HPolytope` computes

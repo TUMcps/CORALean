@@ -1,7 +1,7 @@
 module
 
 public import CORALean.ContSet.Zonotope.Float.Operations.TensorMultiplication
-public import CORALean.ContSet.Zonotope.Float.Theorems.CubContractBracket
+public import CORALean.ContSet.Zonotope.Float.Theorems.TripleTermsBracket
 public import CORALean.ContSet.Zonotope.Float.Instances
 public import CORALean.ContSet.Zonotope.Real.Operations.TensorMultiplication
 
@@ -10,8 +10,8 @@ public import CORALean.ContSet.Zonotope.Real.Operations.TensorMultiplication
 /-!
 # `tensorHDown` and `tensorHUp` bracket the generators of `tensorMultiplication`
 
-`tildeH` of a permutation is the cubic contraction of its three generators through the tensor's
-slices (`cubContract_bracket`, the triple sum regrouped); the column sums it over the permutations
+`tildeH` of a permutation is the contraction of the tensor with its three generators
+(`tripleTerms_bracket`); the column sums it over the permutations
 mapped to it, each sum rounded the same way, so the exact column of the exact layer's
 `tensorMultiplication` on the read-back operand lies between the two stored ones.
 
@@ -56,30 +56,15 @@ theorem Zonotope.tensorH_bracket (M : Tensor3 𝕋 n) (Z : Zonotope (Vec 𝕋 n)
         ≤ toReal (Zonotope.tensorHUp M Z L iDim cInd) := by -- --- PROOF ---
   -- `tildeH` of one permutation, bracketed by the contraction
   have hT : ∀ p : Fin L.P,
-      toReal (Zonotope.cubContractDown M (Z.G (L.perm p 0)) (Z.G (L.perm p 1))
-          (Z.G (L.perm p 2)) iDim)
+      toReal (listSumDown ((Zonotope.tripleTerms M (Z.G (L.perm p 0)) (Z.G (L.perm p 1))
+          (Z.G (L.perm p 2)) iDim).map (·.inf)))
         ≤ ∑ a, ∑ b, ∑ c, toReal (M iDim a b c) * toReal (Z.G (L.perm p 0) a)
           * toReal (Z.G (L.perm p 1) b) * toReal (Z.G (L.perm p 2) c)
       ∧ ∑ a, ∑ b, ∑ c, toReal (M iDim a b c) * toReal (Z.G (L.perm p 0) a)
           * toReal (Z.G (L.perm p 1) b) * toReal (Z.G (L.perm p 2) c)
-        ≤ toReal (Zonotope.cubContractUp M (Z.G (L.perm p 0)) (Z.G (L.perm p 1))
-          (Z.G (L.perm p 2)) iDim) := by
-    intro p
-    have hb := Zonotope.cubContract_bracket M (Z.G (L.perm p 0)) (Z.G (L.perm p 1))
-      (Z.G (L.perm p 2)) iDim
-    -- the regrouping of the triple sum
-    have hs : ∑ k, toReal (Z.G (L.perm p 0) k) * (toRealVec (Z.G (L.perm p 1)) ⬝ᵥ
-          (toRealMat (M iDim k) *ᵥ toRealVec (Z.G (L.perm p 2))))
-        = ∑ a, ∑ b, ∑ c, toReal (M iDim a b c) * toReal (Z.G (L.perm p 0) a)
-          * toReal (Z.G (L.perm p 1) b) * toReal (Z.G (L.perm p 2) c) := by
-      refine Finset.sum_congr rfl fun a _ => ?_
-      simp only [dotProduct, Matrix.mulVec, Finset.mul_sum]
-      refine Finset.sum_congr rfl fun b _ => ?_
-      refine Finset.sum_congr rfl fun c _ => ?_
-      simp only [toRealVec, toRealMat]
-      ring
-    rw [hs] at hb
-    exact hb
+        ≤ toReal (listSumUp ((Zonotope.tripleTerms M (Z.G (L.perm p 0)) (Z.G (L.perm p 1))
+          (Z.G (L.perm p 2)) iDim).map (·.sup))) := fun p =>
+    Zonotope.tripleTerms_bracket M _ _ _ iDim
   simp only [Zonotope.tensorHDown, Zonotope.tensorHUp, Real.Zonotope.tensorMultiplication]
   -- the column: the permutations mapped to it, among all of them
   rw [Finset.sum_filter, Finset.sum_apply]

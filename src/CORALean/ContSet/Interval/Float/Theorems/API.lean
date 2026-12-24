@@ -142,6 +142,7 @@ public import CORALean.ContSet.Interval.Float.Theorems.IntervalMatrixOuter
 public import CORALean.ContSet.Interval.Float.Theorems.ExactSquareOuter
 public import CORALean.ContSet.Interval.Float.Theorems.OrListOuter
 public import CORALean.ContSet.Interval.Float.Theorems.SumTermsMatOuter
+public import CORALean.ContSet.Interval.Float.Theorems.PiRangeMem
 
 /-!
 # What `Interval` guarantees
