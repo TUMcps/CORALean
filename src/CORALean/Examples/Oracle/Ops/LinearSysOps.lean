@@ -1,4 +1,5 @@
 import CORALean.ContDynamics.LinearSys.Operations.ReachStandardPolySoundFloat
+import CORALean.Examples.Oracle.Ops.SteeringOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.AdmissibleOrderFloat
 import CORALean.Examples.Oracle.Ops.InitReachOps
@@ -330,7 +331,7 @@ def handleLinearSysVerifyCorrection (dops : DtypeOps 𝕋) (req : Json) : Resp :
   checkFields "verifyCorrection" req ["A", "B", "c", "C", "D", "k", "E", "F", "timeStep"]
   let d ← parseLinearSys dops req
   let Δt ← aux_timeStep dops req
-  let s := MatExp.balanceScalesFloat d.sys.A
+  let s := (MatExp.balanceScalesFloat d.sys.A).sup
   let out := fun (name : String) (r : Option (ℕ × Interval (Mat 𝕋 d.n d.n))) =>
     match r with
     | none => [(name ++ "Order", Json.null), (name, Json.null)]
@@ -347,7 +348,7 @@ def handleLinearSysExpBall (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   if hA : dA.r = dA.c then
     let A : Mat 𝕋 dA.r dA.r := cast (congrArg (Mat 𝕋 dA.r) hA.symm) dA.M
     let Δt ← aux_timeStep dops req
-    match MatExp.expBallFloat A (MatExp.balanceScalesFloat A) Δt with
+    match MatExp.expBallFloat A ((MatExp.balanceScalesFloat A).sup) Δt with
     | none => pure [("D", Json.null), ("r", Json.null)]
     | some (D, r) => pure [("D", printMat dops.showExact D), ("r", Json.str (dops.showExact r))]
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
@@ -364,7 +365,7 @@ def handleLinearSysEnergyGrowth (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     let P := match MatExp.energyWeightFloat A ρ with
       | none => Json.null
       | some P => printMat dops.showExact P.2
-    let κ := match MatExp.energyGrowthFloat A (MatExp.balanceScalesFloat A) ρ with
+    let κ := match MatExp.energyGrowthFloat A ((MatExp.balanceScalesFloat A).sup) ρ with
       | none => Json.null
       | some κ => Json.str (dops.showExact κ)
     pure [("P", P), ("kappa", κ)]
@@ -1026,7 +1027,7 @@ def linearSysOpNames : List String :=
     "blockStep", "reachInner",
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
     "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov",
-    "reachKrylovSound", "initReachPost", "stepSolutions" ]
+    "reachKrylovSound", "initReachPost", "stepSolutions", "balanceScale", "suggestExpm" ]
 
 /-- `op` of `linearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -1049,6 +1050,8 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
   | "verifyZonotopeRun" => some (handleLinearSysVerifyZonotopeRun dops req)
   | "verifyKrylovPass" => some (handleLinearSysVerifyKrylovPass dops req)
   | "linErrorBound" => some (handleLinErrorBound dops req)
+  | "balanceScale" => some (handleBalanceScale dops req)
+  | "suggestExpm" => some (handleSuggestExpm dops req)
   | "reachAdaptive" => some (handleReachAdaptive dops req)
   | "reachAdaptiveSound" => some (handleLinearSysReachAdaptiveSound dops req)
   | "reachStandardSound" => some (handleLinearSysReachStandardSound dops req)

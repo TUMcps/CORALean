@@ -353,7 +353,7 @@ theorem LinearSys.verifySupportFuncFloat_sound (sys : LinearSys 𝕋 n) (c : Vec
   unfold LinearSys.verifySupportFuncFloat
   dsimp only
   simp only [Interval.materialiseMat_eq, Interval.materialise_eq, Interval.point]
-  set s := MatExp.balanceScalesFloat sys.A
+  set s := (MatExp.balanceScalesFloat sys.A).sup
   set v : Vec 𝕋 n := fun i => addUp (absolute (c i)) (sumUp fun j => absolute (G i j))
   set βX := maximum FloatOps.zero (maximumOver fun i => divUp (v i) (s i))
   set L := Interval.matMul (Interval.point Cs) (Interval.point Cm)

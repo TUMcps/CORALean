@@ -106,7 +106,7 @@ def LinearSys.tubeFloat (A : Mat 𝕋 n n) (V : Zonotope (Vec 𝕋 n))
     (exit : ZonoBundle (Vec 𝕋 n) → Bool) (Δt : 𝕋) (ρ : ℕ) (H : 𝕋) (X₀ : ZonoBundle (Vec 𝕋 n))
     (fuel : ℕ) : Option (List (FlowWindow (ZonoBundle (Vec 𝕋 n)) 𝕋)) :=
   -- 1. the scales of `A` and its weight; the input as a center and generators
-  let s := MatExp.balanceScalesFloat A
+  let s := (MatExp.balanceScalesFloat A).sup
   let wt := cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat A P L a σ
   let V' := V.absorbRoundingIfAny.materialise
   if !(List.finRange n).all fun i => ltStrict zero (s i) then none else

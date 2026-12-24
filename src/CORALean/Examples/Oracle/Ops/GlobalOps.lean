@@ -1,3 +1,4 @@
+import CORALean.Examples.Oracle.Ops.SteeringOps
 import CORALean.Examples.Oracle.Ops.ExactTimeOps
 import CORALean.Examples.Oracle.Ops.ExprOps
 import CORALean.Examples.Oracle.Ops.LinprogOps
@@ -61,6 +62,7 @@ def handleGlobalOp (dops : DtypeOps 𝕋) (name : String) (req : Json) : Option 
   | "exactTime" => some (handleExactTime dops req)
   | "expr" => some (handleExpr dops req)
   | "linprogScale" => some (handleLinprogScale dops req)
+  | "horizonStep" => some (handleHorizonStep dops req)
   | "vertexTensor" => some (aux_vertexTensor dops req)
   | "exprSubstitute" => some (handleExprSubstitute dops req)
   | "timeSetdiff" => some (handleTimeSetdiff req)
@@ -70,7 +72,7 @@ def handleGlobalOp (dops : DtypeOps 𝕋) (name : String) (req : Json) : Option 
 /-- The ops of the class `global`. -/
 def globalOpNames : List String :=
   ["linprog", "exactTime", "expr", "exprSubstitute", "timeSetdiff", "trajectory",
-    "linprogScale", "vertexTensor"]
+    "linprogScale", "vertexTensor", "horizonStep"]
 
 end CORALean.Oracle
 

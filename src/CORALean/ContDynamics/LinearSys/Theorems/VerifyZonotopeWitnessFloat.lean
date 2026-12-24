@@ -161,7 +161,7 @@ theorem LinearSys.verifyZonotopeWitnessFloat_violated (sys : LinearSys 𝕋 n) (
   rename_i D r I hball hsol
   simp only [Bool.and_eq_true, List.all_eq_true, List.mem_finRange, forall_const] at h
   obtain ⟨⟨⟨⟨hb, hβ⟩, ht⟩, hs⟩, hspec⟩ := h
-  set s := MatExp.balanceScalesFloat sys.A with hsdef
+  set s := (MatExp.balanceScalesFloat sys.A).sup with hsdef
   have hs' : ∀ i, 0 < toReal (s i) := fun i => by
     have := toReal_lt_of_ltStrict (hs i); rwa [toReal_zero] at this
   have ht' : 0 < toReal t := by

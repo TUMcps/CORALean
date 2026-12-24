@@ -1288,10 +1288,44 @@ def check_dual_bound(req, resp, fails):
                 return
 
 
+def exp_near(x):
+    """`exp x` up to `2^-190` of its size (`Fraction`, `|x| < 2^10`): a series after halvings."""
+    k, one = 24, 1 << 260
+    y, term, total = int(x * one) >> k, one, one
+    for i in range(1, 40):
+        term = (term * y >> 260) // i
+        total += term
+    for _ in range(k):
+        total = total * total >> 260
+    return F(total, one)
+
+
+def crown_activation(layer, x):
+    """The outputs of an activation layer of a CROWN chain at the exact inputs `x`, and the boxes
+    with what must lie in them; `exp` up to `2^-190` of its size."""
+    f = {"relu": lambda v: max(v, F(0)), "cube": lambda v: v ** 3, "exp": exp_near,
+         "softmax": exp_near, "reciprocal": lambda v: 1 / max(v, F(1))}
+    kind, carry = layer["kind"], layer.get("carry", 0)
+    seen = [(parse_vec(layer["l"]), parse_vec(layer["u"]), x)]
+    if kind == "product":
+        q = (len(x) - carry) // 2
+        a, b = x[carry:carry + q], x[carry + q:]
+        return x[:carry] + [v * w for v, w in zip(a, b)] + [F(0)] * q, seen
+    y = [v if i < carry else f[kind](v) for i, v in enumerate(x)]
+    if kind == "softmax":
+        W, b = parse_mat(layer["W"])[2], parse_vec(layer["b"])
+        z = [sum(w * v for w, v in zip(row, y)) + c for row, c in zip(W, b)]
+        seen.append((parse_vec(layer["sum_l"]), parse_vec(layer["sum_u"]), z))
+        carry = layer.get("sum_carry", 0)
+        y = [v if i < carry else 1 / max(v, F(1)) for i, v in enumerate(z)]
+    return y, seen
+
+
 def check_backward_bound(op, req, resp, fails):
     """`neuralNetwork.backwardBound` and `crownBounds`: at the corners, the center and some points
-    of the box `|x - x0| <= r`, the exact network (`Fraction`) keeps every ReLU's input in its box,
-    in the reply's too, and every lower bound, of a step as well, is at most `C N(x)`."""
+    of the box `|x - x0| <= r`, the exact network (`Fraction`) keeps every layer's input in its box,
+    in the reply's too, and every lower bound, of a step as well, is at most `C N(x)`. An `exp` is
+    exact up to `2^-190` of its size, for which the comparisons allow `2^-120`."""
     import itertools
     x0, r = parse_vec(req["x"]), parse_vec(req["r"])
     n, rid = len(x0), req.get("id")
@@ -1305,8 +1339,11 @@ def check_backward_bound(op, req, resp, fails):
     if not crown and resp.get("steps"):
         rows = [[parse_scalar(s_["lower"]) for s_ in row] for row in resp["steps"]]
         lower += [list(v) for v in zip(*rows)]
-    if crown and len(cut) != sum(la["kind"] == "relu" for la in req["layers"]):
-        fails.append(f"id {rid}: {op}: not a pair of bounds per ReLU layer")
+    # a softmax has two layers of inputs, the exponentials' and the sums
+    count = sum({"linear": 0, "softmax": 2}.get(la["kind"], 1) for la in req["layers"])
+    tol = F(1, 2 ** 120) if any(la["kind"] in ("exp", "softmax") for la in req["layers"]) else F(0)
+    if crown and len(cut) != count:
+        fails.append(f"id {rid}: {op}: not a pair of bounds per activation layer")
         return
     for x in pts:
         at = 0
@@ -1316,22 +1353,24 @@ def check_backward_bound(op, req, resp, fails):
                 b = parse_vec(layer["b"])
                 x = [sum(W[i][j] * x[j] for j in range(len(x))) + b[i] for i in range(len(W))]
                 continue
-            lo, hi = parse_vec(layer["l"]), parse_vec(layer["u"])
-            if any(not (lo[i] <= x[i] <= hi[i]) for i in range(len(x))):
-                fails.append(f"id {rid}: {op}: a ReLU input leaves its box [l, u] (the fixture is "
-                             "wrong)")
-                return
-            if crown and any(not (cut[at][0][i] <= x[i] <= cut[at][1][i]) for i in range(len(x))):
-                fails.append(f"id {rid}: {op}: an input of ReLU layer {at} leaves the bounds")
-                return
-            at += 1
-            carry = layer.get("carry", 0)
-            x = [v if i < carry else max(v, F(0)) for i, v in enumerate(x)]
+            y, seen = crown_activation(layer, x)
+            for lo, hi, z in seen:
+                if any(not (lo[i] - tol <= z[i] <= hi[i] + tol) for i in range(len(z))):
+                    fails.append(f"id {rid}: {op}: a layer's input leaves its box [l, u] (the "
+                                 "fixture is wrong)")
+                    return
+                if crown and any(not (cut[at][0][i] - tol <= z[i] <= cut[at][1][i] + tol)
+                                 for i in range(len(z))):
+                    fails.append(f"id {rid}: {op}: an input of activation layer {at} leaves the "
+                                 "bounds")
+                    return
+                at += 1
+            x = y
         if crown:
             continue
         for q, row in enumerate(parse_mat(req["C"])[2]):
             v = sum(row[i] * x[i] for i in range(len(x)))
-            if any(low[q] > v for low in lower):
+            if any(low[q] > v + tol for low in lower):
                 fails.append(f"id {rid}: {op}: row {q}'s lower bound above C N(x) = {float(v)}")
                 return
 

@@ -190,7 +190,7 @@ theorem LinearSys.verifyZonotopePassFloat_eq_reachAdaptiveSoundFloat (A : Mat �
   dsimp only at h ⊢
   -- the same scales, boxes and start; then the trials
   by_cases hsc : (!(List.finRange n).all fun i => ltStrict FloatOps.zero
-      (MatExp.balanceScalesFloat A i)) = true
+      ((MatExp.balanceScalesFloat A).sup i)) = true
   · rw [if_pos hsc] at h; simp at h
   rw [if_neg hsc] at h ⊢
   obtain ⟨new, hnew, heq⟩ := LinearSys.aux_trials_eq specs

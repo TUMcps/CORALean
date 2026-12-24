@@ -65,7 +65,7 @@ omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] in
 /-- The selected part of a matrix. -/
 @[simp] private lemma aux_select {a b a' b' : ℕ} (M : Mat 𝕋 a b) (f : Fin a' → Fin a)
     (g : Fin b' → Fin b) :
-    LinearSys.step_selectMat M f g = fun i j => M (f i) (g j) := by
+    (LinearSys.step_selectMat M f g).sup = fun i j => M (f i) (g j) := by
   rw [LinearSys.step_selectMat, Interval.materialiseMat_eq]; rfl
 
 /-- The selection of components as a matrix. -/

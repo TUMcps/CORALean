@@ -230,21 +230,22 @@ private theorem LinearSys.aux_setup (W : LinearSys.VerifyKrylovWindow 𝕋 n) {�
       (t / toReal Δt) • (exp (toReal Δt • toRealMat W.H) - 1) ∈ F.toSet) ∧
     g = LinearSys.step_krylovRowMag F s := by -- --- PROOF ---
   have key : ∀ (hpos : (List.finRange W.k).all
-      (fun l => ltStrict FloatOps.zero (MatExp.balanceScalesFloat W.H l)) = true)
+      (fun l => ltStrict FloatOps.zero ((MatExp.balanceScalesFloat W.H).sup l)) = true)
       (D' : Mat 𝕋 W.k W.k) (rD' : 𝕋) (η : ℕ) (F' : Interval (Mat 𝕋 W.k W.k)),
-      MatExp.expBallFloat W.H (MatExp.balanceScalesFloat W.H) Δt = some (D', rD') →
-      MatExp.verifyCorrectionStateFloat W.H (MatExp.balanceScalesFloat W.H) Δt = some (η, F') →
-      LinearSys.step_krylovSetup W Δt = some (MatExp.balanceScalesFloat W.H, D', rD',
+      MatExp.expBallFloat W.H ((MatExp.balanceScalesFloat W.H).sup) Δt = some (D', rD') →
+      MatExp.verifyCorrectionStateFloat W.H ((MatExp.balanceScalesFloat W.H).sup) Δt =
+          some (η, F') →
+      LinearSys.step_krylovSetup W Δt = some ((MatExp.balanceScalesFloat W.H).sup, D', rD',
         maximum FloatOps.zero (maximumOver fun l => sumUp fun j =>
-          divUp (mulUp (absolute (D' l j)) (MatExp.balanceScalesFloat W.H j))
-            (MatExp.balanceScalesFloat W.H l)), F',
-        LinearSys.step_krylovRowMag F' (MatExp.balanceScalesFloat W.H)) := by
+          divUp (mulUp (absolute (D' l j)) ((MatExp.balanceScalesFloat W.H).sup j))
+            ((MatExp.balanceScalesFloat W.H).sup l)), F',
+        LinearSys.step_krylovRowMag F' ((MatExp.balanceScalesFloat W.H).sup)) := by
     intro hpos D' rD' η F' hb hc
     unfold LinearSys.step_krylovSetup
     rw [if_neg (by rw [hpos]; decide), hb, hc]
   -- every other case is `none`
   cases hpos : (List.finRange W.k).all
-      (fun l => ltStrict FloatOps.zero (MatExp.balanceScalesFloat W.H l)) with
+      (fun l => ltStrict FloatOps.zero ((MatExp.balanceScalesFloat W.H).sup l)) with
   | false =>
     exfalso
     unfold LinearSys.step_krylovSetup at hS
@@ -252,13 +253,13 @@ private theorem LinearSys.aux_setup (W : LinearSys.VerifyKrylovWindow 𝕋 n) {�
     rw [if_pos (by rw [hpos]; decide)] at hS
     cases hS
   | true =>
-  have hs : ∀ l, 0 < toReal (MatExp.balanceScalesFloat W.H l) := fun l => by
+  have hs : ∀ l, 0 < toReal ((MatExp.balanceScalesFloat W.H).sup l) := fun l => by
     have := toReal_lt_of_ltStrict (List.all_eq_true.mp hpos l (List.mem_finRange l))
     rwa [toReal_zero] at this
   -- the ball and the correction matrix both exist, else the setup is none
   have hnone : ∀ (o₁ : Option (Mat 𝕋 W.k W.k × 𝕋)) (o₂ : Option (ℕ × Interval (Mat 𝕋 W.k W.k))),
-      MatExp.expBallFloat W.H (MatExp.balanceScalesFloat W.H) Δt = o₁ →
-      MatExp.verifyCorrectionStateFloat W.H (MatExp.balanceScalesFloat W.H) Δt = o₂ →
+      MatExp.expBallFloat W.H ((MatExp.balanceScalesFloat W.H).sup) Δt = o₁ →
+      MatExp.verifyCorrectionStateFloat W.H ((MatExp.balanceScalesFloat W.H).sup) Δt = o₂ →
       (o₁ = none ∨ o₂ = none) → False := by
     intro o₁ o₂ h₁ h₂ h
     unfold LinearSys.step_krylovSetup at hS
@@ -267,9 +268,9 @@ private theorem LinearSys.aux_setup (W : LinearSys.VerifyKrylovWindow 𝕋 n) {�
     rcases h with rfl | rfl
     · cases hS
     · rcases o₁ with _ | ⟨_, _⟩ <;> cases hS
-  rcases hb : MatExp.expBallFloat W.H (MatExp.balanceScalesFloat W.H) Δt with _ | ⟨D', rD'⟩
+  rcases hb : MatExp.expBallFloat W.H ((MatExp.balanceScalesFloat W.H).sup) Δt with _ | ⟨D', rD'⟩
   · exact (hnone _ _ hb rfl (Or.inl rfl)).elim
-  rcases hc : MatExp.verifyCorrectionStateFloat W.H (MatExp.balanceScalesFloat W.H) Δt
+  rcases hc : MatExp.verifyCorrectionStateFloat W.H ((MatExp.balanceScalesFloat W.H).sup) Δt
     with _ | ⟨η, F'⟩
   · exact (hnone _ _ hb hc (Or.inr rfl)).elim
   -- the setup's parts, and the enclosures they carry

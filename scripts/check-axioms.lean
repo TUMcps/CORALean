@@ -355,6 +355,8 @@ run_cmd do
     (`CORALean.NeurNetContrSys.reachTreesFloat, `CORALean.NeurNetContrSys.reachTreesFloat_outer),
     (`CORALean.NeurNetContrSys.reachPolyTreesFloat,
       `CORALean.NeurNetContrSys.reachPolyTreesFloat_outer),
+    (`CORALean.NeurNetContrSys.falsifyTreesFloat,
+      `CORALean.NeurNetContrSys.falsifyTreesFloat_sound),
     (`CORALean.ExprAutomaton.reachSoundFloat, `CORALean.ExprAutomaton.reachSoundFloat_outer),
     (`CORALean.RegionAutomaton.reachFloat, `CORALean.RegionAutomaton.reachFloat_outer),
     (`CORALean.NonlinDASys.reachLoopFloat,

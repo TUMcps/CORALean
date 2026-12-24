@@ -234,9 +234,9 @@ theorem LinearSys.tubeFloat_outer (sys : LinearSys 𝕋 n) {V : Zonotope (Vec �
   rw [Zonotope.materialise_eq] at h
   dsimp only at h
   split_ifs at h with hsc
-  have hsc' : ∀ i, ltStrict FloatOps.zero (MatExp.balanceScalesFloat sys.A i) = true := by
+  have hsc' : ∀ i, ltStrict FloatOps.zero ((MatExp.balanceScalesFloat sys.A).sup i) = true := by
     simpa using hsc
-  have hs : ∀ i, 0 < toReal (MatExp.balanceScalesFloat sys.A i) := fun i => by
+  have hs : ∀ i, 0 < toReal ((MatExp.balanceScalesFloat sys.A).sup i) := fun i => by
     have := toReal_lt_of_ltStrict (hsc' i)
     rwa [toReal_zero] at this
   split at h
@@ -244,7 +244,7 @@ theorem LinearSys.tubeFloat_outer (sys : LinearSys 𝕋 n) {V : Zonotope (Vec �
   rename_i L hL
   -- the enclosures of any step size
   have hlevel := fun (h' : 𝕋) L' (hL' : LinearSys.verifyZonoLevelAnyFloat sys.A
-      (MatExp.balanceScalesFloat sys.A) (Interval.point fun i _ => V.absorbRoundingIfAny.c i)
+      ((MatExp.balanceScalesFloat sys.A).sup) (Interval.point fun i _ => V.absorbRoundingIfAny.c i)
       (Interval.point fun i j => V.absorbRoundingIfAny.G j i) h' true speed = some L') =>
     LinearSys.verifyZonoLevelAnyFloat_sound sys hs
       (u0r := fun i _ => toReal (V.absorbRoundingIfAny.c i)) (Interval.mem_point _)
@@ -253,7 +253,7 @@ theorem LinearSys.tubeFloat_outer (sys : LinearSys 𝕋 n) {V : Zonotope (Vec �
   obtain ⟨hLΔ, hLs⟩ := hlevel _ _ hL
   -- the states enclose the flows from every point of the start bundle
   refine flowTubeFloat_outer (inv := inv) (fun a rs => ∀ x₀ ∈ X₀.toSet, ∀ r ∈ rs, aux_encloses sys
-    cert (MatExp.balanceScalesFloat sys.A) (toRealVec V.absorbRoundingIfAny.c)
+    cert ((MatExp.balanceScalesFloat sys.A).sup) (toRealVec V.absorbRoundingIfAny.c)
     ((fun β => (toRealMat (fun i j => V.absorbRoundingIfAny.G j i) : Mat ℝ n _) *ᵥ β) ''
       Set.Icc (-1) 1) a x₀ r) (by rw [← hLΔ]; exact hLs.1) ?_ ?_ hexit ?_ ws h
   · intro a rs o rs' ha hrs ho

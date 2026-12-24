@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.Reach.Theorems.HoldsOfCheck
 public import CORALean.ContDynamics.Reach.Theorems.HorizonSpec
+public import CORALean.ContDynamics.Reach.Theorems.HorizonStepCovers
 public import CORALean.ContDynamics.Reach.Theorems.PeriodsSpec
 public import CORALean.ContDynamics.Reach.Theorems.StepCountLower
 public import CORALean.ContDynamics.Reach.Theorems.StepCountReal

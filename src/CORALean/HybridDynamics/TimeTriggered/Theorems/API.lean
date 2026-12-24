@@ -7,7 +7,6 @@ public import CORALean.HybridDynamics.TimeTriggered.Theorems.FinalConversionNotE
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.FlowsOfHasDerivAt
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.FlowsTimer
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.HasDerivWithinAtIciOfDeriv
-public import CORALean.HybridDynamics.TimeTriggered.Theorems.LipschitzSolution
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.LipschitzSolutionConstOfZero
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.LipschitzSolutionUnique
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.ScaledSolutionClockLe

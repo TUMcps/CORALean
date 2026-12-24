@@ -8,7 +8,7 @@ public import CORALean.HybridDynamics.TimeTriggered.Definitions.IsFirstDwell
 public import CORALean.HybridDynamics.TimeTriggered.Definitions.IsSecondDwell
 public import CORALean.HybridDynamics.TimeTriggered.Operations.SpaceTriggered
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.IsExecFlowTimer
-public import CORALean.HybridDynamics.TimeTriggered.Theorems.LipschitzSolution
+public import CORALean.Global.LipschitzSolution
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.ScaledSolutionClockLe
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.ScaledSolutionEqOrbit
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.ScaledSolutionNonneg

@@ -6,7 +6,7 @@ public import CORALean.HybridDynamics.TimeTriggered.Definitions.IsOverapproxErro
 public import CORALean.HybridDynamics.TimeTriggered.Definitions.IsSecondDwell
 public import CORALean.HybridDynamics.TimeTriggered.Operations.SpaceTriggered
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.IsExecFlowTimer
-public import CORALean.HybridDynamics.TimeTriggered.Theorems.LipschitzSolution
+public import CORALean.Global.LipschitzSolution
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.SpaceTriggeredIsExecOrbit
 
 @[expose] public section

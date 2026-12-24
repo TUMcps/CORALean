@@ -35,7 +35,7 @@ printed `Lemma 2` and `Thm. 1` are false; against `Reach(H)` `Lemma 2` is proved
 `Thm. 1` stays false, since its construction keeps the dwell time `t₂` of `H` in `m_either`. Flows
 are Lipschitz by `Def. 2`, which gives the solutions of `ẋ = f(x)` the proofs use without saying so
 (existence on every horizon:
-[`LipschitzSolution.lean`](../../src/CORALean/HybridDynamics/TimeTriggered/Theorems/LipschitzSolution.lean)).
+[`LipschitzSolution.lean`](../../src/CORALean/Global/LipschitzSolution.lean)).
 
 ## Results
 

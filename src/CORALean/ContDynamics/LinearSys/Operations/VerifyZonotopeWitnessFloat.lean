@@ -71,7 +71,7 @@ def LinearSys.step_verifyWitnessPointFloat (c : Vec 𝕋 n) (M : Mat 𝕋 n m) (
 def LinearSys.verifyZonotopeWitnessFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
     (S : LinearSys.VerifySpecSet 𝕋 q) (t : 𝕋) (b : Vec 𝕋 m) (β : Vec 𝕋 p) : Bool :=
-  let s := MatExp.balanceScalesFloat A
+  let s := (MatExp.balanceScalesFloat A).sup
   let X₀ := LinearSys.step_verifyWitnessPointFloat c G b                -- c + G b
   let U₀ := (Interval.matMul (Interval.point Bm)                         -- B (u_c + G_U β)
     (LinearSys.step_verifyWitnessPointFloat uc GU β)).materialiseMat

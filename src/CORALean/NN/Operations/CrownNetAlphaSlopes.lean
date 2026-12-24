@@ -2,9 +2,7 @@ module
 
 public import CORALean.NN.Definitions.CrownNetFloat
 public import CORALean.NN.Operations.CrownNetSweep
-public import CORALean.NN.Definitions.SetBasedNetAdamOptions
-public import CORALean.NN.Layers.Operations.ClampUnit
-public import CORALean.NN.Operations.SetBasedNetAdamSlopes
+public import CORALean.NN.Operations.SetBasedNetSlopeAscent
 
 @[expose] public section
 
@@ -41,8 +39,6 @@ slopes gives a sound bound. That chain is the caller's: `CrownNet.withNode` for 
 
 namespace CORALean.Float
 
-open FloatOps
-
 variable {𝕋 : Type} [FloatOps 𝕋] {n k : ℕ}
 
 
@@ -51,13 +47,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n k : ℕ}
 def CrownNet.alphaSlopes (make : List (Array 𝕋) → CrownNet 𝕋 n k) (start : List (Array 𝕋))
     (Λ : Vec 𝕋 k) (x r : Vec 𝕋 n) (o : SetBasedNet.AdamOptions 𝕋) (steps : ℕ) (step : 𝕋) :
     List (List (Array 𝕋)) :=
-  ((List.range steps).foldl (fun (αs, s) t =>
-    -- 1. the gradients of the slopes so far, at the corner of the box where the bound is attained
-    let layers := ((make (s.map (·.1))).sweep Λ x r).2
-    -- 2. Adam's step
-    let s := SetBasedNet.adamSlopes o step clampUnit t s (layers.map (·.1))
-    (αs ++ [s.map (·.1)], s))
-    ([], start.map fun α => (α, #[], #[]))).1
+  SetBasedNet.slopeAscent (fun α => ((make α).sweep Λ x r).2.map (·.1)) start o steps step
 
 end CORALean.Float
 

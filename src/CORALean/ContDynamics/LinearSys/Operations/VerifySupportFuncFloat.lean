@@ -124,7 +124,7 @@ def LinearSys.verifySupportFuncFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Ma
         r) (tFinal minStep : 𝕋) (fuel : ℕ) (cands : List (𝕋 × Option (Mat 𝕋 n n)) := [])
     (steps : ℕ := 128) (shrink : 𝕋 := half (half one)) :
     LinearSys.VerifySupportResult 𝕋 r n :=
-  let s := MatExp.balanceScalesFloat A                                   -- the scales
+  let s := (MatExp.balanceScalesFloat A).sup                                   -- the scales
   let g := LinearSys.step_verifySupportGrowth A s tFinal cands                 -- κ e^{tμ}
   let v := (Interval.point fun i =>                                      -- ≥ |c| + Σⱼ |gⱼ|
     addUp (absolute (c i)) (sumUp fun j => absolute (G i j))).materialise.sup

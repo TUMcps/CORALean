@@ -1,7 +1,19 @@
 module
 
-public import CORALean.NN.Theorems.IntervalChainSensitivityStackFloatOuter
+public import CORALean.NN.Theorems.CrownChainAppendTraces
+public import CORALean.NN.Theorems.CrownChainBackwardBoundLe
+public import CORALean.NN.Theorems.CrownChainBackwardRowLeast
+public import CORALean.NN.Theorems.CrownChainBestBoundLe
+public import CORALean.NN.Theorems.CrownChainTightenTraces
+public import CORALean.NN.Theorems.CrownNetActLayerLeast
+public import CORALean.NN.Theorems.CrownNetAppendTraces
+public import CORALean.NN.Theorems.CrownNetBackwardRowLeast
+public import CORALean.NN.Theorems.CrownNetLinearLeast
+public import CORALean.NN.Theorems.CrownRowBoxBoundLe
+public import CORALean.NN.Theorems.CrownRowThroughProductLeast
+public import CORALean.NN.Theorems.CrownRowThroughSoftmaxLeast
 public import CORALean.NN.Theorems.GraphActElementaryImages
+public import CORALean.NN.Theorems.IntervalChainSensitivityStackFloatOuter
 public import CORALean.NN.Theorems.SetBasedNetCrownExclusionsKeepsReached
 public import CORALean.NN.Theorems.SetBasedNetKeepsReachedOr
 public import CORALean.NN.Theorems.SetBasedNetExcludedKeepsReached

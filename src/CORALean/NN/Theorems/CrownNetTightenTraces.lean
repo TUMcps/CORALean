@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Theorems.CrownNetAppendTraces
 public import CORALean.NN.Operations.CrownNetTighten
 public import CORALean.NN.Theorems.CrownNetWindowBoundsHolds
 public import CORALean.NN.Theorems.CrownNetAlphaBoundLe
@@ -53,17 +54,6 @@ private theorem CrownNet.aux_get_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (
     (Vector.ofFn f).get j = f j := by
   rw [Vector.get]
   simp
-
-/-- A chain and then another trace through the value between them. -/
-private theorem CrownNet.aux_append {n m k : ℕ} (F : CrownNet 𝕋 n m) (G : CrownNet 𝕋 m k)
-    {x : Vec ℝ n} {z : Vec ℝ m} {y : Vec ℝ k} (hF : F.Traces x z)
-    (hG : G.Traces z y) : -- --- CONCL ---
-    (F.step_append G).Traces x y := by -- --- PROOF ---
-  induction F with
-  | nil => exact hF ▸ hG
-  | linear W b rest ih => exact ih G hF hG
-  | split m rest ih => exact ih G hF hG
-  | act p l u sl bl su bu rest ih => exact ⟨hF.1, ih G hF.2 hG⟩
 
 /-- The unit row's value. -/
 private theorem CrownNet.aux_unit (a : 𝕋) {m : ℕ} (i : Fin m) (z : Vec ℝ m) :
@@ -134,7 +124,7 @@ private theorem CrownNet.aux_layers {x₀ r : Vec 𝕋 n} {o : SetBasedNet.AdamO
   induction F generalizing earlier with
   | nil => exact h
   | linear W b rest ih =>
-    exact ih earlier _ (CrownNet.aux_append pre (.linear W b .nil) hpre rfl) h
+    exact ih earlier _ (pre.append_traces (.linear W b .nil) hpre rfl) h
   | split m rest ih => exact ih earlier pre hpre h
   | act p l u sl bl su bu rest ih =>
     -- the layer's bounds hold, cut or not
@@ -149,7 +139,7 @@ private theorem CrownNet.aux_layers {x₀ r : Vec 𝕋 n} {o : SetBasedNet.AdamO
         exact h.1 i
       · simp only [if_true]
         exact CrownNet.aux_cut hx windows hpre h.1 i
-    exact ⟨hI, ih true _ (CrownNet.aux_append pre (.act _ _ _ _ _ _ _ .nil) hpre ⟨hI, rfl⟩) h.2⟩
+    exact ⟨hI, ih true _ (pre.append_traces (.act _ _ _ _ _ _ _ .nil) hpre ⟨hI, rfl⟩) h.2⟩
 
 
 -- =======================================  MAIN THEOREM  ======================================= --

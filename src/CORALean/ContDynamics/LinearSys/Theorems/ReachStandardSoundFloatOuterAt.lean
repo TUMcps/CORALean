@@ -151,12 +151,12 @@ theorem LinearSys.reachStandardSoundFloat_outer_at (sys : LinearSys 𝕋 n) {c :
   unfold LinearSys.reachStandardSoundFloat at h
   dsimp only at h
   by_cases hsc : (!(List.finRange n).all fun i => ltStrict FloatOps.zero
-      (MatExp.balanceScalesFloat sys.A i)) = true
+      ((MatExp.balanceScalesFloat sys.A).sup i)) = true
   · rw [if_pos hsc] at h; simp at h
   rw [if_neg hsc] at h
-  have hsc' : ∀ i, ltStrict FloatOps.zero (MatExp.balanceScalesFloat sys.A i) = true := by
+  have hsc' : ∀ i, ltStrict FloatOps.zero ((MatExp.balanceScalesFloat sys.A).sup i) = true := by
     simpa using hsc
-  have hs : ∀ i, 0 < toReal (MatExp.balanceScalesFloat sys.A i) := fun i => by
+  have hs : ∀ i, 0 < toReal ((MatExp.balanceScalesFloat sys.A).sup i) := fun i => by
     have := toReal_lt_of_ltStrict (hsc' i)
     rwa [toReal_zero] at this
   split at h
@@ -164,7 +164,8 @@ theorem LinearSys.reachStandardSoundFloat_outer_at (sys : LinearSys 𝕋 n) {c :
   rename_i L hLv
   obtain ⟨hΔ, hL⟩ := LinearSys.verifyZonoLevelAnyFloat_sound sys hs hu hM Δt true speed L hLv
   -- the start encloses, so every step does
-  obtain ⟨hinv0, hwt0⟩ := sys.isVerifyZono_init (toRealVec (MatExp.balanceScalesFloat sys.A)) c G
+  obtain ⟨hinv0, hwt0⟩ := sys.isVerifyZono_init
+      (toRealVec ((MatExp.balanceScalesFloat sys.A).sup)) c G
     (fun l => u0r l 0) ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) cert
   obtain ⟨hlen, hhold⟩ := LinearSys.aux_loop sys hs C (toRealVec c) (toRealMat G) cert _ hL N 0 _
     sets hinv0 hwt0 h

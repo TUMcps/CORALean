@@ -3,7 +3,7 @@ module
 public import Mathlib.Analysis.ODE.ExistUnique
 public import CORALean.HybridDynamics.TimeTriggered.Operations.SingleMode
 public import CORALean.HybridDynamics.TimeTriggered.Theorems.HasDerivWithinAtIciOfDeriv
-public import CORALean.HybridDynamics.TimeTriggered.Theorems.LipschitzSolution
+public import CORALean.Global.LipschitzSolution
 
 @[expose] public section
 

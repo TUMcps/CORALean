@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.Arnoldi
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.Augment
+public import CORALean.ContDynamics.LinearSys.Krylov.Operations.BalanceScaleFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.GramSchmidtStep
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.ArnoldiBasis
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.ArnoldiHessenberg

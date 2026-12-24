@@ -180,7 +180,7 @@ def LinearSys.reachAdaptiveSoundFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : M
     (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋)) (speed : Bool) (T emax : 𝕋) (N : ℕ)
     (skip : List (ℕ × ℕ)) (fuel : ℕ) : Option (List (LinearSys.AdaptiveSoundStep 𝕋 q)) :=
   -- 1. the scales, the weight, the input's boxes `[B u_c]` and `[B G_U]`
-  let s := MatExp.balanceScalesFloat A
+  let s := (MatExp.balanceScalesFloat A).sup
   let wt := cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat A P L a σ
   let u₀ : Interval (Mat 𝕋 n 1) :=
     (⟨matMulDown Bm fun j _ => uc j, matMulUp Bm fun j _ => uc j⟩ : Interval _).materialiseMat

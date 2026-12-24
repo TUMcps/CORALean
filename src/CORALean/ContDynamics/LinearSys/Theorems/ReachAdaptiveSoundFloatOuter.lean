@@ -233,16 +233,17 @@ theorem LinearSys.reachAdaptiveSoundFloat_outer (sys : LinearSys 𝕋 n) {c : Ve
   unfold LinearSys.reachAdaptiveSoundFloat at h
   dsimp only at h
   by_cases hsc : (!(List.finRange n).all fun i => ltStrict FloatOps.zero
-      (MatExp.balanceScalesFloat sys.A i)) = true
+      ((MatExp.balanceScalesFloat sys.A).sup i)) = true
   · rw [if_pos hsc] at h; simp at h
   rw [if_neg hsc] at h
-  have hsc' : ∀ i, ltStrict FloatOps.zero (MatExp.balanceScalesFloat sys.A i) = true := by
+  have hsc' : ∀ i, ltStrict FloatOps.zero ((MatExp.balanceScalesFloat sys.A).sup i) = true := by
     simpa using hsc
-  have hs : ∀ i, 0 < toReal (MatExp.balanceScalesFloat sys.A i) := fun i => by
+  have hs : ∀ i, 0 < toReal ((MatExp.balanceScalesFloat sys.A).sup i) := fun i => by
     have := toReal_lt_of_ltStrict (hsc' i)
     rwa [toReal_zero] at this
   -- the start encloses, so the trials keep their promises
-  obtain ⟨hinv0, hwt0⟩ := sys.isVerifyZono_init (toRealVec (MatExp.balanceScalesFloat sys.A)) c G
+  obtain ⟨hinv0, hwt0⟩ := sys.isVerifyZono_init
+      (toRealVec ((MatExp.balanceScalesFloat sys.A).sup)) c G
     (fun l => u0r l 0) ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) cert
   have h0 : toReal T * ((0 : ℕ) : ℝ) / 2 ^ N = 0 := by simp
   obtain ⟨new, hnew, hcov, hok⟩ := LinearSys.aux_trials sys hs C (toRealVec c) (toRealMat G) cert

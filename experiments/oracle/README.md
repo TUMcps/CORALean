@@ -1317,6 +1317,7 @@ requires them in the output (`check_polyzono_op`).
 | `nnLayer.softmaxSumBounds` | `W`, `b`, `l`, `u`, `k` | `softmaxSumBounds` (`softmaxSumBounds_encloses`; CORA.cpp's `aux_box_image` of a softmax's sums); `inf`, `sup` |
 | `neuralNetwork.backwardBound` | `layers` (`linear`; `relu` with `l`, `u`, `alpha`), `x`, `r`, `C`, `steps`, `step`, `beta1_pow`, `beta2_pow`, `adam_floor` | `Float.CrownNet.backwardBound` (`Float.CrownNet.backwardBound_le`, `crownReluLines_holds`; CROWN, below); `lower`, one per row of `C`. With `steps`, `Float.CrownNet.alphaBound` (`CrownNet.alphaBound_le`; CORA.cpp's `priv_backward_alpha`) and `steps`, fixtures 15926, 15927 |
 | `neuralNetwork.crownBounds` | `layers` (`linear`; `relu` with `l`, `u`, `carry`), `x`, `r`, `windows`, `steps`, `step`, `beta1_pow`, `beta2_pow`, `adam_floor` | `Float.CrownNet.tighten` (`CrownNet.tighten_layerBounds_hold`; CORA.cpp's `priv_crown_bounds`, below); `layers`, per ReLU layer `l` and `u`, fixtures 15928, 15929 |
+| `neuralNetwork.backwardBound`, `crownBounds` of other layers | `layers` as above and `exp` (`k`, `p`, `tiny`), `reciprocal` (`p`), `cube` (`p`), `product` (the operands' set `Z`, `dr`, `p`, `tiny`), `softmax` (`k`, `p`, `tiny`, `W`, `b`, `sum_l`, `sum_u`, `sum_carry`), each with `l`, `u`, `carry`; `product_start` | `Float.CrownChain.bestBound` (`CrownChain.bestBound_le`) and `Float.CrownChain.tighten` (`CrownChain.tighten_traces`), CORA.cpp's `priv_backward_lower` and `priv_crown_bounds` (below); fixtures 15934 to 15937 |
 | `neuralNetwork.slopeGradient` | `layers` (as `verifyZonotack`), `x`, `r`, `slopes` (a column per ReLU layer), `gc` (column), `gG` (a row per output, a column per generator) | `Float.ReluLayer.encloseChain` at the slopes (`ReluLayer.encloseChain_enclosesSharing`, at any slopes) and `Float.ReluLayer.slopeGradient`, CORA.cpp's `priv_alpha_gradients`; `Z`, the output set with a generator per input and per ReLU neuron, and `gradient`, the derivatives in the slopes of a function of `Z` with the derivatives `gc`, `gG`. The gradient only steers and has no theorem; fixtures 15932, 15933 |
 | `neuralNetwork.evaluateGraph` | `layers` (`W`, `b`, `source`, `residuals`, `activation`, `slots`, `p`, `tiny`, `k`), `Z` | `Float.GraphNet.evaluateGraph` (`GraphNet.evaluateGraph_encloses`; CORA.cpp's `ZonoNet::forward`, below); `Z`, the last output |
 | `neuralNetwork.rootCheck` | `layers` (as `evaluateGraph`), `lo`, `hi`, `A`, `b`, `K`, `verified_margin` | `Float.GraphNet.rootSafe` (`GraphNet.rootSafe_sound`; CORA.cpp's `lean_root_check`); `verified` |
@@ -1738,7 +1739,15 @@ record; the bound is sound when every input lies in its box) and, optionally, th
 * **The bounds of the layers' inputs** (`neuralNetwork.crownBounds`, CORA.cpp's `priv_crown_bounds`): layer by layer, every neuron with
   `l < 0 < u`, none of the first ReLU layer, gets the bounds of its unit rows through the layers before, met with `l` and `u`; where
   they turn empty it keeps its own. The first `carry` neurons of a layer are passed on as they are. `windows`: each neuron on its
-  receptive field. CORA.cpp's lines of the other activations and its memory and time limits are not part of it.
+  receptive field, on chains of ReLUs alone. CORA.cpp's memory and time limits are not part of it.
+* **Products, softmaxes and smooth layers** (both ops, CORA.cpp's `priv_backward_lower` with `product_mix` and `softmax_lse`): `exp`,
+  `reciprocal` and `cube` have the two parallels of their relaxation at `l`, `u`. A `product` multiplies the halves of the entries
+  after the carried ones and leaves zeros in the second half. Its line is the one of the operands' set `Z`, and with
+  `product_start` and steps each row takes the line mixed with McCormick's planes, two entries of the slopes. A `softmax` is `exp`,
+  the sums `W e + b` and their reciprocals in one layer: a row below zero goes along the upper line of the log-sum-exp straight to
+  the arguments of `exp`. In `crownBounds` every neuron of these layers is bounded, a product's operands only with
+  `product_start`, and of operands with equal rows of `W` and `b` one is bounded and the others take its bounds. A softmax replies
+  two pairs of bounds.
 * `check_sound.py` evaluates the exact network at the corners, the center and some points of the box.
 
 An activation layer on a zonotope `(c, G, E)` of dimension `n` computes, in this order:
@@ -2335,6 +2344,19 @@ violated), `reached` (sets reached, the initial one among them), `leaves` (the b
 that verified). The verdict holds on all of `[0, tFinal]`, for the grids of `timeSteps` and `lastSteps`
 too. Fixtures 15100, 15101, at `nearest` 15110-15112 (in 15112 the rest is `2^-54`: `0.9` is above `3 * 0.3`).
 
+## `neurNetContrSys.falsifyReach`
+
+The certificate of a falsified closed loop: the reach from one start state shows a violation, and a
+run with it exists. The fields of `verifyReach` without `X0`, `U`, `depth` and `cuts`; instead the
+initial box `lo`, `hi`, the start state `x0` (refused if outside of the box, compared exactly) and
+the held external input `u`. The grid may be given by `periods` in place of `tFinal`.
+`NeurNetContrSys.falsifyTreesFloat` (`falsifyTreesFloat_sound`, at the guaranteed dtypes) reaches
+from `x0` and stops at the first step end `t`, within the window of a specification, whose set lies
+wholly outside of the safe set or wholly inside of the unsafe one. Every step also passes a
+regularity check of the plant on a box around its set, by which the run exists. Reply: `falsified`,
+and `time`, the exact `t` as a fraction. `falsified: false` claims nothing. Fixtures 18650-18664, at
+`nearest` 18670-18684.
+
 ## `levelSet.intersect`
 
 CORA.cpp's `LevelSet::intersect` (`intersect.cpp`, CORA's `and_` with a polynomial zonotope;
@@ -2503,7 +2525,7 @@ it (`t`, `timeStep`, `constant`, `M`, `S`, `K`, the arrays) or `raised`. It hold
 `dx`). Given
 `uniform` (a time step or `null`): the trajectory of `uniform_time_step`. Given `parts`: `concat`
 of `T` and the parts. Given `points`: `fromPoints`, the states of `from_points`. An operation that
-raises answers `{raised}`. `nearest` only (fixtures 11708-11709). `fromPoints` moves entries only (`trajectoryFromPointsFloat_exact`); an accepted constructor keeps the arrays and time points given, which are nonnegative and nondecreasing (`trajectoryMakeFloat_sound`).
+raises answers `{raised}`. `nearest` only (fixtures 11708-11709). `fromPoints` and `pointsAt` move entries only (`trajectoryFromPointsFloat_exact`, `trajectoryPointsAtFloat_exact`); an accepted constructor keeps the arrays and time points given, which are nonnegative and nondecreasing (`trajectoryMakeFloat_sound`).
 
 ## CORA's conversions: `capsule.conPolyZono`, `polytope.conZonotopeBox`, `.conPolyZono`, `.polyZonotope`
 
@@ -2600,3 +2622,14 @@ committed `expected.jsonl`, and runs `check_sound.py`.
 the `ok` responses really enclose what they claim to: the box and zonotope ops through exact rational
 arithmetic, the elementary functions through `decimal`. It also checks that every op `ping` lists is
 used by some request.
+
+## Values that only steer: `balanceScale`, `suggestExpm`, `horizonStep`
+
+The choices CORA.cpp makes in doubles before a proven computation, replied bit for bit. A wrong
+value can cost a verdict, never make a wrong one: the computation they feed is proven for any value.
+
+| op | fields | reply |
+| --- | --- | --- |
+| `linearSys.balanceScale` | `A` (`n × n`), `vectors` (a start vector per row), `C` (`o × n`), `horizon` | `Krylov.balanceScaleFloat`, CORA.cpp's `priv_krylov_scale`: `exponents` of `S = diag(2^e)`, empty where none is taken; `nearest` only. Every diagonal scaling is sound (`LinearSys.IsTrajectory.diagScaling`, `LinearSys.inputReach_diagScaling`; fixtures 18541-18574, the refusal of the guaranteed dtypes 18541) |
+| `linearSys.suggestExpm` | `M` (`n × n`) | `MatExp.suggestExpmFloat`, CORA.cpp's `priv_suggest_expm`: `E`; `nearest` only. It proposes witnesses and error bounds of the zonotope verification, which is sound for any (`LinearSys.verifyZonotopeRunFloat_sound`; fixtures 18526-18540, the refusal of the guaranteed dtypes 18526) |
+| `global.horizonStep` | `timeStep`, `tStart` (optional, `0`), `tFinal` (doubles) | `Reach.horizonStep`, CORA.cpp's `horizon_step`: `timeStep`, the least double from `timeStep` on whose `steps` reach the horizon; `steps` `0` where the input gives no count. A proven reach is sound at any step size; the steps cover the horizon (`Reach.horizonStep_covers`; fixtures 18500-18525, 18600-18625) |

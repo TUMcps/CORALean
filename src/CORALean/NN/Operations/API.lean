@@ -1,8 +1,25 @@
 module
 
-public import CORALean.NN.Operations.IntervalChainSensitivityStackFloat
-public import CORALean.NN.Operations.IntervalChainSensitivityStack
+public import CORALean.NN.Operations.CrownChainAppend
+public import CORALean.NN.Operations.CrownChainBackwardBound
+public import CORALean.NN.Operations.CrownChainBackwardRow
+public import CORALean.NN.Operations.CrownChainBestBound
+public import CORALean.NN.Operations.CrownChainGradient
+public import CORALean.NN.Operations.CrownChainLayerBounds
+public import CORALean.NN.Operations.CrownChainStartSlopes
+public import CORALean.NN.Operations.CrownChainTighten
+public import CORALean.NN.Operations.CrownNetActLayer
+public import CORALean.NN.Operations.CrownNetAppend
+public import CORALean.NN.Operations.CrownNetBackwardRow
+public import CORALean.NN.Operations.CrownNetSweepBack
+public import CORALean.NN.Operations.CrownRowBoxBound
+public import CORALean.NN.Operations.CrownRowThroughProduct
+public import CORALean.NN.Operations.CrownRowThroughSoftmax
 public import CORALean.NN.Operations.GraphActElementary
+public import CORALean.NN.Operations.IntervalChainSensitivityStack
+public import CORALean.NN.Operations.IntervalChainSensitivityStackFloat
+public import CORALean.NN.Operations.SetBasedNetSlopeAscent
+public import CORALean.NN.Operations.SoftmaxLayerLine
 public import CORALean.NN.Operations.SetBasedNetCrownExclusions
 public import CORALean.NN.Operations.CrownNetReads
 public import CORALean.NN.Operations.SetBasedNetBetterRows

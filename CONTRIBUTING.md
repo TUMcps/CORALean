@@ -120,6 +120,8 @@ word used as a token of a notation is no longer free as a name: do not take Engl
   `Real-only, a specification:` or `Refinement pending:`.
 - **The float layer runs:** nothing in it is `noncomputable`. Tuning parameters are computed too (a bisection, a checked search), never chosen by
   `Nat.find` or `Classical.choose`. In the real layer `noncomputable` needs ℝ or a reason.
+- **A float definition that computes before it is indexed returns data.** A `def` of type `Vec` or `Mat` is compiled with the index as an
+  argument, so whatever stands before the `fun` runs again at every access: return the `Interval` or `Vector` that holds the result.
 - **A float definition computes something the exact one does not.** `X.nominal.op args` under a second name is refused.
 
 ### The error box and `absorbRounding`
