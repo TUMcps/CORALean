@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Theorems.Basic
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceMethC
 public import CORALean.ContSet.Zonotope.Float.Theorems.BoxInBasisMem
 public import CORALean.ContSet.Zonotope.Float.Theorems.CoordReachBound
@@ -55,15 +56,15 @@ theorem Zonotope.reduceMethC_outer (Z : Zonotope (Vec 𝕋 n)) (o : ℕ) : -- --
     Z.toSet ⊆ (Z.reduceMethC o).toSet := by -- --- PROOF ---
   by_cases hlt : o * n < Z.h
   swap
-  · simp only [Zonotope.reduceMethC, if_neg hlt]
+  · simp only [Zonotope.reduceMethC, Interval.storeMat_inf, if_neg hlt]
     exact subset_rfl
   by_cases hq : le (maximumOver
       (Zonotope.inverseResidual (Zonotope.basisInverse Z.methCBasis) Z.methCBasis))
       (half one) = true
   swap
-  · simp only [Zonotope.reduceMethC, if_pos hlt, hq]
+  · simp only [Zonotope.reduceMethC, Interval.storeMat_inf, if_pos hlt, hq]
     exact subset_rfl
-  simp only [Zonotope.reduceMethC, if_pos hlt, hq, if_true]
+  simp only [Zonotope.reduceMethC, Interval.storeMat_inf, if_pos hlt, hq, if_true]
   rintro _ ⟨z, hz, e, he, rfl⟩
   obtain ⟨β, hβ, hzi⟩ := Zonotope.mem_nominalSet_iff.mp hz
   -- the basis, its candidate inverse, and what the check certifies

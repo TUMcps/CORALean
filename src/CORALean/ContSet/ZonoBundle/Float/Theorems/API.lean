@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.ZonoBundle.Float.Theorems.MaterialiseEq
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.Basic
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.BoundDotLPLe
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.BoxMeetMem

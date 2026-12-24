@@ -44,7 +44,10 @@ import CORALean.ContSet.Conversion.Float.Instances
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.CrownOps
+import CORALean.Examples.Oracle.Ops.CrownWindowOps
 import CORALean.Examples.Oracle.Ops.GraphNetOps
+import CORALean.Examples.Oracle.Ops.LayerDerivativeOps
+import CORALean.Examples.Oracle.Ops.NamedNetOps
 import CORALean.Examples.Oracle.Ops.TaylmNetOps
 import CORALean.Examples.Oracle.Ops.NnFormOps
 import CORALean.Examples.Oracle.Ops.NnBoundsOps
@@ -53,6 +56,7 @@ import CORALean.Examples.Oracle.Ops.NnInfoOps
 import CORALean.Examples.Oracle.Ops.NnWeightOps
 import CORALean.Examples.Oracle.Ops.NnRegionOps
 import CORALean.Examples.Oracle.Ops.NnVerifyOps
+import CORALean.Examples.Oracle.Ops.VerifyCasesOps
 
 /-!
 # The network ops: CORA's `nnLayer` and `neuralNetwork` evaluation on a set
@@ -107,10 +111,12 @@ private def aux_bandMargin : 𝕋 := FloatOps.half^[48] FloatOps.one
 private def aux_pow2 (k : ℕ) : 𝕋 := FloatOps.half^[k] FloatOps.one
 
 /-- CORA.cpp's `kTiny`, `1e-300` in binary64, the least width its exponential's chord divides by:
-the request's `tiny`, or that one (exact only at binary64). -/
+the request's `tiny`, or that one (exact only at binary64); the lines' theorems need it positive. -/
 private def aux_tiny (dops : DtypeOps 𝕋) (req : Json) : Except String 𝕋 := do
   let tj := (fieldOpt req "tiny").getD (Json.str "6032057205060441*2^-1049")
-  dops.readExact "tiny" (← scalarField (Json.mkObj [("tiny", tj)]) "tiny")
+  let τ ← dops.readExact "tiny" (← scalarField (Json.mkObj [("tiny", tj)]) "tiny")
+  if ToRat.toRat τ ≤ 0 then throw "`tiny` must be positive"
+  pure τ
 
 /-- The natural numbers of the array `name` of `j`, exactly `len` of them, or `dflt` if absent. -/
 private def aux_nats (j : Json) (name : String) (len : ℕ) (dflt : List ℕ) :
@@ -659,12 +665,13 @@ def parseControlNet (dops : DtypeOps 𝕋) (name : String) (req : Json) (n : ℕ
 /-- Every op of `nnLayer.`, without the prefix. -/
 def nnLayerOpNames : List String :=
   [ "evaluateZonotope", "evaluatePolyZonotope", "relaxation", "productLine",
-    "productPlanes", "softmaxSumBounds", "softmaxUpperLine" ] ++
+    "productPlanes", "productBackward", "derivative", "softmaxSumBounds", "softmaxUpperLine" ] ++
     nnFormLayerOpNames ++ [ "backpropZonotopeBatch" ] ++ nnRegionOpNames
 
 /-- Every op of `neuralNetwork.`, without the prefix. -/
 def neuralNetworkOpNames : List String :=
-  [ "evaluate", "backwardBound", "evaluateGraph", "rootCheck", "evaluateTaylm", "normalForm",
+  [ "evaluate", "backwardBound", "evaluateGraph", "rootCheck", "evaluatePoint",
+    "isCounterexample", "windowBounds", "verifyCases", "evaluateTaylm", "normalForm",
     "propagateBounds", "backpropIntervalBatch", "backprop", "sensitivity", "backpropZonotopeBatch",
     "computeFGSMAttack", "getInputNeuronOrder", "verifyZonotack",
     "verifyHeuristic", "verifyPgd", "verifyCrownBab",
@@ -676,6 +683,10 @@ def handleNnLayerOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option R
   match op with
   | "relaxation" => some (aux_relaxation dops req)
   | "productPlanes" => some (aux_productPlanes dops req)
+  | "derivative" => some (layerDerivativeOp dops req)
+  | "productBackward" => some (do
+    productBackwardOp dops req (← aux_tiny dops req)
+      (fun h => aux_epsTimes dops (2 * (h + 2) + 16)) aux_bandMargin)
   | "softmaxUpperLine" => some (aux_softmaxUpperLine dops req)
   | "productLine" => some (aux_productLine dops req)
   | "softmaxSumBounds" => some (aux_softmaxSumBounds dops req)
@@ -709,6 +720,11 @@ def handleNeuralNetworkOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
   | "backwardBound" => some (crownBackwardBoundOp dops req)
   | "evaluateGraph" => some (evaluateGraphOp dops req)
   | "rootCheck" => some (rootCheckOp dops req)
+  -- a network at a point, and bounds on the windows of a convolution chain
+  | "evaluatePoint" => some (evaluatePointOp dops req)
+  | "isCounterexample" => some (isCounterexampleOp dops req)
+  | "windowBounds" => some (windowBoundsOp dops req)
+  | "verifyCases" => some (verifyCasesOp dops req)
   | "evaluateTaylm" => some (evaluateTaylmOp dops req)
   | "normalForm" => some (normalFormOp dops req)
   | "propagateBounds" => some (propagateBoundsOp dops req)

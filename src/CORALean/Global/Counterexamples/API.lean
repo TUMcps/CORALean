@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.Counterexamples.FromIntervalRadius
 public import CORALean.Global.Counterexamples.CoeffNormBallEq
 public import CORALean.Global.Counterexamples.DivDownResidual
 public import CORALean.Global.Counterexamples.Dmdc

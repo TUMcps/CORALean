@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.ZonoBundle.Float.Operations.Materialise
 public import CORALean.ContSet.ZonoBundle.Float.Operations.EnclosingParallelotope
 public import CORALean.ContSet.Zonotope.Float.Operations.MethCBasis
 
@@ -55,7 +56,7 @@ def ZonoBundle.reduceCombined (zB : ZonoBundle (Vec 𝕋 n)) (hk : 0 < zB.k) : Z
   let Zall : Zonotope (Vec 𝕋 n) :=  -- the generators of all members
     ⟨∑ i, (zB.Z i).h, fun _ => zero, fun j => (zB.Z (e.symm j).1).G (e.symm j).2,
      ⟨fun _ => zero, fun _ => zero⟩⟩
-  zB.enclosingParallelotope hk Zall.methCBasis                      -- `Γ box(Γ⁻¹ Z_∩)`
+  zB.materialise.enclosingParallelotope hk Zall.materialise.methCBasis  -- `Γ box(Γ⁻¹ Z_∩)`
 
 end CORALean.Float
 

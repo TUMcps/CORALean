@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.ZonoBundle.Float.Operations.Materialise
 public import CORALean.ContSet.ZonoBundle.Float.Operations.EnclosingParallelotope
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceMethC
 
@@ -51,12 +52,13 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 /-- CORA's `shrink`: each member replaced by the parallelotope, along the edges of its `methC`
 reduction to order `1`, around the intersection of those reductions. -/
 def ZonoBundle.shrink (zB : ZonoBundle (Vec 𝕋 n)) (hk : 0 < zB.k) : ZonoBundle (Vec 𝕋 n) :=
-  let Zred : Fin zB.k → Zonotope (Vec 𝕋 n) :=                     -- reduce(Z_i, 'methC', 1)
-    fun i => Zonotope.reduceMethC (zB.Z i) 1
-  let P : ZonoBundle (Vec 𝕋 n) := ⟨zB.k, Zred⟩                    -- `⋂ polytope(Zred_i)`
-  ⟨zB.k, fun i =>
-    P.enclosingParallelotope hk                              -- parallelotope(P, Zred_i.G)
-      (fun r c => if hc : c.val < (Zred i).h then (Zred i).G ⟨c.val, hc⟩ r else zero)⟩
+  -- `reduce(Z_i, 'methC', 1)`, and `⋂ polytope(Zred_i)`, stored
+  let P : ZonoBundle (Vec 𝕋 n) := (⟨zB.k, fun i => Zonotope.reduceMethC (zB.Z i) 1⟩ :
+    ZonoBundle (Vec 𝕋 n)).materialise
+  -- `parallelotope(P, Zred_i.G)`
+  (⟨zB.k, fun i => P.enclosingParallelotope hk
+    fun r c => if hc : c.val < (P.Z i).h then (P.Z i).G ⟨c.val, hc⟩ r else zero⟩ :
+      ZonoBundle (Vec 𝕋 n)).materialise
 
 end CORALean.Float
 

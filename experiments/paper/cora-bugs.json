@@ -61,6 +61,12 @@
       "cex": "CanonicalFormCNeOne.lean",
       "matlab": "confirmed"
     },
+    "post": {
+      "description": "wrapping-free never propagates the constant input's rest",
+      "kind": "unsound",
+      "cex": "WrappingFreeConstantPartCora.lean",
+      "matlab": "confirmed"
+    },
     "reach": {
       "description": "Krylov drops c; fromStart, decomp, curvature, adaptive offsets wrong",
       "kind": "unsound",

@@ -195,6 +195,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.EncloseCutOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.TripleTermsBracket
 public import CORALean.ContSet.Zonotope.Float.Theorems.AbsDotLeDirReach
 public import CORALean.ContSet.Zonotope.Float.Theorems.ZonotopeNormAtLe
+public import CORALean.ContSet.Zonotope.Float.Theorems.MoveCenterOuter
 
 /-!
 # What `Zonotope` guarantees

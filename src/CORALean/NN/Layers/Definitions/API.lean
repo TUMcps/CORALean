@@ -60,6 +60,9 @@ public import CORALean.NN.Layers.Definitions.ApproxErrorRelaxation
 public import CORALean.NN.Layers.Definitions.SecantSlope
 public import CORALean.NN.Layers.Definitions.EncloseNonlinearPrinted
 public import CORALean.NN.Layers.Definitions.TracksPoly
+public import CORALean.NN.Layers.Definitions.ActivationName
+public import CORALean.NN.Layers.Definitions.ActivationNameDeriv
+public import CORALean.NN.Layers.Definitions.ActivationNameIsSmoothAt
 
 /-!
 # What the standard layers mean, collected

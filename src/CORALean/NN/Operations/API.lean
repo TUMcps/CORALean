@@ -168,6 +168,15 @@ public import CORALean.NN.Operations.ZonotopeOfRadii
 public import CORALean.NN.Operations.ReluLayerSidesEmpty
 public import CORALean.NN.Operations.SetBasedNetDropEmpty
 public import CORALean.NN.Operations.GraphNetRootSafe
+public import CORALean.NN.Operations.NamedNetNetwork
+public import CORALean.NN.Operations.NamedNetEvaluateBox
+public import CORALean.NN.Operations.NamedNetViolatesAt
+public import CORALean.NN.Operations.NamedActReal
+public import CORALean.NN.Operations.GatherSlots
+public import CORALean.NN.Operations.CrownNetWindow
+public import CORALean.NN.Operations.CrownNetWindowBounds
+public import CORALean.NN.Operations.SetBasedNetOuterBox
+public import CORALean.NN.Operations.SetBasedNetCaseChunks
 
 /-!
 # What a network does, collected

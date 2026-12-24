@@ -237,6 +237,9 @@ public import CORALean.ContDynamics.LinearSys.Operations.AffineSolutionNear
 public import CORALean.ContDynamics.LinearSys.Operations.InitReachNear
 public import CORALean.ContDynamics.LinearSys.Operations.PostNear
 public import CORALean.ContDynamics.LinearSys.Operations.ReachRunNear
+public import CORALean.ContDynamics.LinearSys.Operations.OneStepMoved
+public import CORALean.ContDynamics.LinearSys.Operations.OneStepClosedFormMoved
+public import CORALean.ContDynamics.LinearSys.Operations.ReachRunInput
 
 /-!
 # What a continuous-time linear system computes

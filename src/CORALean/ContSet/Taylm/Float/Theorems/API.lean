@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Taylm.Float.Theorems.AffineContains
 public import CORALean.ContSet.Taylm.Float.Theorems.AbsorbRoundingNominal
 public import CORALean.ContSet.Taylm.Float.Theorems.AbsorbRoundingOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.AbsLeMagUp

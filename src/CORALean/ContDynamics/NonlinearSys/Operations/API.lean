@@ -114,6 +114,7 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.FlowUpFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.StatesToInputsFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.AffinePullbackFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprIsTotal
+public import CORALean.ContDynamics.NonlinearSys.Operations.ExprDataToDynExpr
 
 /-!
 # What a linearization computes

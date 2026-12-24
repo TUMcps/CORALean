@@ -333,9 +333,8 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
       | some R => pure (aux_print dops (R.scale s))
       | none => throw s!"{op}: the range of the divisor holds 0"
     | _, _, _ => throw s!"{op}: needs exactly two of `T`, `Q` and `s`")
-  -- affine arithmetic: the models of order 1 of a box
+  -- affine arithmetic: the models of order 1 of a box, which hold it
   | "affine" => some (do
-    dops.requireUnguaranteed s!"taylm.{op}"
     checkFields op req ["I"]
     let b ← parseBox dops.readExact (← field req "I")
     if (List.finRange b.n).any fun i => !FloatOps.le (b.I.inf i) (b.I.sup i) then

@@ -36,19 +36,32 @@ namespace CORALean.Float
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 
 
+-- ----------------------------------------  AUXILIARY  ----------------------------------------- --
+
+/-- Parallelotopes around a bundle enclose it together. -/
+private theorem aux_parallelotopes (P : ZonoBundle (Vec 𝕋 n)) (hk : 0 < P.k) {k : ℕ}
+    (Γ : Fin k → Mat 𝕋 n n) :
+    P.toSet ⊆ (⟨k, fun i => P.enclosingParallelotope hk (Γ i)⟩ :
+      ZonoBundle (Vec 𝕋 n)).toSet := fun _ hx =>
+  SetIntersection.mem_toSet_ofFn.mpr fun i => ZonoBundle.enclosingParallelotope_outer P hk (Γ i) hx
+
+
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem ZonoBundle.shrink_outer (zB : ZonoBundle (Vec 𝕋 n)) (hk : 0 < zB.k) : -- --- CONCL ---
     zB.toSet ⊆ (zB.shrink hk).toSet := by -- --- PROOF ---
-  intro x hx
-  have hP : x ∈ (⟨zB.k, fun i => Zonotope.reduceMethC (zB.Z i) 1⟩ :
-    ZonoBundle (Vec 𝕋 n)).toSet :=
-    SetIntersection.mem_toSet_ofFn.mpr fun i =>
+  -- the bundle of the reduced members, stored
+  have hP : zB.toSet ⊆ (⟨zB.k, fun i => Zonotope.reduceMethC (zB.Z i) 1⟩ :
+      ZonoBundle (Vec 𝕋 n)).materialise.toSet := by
+    rw [ZonoBundle.materialise_eq]
+    exact fun x hx => SetIntersection.mem_toSet_ofFn.mpr fun i =>
       Zonotope.reduceMethC_outer _ 1 (SetIntersection.mem_toSet_ofFn.mp hx i)
-  -- every new member is a parallelotope around the reduced bundle
-  exact SetIntersection.mem_toSet_ofFn.mpr fun i =>
-    ZonoBundle.enclosingParallelotope_outer (⟨zB.k, fun i => Zonotope.reduceMethC (zB.Z i) 1⟩ :
-      ZonoBundle (Vec 𝕋 n)) hk _ hP
+  -- every new member is a parallelotope around it
+  unfold ZonoBundle.shrink
+  refine hP.trans (Set.Subset.trans ?_
+    (congrArg (fun B : ZonoBundle (Vec 𝕋 n) => B.toSet) (ZonoBundle.materialise_eq _)).ge)
+  exact aux_parallelotopes (ZonoBundle.materialise
+    ⟨zB.k, fun i => Zonotope.reduceMethC (zB.Z i) 1⟩) hk _
 
 end CORALean.Float
 

@@ -11,6 +11,7 @@ public import CORALean.ContSet.ZonoBundle.Float.Operations.Reduce
 public import CORALean.ContSet.ZonoBundle.Float.Operations.ReduceCombined
 public import CORALean.ContSet.ZonoBundle.Float.Operations.Reindex
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.EnclosingParallelotopeOuter
+public import CORALean.ContSet.ZonoBundle.Float.Theorems.MaterialiseEq
 public import CORALean.ContSet.ZonoBundle.Float.ZonoBundle
 public import CORALean.ContSet.Zonotope.Float.Theorems.Basic
 public import CORALean.ContSet.Zonotope.Float.Theorems.MtimesOuter
@@ -36,18 +37,6 @@ namespace CORALean.Float
 open Matrix Pointwise
 
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
-
-
--- ===============================  `ZonoBundle.materialise_eq`  ================================ --
--- Authors:       Claude Opus 5
--- Written:       07-September-2026
--- Last update:   14-October-2026
--- Reviewed:      ---
-
-omit [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] in
-/-- `materialise` is the identity: it changes only what running the definition costs. -/
-@[simp] theorem ZonoBundle.materialise_eq (zB : ZonoBundle (Vec 𝕋 n)) : zB.materialise = zB := by
-  simp [ZonoBundle.materialise]
 
 
 -- ================================  `ZonoBundle.mtimes_outer`  ================================= --
@@ -109,8 +98,9 @@ theorem ZonoBundle.reduce_outer (zB : ZonoBundle (Vec 𝕋 n)) (o : ℕ) :
 
 /-- `enclosingParallelotope_outer` at the selected basis, which holds at any basis. -/
 theorem ZonoBundle.reduceCombined_outer (zB : ZonoBundle (Vec 𝕋 n)) (hk : 0 < zB.k) :
-    zB.toSet ⊆ (zB.reduceCombined hk).toSet :=
-  ZonoBundle.enclosingParallelotope_outer zB hk _
+    zB.toSet ⊆ (zB.reduceCombined hk).toSet := by
+  refine Set.Subset.trans ?_ (ZonoBundle.enclosingParallelotope_outer zB.materialise hk _)
+  rw [ZonoBundle.materialise_eq]
 
 
 -- ================================  `ZonoBundle.reindex_exact`  ================================ --

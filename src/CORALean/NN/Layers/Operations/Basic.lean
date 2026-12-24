@@ -496,6 +496,18 @@ def Layer.root (p : ℕ) : Layer S n n := Layer.activation (rootRelaxation p)
 
 end
 
+
+-- ===================================  `productDerivative`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       24-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- CORA.cpp's `priv_derivative` of a product layer: at `x = [a; b]` the derivatives of the products
+`a_i b_i` in their own operands, `[b; a]`. -/
+def productDerivative {α : Type} {n : ℕ} (x : Fin (n + n) → α) : Fin (n + n) → α :=
+  Fin.addCases (fun i => x (Fin.natAdd n i)) fun i => x (Fin.castAdd n i)
+
 end CORALean
 
 

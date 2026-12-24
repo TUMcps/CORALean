@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Operations.StoreMat
 public import CORALean.ContSet.Zonotope.Float.Operations.MethCBasis
 public import CORALean.ContSet.Zonotope.Float.Operations.BasisInverse
 public import CORALean.ContSet.Zonotope.Float.Operations.BoxInBasis
@@ -54,8 +55,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 def Zonotope.reduceMethC (Z : Zonotope (Vec 𝕋 n)) (o : ℕ) : Zonotope (Vec 𝕋 n) :=
   if o * n < Z.h then
     -- a basis of generators, and a candidate inverse of it
-    let P := Z.methCBasis
-    let H := Zonotope.basisInverse P
+    let P := (Interval.storeMat Z.methCBasis).inf
+    let H := (Interval.storeMat (Zonotope.basisInverse P)).inf
     if le (maximumOver (Zonotope.inverseResidual H P)) (half one) = true then
       let B := maximumOver (Zonotope.coordReach H fun i j => Z.G j i)
       let ρ := addUp B B

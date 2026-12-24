@@ -8,6 +8,7 @@ public import CORALean.ContSet.Interval.Float.Operations.Ctranspose
 public import CORALean.ContSet.Interval.Float.Operations.Materialise
 public import CORALean.ContSet.Interval.Float.Operations.MaterialiseMat
 public import CORALean.ContSet.Interval.Float.Operations.Reindex
+public import CORALean.ContSet.Interval.Float.Operations.StoreMat
 public import CORALean.ContSet.Interval.Float.Operations.Times
 public import CORALean.ContSet.Interval.Float.Theorems.CenterGe
 public import CORALean.ContSet.Interval.Float.Theorems.CenterLoLe
@@ -386,6 +387,18 @@ theorem Interval.reindex_nominal (e : Fin m ≃ Fin n) (I : Interval (Vec 𝕋 n
     (I.reindex e).nominal = I.nominal.reindex e := rfl
 
 end
+
+
+-- =================================  `Interval.storeMat_inf`  ================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       24-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Storing the entries of a matrix changes no value. -/
+@[simp] theorem Interval.storeMat_inf {𝕋 : Type} {m n : ℕ} (M : Mat 𝕋 m n) :
+    (Interval.storeMat M).inf = M := by
+  rw [Interval.storeMat, Interval.materialiseMat_eq]
 
 end CORALean.Float
 

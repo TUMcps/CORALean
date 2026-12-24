@@ -1,7 +1,7 @@
 import CORALean.ContDynamics.LinearSys.Operations.AffineSolutionNear
 import CORALean.ContDynamics.LinearSys.Operations.HomogeneousSolutionNear
 import CORALean.ContDynamics.LinearSys.Operations.ParticularConstantNear
-import CORALean.ContDynamics.LinearSys.Operations.ReachRunNear
+import CORALean.ContDynamics.LinearSys.Operations.ReachRunInput
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.SetCodec
 
@@ -9,7 +9,7 @@ import CORALean.Examples.Oracle.Ops.SetCodec
 # The steps of a linear system in CORA.cpp's order
 
 `linearSys.initReachPost`: `initReach` and the calls of `post` after it, for `standard` and
-`wrapping_free`, the sets and the state of every step (`reachRunNear_outer`).
+`wrapping_free`, the sets and the state of every step (`reachRunInput_outer`).
 `linearSys.stepSolutions`: the solutions of one step, homogeneous, time-varying, constant and affine
 (`homogeneousSolutionNear_outer`, `inputReach_subset_particularTimeVaryingNear`,
 `particularConstantNear_outer`, `affineSolutionNear_outer`). Every dtype; at `nearest` the centers
@@ -73,7 +73,7 @@ private def aux_zonoOpt (dops : DtypeOps 𝕋) (n : Nat) (name : String) (req : 
 /-- What a refused step names. -/
 private def aux_refused : String :=
   "refused: `timeStep` must be positive, `taylorTerms` at least 2, the step at most 128 halvings \
-    long, and the input set `U` centered at 0 (its center belongs to `u`)"
+    long, and the error box of `U` must hold 0"
 
 /-- The three sets of a solution. -/
 private def aux_solution (dops : DtypeOps 𝕋) {n : Nat} (s : LinearSys.StepSolutionNear 𝕋 n) :
@@ -85,7 +85,7 @@ private def aux_solution (dops : DtypeOps 𝕋) {n : Nat} (s : LinearSys.StepSol
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- `linearSys.initReachPost`: `LinearSys.reachRunNear` for the inputs `B U` and `B u`. -/
+/-- `linearSys.initReachPost`: `LinearSys.reachRunInput`, the center of `U` in `u` first. -/
 def handleInitReachPost (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "initReachPost" req ["A", "B", "X", "U", "u", "eAdt", "timeStep", "taylorTerms",
     "zonotopeOrder", "wrappingFree", "steps"]
@@ -94,27 +94,22 @@ def handleInitReachPost (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let e ← aux_square dops n "eAdt" req
   let k ← natField req "steps"
   if k = 0 || 1000 < k then throw "`steps` must be from 1 to 1000"
-  -- the inputs in the state space, `B U` and the point `B u`
-  let origin : Zonotope (Vec 𝕋 n) := Zonotope.point fun _ => zero
-  let (V, p) ← match fieldOpt req "B" with
+  -- the input map and the inputs, none without `B`
+  let ⟨m, B⟩ ← match fieldOpt req "B" with
     | none =>
       if (fieldOpt req "U").isSome || (fieldOpt req "u").isSome then throw "an input needs `B`"
-      pure (origin, none)
-    | some _ => do
-      let ⟨m, B⟩ ← aux_rowsOf dops n "B" req
-      let V := (← aux_zonoOpt dops m "U" req).map fun U => (Zonotope.mtimes B U).materialise
-      let p ← match fieldOpt req "u" with
-        | none => pure none
-        | some j => do
-          let u ← parseVecFixed dops.readExact m j
-          pure (some (Zonotope.mtimes B (Zonotope.point u)).materialise)
-      pure (V.getD origin, p)
+      pure ⟨0, fun _ j => j.elim0⟩
+    | some _ => aux_rowsOf dops n "B" req
+  let U := (← aux_zonoOpt dops m "U" req).getD (Zonotope.point fun _ => zero)
+  let u ← match fieldOpt req "u" with
+    | none => pure none
+    | some j => some <$> parseVecFixed dops.readExact m j
   let wf ← match fieldOpt req "wrappingFree" with
     | none => pure false
     | some j => j.getBool?
   -- the sets of every step with its state
-  match sys.reachRunNear Δt (← natField req "taylorTerms") e (← natField req "zonotopeOrder")
-      wf X V p (k - 1) with
+  match sys.reachRunInput B Δt (← natField req "taylorTerms") e (← natField req "zonotopeOrder")
+      wf X U u (k - 1) with
   | none => throw aux_refused
   | some L =>
     let Z := printZonotope (n := n) dops.showExact

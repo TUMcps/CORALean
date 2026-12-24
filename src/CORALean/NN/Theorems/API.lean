@@ -207,6 +207,13 @@ public import CORALean.NN.Theorems.ZonotopeContainsAtPlusExtend
 public import CORALean.NN.Theorems.ReluLayerSidesEmptySound
 public import CORALean.NN.Theorems.SetBasedNetDropEmptyKeepsReached
 public import CORALean.NN.Theorems.GraphNetRootSafeSound
+public import CORALean.NN.Theorems.NamedNetEvaluateBoxEncloses
+public import CORALean.NN.Theorems.NamedNetViolatesAtSound
+public import CORALean.NN.Theorems.CrownNetWindowTraces
+public import CORALean.NN.Theorems.CrownNetWindowBoundsHolds
+public import CORALean.NN.Theorems.SetBasedNetHoldsOnBoxesMono
+public import CORALean.NN.Theorems.SetBasedNetOuterBoxHolds
+public import CORALean.NN.Theorems.SetBasedNetCaseChunksHolds
 
 /-!
 # What a network's enclosure guarantees, collected
