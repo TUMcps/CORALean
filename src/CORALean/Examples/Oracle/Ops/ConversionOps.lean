@@ -2,6 +2,7 @@ import CORALean.ContSet.Conversion.Float.Operations.Basic
 import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Capsule
 import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Ellipsoid
 import CORALean.ContSet.Conversion.Float.Operations.Interval_to_HPolytope
+import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytopeSimplex
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Ellipsoid
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytope
 import CORALean.ContSet.Zonotope.Float.Operations.MatZonotope
@@ -59,7 +60,7 @@ def intervalConversionNames : List String :=
 /-- The conversions of the zonotope, without the `zonotope.` prefix. -/
 def zonotopeConversionNames : List String :=
   [ "polytope", "conZonotope", "zonoBundle", "capsule", "ellipsoid", "matZonotope",
-    "polyZonotope" ]
+    "polyZonotope", "simplex" ]
 
 /-- `interval.<class>`: `I` converted. -/
 def handleIntervalConversion (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp := do
@@ -86,13 +87,16 @@ def handleZonotopeConversion (dops : DtypeOps 𝕋) (op : String) (req : Json) :
   let tuning := match op with
     | "capsule" => ["k"]
     | "ellipsoid" => ["sigma"]
-    | "polytope" => ["p"]
+    | "polytope" | "simplex" => ["p"]
     | _ => []
   checkFields op req ("Z" :: tuning)
   let d ← parseZonotope dops.readExact (← field req "Z")
+  -- the class asked for
   match op with
   | "conZonotope" => pure [("cZ", printConZonotope dops.showExact (Zonotope.conZonotope d.Z))]
   | "zonoBundle" => pure [("zB", printZonoBundle dops.showExact (Zonotope.zonoBundle d.Z))]
+  | "simplex" => pure [("P", printHPolytope dops.showExact
+      (Zonotope.simplex (← natField req "p") d.Z).materialise)]
   | "matZonotope" => pure [("mZ", printMatZonotope dops.showExact (Zonotope.matZonotope d.Z))]
   | "capsule" =>
     pure [("C", printCapsule dops.showExact (Zonotope.capsule (← natField req "k") d.Z))]

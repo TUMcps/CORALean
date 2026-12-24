@@ -172,6 +172,8 @@ public import CORALean.NN.Layers.Operations.Conv2dGeometryReads
 public import CORALean.NN.Layers.Operations.ActivationNameDerivRange
 public import CORALean.NN.Layers.Operations.ProductBackward
 public import CORALean.NN.Layers.Operations.ProductLineBackward
+public import CORALean.NN.Layers.Operations.ProductPlaneBackward
+public import CORALean.NN.Layers.Operations.ProductSetPlaneBackward
 
 /-!
 # The standard layers, collected

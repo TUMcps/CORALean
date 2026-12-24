@@ -77,6 +77,9 @@ structure CrownBab.Box (𝕋 : Type) where
   chain, and those at which the run goes on, after CROWN's bounds cut them. -/
   record : List (Array 𝕋 × Array 𝕋)
   layers : List (Array 𝕋 × Array 𝕋)
+  /-- The bounds that the zonotope's second pass takes its lines at, its own cut by `layers`;
+  computed where they are read. -/
+  enclosed : Unit → List (Array 𝕋 × Array 𝕋)
   /-- The polytopes whose rows are bounded at the root together, and these rows' bounds, polytope by
   polytope; none where only one is open. -/
   roots : Option (List ℕ × List 𝕋)

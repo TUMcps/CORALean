@@ -1,18 +1,19 @@
 module
 
+public import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinPasses
+public import CORALean.ContSet.Zonotope.Float.Operations.Materialise
+public import CORALean.Global.StepOf
+public import CORALean.NN.Definitions.SetBasedNetBounding
+public import CORALean.NN.Definitions.SetBasedNetEnclosures
 public import CORALean.NN.Definitions.VerifyOptionsFloat
 public import CORALean.NN.Definitions.VerifyRunFloat
-public import CORALean.NN.Definitions.SetBasedNetEnclosures
-public import CORALean.NN.Operations.ZonotopeOfRadii
 public import CORALean.NN.Operations.SetBasedNetCenterBox
 public import CORALean.NN.Operations.SetBasedNetCheckPoints
 public import CORALean.NN.Operations.SetBasedNetExcluded
-public import CORALean.NN.Definitions.SetBasedNetBounding
+public import CORALean.NN.Operations.SetBasedNetOuterCenter
 public import CORALean.NN.Operations.SetBasedNetRowLowerBounds
-public import CORALean.ContSet.ConZonotope.Float.Operations.FourierMotzkinPasses
 public import CORALean.NN.Operations.VerifyOptionsCut
-public import CORALean.ContSet.Zonotope.Float.Operations.Materialise
-public import CORALean.Global.StepOf
+public import CORALean.NN.Operations.ZonotopeOfRadii
 
 @[expose] public section
 
@@ -33,7 +34,7 @@ round-to-nearest the rounding terms are zero and the run is CORA.cpp's, bit for 
   with the rows on an open set's factors and its splits
 * `bounding` – the lower bounds and the excluded polytopes of a batch (CORA.cpp's bounding method)
 * `Φ` – the network's function
-* `round32` – rounding to binary32
+* `round32` – the roundings to binary32
 * `lo` – lower ends of the boxes, one per case
 * `hi` – upper ends of the boxes
 * `A` – rows of the unsafe polytopes, `P` polytopes of `K` rows
@@ -267,7 +268,7 @@ the refinement (l. 15-17); the confirmed point, or the children, with the batch'
 bounds and its counts (verified by the check, empty, point children, refined). -/
 @[step_of SetBasedNet.verify]
 def SetBasedNet.step_batch (E : SetBasedNet.Enclosures 𝕋 n k)
-    (bounding : SetBasedNet.Bounding 𝕋 n) (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
+    (bounding : SetBasedNet.Bounding 𝕋 n) (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋)
     (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋) (it : ℕ)
@@ -311,7 +312,7 @@ def SetBasedNet.step_batch (E : SetBasedNet.Enclosures 𝕋 n k)
 batches and counts, `verified` when the queue ran empty. -/
 @[step_of SetBasedNet.verify]
 def SetBasedNet.step_branch (E : SetBasedNet.Enclosures 𝕋 n k)
-    (bounding : SetBasedNet.Bounding 𝕋 n) (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
+    (bounding : SetBasedNet.Bounding 𝕋 n) (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋)
     (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋) (run : SetBasedNet.VerifyRun 𝕋 n k) :
@@ -345,7 +346,7 @@ def SetBasedNet.step_branch (E : SetBasedNet.Enclosures 𝕋 n k)
 /-- The attack `"zonotack"`: the vertices (9) of the root boxes, unrefined, checked once. -/
 @[step_of SetBasedNet.verify]
 def SetBasedNet.step_attack (E : SetBasedNet.Enclosures 𝕋 n k)
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋)
     (roots : List (Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side)) :
@@ -361,13 +362,13 @@ def SetBasedNet.step_attack (E : SetBasedNet.Enclosures 𝕋 n k)
 
 /-- [1, Alg. 1] in CORA.cpp's order, with `verify.cpp`'s attack around it. -/
 def SetBasedNet.verify (E : SetBasedNet.Enclosures 𝕋 n k)
-    (bounding : SetBasedNet.Bounding 𝕋 n) (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
+    (bounding : SetBasedNet.Bounding 𝕋 n) (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋)
     (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋) : SetBasedNet.VerifyRun 𝕋 n k :=
   -- 1. the root boxes, `((lo + hi) / 2, (hi - lo) / 2)`, case by case: the queue `Q`
   let roots := ((lo.zip hi).zipIdx).map fun ((l, u), c) =>
-    let (x, r) := SetBasedNet.centerBox (Vector.ofFn l) (Vector.ofFn u)
+    let (x, r) := SetBasedNet.outerCenter round32 l u
     (x, r, c, ([] : List SetBasedNet.Side))
   let empty : SetBasedNet.VerifyRun 𝕋 n k := ⟨none, false, [], 0, 0, 0, 0, 0, 0, roots.length⟩
   let branch (fuel : ℕ) (run : SetBasedNet.VerifyRun 𝕋 n k) :=

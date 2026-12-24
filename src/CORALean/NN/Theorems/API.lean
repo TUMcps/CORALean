@@ -214,6 +214,11 @@ public import CORALean.NN.Theorems.CrownNetWindowBoundsHolds
 public import CORALean.NN.Theorems.SetBasedNetHoldsOnBoxesMono
 public import CORALean.NN.Theorems.SetBasedNetOuterBoxHolds
 public import CORALean.NN.Theorems.SetBasedNetCaseChunksHolds
+public import CORALean.NN.Theorems.SetBasedNetOuterCenterHolds
+public import CORALean.NN.Theorems.CrownNetSameFormTraces
+public import CORALean.NN.Theorems.CrownNetCopiedBoundHolds
+public import CORALean.NN.Theorems.SetBasedNetConfirmSound
+public import CORALean.NN.Theorems.SetBasedNetCloseEmptyKeepsReached
 
 /-!
 # What a network's enclosure guarantees, collected

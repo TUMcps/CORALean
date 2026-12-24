@@ -379,6 +379,7 @@ carries no identifiers):
 |---|---|---|
 | `and`, `convHull`, `plus`, `cartProd` | `zB2` | `ZonoBundle.intersection`, `.linComb`, `.plus`, `.cartProd` |
 | `conZonotope` | | `ZonoBundle.conZonotopeAll`; `cZ` |
+| `conPolyZono` | | `ZonoBundle.conPolyZonoAll` (`conPolyZonoAll_contains`); `cPZ` |
 | `empty`, `origin` | `n` (`empty`: `n > 0`) | `ZonoBundle.empty`, `.origin` |
 | `enclose` | `M`, `zB2` | `ContSet.enclose` |
 | `enlarge` | `factor` | `ZonoBundle.enlarge` |
@@ -1304,7 +1305,7 @@ requires them in the output (`check_polyzono_op`).
 | `nnLayer.relaxation` | `kind`, `l`, `u`, `alpha`, `k`, `p`, `tiny`, `method` | `signRelaxation`, `floorRelaxation`, `squareChordTangentRelaxation`, `expChordRelaxation`, `reciprocalRelaxation`, `cubeRelaxation`, `inverseRelaxation`, `softplusLineRelaxation`, `rootLineRelaxation`, `invSqrtRootLineRelaxation`, `sigmoidSecantRelaxation`, `tanhSecantRelaxation`, `trigRelaxation` or `reluRelaxation` per neuron (below); `slope`, `offset`, `error` |
 | `nnLayer.productLine` | `Z` (dimension `2 n`), `dr`, `p`, `tiny` | `productLine` (`productLine_encloses`; CORA.cpp's `priv_product_line`) per pair `a_i`, `b_i` (rows `i` and `n + i`); `slope` (`2 n`: `c_b`, then `c_a`), `offset`, `error` (`n`) |
 | `nnLayer.productPlanes` | `Z`, `dr`, `p`, `tiny` (as `productLine`), `l`, `u` (`2 n`), `mix`, `side` (`n`), `up` | `productSetPlane` (`productSetPlane_holds`; CORA.cpp's `priv_product_planes` for one row) per pair; `slopeA`, `slopeB`, `offset` (`n`) |
-| `nnLayer.productBackward` | `Z`, `dr`, `p`, `tiny` (as `productLine`), `l`, `u` (`2 n`), `Lambda` (rows on the outputs), `c` | `productLineBackward` (`productLineBackward_le`), the step of CORA.cpp's `priv_backward_lower`. The constant plus `max(Lambda, 0) . (offset - error)`, then plus `min(Lambda, 0) . (offset + error)`. The rows are `[c_b Lambda_a; c_a Lambda_a]`, their rounding is charged at the largest operand. Reply `Lambda`, `c`; fixture 15896 |
+| `nnLayer.productBackward` | `Z`, `dr`, `p`, `tiny` (as `productLine`), `l`, `u` (`2 n`), `Lambda` (rows on the outputs), `c`, and `mix`, `side` (a row per row of `Lambda`), both optional | `productLineBackward` (`productLineBackward_le`), the step of CORA.cpp's `priv_backward_lower`. The constant plus `max(Lambda, 0) . (offset - error)`, then plus `min(Lambda, 0) . (offset + error)`. The rows are `[c_b Lambda_a; c_a Lambda_a]`, their rounding is charged at the largest operand. With `mix` each row takes the planes of `nnLayer.productPlanes` at its own `mix` and `side` (`productSetPlaneBackward`, `productSetPlaneBackward_le`), CORA.cpp's step of `aux_optimized`. Reply `Lambda`, `c`; fixtures 15896, 15898 |
 | `nnLayer.derivative` | `activation` (a name of `neuralNetwork.evaluatePoint`), `l`, `u`, `k` (default 12) | `ActivationName.derivRange` (`derivRange_mem`, `ActivationName.fn_hasDerivAt`), CORA.cpp's `priv_derivative`, one point at nearest and `0` at a kink. For `product` it is the other operand (`productDerivative_hasDerivAt`). Reply `slope`; fixtures 15893 to 15895 |
 | `nnLayer.softmaxUpperLine` | `W`, `b`, `l`, `u` (the sums'), `ld`, `ud` (the arguments'), `k`, `p` | `softmaxUpperLine` (`softmaxUpperLine_holds`; CORA.cpp's `priv_softmax_line`) per row; `exists`, `offset`, `scale`, `e` |
 | `nnLayer.softmaxSumBounds` | `W`, `b`, `l`, `u`, `k` | `softmaxSumBounds` (`softmaxSumBounds_encloses`; CORA.cpp's `aux_box_image` of a softmax's sums); `inf`, `sup` |
@@ -1314,7 +1315,8 @@ requires them in the output (`check_polyzono_op`).
 | `neuralNetwork.evaluatePoint` | `layers` (`W`, `b`, `source`, `residuals`, `activation`), `x`, `k` | `Float.NamedNet.evaluateBox` at the point (`NamedNet.evaluateBox_encloses`; CORA.cpp's `priv_evaluate_points`, below); `Y` (`{inf, sup}`), fixture 15886 |
 | `neuralNetwork.isCounterexample` | as `evaluatePoint`, and `lo`, `hi` (a row per case), `A`, `b`, `K`, `cases` | `Float.NamedNet.violatesAt` (`NamedNet.violatesAt_sound`; CORA.cpp's confirm check of `sat`); `value`, fixture 15887 |
 | `neuralNetwork.windowBounds` | `layers` (`conv`; all but the last with `l`, `u`), `x`, `r`, `windows` (`pixel`, `channels`), `steps`, `step`, `beta1_pow`, `beta2_pow`, `adam_floor` | `Float.CrownNet.windowBounds` (`CrownNet.windowBounds_holds`; CORA.cpp's `priv_window_bounds`, below); `pixels`, `lower`, `upper`, fixture 15888 |
-| `neuralNetwork.verifyCases` | `lo`, `hi` (a row per case), `K`, `cases`, `max_rows` | `SetBasedNet.outerBox`, `SetBasedNet.caseChunks` (`holdsOnBoxes_of_outerBox`, `holdsOnBoxes_of_caseChunks`; CORA.cpp's `aux_boxes` and `aux_chunk_cases`): each end joined with its nearest binary32 number, and the cases in chunks of at most `max_rows` rows, `K` per polytope of `cases`; `lo`, `hi`, `chunks`, fixture 15889 |
+| `neuralNetwork.verifyCases` | `lo`, `hi` (a row per case), `K`, `cases`, `max_rows` | `SetBasedNet.outerBox`, `SetBasedNet.caseChunks` (`holdsOnBoxes_of_outerBox`, `holdsOnBoxes_of_caseChunks`), CORA.cpp's `aux_boxes` and `aux_chunk_cases`. Each end joined with its nearest binary32 number, and the cases in chunks of at most `max_rows` rows, `K` per polytope of `cases`. Reply `lo`, `hi`, `chunks`, and `search_lo`, `search_hi`, the binary32 numbers of the boxes, in which counterexamples are searched (`SetBasedNet.innerBox`); fixture 15889 |
+| `neuralNetwork.sameForms` | `layers`, each `W`, `b`, without activations | `CrownNet.sameForm` (`CrownNet.sameForm_traces`): per neuron the first one that is the same, where the layers above pick entries of a layer whose rows agree for both. `same`; fixture 15899 |
 | `neuralNetwork.evaluateTaylm` | `layers` (`linear`; `relu`, `sigmoid`, `tanh` with `k`; `order`), `x` (Taylor models), `poly_method`, `regression_error` | `SoundLayer.affineTaylm`, `SoundLayer.activationTaylmFit` in turn (`Layer.affineTaylm_encloses`, `Layer.activationTaylmFit_encloses`, `reluSinghQuadRelaxation_encloses`; CORA.cpp's `NeuralNetwork::evaluate_taylm`, below); `Y`, the output models |
 | `nnLayer.mergeBuckets` | `kind` (`relu`, `sigmoid`, `tanh`) | `ActivationKind.mergeValues` (`ActivationKind.mergeValues_iff`; CORA's `getMergeBuckets`); `buckets`, the finite limits of the activation |
 | `nnLayer.groupSort` | `groupSize`, `x` | `groupSortFloat` (`groupSortFloat_perm`, `groupSortFloat_sorted`; CORA's `nnGroupSortLayer`); `y`, each group of `groupSize` consecutive entries sorted ascending (stable), the last one possibly shorter |
@@ -1847,6 +1849,7 @@ Conversions `interval.<class>` and `zonotope.<class>` (`Ops/ConversionOps.lean`)
 | `conZonotope`, `zonoBundle` | | `Interval.conZonotope`, `.zonoBundle`, `Zonotope.conZonotope`, `.zonoBundle`; `cZ`, `zB` |
 | `capsule` | `k` | `Interval.capsule`, `Zonotope.capsule`; `C` |
 | `ellipsoid` | `sigma` | `Interval.ellipsoid`, `Zonotope.ellipsoid`; `E` |
+| `simplex` (zonotope) | `p` (Newton steps of the square roots) | `Zonotope.simplex` (`simplex_contains`), CORA.cpp's `n + 1` halfspaces with the normals of a regular simplex; `P` |
 | `matZonotope` (zonotope) | | `Zonotope.matZonotope`, the zonotope as an `n x 1` matrix zonotope; `mZ` |
 
 Float rows not served, by reason:
@@ -1902,7 +1905,7 @@ Rows of the further classes not served, by reason:
   (real only), a true vertex-form `and` (`VPolytope.intersection` is the box of the boxes),
   `le` (no float containment of two polytopes), `volume_` (only `Polygon.volume`, the volume of a
   planar polygon's box), `isequal` of vertex polytopes, and `box`, `interval`, `vertices`,
-  `convHull`, `mtimes`, `plus` of a halfspace polytope. `matZonotope.volume`, `zonotope.simplex`: no float definition.
+  `convHull`, `mtimes`, `plus` of a halfspace polytope. `matZonotope.volume`: no float definition.
 * A scalar with a proof obligation, a witness or a direction list. `ellipsoid`:
   `isIntersecting`, `volume`, `plus`, `minkDiff` of two ellipsoids, `polygon`.
 * `ellipsoid.enclose`: the outer hull of two ellipsoids is an SDP, an argument of `Ellipsoid.enclose`.
@@ -1912,7 +1915,7 @@ Rows of the further classes not served, by reason:
   definitions are outer sets, not CORA's polyshape results; `center` (no float centroid), `minkDiff` and
   `quadMap` (not yet), and the boundary methods (`compact`, `removeCollinearPoints`, the `polyshape`
   constructor), which CORALean does not formalize.
-* A class without a wire format: `spectraShadow`, `levelSet`, `matPolytope`, and every constructor,
+* A class without a wire format: `spectraShadow`, `matPolytope`, and every constructor,
   which CORALean states as a `Set`. `conPolyZono`: `or` (a nonzero slack row, `unionConErr`),
   `quadMap` (the error box absorbed as generators), `minkDiff`, `supportFunc` (a bound `u` of the
   dependent part as an argument), `rescale` (CORA's `contractPoly` as an argument), `isFullDim`
@@ -2039,8 +2042,16 @@ guaranteed dtype `lower` (at most the cost of every feasible point), `x` (a feas
 
 CORA.cpp's verify at the bounding `"conzonotope"` (`verify.cpp`, `priv_verify_zonotack.cpp`):
 `Float.SetBasedNet.verify` on a chain of `layers` (`relu` or `identity`) with the enclosure
-`Float.ReluLayer.enclosures`, the binary32 boxes `lo`, `hi` and the polytopes `A`, `b`, `K`, `cases`,
-the options under CORA.cpp's names. Reply: `status` (`sat` with `x`, `y`; `unsat`; `unknown`), `batches`
+`Float.ReluLayer.enclosures`, the boxes `lo`, `hi` and the polytopes `A`, `b`, `K`, `cases`,
+the options under CORA.cpp's names.
+
+A box need not be binary32. The bounds are taken on the box that also holds its ends rounded to
+binary32 (`SetBasedNet.outerBox`, in the reply as `outer` where it is wider). Counterexamples are
+searched among the binary32 numbers of the box (`SetBasedNet.innerBox`). `sat` reports a point of the
+box itself: a candidate is moved into the box of its case and evaluated there (`SetBasedNet.confirm`,
+`confirm_sound`; fixtures 15900 to 15905 and 15911). The other verify ops do the same.
+
+Reply: `status` (`sat` with `x`, `y`; `unsat`; `unknown`), `batches`
 and the counts. At round-to-nearest the run is CORA.cpp's, bit for bit. At a guaranteed dtype `unsat`
 is `SetBasedNet.verify_encloseChain_verified`: no input of a case's box has its real output in a
 polytope of that case (fixture 10512); `sat` is `verify_falsified`'s, about the float `Φ` only
@@ -2089,6 +2100,10 @@ Remembered splits: with `remember_point_splits_only` the children remember the s
 the neuron on its side (`ReluLayer.hold`): at least zero, the ReLU's line is `x`, without error or error slot;
 at most zero, it is `0`. The split's rows are raised by the input's error `e`: `G b <= (0 - c) + e` and
 `-G b <= c + e`. The theorems hold at any choice (13312-13315 at nearest, 13316-13319 at a sound dtype).
+
+A box without an input on the sides it remembers is closed (`SetBasedNet.closeEmpty`), in CORA.cpp's order: after
+CROWN's backward bound and before the steps on the slopes. So it takes no step, and what it would still exclude does
+not prolong the ascent of the batch's other boxes under `alpha_patience` (15912, 15914, at nearest 15962, 15964).
 
 Skip connections: a layer may name the earlier output it reads (`source`, `-1` the input, `j` layer `j`) and
 `residuals`, a list of a `source` and a map `R` (the identity without one), as `neuralNetwork.evaluateGraph`.
@@ -2152,6 +2167,8 @@ reach are absent. Per box:
 * `record_bounds` and `layer_bounds`, per ReLU layer `l` and `u`, the bounds of its neurons' inputs (without the
   entries that a graph's layer carries on): of the zonotope's record, and those at which the run goes on, after
   CROWN's bounds cut them. They are equal at `relu_bab_crown_rounds` 0;
+* `enclosed_bounds`, likewise: the bounds that the zonotope's second pass takes its lines at, its own intervals
+  cut by `layer_bounds`;
 * `roots`, where more than one polytope is open: `polytopes`, the weakest first, and `bounds`, the column of
   their rows' bounds at the root, `K` entries per polytope;
 * `searches`, per polytope that stays open: `polytope` and
@@ -2175,8 +2192,8 @@ CORA.cpp's names (`relu_bab_init_gens`, `relu_bab_crown_rounds` (0 or 1), `relu_
 `verified_margin`); `beta1_pow`, `beta2_pow`, `adam_floor` as there. Reply: `status` (`unsat` or `unknown`),
 `open_polytopes`, `nodes` and `verified_nodes` (with the searches' roots, which CORA.cpp's statistics leave
 out), and `bounds`, the best row's bound of every node: a node before its children, the child at most
-zero first. With `trace` (default `false`) `boxes` adds per box run `case`, `record_bounds` and `layer_bounds`,
-as at `verifyCrownBab`, and `searches`: `polytope` and `nodes` per search, in the order run. `bounds` is the
+zero first. With `trace` (default `false`) `boxes` adds per box run `case`, `record_bounds`, `layer_bounds`
+and `enclosed_bounds`, as at `verifyCrownBab`, and `searches`: `polytope` and `nodes` per search, in the order run. `bounds` is the
 searches' bounds one after the other, `nodes` entries each.
 
 The steps on the multipliers and the order of the splits only choose where the bound is taken. `guides` hands
@@ -2200,7 +2217,7 @@ nearest, 13326-13329 at a sound dtype).
 
 CORA.cpp's attacks `"pgd"`, `"fgsm"` (by its options) and `"center"` of verify
 (`priv_verify_attacks.cpp`; CORA.cpp#602): `Float.SetBasedNet.verifyPgd`, in CORA.cpp's order, on a chain
-of `layers` (`relu` or `identity`, as `verifyZonotack`), the binary32 boxes `lo`, `hi` and the polytopes `A`,
+of `layers` (`relu` or `identity`, as `verifyZonotack`), the boxes `lo`, `hi` and the polytopes `A`,
 `b`, `K`, `cases`. `method` is `pgd` or `center`; the options under CORA.cpp's names without `pgd_`
 (`steps`, `restarts`, `targeted`, `sizes`, `decay`, `decay_at`, `step_decay`, `momentum`, `hops`,
 `hop_steps`, `hop_keep`, `hop_jumps`, `polish_steps`, `polish_step`, `polish_keep`, `polish_every`,
@@ -2307,6 +2324,16 @@ Reply: `values`, per constraint its range `lo`, `hi`, or `null` where the tree i
 within its domain; `contains`, `true` only if the whole box lies in the level set, without a
 tolerance; `isIntersecting`, `false` only if no point of the box does. `tol` serves the last one and
 must not be negative. Fixtures 15120-15124, at `nearest` 15130-15134.
+
+## `levelSet.complement`, `levelSet.splitEquality` and `levelSet.lift`
+
+CORA.cpp's operations of the same names on constraints given as expressions, exact at every dtype
+(`ExprLevelSet.complement_exact`, `.splitEquality_exact`, `.lift_exact`). Fields: `program` (the steps
+of `global.expr`), `f` (the step of each constraint) and `ops` (`le`, `lt` or `eq` for each). `lift`
+also takes `N` and `dims`, the coordinate of each variable, from 0. A set is replied as `trees` and `ops`, `null`
+without constraints: `L`, or `eq` and `ineq`. `complement` refuses all but one inequality. A quotient
+by zero and functions outside their domain count with Lean's values. Fixtures 15906-15908,
+at `nearest` 15956-15958.
 
 ## `nonlinDASys.linError`
 

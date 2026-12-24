@@ -23,7 +23,7 @@ additions that the graph stands for, its weights read as reals:
 * `openNeurons` – the neurons with ReLU rows there
 * `splits` – the splits of an open box
 * `Φ` – the network over floats, for the candidates
-* `round32` – the rounding to binary32
+* `round32` – the roundings to binary32
 * `lo` – the lower ends of the boxes, one per case
 * `hi` – their upper ends
 * `A` – rows of the unsafe polytopes
@@ -71,14 +71,13 @@ theorem SetBasedNet.verify_crownBounding_graph_verified (n : ℕ) {k : ℕ} (G :
     (openSlots : Vector 𝕋 n → List (GraphSlots 𝕋))
     (openNeurons : ℕ → ℕ → Vector 𝕋 n → Zonotope (Vec 𝕋 n) → List (ℕ × ℕ))
     (splits : SetBasedNet.SplitChoice 𝕋 n (ReluLayer.outDim n G.layers))
-    (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n G.layers)) (round32 : 𝕋 → 𝕋)
+    (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n G.layers)) (round32 : SetBasedNet.Round32 𝕋)
     (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n G.layers)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋) (s : SetBasedNet.SlopeOptions 𝕋)
     (hv : (SetBasedNet.verify
       (ReluLayer.enclosures n G.layers gens slots openGens openSlots openNeurons splits)
-      (SetBasedNet.dropEmpty n G.layers gens slots
-        (SetBasedNet.crownBounding n G.layers gens slots A b pc o.margin s)) Φ round32 lo hi A b pc
+      (SetBasedNet.crownBounding n G.layers gens slots A b pc o.margin s) Φ round32 lo hi A b pc
       o).verified = true)
     {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}
     (hz : ∀ j, toReal (l j) ≤ z j ∧ z j ≤ toReal (u j)) {p : Fin P}

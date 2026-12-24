@@ -12,6 +12,7 @@ import CORALean.NN.Operations.SetBasedNetZonotopeBounding
 import CORALean.NN.Operations.SetBasedNetDropEmpty
 import CORALean.NN.Operations.SetBasedNetCrownBounding
 import CORALean.NN.Operations.ReluGraphLayers
+import CORALean.Examples.Oracle.Ops.Binary32
 import CORALean.Examples.Oracle.Ops.GraphSource
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
@@ -131,17 +132,6 @@ private def aux_point : List (Float.ReluLayer 𝕋) → (Σ d, Vector 𝕋 d) �
           (if FloatOps.ltStrict FloatOps.zero z then z else FloatOps.zero) else z⟩
     else none
 
-/-- `x` rounded to binary32, to nearest with ties to even, through its exact value. -/
-private def aux_round32 (dops : DtypeOps 𝕋) (x : 𝕋) : 𝕋 :=
-  match (dops.showExact x).splitOn "*2^" with
-  | [m, e] => match m.toInt?, e.toInt? with
-    | some mi, some ei =>
-      match ieeeRoundToScalar IEEEFormat.binary32 "nearest" (.dy ⟨mi, ei⟩) with
-      | .ok (v, _, _) => (dops.readExact "x" (.dy ⟨v.mantissa, v.exponent⟩)).toOption.getD x
-      | .error _ => x
-    | _, _ => x
-  | _ => x
-
 /-- The rows of the matrix `j` as vectors of length `n`, checked. -/
 private def aux_matrix (dops : DtypeOps 𝕋) (name : String) (n : ℕ) (j : Json) :
     Except String (List (Vec 𝕋 n)) := do
@@ -164,8 +154,7 @@ private structure VerifyProblem (𝕋 : Type) where
   b : Fin P → Vec 𝕋 K
   pc : Fin P → ℕ
 
-/-- The property and the network of the request, checked: the boxes hold binary32 values, so that
-CORA.cpp's search intervals are the property's. -/
+/-- The property and the network of the request, checked. -/
 private def aux_problem (dops : DtypeOps 𝕋) (op : String) (req : Json) :
     Except String (VerifyProblem 𝕋) := do
   -- the boxes
@@ -174,10 +163,6 @@ private def aux_problem (dops : DtypeOps 𝕋) (op : String) (req : Json) :
   let lo ← aux_matrix dops "lo" n (← field req "lo")
   let hi ← aux_matrix dops "hi" n (← field req "hi")
   if lo.length ≠ hi.length then throw s!"{op}: `lo` and `hi` need one row per case each"
-  let round32 := aux_round32 dops
-  if (lo ++ hi).any fun v => (List.finRange n).any fun j => !(FloatOps.le (round32 (v j)) (v j) &&
-      FloatOps.le (v j) (round32 (v j))) then
-    throw s!"{op}: the boxes must hold binary32 values"
   -- the chain
   let layers ← aux_network dops op n (← arrField req "layers").toList
   let k := Float.ReluLayer.outDim n layers
@@ -195,6 +180,20 @@ private def aux_problem (dops : DtypeOps 𝕋) (op : String) (req : Json) :
            Ad.M ⟨_, h.1⟩ ⟨j.val, h.2⟩ else FloatOps.zero
          b := fun p r => if h : p.val * K + r.val < Ad.r then bv ⟨_, h⟩ else FloatOps.zero
          pc := fun p => cases.getD p.val 0 }
+
+/-- The boxes that the search starts from, `outer`, where one is not the property's: those
+that also hold the ends rounded to binary32 (`SetBasedNet.outerBox`). -/
+private def aux_outer (dops : DtypeOps 𝕋) {n : ℕ} (lo hi : List (Vec 𝕋 n)) : List (String × Json) :=
+  let boxes := (List.zipWith (fun l u =>
+    let B := SetBasedNet.outerBox (roundings32 dops).near l u
+    (Vector.ofFn B.1, Vector.ofFn B.2)) lo hi).toArray
+  let inside := (lo.zip hi).zipIdx.all fun ((l, u), c) => match boxes[c]? with
+    | some B => (List.finRange n).all fun j =>
+      FloatOps.le (l j) (B.1.get j) && FloatOps.le (B.2.get j) (u j)
+    | none => true
+  if inside then [] else [("outer", Json.mkObj
+    [("lo", printMat dops.showExact (c := n) fun i : Fin boxes.size => (boxes[i]).1.get),
+      ("hi", printMat dops.showExact (c := n) fun i : Fin boxes.size => (boxes[i]).2.get)])]
 
 /-- The chain as a function of its input. -/
 private def aux_function (n : ℕ) (layers : List (Float.ReluLayer 𝕋)) (x : Vec 𝕋 n) :
@@ -399,16 +398,15 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let enclose :=
     Float.ReluLayer.enclosures n layers gens slots openGens openSlots openNeurons splits
   let Φ := aux_function n layers
-  let round32 := aux_round32 dops
+  let round32 := roundings32 dops
   -- the bounding of the check: the zonotope alone, or CROWN's bound and the slopes
   let slopes ← aux_slopeOptions dops req
   if slopes.any (fun so => 0 < so.steps && !so.crown) && (gens.length < n || !slots.isEmpty) then
     throw s!"{op}: the `alpha_method` zonotope needs every generator (its gradient reads them)"
   let bounding := match slopes with
-    | none => SetBasedNet.zonotopeBounding Kr o.margin pc
+    | none => SetBasedNet.dropEmpty n layers gens slots
+        (SetBasedNet.zonotopeBounding Kr o.margin pc)
     | some so => SetBasedNet.crownBounding n layers gens slots A b pc o.margin so
-  -- a box without an input on the sides it remembers is verified
-  let bounding := SetBasedNet.dropEmpty n layers gens slots bounding
   let run := SetBasedNet.verify enclose bounding Φ round32 lo hi A b pc o
   -- CORA's ReLU rows (all ReLU neurons for inf), built for the listed neurons
   let reluAll ← aux_bool req "relu_constraints_all" false
@@ -421,7 +419,7 @@ def verifyZonotackOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let found : List (String × Json) := match run.falsified with
     | some (x, y) => [("x", printVec dops.showExact x), ("y", printVec dops.showExact y)]
     | none => []
-  pure ([("status", Json.str status)] ++ found ++
+  pure ([("status", Json.str status)] ++ aux_outer dops lo hi ++ found ++
     [("batches", aux_batches dops trace run.batches), ("iterations", Lean.toJson run.iterations),
       ("boxes", Lean.toJson run.boxes), ("check_verified", Lean.toJson run.checkVerified),
       ("empty_children", Lean.toJson run.emptyChildren),
@@ -529,7 +527,8 @@ private def aux_crownBox (dops : DtypeOps 𝕋) (offsets : Array ℕ) (K : ℕ) 
   -- the box: its layers' bounds, the joint root and the searches
   Json.mkObj <| [("case", Lean.toJson B.case),
       ("record_bounds", aux_layerBounds dops offsets B.record),
-      ("layer_bounds", aux_layerBounds dops offsets B.layers)] ++
+      ("layer_bounds", aux_layerBounds dops offsets B.layers),
+      ("enclosed_bounds", aux_layerBounds dops offsets (B.enclosed ()))] ++
     (match B.roots with
       | some (polytopes, bounds) => [("roots", Json.mkObj
           [("polytopes", Lean.toJson polytopes), ("bounds", aux_column dops bounds)])]
@@ -581,7 +580,7 @@ def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   step_requireProvedVerify dops s!"neuralNetwork.{op}" o.margin
   let gens ← aux_gens req "relu_bab_init_gens" n
   let (verdict, counts) := SetBasedNet.verifyCrownBab n layers gens (aux_function n layers)
-    (aux_round32 dops) lo hi A b pc o
+    (roundings32 dops) lo hi A b pc o
     (← aux_guides dops req (aux_offsets layers))
   -- the verdict and the counts
   let found : List (String × Json) := match verdict with
@@ -589,7 +588,7 @@ def verifyCrownBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     | .falsified (x, y) => [("status", Json.str "sat"), ("x", printVec dops.showExact x),
         ("y", printVec dops.showExact y)]
     | .unknown => [("status", Json.str "unknown")]
-  pure (found ++ [("open_polytopes", Lean.toJson counts.opened),
+  pure (found ++ aux_outer dops lo hi ++ [("open_polytopes", Lean.toJson counts.opened),
     ("nodes", Lean.toJson counts.nodes),
     ("verified_nodes", Lean.toJson counts.verified)] ++
     (if o.affine.isSome then [("affine_verified", Lean.toJson counts.affineVerified),
@@ -644,6 +643,7 @@ private def aux_reluBox (dops : DtypeOps 𝕋) (offsets : Array ℕ) (B : ReluBa
   Json.mkObj [("case", Lean.toJson B.case),
     ("record_bounds", aux_layerBounds dops offsets B.record),
     ("layer_bounds", aux_layerBounds dops offsets B.layers),
+    ("enclosed_bounds", aux_layerBounds dops offsets B.enclosed),
     ("searches", Json.arr (B.searches.map fun (p, nodes) =>
       Json.mkObj [("polytope", Lean.toJson p), ("nodes", Lean.toJson nodes)]).toArray)]
 
@@ -677,13 +677,13 @@ def verifyReluBabOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     throw s!"{op}: `beta1_pow` and `beta2_pow` need a power per step, {o.boundSteps}"
   step_requireProvedVerify dops s!"neuralNetwork.{op}" o.margin
   let gens ← aux_gens req "relu_bab_init_gens" n
-  let (verified, counts) := SetBasedNet.verifyReluBab n layers gens lo hi A b pc o
-    (← aux_reluGuides dops req (aux_offsets layers))
+  let (verified, counts) := SetBasedNet.verifyReluBab n layers gens (roundings32 dops) lo hi A b pc
+    o (← aux_reluGuides dops req (aux_offsets layers))
   -- the verdict, the counts and the bounds
   let bounds := counts.bounds.toArray
-  pure ([("status", Json.str (if verified then "unsat" else "unknown")),
-    ("open_polytopes", Lean.toJson counts.opened), ("nodes", Lean.toJson counts.nodes),
-    ("verified_nodes", Lean.toJson counts.verified),
+  pure ([("status", Json.str (if verified then "unsat" else "unknown"))] ++
+    aux_outer dops lo hi ++ [("open_polytopes", Lean.toJson counts.opened),
+    ("nodes", Lean.toJson counts.nodes), ("verified_nodes", Lean.toJson counts.verified),
     ("bounds", printVec dops.showExact (n := bounds.size) fun i => bounds[i])] ++
     (if trace then
       [("boxes",
@@ -726,7 +726,7 @@ def verifyPgdOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let ⟨n, layers, lo, hi, _, _, A, b, pc⟩ ← aux_problem dops op req
   -- the network: its function (the confirm check's), and its layers as rows for the gradient
   let Φ := aux_function n layers
-  let round32 := aux_round32 dops
+  let round32 := roundings32 dops
   if layers.any fun L => 0 < aux_carried L then
     throw s!"{op}: the gradient is of a chain of layers, without `source` or `residuals`"
   let rows := layers.map fun L =>

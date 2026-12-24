@@ -177,6 +177,11 @@ public import CORALean.NN.Operations.CrownNetWindow
 public import CORALean.NN.Operations.CrownNetWindowBounds
 public import CORALean.NN.Operations.SetBasedNetOuterBox
 public import CORALean.NN.Operations.SetBasedNetCaseChunks
+public import CORALean.NN.Operations.SetBasedNetInnerBox
+public import CORALean.NN.Operations.SetBasedNetOuterCenter
+public import CORALean.NN.Operations.CrownNetSameForm
+public import CORALean.NN.Operations.SetBasedNetConfirm
+public import CORALean.NN.Operations.SetBasedNetCloseEmpty
 
 /-!
 # What a network does, collected

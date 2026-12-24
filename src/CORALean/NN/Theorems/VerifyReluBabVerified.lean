@@ -7,9 +7,10 @@ public import CORALean.NN.Theorems.CrownNetTightenTraces
 public import CORALean.NN.Theorems.CrownNetWithNodeBackwardBoundLe
 public import CORALean.NN.Theorems.FrozenNetReluBabVerified
 public import CORALean.NN.Theorems.ReluLayerRecordTraces
-public import CORALean.NN.Theorems.SetBasedNetRowLowerBoundsLe
-public import CORALean.NN.Theorems.SetBasedNetExcludedEqFalse
 public import CORALean.NN.Theorems.SetBasedNetCenterBoxHolds
+public import CORALean.NN.Theorems.SetBasedNetExcludedEqFalse
+public import CORALean.NN.Theorems.SetBasedNetOuterCenterHolds
+public import CORALean.NN.Theorems.SetBasedNetRowLowerBoundsLe
 public import CORALean.NN.Theorems.ZonotopeContainsAtOfRadii
 
 @[expose] public section
@@ -27,6 +28,7 @@ slots, the order of the splits, the chords' slopes and the multipliers play no p
 * `n` – the inputs
 * `L` – the layers
 * `gens` – the input dimensions with a generator
+* `round32` – the roundings to binary32
 * `lo` – the lower ends of the boxes
 * `hi` – their upper ends
 * `A` – rows of the unsafe polytopes
@@ -136,10 +138,10 @@ private theorem ReluBab.aux_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : L
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SetBasedNet.verifyReluBab_verified (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
-    (lo hi : List (Vec 𝕋 n))
+    (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : ReluBab.Options 𝕋) (guides : ℕ → ℕ → ReluBab.Guide 𝕋)
-    (hv : (SetBasedNet.verifyReluBab n L gens lo hi A b pc o guides).1 = true)
+    (hv : (SetBasedNet.verifyReluBab n L gens round32 lo hi A b pc o guides).1 = true)
     {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}
     (hz : ∀ j, toReal (l j) ≤ z j ∧ z j ≤ toReal (u j)) {p : Fin P}
     (hpc : pc p = c) : -- --- CONCL ---
@@ -148,18 +150,12 @@ theorem SetBasedNet.verifyReluBab_verified (n : ℕ) (L : List (ReluLayer 𝕋))
   unfold SetBasedNet.verifyReluBab at hv
   extract_lets boxes slots at hv
   -- the box of the case is one of the run, and holds the input
-  have hmem : (SetBasedNet.centerBox (Vector.ofFn l) (Vector.ofFn u), c) ∈ boxes := by
+  have hmem : (SetBasedNet.outerCenter round32 l u, c) ∈ boxes := by
     refine List.mem_map.mpr ⟨((l, u), c), ?_, rfl⟩
     rw [List.mem_zipIdx_iff_getElem?, List.getElem?_zip_eq_some]
     exact ⟨hl, hu⟩
   have hbox := ReluBab.aux_all _ _ hv _ hmem
-  have hx : ∀ j, |z j - toReal ((SetBasedNet.centerBox (Vector.ofFn l) (Vector.ofFn u)).1.get j)| ≤
-      toReal ((SetBasedNet.centerBox (Vector.ofFn l) (Vector.ofFn u)).2.get j) := fun j => by
-    obtain ⟨h1, h2⟩ := SetBasedNet.centerBox_holds (Vector.ofFn l) (Vector.ofFn u) j
-    have hget : ∀ f : Fin n → 𝕋, (Vector.ofFn f).get j = f j := fun f => by simp [Vector.get]
-    rw [hget] at h1 h2
-    rw [abs_le]
-    constructor <;> linarith [(hz j).1, (hz j).2]
+  have hx := SetBasedNet.outerCenter_holds round32 hz
   -- the root excludes the polytope, or its search is closed
   obtain ⟨hp, β, hβ, hY, hN⟩ := ReluBab.aux_root n L gens slots A b pc o hx hpc
   rcases hp with h | hp

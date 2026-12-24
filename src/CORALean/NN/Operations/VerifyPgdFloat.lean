@@ -1,10 +1,12 @@
 module
 
+public import CORALean.Global.Float.Sqrt
+public import CORALean.Global.StepOf
 public import CORALean.NN.Definitions.PgdOptionsFloat
 public import CORALean.NN.Definitions.PgdRowFloat
 public import CORALean.NN.Definitions.PgdRunFloat
-public import CORALean.Global.Float.Sqrt
-public import CORALean.Global.StepOf
+public import CORALean.NN.Operations.SetBasedNetConfirm
+public import CORALean.NN.Operations.SetBasedNetInnerBox
 
 @[expose] public section
 
@@ -23,7 +25,7 @@ lean backend computes them; `Φ` is the network's output, the confirm check's fl
 ## Inputs
 * `layers` – the chain's layers: rows of `W`, `b` and whether a ReLU follows
 * `Φ` – the network's function
-* `round32` – rounding to binary32
+* `round32` – the roundings to binary32
 * `lo` – lower ends of the intervals, one per case
 * `hi` – upper ends of the intervals
 * `A` – rows of the unsafe polytopes, `P` polytopes of `K` rows
@@ -183,25 +185,10 @@ def SetBasedNet.step_objective (layers : List (Array (Array 𝕋) × Array 𝕋 
   let g := SetBasedNet.step_backward layers pre gout
   (SetBasedNet.step_lossOf pc margin c, Vector.ofFn fun j => g.getD j zero)
 
-/-- CORA.cpp's default confirm: the point rounded to binary32 lies in a case's box and its output
-`Φ x` in a polytope of that case, each row summed from the left. -/
-@[step_of SetBasedNet.verifyPgd]
-def SetBasedNet.step_confirmPoint (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
-    (lo hi : List (Vec 𝕋 n)) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
-    (x : Vector 𝕋 n) : Option (Vec 𝕋 n × Vec 𝕋 k) :=
-  let x32 : Vector 𝕋 n := x.map round32
-  let y : Vector 𝕋 k := Vector.ofFn (Φ fun j => x32.get j)
-  let hits := ((lo.zip hi).zipIdx).any fun ((l, u), c) =>
-    (List.finRange n).all (fun i =>
-      le (round32 (l i)) (x32.get i) && le (x32.get i) (round32 (u i)))
-      && (List.finRange P).any fun p => pc p == c && (List.finRange K).all fun r =>
-        le ((List.finRange k).foldl (fun s j => addUp s (mulUp (A p r j) (y.get j))) zero) (b p r)
-  if hits then some (fun j => x32.get j, fun j => y.get j) else none
-
 /-- `priv_confirm_rows`: the rows of a loss at most zero, the least first (stable), at most
 `m` of them confirmed in turn; the first confirmed and the checks made. -/
 @[step_of SetBasedNet.verifyPgd]
-def SetBasedNet.step_confirmRows (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋)
+def SetBasedNet.step_confirmRows (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋)
     (lo hi : List (Vec 𝕋 n)) (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (m : ℕ) (xs : Array (Vector 𝕋 n)) (loss : Array (Option 𝕋)) :
     Option (Vec 𝕋 n × Vec 𝕋 k) × ℕ :=
@@ -210,7 +197,7 @@ def SetBasedNet.step_confirmRows (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : �
     | none => false).mergeSort fun i j =>
       SetBasedNet.step_atMost (loss.getD i none) (loss.getD j none)
   (rows.take m).foldl (fun (found, checks) i => match found, xs[i]? with
-    | none, some x => (SetBasedNet.step_confirmPoint Φ round32 lo hi A b pc x, checks + 1)
+    | none, some x => (SetBasedNet.confirm Φ round32 lo hi A b pc x, checks + 1)
     | _, _ => (found, checks)) (none, 0)
 
 /-- Row `i` of `v`, zero beyond its rows. -/
@@ -263,7 +250,7 @@ kept (with hops or the polish), the points before each step of a loss at most ze
 descent recorded at its end. -/
 @[step_of SetBasedNet.verifyPgd]
 def SetBasedNet.step_descend (layers : List (Array (Array 𝕋) × Array 𝕋 × Bool))
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.PgdOptions 𝕋) (rows : Array (SetBasedNet.PgdRow 𝕋 n)) (decayed : ℕ → Bool)
     (adam : Bool) (steps : ℕ) (x bx : Array (Vector 𝕋 n)) (bl : Array (Option 𝕋))
@@ -312,7 +299,7 @@ def SetBasedNet.step_draw (draws : List (Array (Vector 𝕋 n))) (run : SetBased
 the `pgd_polish_keep` best points of the rows. -/
 @[step_of SetBasedNet.verifyPgd]
 def SetBasedNet.step_polish (layers : List (Array (Array 𝕋) × Array 𝕋 × Bool))
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.PgdOptions 𝕋) (rows : Array (SetBasedNet.PgdRow 𝕋 n))
     (bx : Array (Vector 𝕋 n)) (bl : Array (Option 𝕋)) (run : SetBasedNet.PgdRun 𝕋 n k) :
@@ -330,7 +317,7 @@ def SetBasedNet.step_polish (layers : List (Array (Array 𝕋) × Array 𝕋 × 
 the hop's replace the round's best, the rows of the best points going along. -/
 @[step_of SetBasedNet.verifyPgd]
 def SetBasedNet.step_hop (layers : List (Array (Array 𝕋) × Array 𝕋 × Bool))
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.PgdOptions 𝕋) (draws : List (Array (Vector 𝕋 n)))
     (hop : ℕ)
@@ -366,7 +353,7 @@ def SetBasedNet.step_hop (layers : List (Array (Array 𝕋) × Array 𝕋 × Boo
 their descent, the last iterate confirmed, the polish and the hops. -/
 @[step_of SetBasedNet.verifyPgd]
 def SetBasedNet.step_round (layers : List (Array (Array 𝕋) × Array 𝕋 × Bool))
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.PgdOptions 𝕋) (draws : List (Array (Vector 𝕋 n)))
     (rows : Array (SetBasedNet.PgdRow 𝕋 n)) (decayed : ℕ → Bool) (run : SetBasedNet.PgdRun 𝕋 n k)
@@ -397,19 +384,18 @@ def SetBasedNet.step_round (layers : List (Array (Array 𝕋) × Array 𝕋 × B
 /-- `aux_rows`: per interval (with `pgd_targeted` per interval and polytope of its case) `per`
 samples, the first of each interval marked, their step fractions cycled over the sizes. -/
 @[step_of SetBasedNet.verifyPgd]
-def SetBasedNet.step_rows (lo hi : List (Vec 𝕋 n)) (pc : Fin P → ℕ)
+def SetBasedNet.step_rows (boxes : Array (Vector 𝕋 n × Vector 𝕋 n)) (pc : Fin P → ℕ)
     (o : SetBasedNet.PgdOptions 𝕋) : Array (SetBasedNet.PgdRow 𝕋 n) :=
   -- 1. the groups: the intervals, or each with the polytopes of its case
-  let boxes := List.range (min lo.length hi.length)
-  let groups := if o.targeted then boxes.flatMap fun c =>
+  let cases := List.range boxes.size
+  let groups := if o.targeted then cases.flatMap fun c =>
       (List.finRange P).filterMap fun p => if pc p == c then some (c, p.val) else none
-    else boxes.map fun c => (c, 0)
+    else cases.map fun c => (c, 0)
   let per := max 1 (min o.restarts (o.attackBatch / max 1 groups.length))
-  let zeroV : Vec 𝕋 n := fun _ => zero
+  let zeroV : Vector 𝕋 n := Vector.replicate n zero
   -- 2. per samples of each group, the first of a new interval marked
   (groups.zipIdx.flatMap fun ((c, p), g) => (List.range per).map fun j =>
-    let l : Vector 𝕋 n := Vector.ofFn (lo.getD c zeroV)
-    let u : Vector 𝕋 n := Vector.ofFn (hi.getD c zeroV)
+    let (l, u) := boxes.getD c (zeroV, zeroV)
     { lo := l, hi := u, case := c, target := p
       radius := Vector.ofFn fun i => mulUp (subUp (u.get i) (l.get i)) (half one)
       center := Vector.ofFn fun i => mulUp (addUp (l.get i) (u.get i)) (half one)
@@ -421,17 +407,17 @@ def SetBasedNet.step_rows (lo hi : List (Vec 𝕋 n)) (pc : Fin P → ℕ)
 
 /-- CORA.cpp's attacks `"pgd"` and `"fgsm"` (by their options), or `"center"`, in its order. -/
 def SetBasedNet.verifyPgd (layers : List (Array (Array 𝕋) × Array 𝕋 × Bool))
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K k) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.PgdOptions 𝕋) (draws : List (Array (Vector 𝕋 n))) :
     SetBasedNet.PgdRun 𝕋 n k :=
   let run₀ : SetBasedNet.PgdRun 𝕋 n k := ⟨none, 0, 0, 0, [], 0⟩
+  -- the binary32 numbers of the boxes, in which the attacks search
+  let boxes := (List.zipWith (SetBasedNet.innerBox round32) lo hi).toArray
   -- 1. the attack "center": the center of every interval, once
   if o.center then
-    let zeroV : Vec 𝕋 n := fun _ => zero
-    let cases := List.range (min lo.length hi.length)
-    let x : Array (Vector 𝕋 n) := (cases.map fun c => Vector.ofFn fun i =>
-      mulUp (addUp (lo.getD c zeroV i) (hi.getD c zeroV i)) (half one)).toArray
+    let x : Array (Vector 𝕋 n) := boxes.map fun (l, u) => Vector.ofFn fun i =>
+      mulUp (addUp (l.get i) (u.get i)) (half one)
     let loss := Array.ofFn fun i : Fin x.size => SetBasedNet.step_lossOf pc
       (SetBasedNet.step_margins A b (Array.ofFn (Φ fun j => x[i].get j))) i.val
     let (found, checks) :=
@@ -439,7 +425,7 @@ def SetBasedNet.verifyPgd (layers : List (Array (Array 𝕋) × Array 𝕋 × Bo
     { run₀ with found := found, iterations := 1, evaluations := x.size, candidates := checks }
   else
   -- 2. the rows, and the steps that decay: ⌊f · steps⌋ of each fraction f of pgd_decay_at
-  let rows := SetBasedNet.step_rows lo hi pc o
+  let rows := SetBasedNet.step_rows boxes pc o
   let decayed (s : ℕ) : Bool := o.decayAt.any fun f =>
     let v := mulUp f (SetBasedNet.step_count o.steps)
     le (SetBasedNet.step_count s) v && ltStrict v (SetBasedNet.step_count (s + 1))

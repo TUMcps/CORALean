@@ -1,8 +1,7 @@
 module
 
 public import CORALean.NN.Operations.SetBasedNetDropEmpty
-public import CORALean.NN.Theorems.ReluLayerSidesEmptySound
-public import CORALean.NN.Theorems.ZonotopeContainsAtOfRadii
+public import CORALean.NN.Theorems.SetBasedNetCloseEmptyKeepsReached
 
 @[expose] public section
 
@@ -68,14 +67,7 @@ theorem SetBasedNet.dropEmpty_keepsReached {n k K P : ℕ} (L : List (ReluLayer 
   | nil => exact .nil
   | @cons S T sets Ts hST _ ih =>
     refine .cons ?_ ih
-    dsimp only
-    split_ifs with hempty
-    · -- a dropped box has no input on its sides
-      intro z hz hσ
-      rw [Bool.and_eq_true] at hempty
-      obtain ⟨β, hβ, hX⟩ := Zonotope.containsAt_ofRadii gens S.1 S.2.1 hz
-      exact absurd hσ (ReluLayer.sidesEmpty_sound hempty.2 hβ hX)
-    · exact hST
+    exact SetBasedNet.closeEmpty_keepsReached L gens slots hST
 
 end CORALean.Float
 

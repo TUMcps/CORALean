@@ -1,5 +1,6 @@
 import CORALean.ContSet.ContSet.Operations.Enclose
 import CORALean.ContSet.Conversion.Float.Operations.Basic
+import CORALean.ContSet.Conversion.Float.Operations.ZonoBundle_to_ConPolyZono
 import CORALean.ContSet.Conversion.Float.Operations.ZonoBundle_to_ConZonotope
 import CORALean.ContSet.Conversion.Float.Operations.ZonoBundle_to_Zonotope
 import CORALean.ContSet.ZonoBundle.Float.Instances
@@ -25,6 +26,7 @@ import CORALean.ContSet.ZonoBundle.Float.Operations.Replace
 import CORALean.ContSet.ZonoBundle.Float.Operations.RepresentsaEmptySet
 import CORALean.ContSet.ZonoBundle.Float.Operations.Shrink
 import CORALean.ContSet.ZonoBundle.Float.Operations.Split
+import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Specification.Instances
 import CORALean.ContSet.ZonoBundle.Float.Operations.BoundDotDual
@@ -142,7 +144,8 @@ def handleBundleSplit (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `zonoBundle.` prefix. -/
 def zonoBundleOpNames : List String :=
-  [ "and", "cartProd", "conZonotope", "empty", "enclose", "enlarge", "interval", "isBounded",
+  [ "and", "cartProd", "conPolyZono", "conZonotope", "empty", "enclose", "enlarge", "interval",
+    "isBounded",
     "isIntersecting", "isIntersectingExact", "isequal", "lift", "mtimes", "origin", "plus",
     "project", "quadMap",
     "quadMapCora", "encloseCora", "reduce", "reduceCombined", "replace", "representsa", "shrink",
@@ -159,8 +162,16 @@ def handleZonoBundleOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Optio
       let a ← parseZonoBundle dops.readExact (← field req "zB")
       let b ← parseZonoBundle dops.readExact (← field req "zB2")
       pure [aux_set dops "zB" (ZonoBundle.cartProd a.zB b.zB)])
+  -- the pieces and the hull
   | "split" => some (handleBundleSplit dops req)
   | "convHull" => some (aux_binary op dops req fun a b => ZonoBundle.linComb a b)
+  -- the conversions through every member
+  | "conPolyZono" => some (do
+      checkFields op req ["zB"]
+      let d ← parseZonoBundle dops.readExact (← field req "zB")
+      let ⟨hk⟩ ← aux_nonempty op d.zB
+      pure [("cPZ", printConPolyZono dops.showExact
+        (ZonoBundle.conPolyZonoAll d.zB hk).materialise)])
   | "conZonotope" => some (do
       checkFields op req ["zB"]
       let d ← parseZonoBundle dops.readExact (← field req "zB")

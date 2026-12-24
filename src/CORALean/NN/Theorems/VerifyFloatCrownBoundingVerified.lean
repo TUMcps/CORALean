@@ -1,6 +1,5 @@
 module
 
-public import CORALean.NN.Theorems.SetBasedNetDropEmptyKeepsReached
 public import CORALean.NN.Theorems.ReluLayerEnclosuresEncloses
 public import CORALean.NN.Theorems.VerifyFloatVerified
 public import CORALean.NN.Theorems.SetBasedNetCrownBoundingKeepsReached
@@ -27,7 +26,7 @@ weights read exactly) lies in a polytope of that case, up to the margin:
 * `openNeurons` – the neurons with ReLU rows there
 * `splits` – the splits of an open box
 * `Φ` – the network over floats, for the candidates
-* `round32` – the rounding to binary32
+* `round32` – the roundings to binary32
 * `lo` – the lower ends of the boxes, one per case
 * `hi` – their upper ends
 * `A` – rows of the unsafe polytopes
@@ -81,13 +80,13 @@ theorem SetBasedNet.verify_crownBounding_verified (n : ℕ) (L : List (ReluLayer
     (openSlots : Vector 𝕋 n → List (GraphSlots 𝕋))
     (openNeurons : ℕ → ℕ → Vector 𝕋 n → Zonotope (Vec 𝕋 n) → List (ℕ × ℕ))
     (splits : SetBasedNet.SplitChoice 𝕋 n (ReluLayer.outDim n L))
-    (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+    (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : SetBasedNet.Round32 𝕋)
+    (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : SetBasedNet.VerifyOptions 𝕋) (s : SetBasedNet.SlopeOptions 𝕋)
     (hv : (SetBasedNet.verify
       (ReluLayer.enclosures n L gens slots openGens openSlots openNeurons splits)
-      (SetBasedNet.dropEmpty n L gens slots
-        (SetBasedNet.crownBounding n L gens slots A b pc o.margin s)) Φ round32 lo hi A b pc
+      (SetBasedNet.crownBounding n L gens slots A b pc o.margin s) Φ round32 lo hi A b pc
       o).verified = true)
     {c : ℕ} {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}
     (hz : ∀ j, toReal (l j) ≤ z j ∧ z j ≤ toReal (u j)) {p : Fin P}
@@ -96,8 +95,7 @@ theorem SetBasedNet.verify_crownBounding_verified (n : ℕ) (L : List (ReluLayer
       ∑ j, toReal (A p i j) * ReluLayer.chainReal n L z j - toReal (b p i) :=
   SetBasedNet.verify_verified (ReluLayer.enclosures_encloses n L gens slots openGens
       openSlots openNeurons splits)
-    (SetBasedNet.dropEmpty_keepsReached L gens slots
-      (SetBasedNet.crownBounding_keepsReached n L gens slots A b pc o.margin s)) Φ round32 lo hi hv
+    (SetBasedNet.crownBounding_keepsReached n L gens slots A b pc o.margin s) Φ round32 lo hi hv
     hl hu hz hpc
 
 end CORALean.Float

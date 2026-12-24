@@ -1,5 +1,7 @@
 import CORALean.NN.Operations.SetBasedNetCaseChunks
+import CORALean.NN.Operations.SetBasedNetInnerBox
 import CORALean.NN.Operations.SetBasedNetOuterBox
+import CORALean.Examples.Oracle.Ops.Binary32
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 
@@ -17,7 +19,8 @@ cases (`SetBasedNet.holdsOnBoxes_of_caseChunks`).
 * `req` – request
 
 ## Output
-* the ends of the boxes, `lo` and `hi`, and the cases of every chunk, `chunks`
+* the ends of the boxes, `lo` and `hi`, those of the binary32 boxes in which counterexamples are
+  searched (`SetBasedNet.innerBox`), and the cases of every chunk, `chunks`
 -/
 
 -- Authors:       Claude Opus 5.6
@@ -36,15 +39,6 @@ open Lean (Json)
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 
--- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
-/-- `x` rounded to binary32, to nearest with ties to even; an error where it overflows. -/
-private def aux_toBinary32 (dops : DtypeOps 𝕋) (x : 𝕋) : Except String 𝕋 := do
-  let v ← scalarField (Json.mkObj [("x", Json.str (dops.showExact x))]) "x"
-  let (r, _, _) ← ieeeRoundToScalar IEEEFormat.binary32 "nearest" v
-  dops.readExact "x" (.dy ⟨r.mantissa, r.exponent⟩)
-
-
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- The boxes that the bounds take and the chunks of the cases. -/
@@ -57,10 +51,11 @@ def verifyCasesOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     -- every end's rounding first, for its error
     for i in List.finRange L.r do
       for j in List.finRange L.c do
-        let _ ← aux_toBinary32 dops (L.M i j)
-        let _ ← aux_toBinary32 dops (U (Fin.cast h.symm i) j)
-    let box (i : Fin L.r) := SetBasedNet.outerBox (fun x => (aux_toBinary32 dops x).toOption.getD x)
-      (L.M i) (U (Fin.cast h.symm i))
+        let _ ← toBinary32 dops "nearest" (L.M i j)
+        let _ ← toBinary32 dops "nearest" (U (Fin.cast h.symm i) j)
+    let round32 := roundings32 dops
+    let box (i : Fin L.r) := SetBasedNet.outerBox round32.near (L.M i) (U (Fin.cast h.symm i))
+    let search (i : Fin L.r) := SetBasedNet.innerBox round32 (L.M i) (U (Fin.cast h.symm i))
     -- the chunks
     let K ← natField req "K"
     let cases ← natArrField req "cases"
@@ -68,7 +63,10 @@ def verifyCasesOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     let chunks := SetBasedNet.caseChunks (fun c => (cases.toList.count c) * K)
       (← natField req "max_rows") L.r
     pure [("lo", printMat dops.showExact fun i => (box i).1),
-      ("hi", printMat dops.showExact fun i => (box i).2), ("chunks", Lean.toJson chunks)]
+      ("hi", printMat dops.showExact fun i => (box i).2),
+      ("search_lo", printMat dops.showExact fun i => (search i).1.get),
+      ("search_hi", printMat dops.showExact fun i => (search i).2.get),
+      ("chunks", Lean.toJson chunks)]
   else throw s!"{op}: `lo` and `hi` need one row per case each"
 
 end CORALean.Oracle

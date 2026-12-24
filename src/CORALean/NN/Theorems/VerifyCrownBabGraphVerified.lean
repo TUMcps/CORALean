@@ -19,7 +19,7 @@ layers, whose rows are the graph's (`ReluGraph.layers_row`).
 * `G` – the network
 * `gens` – the input dimensions with a generator
 * `Φ` – the network over floats
-* `round32` – the rounding to binary32
+* `round32` – the roundings to binary32
 * `lo` – the lower ends of the boxes
 * `hi` – their upper ends
 * `A` – rows of the unsafe polytopes
@@ -62,7 +62,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {P K : ℕ}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SetBasedNet.verifyCrownBab_graph_verified (n : ℕ) {k : ℕ} (G : ReluGraph 𝕋 [n] k)
-    (gens : List (Fin n)) (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n G.layers)) (round32 : 𝕋 → 𝕋)
+    (gens : List (Fin n)) (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n G.layers))
+    (round32 : SetBasedNet.Round32 𝕋)
     (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n G.layers)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : CrownBab.VerifyOptions 𝕋) (guides : CrownBab.Guides 𝕋)
