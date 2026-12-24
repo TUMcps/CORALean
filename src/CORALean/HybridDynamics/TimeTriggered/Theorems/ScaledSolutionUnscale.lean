@@ -2,7 +2,7 @@ module
 
 public import Mathlib.Analysis.ODE.ExistUnique
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
-public import CORALean.HybridDynamics.TimeTriggered.Theorems.LipschitzSolution
+public import CORALean.Global.LipschitzSolution
 
 @[expose] public section
 

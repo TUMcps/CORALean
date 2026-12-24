@@ -1,6 +1,7 @@
 module
 
 public import CORALean.NN.Operations.CrownNetAlphaBound
+public import CORALean.NN.Operations.CrownNetAppend
 public import CORALean.NN.Operations.CrownNetReads
 public import CORALean.NN.Operations.CrownNetWindowBounds
 public import CORALean.Global.LinProg.Certify.Operations.Basic
@@ -48,14 +49,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n k : ℕ}
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
 
-/-- The chain `F` and then `G`. -/
-@[step_of CrownNet.tighten]
-def CrownNet.step_append {n m k : ℕ} : CrownNet 𝕋 n m → CrownNet 𝕋 m k → CrownNet 𝕋 n k
-  | .nil, G => G
-  | .linear W b rest, G => .linear W b (rest.step_append G)
-  | .act p l u sl bl su bu rest, G => .act p l u sl bl su bu (rest.step_append G)
-  | .split m rest, G => .split m (rest.step_append G)
-
 /-- The unit row of entry `i`, times `a`. -/
 @[step_of CrownNet.tighten]
 def CrownNet.step_unit (a : 𝕋) {n : ℕ} (i : Fin n) : Vec 𝕋 n := fun j => if j = i then a else zero
@@ -99,7 +92,7 @@ def CrownNet.step_layers [SoundFloatArithmetic 𝕋] (x r : Vec 𝕋 n)
   | .nil => .nil
   | .linear W b rest =>
     .linear W b (CrownNet.step_layers x r o steps step windows earlier
-      (pre.step_append (.linear W b .nil)) rest)
+      (pre.append (.linear W b .nil)) rest)
   | .split m rest => .split m (CrownNet.step_layers x r o steps step windows earlier pre rest)
   | .act p l u _ _ _ _ rest =>
     -- 1. the bounds of the layer's inputs through the layers before
@@ -111,7 +104,7 @@ def CrownNet.step_layers [SoundFloatArithmetic 𝕋] (x r : Vec 𝕋 n)
       .act p (fun i => (I.get i).1) (fun i => (I.get i).2) (fun i => (lines.get i).1)
         (fun i => (lines.get i).2.1) (fun i => (lines.get i).2.2.1)
         (fun i => (lines.get i).2.2.2) G
-    act (CrownNet.step_layers x r o steps step windows true (pre.step_append (act .nil)) rest)
+    act (CrownNet.step_layers x r o steps step windows true (pre.append (act .nil)) rest)
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --

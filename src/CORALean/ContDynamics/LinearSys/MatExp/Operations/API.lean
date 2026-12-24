@@ -92,6 +92,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Operations.QuadTermHiFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.QuadTermLo
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.QuadTermLoFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ScaledRemainderFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.SuggestExpmFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.TaylorCoeffBoundsFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.OrderTestFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.StepTestFloat

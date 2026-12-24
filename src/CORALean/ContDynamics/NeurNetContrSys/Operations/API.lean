@@ -9,6 +9,7 @@ public import CORALean.ContDynamics.NeurNetContrSys.Operations.CartProd
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.Basic
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ControlLayerPropagate
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.ControlNetEnclose
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.FalsifyTreesFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.Joint
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.Project
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.Reach

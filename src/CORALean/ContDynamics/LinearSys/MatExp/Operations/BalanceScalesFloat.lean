@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Interval
 public import CORALean.Global.Float.FloatOps
 public import CORALean.Global.StepOf
 
@@ -67,12 +68,14 @@ def MatExp.step_balanceIndexFloat (A : Mat 𝕋 n n) (s : Vector 𝕋 n) (i : Fi
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- Five sweeps of Osborne's balancing over the indices in order, from unit scales. -/
-def MatExp.balanceScalesFloat (A : Mat 𝕋 n n) : Vec 𝕋 n :=
+/-- Five sweeps of Osborne's balancing over the indices in order, from unit scales, stored as the
+point interval `sup`. -/
+def MatExp.balanceScalesFloat (A : Mat 𝕋 n n) : Interval (Vec 𝕋 n) :=
   let sweep := fun s : Vector 𝕋 n =>                                         -- i = 0, …, n-1
     (List.finRange n).foldl (fun s i => MatExp.step_balanceIndexFloat A s i) s
   let s := sweep^[5] (Vector.replicate n one)
-  fun k => s[k]
+  -- stored: a function as the result would repeat the sweeps at every access
+  ⟨fun k => s[k], fun k => s[k]⟩
 
 end CORALean.Float
 

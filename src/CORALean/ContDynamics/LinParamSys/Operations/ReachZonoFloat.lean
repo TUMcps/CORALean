@@ -76,7 +76,7 @@ def LinParamSys.reachZonoFloat (sys : LinParamSys 𝕄𝒵[𝕋] n) (c : Vec �
   let N ← Reach.steps params.tStart params.tFinal (ToRat.toRat Δt) -- (tFinal - tStart) / Δt ∈ ℕ
   let V := Mtimes.mtimes (𝕄 := 𝕄𝒵[𝕋]) (ContSet := 𝒵[𝕋]) sys.B params.U  -- V = B U ⊕ c, in the
     ⊞ Zonotope.point c                                              -- state space
-  let σ := MatExp.balanceScalesFloat sys.A.matInterval.magnitudeMat -- scales that balance |A|
+  let σ := (MatExp.balanceScalesFloat sys.A.matInterval.magnitudeMat).sup -- scales that balance |A|
   let s : Vec 𝕋 n := (Interval.point σ).materialise.sup             -- stored
   if LinParamSys.step_prefersBalanced sys.A (MatExp.scaleConjMatZono s sys.A) Δt options.η then
     LinParamSys.reachZonoBalancedFloat s sys.A X₀ V Δt options.η ρ N

@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseRowsFloatEq
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprDiffHasDerivAt
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEvalDiffDiffComm
@@ -109,7 +110,8 @@ private theorem aux_dom {p : ℕ} {f : Fin n → DynExpr 𝕋} {X : Interval (Ve
       ∧ (∀ i (a : Fin (n + m)), ((f i).diff n a).isRegularCheck p X U = true)
       ∧ ∀ i (a b : Fin (n + m)), (((f i).diff n ↑(min a b)).diff n
         ↑(max a b)).isRegularCheck p X U = true := by -- --- PROOF ---
-  simp only [NonlinearSys.dynModelFloat, Interval.materialise_eq, Bool.and_eq_true,
+  simp only [NonlinearSys.dynModelFloat, DynExpr.encloseRowsFloat_eq,
+    Interval.materialise_eq, Bool.and_eq_true,
     Array.all_eq_true', Array.mem_ofFn, Array.mem_map, forall_exists_index,
     forall_apply_eq_imp_iff, and_imp] at hD
   refine ⟨hD.1.1, hD.1.2, fun i a b => ?_⟩
@@ -134,7 +136,8 @@ private theorem aux_f_mem {p : ℕ} {f : Fin n → DynExpr 𝕋}
   intro i
   set M := NonlinearSys.dynModelFloat p n m f with hM
   show toReal ((M.f X U).inf i) ≤ (f i).eval x u ∧ (f i).eval x u ≤ toReal ((M.f X U).sup i)
-  simpa [hM, NonlinearSys.dynModelFloat, Interval.materialise_eq, aux_getD_ofFn] using
+  simpa [hM, NonlinearSys.dynModelFloat, DynExpr.encloseRowsFloat_eq,
+    Interval.materialise_eq, aux_getD_ofFn] using
     aux_mem ((aux_dom hD).1 i) hx hu
 
 /-- The state Jacobian box holds, in row `i`, the first derivatives at a point `(xs i, us i)` of
@@ -151,7 +154,8 @@ private theorem aux_jacX_mem {p : ℕ} {f : Fin n → DynExpr 𝕋}
   show toReal ((M.jacX X U).inf i j) ≤ e.eval (xs i) (us i)
     ∧ e.eval (xs i) (us i) ≤ toReal ((M.jacX X U).sup i j)
   have hj : (j : ℕ) < n + m := by omega
-  simpa [hM, e, NonlinearSys.dynModelFloat, Interval.materialise_eq, aux_getD_ofFn,
+  simpa [hM, e, NonlinearSys.dynModelFloat, DynExpr.encloseRowsFloat_eq,
+    Interval.materialise_eq, aux_getD_ofFn,
     Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hj] using
     aux_mem ((aux_dom hD).2.1 i (Fin.castAdd m j)) (hx i) (hu i)
 
@@ -168,7 +172,8 @@ private theorem aux_jacU_mem {p : ℕ} {f : Fin n → DynExpr 𝕋}
   set e := (f i).diff n (n + j)
   show toReal ((M.jacU X U).inf i j) ≤ e.eval (xs i) (us i)
     ∧ e.eval (xs i) (us i) ≤ toReal ((M.jacU X U).sup i j)
-  simpa [hM, e, NonlinearSys.dynModelFloat, Interval.materialise_eq, aux_getD_ofFn,
+  simpa [hM, e, NonlinearSys.dynModelFloat, DynExpr.encloseRowsFloat_eq,
+    Interval.materialise_eq, aux_getD_ofFn,
     Array.getD_eq_getD_getElem?] using
     aux_mem ((aux_dom hD).2.1 i (Fin.natAdd n j)) (hx i) (hu i)
 
@@ -195,7 +200,8 @@ private theorem aux_hess_mem {p : ℕ} {f : Fin n → DynExpr 𝕋}
     ∧ (((f i).diff n a).diff n b).eval x u ≤ toReal ((M.hess X U i).sup a b)
   rw [hsymm]
   show toReal ((M.hess X U i).inf a b) ≤ e.eval x u ∧ e.eval x u ≤ toReal ((M.hess X U i).sup a b)
-  simpa [hM, e, NonlinearSys.dynModelFloat, Interval.materialise_eq, aux_getD_ofFn,
+  simpa [hM, e, NonlinearSys.dynModelFloat, DynExpr.encloseRowsFloat_eq,
+    Interval.materialise_eq, aux_getD_ofFn,
     Array.getD_eq_getD_getElem?] using
     aux_mem ((aux_dom hD).2.2 i a b) hx hu
 

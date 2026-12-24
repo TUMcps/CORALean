@@ -99,7 +99,7 @@ def LinearSys.verifyZonotopePassFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : M
     (specs : List (LinearSys.VerifySpecSet 𝕋 q)) (cert : Option (Mat 𝕋 n n × Mat 𝕋 n n × 𝕋 × 𝕋))
     (speed : Bool) (grid : List (LinearSys.VerifyGridStep 𝕋)) :
     Option (List (Option (LinearSys.VerifyZono 𝕋 q × List Bool))) :=
-  let s := MatExp.balanceScalesFloat A                                   -- the scales
+  let s := (MatExp.balanceScalesFloat A).sup                                   -- the scales
   let wt := cert.map fun (P, L, a, σ) => Krylov.lyapunovCertificateFloat A P L a σ  -- `A`'s weight
   let u₀ : Interval (Mat 𝕋 n 1) :=                                       -- [B u_c]
     (⟨matMulDown Bm fun j _ => uc j, matMulUp Bm fun j _ => uc j⟩ : Interval _).materialiseMat

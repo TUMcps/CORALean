@@ -115,7 +115,7 @@ scaled norm of `D̃`, the correction matrix `[F]` and `g_l ≥ Σ_m |F_lm| s_m`.
 @[step_of LinearSys.reachKrylovSoundFloat]
 def LinearSys.step_krylovSetup (W : LinearSys.VerifyKrylovWindow 𝕋 n) (Δt : 𝕋) :
     Option (Vec 𝕋 W.k × Mat 𝕋 W.k W.k × 𝕋 × 𝕋 × Interval (Mat 𝕋 W.k W.k) × Vec 𝕋 W.k) :=
-  let s := MatExp.balanceScalesFloat W.H
+  let s := (MatExp.balanceScalesFloat W.H).sup
   if !(List.finRange W.k).all fun l => ltStrict zero (s l) then none else
   match MatExp.expBallFloat W.H s Δt, MatExp.verifyCorrectionStateFloat W.H s Δt with
   | some (D, rD), some (_, F) =>

@@ -321,6 +321,36 @@ theorem trajectoryFromPointsFloat_exact (points : Array (TrajMat 𝕋)) : -- ---
   change (points.map fun P => P.getD m #[]).getD k #[] = _
   rw [hmap _ points k #[] _ hk]
 
+omit [FloatOps 𝕋] in
+/-- `points_at` moves entries only: row `m` is the state of trajectory `m`, first realization, at
+`k`; on the states of `from_points` it is time point `k` as given. -/
+theorem trajectoryPointsAtFloat_exact (a : Array (Array (TrajMat 𝕋))) (k : ℕ) : -- --- CONCL ---
+    (trajectoryPointsAtFloat a k).size = a.size ∧
+      (∀ m < a.size, (trajectoryPointsAtFloat a k).getD m #[] =
+        ((a.getD m #[]).getD 0 #[]).getD k #[]) ∧
+      ∀ points : Array (TrajMat 𝕋), k < points.size →
+        (points.getD k #[]).size = (points.getD 0 #[]).size →
+        trajectoryPointsAtFloat (trajectoryFromPointsFloat points) k =
+          points.getD k #[] := by -- --- PROOF ---
+  have hrow : ∀ (b : Array (Array (TrajMat 𝕋))), ∀ m < b.size,
+      (trajectoryPointsAtFloat b k).getD m #[] = ((b.getD m #[]).getD 0 #[]).getD k #[] :=
+    fun b m hm => by simp [trajectoryPointsAtFloat, Array.getD, hm]
+  refine ⟨by simp [trajectoryPointsAtFloat], hrow a, fun points hk hsize => ?_⟩
+  -- both have one row per trajectory, and the rows agree
+  obtain ⟨hlen, hentry⟩ := trajectoryFromPointsFloat_exact points
+  have hn : (trajectoryPointsAtFloat (trajectoryFromPointsFloat points) k).size
+      = (points.getD k #[]).size := by
+    rw [hsize, ← hlen]
+    simp [trajectoryPointsAtFloat]
+  refine Array.ext hn fun m hm _ => ?_
+  have hm' : m < (points.getD 0 #[]).size := by rwa [hn, hsize] at hm
+  have h := (hrow _ m (hlen ▸ hm')).trans (hentry m hm' k hk)
+  have hget : ∀ (b : TrajMat 𝕋) (hb : m < b.size), b.getD m #[] = b[m] := fun b hb => by
+    unfold Array.getD
+    exact dif_pos hb
+  have hk' : m < (points.getD k #[]).size := by rwa [hsize]
+  rwa [hget _ hm, hget _ hk'] at h
+
 /-- An accepted trajectory keeps the arrays and time points given, and its time points are
 nonnegative and nondecreasing. -/
 theorem trajectoryMakeFloat_sound [SoundFloatArithmetic 𝕋] (u : Option (Array (TrajMat 𝕋)))

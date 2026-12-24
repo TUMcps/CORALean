@@ -92,6 +92,18 @@ open FloatOps
 variable {𝕋 : Type} [FloatOps 𝕋]
 
 
+-- =======================================  `boxCorner`  ======================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       24-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The corner `x - sign(μ) r` of a box where the row `μ` is least, CORA.cpp's `x - sign(μ) rad`. -/
+def boxCorner {n : ℕ} (μ : Vector 𝕋 n) (x r : Vec 𝕋 n) : Vector 𝕋 n :=
+  Vector.ofFn fun j => subUp (x j) (mulUp (if ltStrict zero (μ.get j) then one else
+    if ltStrict (μ.get j) zero then neg one else zero) (r j))
+
+
 -- ======================================  `Bracket.abs`  ======================================= --
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026

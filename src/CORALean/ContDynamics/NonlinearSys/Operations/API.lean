@@ -6,6 +6,7 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrLinFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrLoop
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrPolySearch
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrSolInf
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprEncloseRowsFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.Gain
 public import CORALean.ContDynamics.NonlinearSys.Operations.GainDim
 public import CORALean.ContDynamics.NonlinearSys.Operations.GainOrder

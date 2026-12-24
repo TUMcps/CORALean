@@ -1,5 +1,9 @@
 module
 
+public import CORALean.NN.Definitions.CrownChain
+public import CORALean.NN.Definitions.CrownChainTraces
+public import CORALean.NN.Definitions.CrownPass
+public import CORALean.NN.Definitions.CrownRowLeast
 public import CORALean.NN.Definitions.GraphElementary
 public import CORALean.NN.Definitions.ActNet
 public import CORALean.NN.Definitions.Chain

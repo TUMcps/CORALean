@@ -182,9 +182,9 @@ theorem LinearSys.verifyZonotopePassFloat_sound (sys : LinearSys 𝕋 n) (c : Ve
   unfold LinearSys.verifyZonotopePassFloat at h
   dsimp only at h
   split_ifs at h with hsc
-  have hsc' : ∀ i, ltStrict FloatOps.zero (MatExp.balanceScalesFloat sys.A i) = true := by
+  have hsc' : ∀ i, ltStrict FloatOps.zero ((MatExp.balanceScalesFloat sys.A).sup i) = true := by
     simpa using hsc
-  set s := MatExp.balanceScalesFloat sys.A
+  set s := (MatExp.balanceScalesFloat sys.A).sup
   have hs : ∀ i, 0 < toReal (s i) := fun i => by
     have := toReal_lt_of_ltStrict (hsc' i)
     rwa [toReal_zero] at this

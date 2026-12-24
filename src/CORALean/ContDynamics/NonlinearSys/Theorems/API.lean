@@ -27,6 +27,7 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.ConfinedOfBall
 public import CORALean.ContDynamics.NonlinearSys.Theorems.ConfinementOfSubset
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprDiffHasDerivAt
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseFloatEqStored
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseRowsFloatEq
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEvalDiffDiffComm
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEvalTaylmEncloses
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseFloatMemOfIsInDomain

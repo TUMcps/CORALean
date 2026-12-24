@@ -1,6 +1,7 @@
 module
 
 public import CORALean.NN.Operations.CrownBackwardFloat
+public import CORALean.NN.Operations.CrownRowBoxBound
 
 @[expose] public section
 
@@ -24,7 +25,7 @@ at every `SoundFloatArithmetic` by `CrownNet.backwardBound_le`.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -32,20 +33,13 @@ at every `SoundFloatArithmetic` by `CrownNet.backwardBound_le`.
 
 namespace CORALean.Float
 
-open FloatOps
-
 variable {𝕋 : Type} [FloatOps 𝕋] {n k : ℕ}
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def CrownNet.backwardBound (net : CrownNet 𝕋 n k) (Λ : Vec 𝕋 k) (x₀ r : Vec 𝕋 n) : 𝕋 :=
-  -- 1. the backward pass
-  let ρ := net.backward Λ
-  -- 2. CORA.cpp's bound, `μ · x₀ - |μ| · r + c`
-  let v := addDown (subDown (dotDown ρ.row x₀) (dotUp (fun j => absolute (ρ.row j)) r)) ρ.const
-  -- 3. less the slack and the input's gap at `|x₀| + r`
-  subDown v (addUp ρ.slack (dotUp ρ.gap fun j => addUp (absolute (x₀ j)) (r j)))
+  (net.backward Λ).boxBound x₀ r
 
 end CORALean.Float
 

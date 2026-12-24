@@ -54,8 +54,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 /-- The rows `f` and the columns `g` of a matrix, stored. -/
 @[step_of LinearSys.verifySupportReducedFloat]
 def LinearSys.step_selectMat {a b a' b' : ℕ} (M : Mat 𝕋 a b) (f : Fin a' → Fin a)
-    (g : Fin b' → Fin b) : Mat 𝕋 a' b' :=
-  (Interval.point fun i j => M (f i) (g j)).materialiseMat.sup
+    (g : Fin b' → Fin b) : Interval (Mat 𝕋 a' b') :=
+  (Interval.point fun i j => M (f i) (g j)).materialiseMat
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -71,12 +71,12 @@ def LinearSys.verifySupportReducedFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G :
   let S := (LinearSys.outputStates A Cs Cm).toArray
   let f : Fin S.size → Fin n := fun i => S[i]
   -- 2. their system, with the weights of the candidates cut to them
-  let A' := LinearSys.step_selectMat A f f
+  let A' := (LinearSys.step_selectMat A f f).sup
   let c' := (Interval.point fun i => c (f i)).materialise.sup
-  let G' := LinearSys.step_selectMat G f id
-  let B' := LinearSys.step_selectMat Bm f id
-  let C' := LinearSys.step_selectMat Cm id f
-  let cands' := cands.map fun x => (x.1, x.2.map fun P => LinearSys.step_selectMat P f f)
+  let G' := (LinearSys.step_selectMat G f id).sup
+  let B' := (LinearSys.step_selectMat Bm f id).sup
+  let C' := (LinearSys.step_selectMat Cm id f).sup
+  let cands' := cands.map fun x => (x.1, x.2.map fun P => (LinearSys.step_selectMat P f f).sup)
   -- 3. the verification
   LinearSys.verifySupportFuncFloat A' c' G' B' uc GU Cs C' d tFinal minStep fuel cands' steps shrink
 

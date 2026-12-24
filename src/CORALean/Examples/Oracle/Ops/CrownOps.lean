@@ -2,6 +2,7 @@ import CORALean.NN.Operations.CrownBackwardBoundFloat
 import CORALean.NN.Operations.CrownNetLayerBounds
 import CORALean.NN.Operations.CrownNetTighten
 import CORALean.Examples.Oracle.Ops.AscentCodec
+import CORALean.Examples.Oracle.Ops.CrownChainOps
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 
@@ -83,6 +84,7 @@ private def aux_column (dops : DtypeOps 𝕋) (v : Array 𝕋) : Json :=
 /-- CROWN's lower bound of every row of `C` on the network's outputs, over the input box; with
 `steps` the best along an ascent on the slopes, and per row what each step gives. -/
 def crownBackwardBoundOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  if ← isCrownChain req then return ← chainBackwardBoundOp dops req
   let op := "backwardBound"
   checkFields op req (["layers", "x", "r", "C"] ++ ascentFields)
   let ⟨n, x₀⟩ ← parseVecDyn dops.readExact (← field req "x")
@@ -114,6 +116,7 @@ def crownBackwardBoundOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 /-- `neuralNetwork.crownBounds`: the bounds of every ReLU layer's inputs, the given ones cut by
 CROWN's (`CrownNet.tighten`). -/
 def crownBoundsOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  if ← isCrownChain req then return ← chainBoundsOp dops req
   let op := "crownBounds"
   checkFields op req (["layers", "x", "r", "windows"] ++ ascentFields)
   let ⟨n, x₀⟩ ← parseVecDyn dops.readExact (← field req "x")

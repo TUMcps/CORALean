@@ -43,6 +43,7 @@ import CORALean.NN.Layers.Theorems.ActivationPowersEncloses
 import CORALean.ContSet.Zonotope.Float.Instances
 import CORALean.ContSet.PolyZonotope.Float.Instances
 import CORALean.ContSet.Conversion.Float.Instances
+import CORALean.Examples.Oracle.Ops.LineMargins
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.CrownOps
@@ -104,22 +105,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 /-- CORA.cpp's rounding margin of the square's band, `8 eps` of binary64, `2⁻⁴⁹` (exact). -/
 private def aux_squareMargin : 𝕋 := FloatOps.half^[49] FloatOps.one
-
-/-- CORA.cpp's rounding margin of the exponential's and the reciprocal's bands, `16 eps` of
-binary64, `2⁻⁴⁸` (exact). -/
-private def aux_bandMargin : 𝕋 := FloatOps.half^[48] FloatOps.one
-
-/-- `2⁻ᵏ`, exact: CORA.cpp's `N eps` of binary64 for `N = 2⁵²⁻ᵏ` (`64 eps` the cube's margin,
-`32 eps` the inverse's, `eps` and `4 eps` the trigonometric lines'). -/
-private def aux_pow2 (k : ℕ) : 𝕋 := FloatOps.half^[k] FloatOps.one
-
-/-- CORA.cpp's `kTiny`, `1e-300` in binary64, the least width its exponential's chord divides by:
-the request's `tiny`, or that one (exact only at binary64); the lines' theorems need it positive. -/
-private def aux_tiny (dops : DtypeOps 𝕋) (req : Json) : Except String 𝕋 := do
-  let tj := (fieldOpt req "tiny").getD (Json.str "6032057205060441*2^-1049")
-  let τ ← dops.readExact "tiny" (← scalarField (Json.mkObj [("tiny", tj)]) "tiny")
-  if ToRat.toRat τ ≤ 0 then throw "`tiny` must be positive"
-  pure τ
 
 /-- The natural numbers of the array `name` of `j`, exactly `len` of them, or `dflt` if absent. -/
 private def aux_nats (j : Json) (name : String) (len : ℕ) (dflt : List ℕ) :
@@ -252,20 +237,20 @@ private def aux_lineRelaxation (dops : DtypeOps 𝕋) (method : SCurveRule) (lay
     checkFields "exp" layer ["kind", "k", "p", "tiny"]
     let k ← natField layer "k"
     let p ← natField layer "p"
-    let τ ← aux_tiny dops layer
+    let τ ← tinyOf dops layer
     if !below (aux_expBound k) then throw "exp: every neuron's `u` must be at most 2^k / 2"
-    pure (expChordRelaxation k p τ aux_bandMargin)
+    pure (expChordRelaxation k p τ bandMargin)
   -- the chord bands at CORA.cpp's margins
   | "reciprocal" =>
     checkFields "reciprocal" layer ["kind", "p"]
-    pure (reciprocalRelaxation (← natField layer "p") aux_bandMargin)
+    pure (reciprocalRelaxation (← natField layer "p") bandMargin)
   | "cube" =>
     checkFields "cube" layer ["kind", "p"]
-    pure (cubeRelaxation (← natField layer "p") (aux_pow2 46))
+    pure (cubeRelaxation (← natField layer "p") (halvings 46))
   | "inverse" =>
     checkFields "inverse" layer ["kind", "p"]
     if !aboveZero then throw "inverse: every neuron's `l` must be above zero"
-    pure (inverseRelaxation (← natField layer "p") (aux_pow2 47))
+    pure (inverseRelaxation (← natField layer "p") (halvings 47))
   -- the monotone lines, at no margin
   | "softplus" =>
     checkFields "softplus" layer ["kind", "k", "p"]
@@ -441,28 +426,28 @@ private def aux_relaxation (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     -- CORA's `poly_method` bounds: the secant
     | "sigmoid" => do
       let k ← natField req "k"
-      pure fun _ => sigmoidSecantRelaxation k aux_bandMargin
+      pure fun _ => sigmoidSecantRelaxation k bandMargin
     | "tanh" => do
       let k ← natField req "k"
-      pure fun _ => tanhSecantRelaxation k aux_bandMargin
+      pure fun _ => tanhSecantRelaxation k bandMargin
     | "square" => pure fun _ => squareChordTangentRelaxation aux_squareMargin
     | "exp" => do
       let k ← natField req "k"
       let p ← natField req "p"
-      let τ ← aux_tiny dops req
-      pure fun _ => expChordRelaxation k p τ aux_bandMargin
+      let τ ← tinyOf dops req
+      pure fun _ => expChordRelaxation k p τ bandMargin
     | "reciprocal" => do
       let p ← natField req "p"
-      pure fun _ => reciprocalRelaxation p aux_bandMargin
+      pure fun _ => reciprocalRelaxation p bandMargin
     | "cube" => do
       let p ← natField req "p"
-      pure fun _ => cubeRelaxation p (aux_pow2 46)
+      pure fun _ => cubeRelaxation p (halvings 46)
     | "inverse" => do
       let p ← natField req "p"
       -- CORA.cpp's line exists for `0 < l` only (`kOutOfRangeMessage` otherwise)
       if (List.finRange n).any fun i => !FloatOps.ltStrict FloatOps.zero (l i) then
         throw "relaxation: `inverse` needs every `l` above zero"
-      pure fun _ => inverseRelaxation p (aux_pow2 47)
+      pure fun _ => inverseRelaxation p (halvings 47)
     | "softplus" => do
       let k ← natField req "k"
       let p ← natField req "p"
@@ -482,7 +467,7 @@ private def aux_relaxation (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       pure fun _ => invSqrtRootLineRelaxation regression k p
     | "sin" | "cos" => do
       let k ← natField req "k"
-      pure fun _ => trigRelaxation (kind == "cos") k (aux_pow2 48) (aux_pow2 52) (aux_pow2 50)
+      pure fun _ => trigRelaxation (kind == "cos") k (halvings 48) (halvings 52) (halvings 50)
     | "relu" => match fieldOpt req "alpha" with
       | none => pure fun _ => reluRelaxation reluSlope
       | some aj => do
@@ -497,17 +482,13 @@ private def aux_relaxation (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     ("offset", printVec dops.showExact fun i => (R i).offset (l i) (u i)),
     ("error", printVec dops.showExact fun i => (R i).error (l i) (u i))]
 
-/-- `N * 2⁻⁵²`, CORA.cpp's `N eps` of binary64 (exact for `N < 2⁵³`). -/
-private def aux_epsTimes (dops : DtypeOps 𝕋) (N : ℕ) : Except String 𝕋 := do
-  dops.readExact "eps" (← scalarField (Json.mkObj [("eps", Json.str s!"{N}*2^-52")]) "eps")
-
 /-- `nnLayer.productLine`: the lines of `a_i b_i`, `a` the first `n` rows of `Z` and `b` the rest,
 with the interval center's radii `dr` (none: zero; `E` is not read), at CORA.cpp's margins. -/
 private def aux_productLine (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "productLine" req ["Z", "dr", "p", "tiny"]
   let dz ← parseZonotope dops.readExact (← field req "Z")
   let p ← natField req "p"
-  let τ ← aux_tiny dops req
+  let τ ← tinyOf dops req
   let m := dz.n
   if m % 2 ≠ 0 then throw s!"productLine: `Z` needs an even dimension, not {m}"
   let n := m / 2
@@ -515,8 +496,8 @@ private def aux_productLine (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     | none => pure fun _ => FloatOps.zero
     | some j => parseVecFixed dops.readExact m j
   let q := dz.Z.h
-  let w₁ ← aux_epsTimes dops (2 * (q + 2) + 16)
-  let w₂ := aux_bandMargin (𝕋 := 𝕋)
+  let w₁ ← epsTimes dops (2 * (q + 2) + 16)
+  let w₂ := bandMargin (𝕋 := 𝕋)
   if hm : 0 < m then
     -- coordinate `i` of `a` is row `i`, of `b` row `n + i`
     let row : ℕ → Fin m := fun i => ⟨i % m, Nat.mod_lt _ hm⟩
@@ -537,7 +518,7 @@ private def aux_productPlanes (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "productPlanes" req ["Z", "dr", "p", "tiny", "l", "u", "mix", "side", "up"]
   let dz ← parseZonotope dops.readExact (← field req "Z")
   let p ← natField req "p"
-  let τ ← aux_tiny dops req
+  let τ ← tinyOf dops req
   let m := dz.n
   if m % 2 ≠ 0 then throw s!"productPlanes: `Z` needs an even dimension, not {m}"
   let n := m / 2
@@ -552,8 +533,8 @@ private def aux_productPlanes (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let up ← match fieldOpt req "up" with
     | some (.bool v) => pure v
     | _ => throw "productPlanes: `up` must be true or false"
-  let w₁ ← aux_epsTimes dops (2 * (dz.Z.h + 2) + 16)
-  let w₂ := aux_bandMargin (𝕋 := 𝕋)
+  let w₁ ← epsTimes dops (2 * (dz.Z.h + 2) + 16)
+  let w₂ := bandMargin (𝕋 := 𝕋)
   if hm : 0 < m then
     let row : ℕ → Fin m := fun i => ⟨i % m, Nat.mod_lt _ hm⟩
     let plane : Fin n → 𝕋 × 𝕋 × 𝕋 := fun i =>
@@ -584,9 +565,9 @@ private def aux_softmaxUpperLine (dops : DtypeOps 𝕋) (req : Json) : Resp := d
     throw "softmaxUpperLine: `W` and `b` must not be negative"
   if !(List.finRange n).all fun t => FloatOps.le (ud t) (aux_expBound k) then
     throw "softmaxUpperLine: every `ud` must be at most 2^k / 2"
-  let w₂ ← aux_epsTimes dops (4 * (n + 4))
+  let w₂ ← epsTimes dops (4 * (n + 4))
   let lines : Vector (Option (𝕋 × 𝕋 × Vec 𝕋 n)) m := Vector.ofFn fun i =>
-    softmaxUpperLine k p aux_bandMargin w₂ (W i) (b i) (l i) (u i) ld ud
+    softmaxUpperLine k p bandMargin w₂ (W i) (b i) (l i) (u i) ld ud
   let line := lines.get
   let e : Vec 𝕋 n := ((List.finRange m).findSome? fun i => (line i).map (·.2.2)).getD
     fun _ => FloatOps.zero
@@ -604,7 +585,7 @@ private def aux_softmaxSumBounds (dops : DtypeOps 𝕋) (req : Json) : Resp := d
   let ⟨m, W⟩ ← parseMatColsFixed dops.readExact n (← field req "W")
   let b ← parseVecFixed dops.readExact m (← field req "b")
   let k ← natField req "k"
-  let I := softmaxSumBounds k (← aux_epsTimes dops (n + 4)) W b l u
+  let I := softmaxSumBounds k (← epsTimes dops (n + 4)) W b l u
   pure [("inf", printVec dops.showExact I.inf), ("sup", printVec dops.showExact I.sup)]
 
 /-- The layers of the list, in order, on the set. -/
@@ -720,8 +701,8 @@ def handleNnLayerOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option R
   | "productPlanes" => some (aux_productPlanes dops req)
   | "derivative" => some (layerDerivativeOp dops req)
   | "productBackward" => some (do
-    productBackwardOp dops req (← aux_tiny dops req)
-      (fun h => aux_epsTimes dops (2 * (h + 2) + 16)) aux_bandMargin)
+    productBackwardOp dops req (← tinyOf dops req)
+      (fun h => epsTimes dops (2 * (h + 2) + 16)) bandMargin)
   | "softmaxUpperLine" => some (aux_softmaxUpperLine dops req)
   | "productLine" => some (aux_productLine dops req)
   | "softmaxSumBounds" => some (aux_softmaxSumBounds dops req)
