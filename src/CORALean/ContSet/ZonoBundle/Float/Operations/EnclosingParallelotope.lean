@@ -1,5 +1,7 @@
 module
 
+public import CORALean.ContSet.ZonoBundle.Float.Operations.Materialise
+public import CORALean.ContSet.Interval.Float.Operations.StoreMat
 public import CORALean.ContSet.ZonoBundle.Float.Operations.IntervalAll
 public import CORALean.ContSet.ZonoBundle.Float.Operations.Mtimes
 public import CORALean.ContSet.ZonoBundle.Float.Operations.Parallelotope
@@ -56,12 +58,13 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 identity if not. -/
 def ZonoBundle.enclosingParallelotope (zB : ZonoBundle (Vec 𝕋 n)) (hk : 0 < zB.k)
     (Γ : Mat 𝕋 n n) : Zonotope (Vec 𝕋 n) :=
-  let Hc := Zonotope.basisInverse Γ                                  -- inv(Γ), a candidate
+  let Γ := (Interval.storeMat Γ).inf
+  let Hc := (Interval.storeMat (Zonotope.basisInverse Γ)).inf        -- inv(Γ), a candidate
   let ok := le (Zonotope.rightInvQ Γ Hc) (half one)                  -- checks: ‖1 - Γ H‖ ≤ 1/2
   let I : Mat 𝕋 n n := fun i j => if i = j then one else zero
   let Γ' := if ok then Γ else I                                      -- directions to undo
   let H := if ok then Hc else I
-  let B := (zB.mtimes H).intervalAll hk                              -- box(Γ⁻¹ Z_∩)
+  let B := ((zB.mtimes H).materialise.intervalAll hk).materialise      -- box(Γ⁻¹ Z_∩)
   let m := maximumOver (zB.intervalAll hk).magnitude                 -- reach of the bundle
   ZonoBundle.parallelotope Γ' H B m                                  -- Γ' box(Γ'⁻¹ Z_∩)
 

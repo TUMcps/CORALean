@@ -1,5 +1,7 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Theorems.Basic
+public import CORALean.ContSet.ZonoBundle.Float.Theorems.MaterialiseEq
 public import CORALean.ContSet.ZonoBundle.Float.Operations.EnclosingParallelotope
 public import CORALean.ContSet.ZonoBundle.Float.Theorems.IntervalAllContains
 public import CORALean.ContSet.ZonoBundle.Float.Operations.Mtimes
@@ -50,12 +52,16 @@ theorem ZonoBundle.enclosingParallelotope_outer (zB : ZonoBundle (Vec 𝕋 n)) (
     (Γ : Mat 𝕋 n n) : -- --- CONCL ---
     zB.toSet ⊆ (zB.enclosingParallelotope hk Γ).toSet := by -- --- PROOF ---
   intro x hx
-  exact ZonoBundle.parallelotope_contains _ _ _ _
-    (ZonoBundle.intervalAll_contains (zB.mtimes _) hk
-      (SetIntersection.memberwise_outer (Set.image (toRealMat _ *ᵥ ·)) Set.monotone_image
-        (fun i => ⟨i, Zonotope.mtimes_outer _ (zB.Z i)⟩) ⟨x, hx, rfl⟩))
+  -- the parallelotope holds a point whose coordinates and size its box and bound hold
+  refine ZonoBundle.parallelotope_contains _ _ _ _ ?_
     (fun j => le_trans (Interval.abs_le_magnitude (ZonoBundle.intervalAll_contains zB hk hx) j)
       (le_maximumOver _ j))
+  -- the stored box and bundle are the box and the bundle
+  rw [Interval.materialise_eq]
+  refine ZonoBundle.intervalAll_contains (zB.mtimes _).materialise hk ?_
+  rw [ZonoBundle.materialise_eq]
+  exact SetIntersection.memberwise_outer (Set.image (toRealMat _ *ᵥ ·)) Set.monotone_image
+    (fun i => ⟨i, Zonotope.mtimes_outer _ (zB.Z i)⟩) ⟨x, hx, rfl⟩
 
 end CORALean.Float
 

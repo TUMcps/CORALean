@@ -142,6 +142,12 @@ public import CORALean.NN.Layers.Theorems.SoftmaxUpperLineHolds
 public import CORALean.NN.Layers.Theorems.SigmoidExtremumRelaxationEncloses
 public import CORALean.NN.Layers.Theorems.SigmoidSecantRelaxationEncloses
 public import CORALean.NN.Layers.Theorems.TanhSecantRelaxationEncloses
+public import CORALean.NN.Layers.Theorems.ActivationNameRangeMem
+public import CORALean.NN.Layers.Theorems.ActivationNameFnHasDerivAt
+public import CORALean.NN.Layers.Theorems.ActivationNameDerivRangeMem
+public import CORALean.NN.Layers.Theorems.ProductDerivativeHasDerivAt
+public import CORALean.NN.Layers.Theorems.ProductBackwardLe
+public import CORALean.NN.Layers.Theorems.ProductLineBackwardLe
 
 /-!
 # What the standard layers enclose, collected

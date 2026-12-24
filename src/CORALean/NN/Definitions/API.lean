@@ -71,6 +71,8 @@ public import CORALean.NN.Definitions.SetBasedNetBounding
 public import CORALean.NN.Definitions.SetBasedNetEnclosures
 public import CORALean.NN.Definitions.SetBasedNetSlopeOptions
 public import CORALean.NN.Definitions.SetBasedNetSplit
+public import CORALean.NN.Definitions.NamedNetFloat
+public import CORALean.NN.Definitions.SetBasedNetHoldsOnBoxes
 
 /-!
 # What a network means, collected

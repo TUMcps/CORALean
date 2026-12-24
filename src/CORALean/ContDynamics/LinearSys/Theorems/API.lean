@@ -374,6 +374,9 @@ public import CORALean.ContDynamics.LinearSys.Theorems.IsReachStateNearPost
 public import CORALean.ContDynamics.LinearSys.Theorems.IsReachStepNearPost
 public import CORALean.ContDynamics.LinearSys.Theorems.IsReachStateNearInitReach
 public import CORALean.ContDynamics.LinearSys.Theorems.IsTrajectoryReachRunNearOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.OneStepMovedOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.OneStepClosedFormMovedOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.ReachRunInputOuter
 
 /-!
 # What `LinearSys` guarantees

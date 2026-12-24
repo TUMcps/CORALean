@@ -177,7 +177,7 @@ theorem Layer.conv2d_encloses (g : Conv2dGeometry) (hg : g.IsValid)
         (j.1 / (g.Ho * g.Wo)) (j.1 / g.Wo % g.Ho) (j.1 % g.Wo) + toReal (b j) := by -- --- PROOF ---
   refine (Layer.linear_encloses _ b).congr fun x => funext fun j => ?_
   symm
-  show (toRealMat (Layer.step_conv2dMat g K) *ᵥ x) j + toReal (b j) = _
+  show (toRealMat (g.mat K) *ᵥ x) j + toReal (b j) = _
   congr 1
   -- the output channel is in range
   have ho : j.1 / (g.Ho * g.Wo) < g.outC := by
@@ -186,10 +186,10 @@ theorem Layer.conv2d_encloses (g : Conv2dGeometry) (hg : g.IsValid)
     ring
   set o := j.1 / (g.Ho * g.Wo) with ho_def
   -- no two taps of one output read the same input
-  have hinj : ∀ a b' : Fin g.taps, ∀ i, Layer.step_conv2dTap g j.1 a.1 = some i →
-      Layer.step_conv2dTap g j.1 b'.1 = some i → a = b' := by
+  have hinj : ∀ a b' : Fin g.taps, ∀ i, g.tap j.1 a.1 = some i →
+      g.tap j.1 b'.1 = some i → a = b' := by
     intro a a' i ha ha'
-    unfold Layer.step_conv2dTap at ha ha'
+    unfold Conv2dGeometry.tap at ha ha'
     dsimp only at ha ha'
     split_ifs at ha with h1
     split_ifs at ha' with h2
@@ -205,22 +205,22 @@ theorem Layer.conv2d_encloses (g : Conv2dGeometry) (hg : g.IsValid)
       rw [Nat.mul_comm g.kh, ← Nat.div_div_eq_div_mul, Nat.div_add_mod', Nat.div_add_mod']
     exact Fin.ext (by rw [← back a.1, ← back a'.1, hc', hky, hkx])
   -- the row against `x`, tap by tap
-  have hrow := aux_dot (𝕋 := 𝕋) x (fun l : Fin g.taps => Layer.step_conv2dTap g j.1 l.1)
+  have hrow := aux_dot (𝕋 := 𝕋) x (fun l : Fin g.taps => g.tap j.1 l.1)
     (fun l => K ⟨o, ho⟩ l) hinj
-  have hmat : (toRealMat (Layer.step_conv2dMat (n := n) g K) *ᵥ x) j
+  have hmat : (toRealMat (g.mat (n := n) K) *ᵥ x) j
       = (∑ i : Fin n, toReal (Fin.foldr g.taps (fun l acc =>
-          if Layer.step_conv2dTap g j.1 l.1 = some i.1 then K ⟨o, ho⟩ l else acc)
+          if g.tap j.1 l.1 = some i.1 then K ⟨o, ho⟩ l else acc)
           (FloatOps.zero : 𝕋)) * x i : ℝ) := by
-    show (∑ i : Fin n, toReal (Layer.step_conv2dMat g K j i) * x i : ℝ) = _
+    show (∑ i : Fin n, toReal (g.mat K j i) * x i : ℝ) = _
     refine Finset.sum_congr rfl fun i _ => ?_
-    unfold Layer.step_conv2dMat
+    unfold Conv2dGeometry.mat
     simp only [← ho_def, dif_pos ho]
   rw [hmat, hrow]
   -- the sum over the taps as a function of the flat index alone
-  set F : ℕ → ℝ := fun l => (Layer.step_conv2dTap g j.1 l).elim 0 fun i =>
+  set F : ℕ → ℝ := fun l => (g.tap j.1 l).elim 0 fun i =>
     (if h : l < g.taps then toReal (K ⟨o, ho⟩ ⟨l, h⟩) else 0) *
       if h : i < n then x ⟨i, h⟩ else 0 with hF
-  have hsum : (∑ l : Fin g.taps, (Layer.step_conv2dTap g j.1 l.1).elim 0 fun i =>
+  have hsum : (∑ l : Fin g.taps, (g.tap j.1 l.1).elim 0 fun i =>
       toReal (K ⟨o, ho⟩ l) * if h : i < n then x ⟨i, h⟩ else 0) = ∑ l : Fin g.taps, F l.1 := by
     refine Finset.sum_congr rfl fun l _ => ?_
     simp only [hF, l.2, dif_pos]
@@ -242,7 +242,7 @@ theorem Layer.conv2d_encloses (g : Conv2dGeometry) (hg : g.IsValid)
     omega
   obtain ⟨e1, e2, e3⟩ := aux_tapIndex g (ci := ci) hky hkx
   -- the tap of `(ci, ky, kx)` reads the padded input at its position, or nothing
-  simp only [hF, Layer.step_conv2dTap, e1, e2, e3, dif_pos hl, dif_pos (And.intro ho hl), ← ho_def,
+  simp only [hF, Conv2dGeometry.tap, e1, e2, e3, dif_pos hl, dif_pos (And.intro ho hl), ← ho_def,
     Conv2dGeometry.padded]
   split <;> simp
 

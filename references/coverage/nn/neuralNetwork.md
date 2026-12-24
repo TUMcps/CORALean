@@ -295,17 +295,46 @@ is reached ([`SetBasedNet.dropEmpty_keepsReached`](../../../src/CORALean/NN/Theo
 inputs with a positive radius, on a graph with any activations. A box it verifies has no unsafe input
 ([`GraphNet.rootSafe_sound`](../../../src/CORALean/NN/Theorems/GraphNetRootSafeSound.lean)).
 
+**`verify` — derivatives and the step through a product.** The backward passes take a row through the derivative of a layer.
+Neuron by neuron it is [`ActivationName.deriv`](../../../src/CORALean/NN/Layers/Definitions/ActivationNameDeriv.lean), the derivative away from the kinks
+([`ActivationName.fn_hasDerivAt`](../../../src/CORALean/NN/Layers/Theorems/ActivationNameFnHasDerivAt.lean)), and
+[`ActivationName.derivRange`](../../../src/CORALean/NN/Layers/Operations/ActivationNameDerivRange.lean) encloses it over a box
+([`ActivationName.derivRange_mem`](../../../src/CORALean/NN/Layers/Theorems/ActivationNameDerivRangeMem.lean)). A product `[a; b]` has the partial derivatives
+`[b; a]` ([`productDerivative_hasDerivAt`](../../../src/CORALean/NN/Layers/Theorems/ProductDerivativeHasDerivAt.lean)). A row before a product, taken through the line of
+its set, is a lower bound of the row after it ([`productLineBackward`](../../../src/CORALean/NN/Layers/Operations/ProductLineBackward.lean),
+[`productLineBackward_le`](../../../src/CORALean/NN/Layers/Theorems/ProductLineBackwardLe.lean), and for any line of the
+product [`productBackward_le`](../../../src/CORALean/NN/Layers/Theorems/ProductBackwardLe.lean)).
+
+**`verify` — the boxes and the chunks.** CORA.cpp bounds the property's box joined with its ends rounded to binary32
+([`SetBasedNet.outerBox`](../../../src/CORALean/NN/Operations/SetBasedNetOuterBox.lean)), and a property of many cases in chunks
+([`SetBasedNet.caseChunks`](../../../src/CORALean/NN/Operations/SetBasedNetCaseChunks.lean)). A verdict is a claim on the box of every case
+([`SetBasedNet.HoldsOnBoxes`](../../../src/CORALean/NN/Definitions/SetBasedNetHoldsOnBoxes.lean)). One on larger boxes is one on the property's
+([`SetBasedNet.HoldsOnBoxes.mono`](../../../src/CORALean/NN/Theorems/SetBasedNetHoldsOnBoxesMono.lean),
+[`SetBasedNet.holdsOnBoxes_of_outerBox`](../../../src/CORALean/NN/Theorems/SetBasedNetOuterBoxHolds.lean)), and one on every chunk is one on all cases
+([`SetBasedNet.holdsOnBoxes_of_caseChunks`](../../../src/CORALean/NN/Theorems/SetBasedNetCaseChunksHolds.lean)).
+
+**`verify` — a counterexample.** The search reports a point and its output, found by any means. The point is checked on the
+network itself: it lies in the box of a case, and every output in the box that
+[`NamedNet.evaluateBox`](../../../src/CORALean/NN/Operations/NamedNetEvaluateBox.lean) encloses there
+([`NamedNet.evaluateBox_encloses`](../../../src/CORALean/NN/Theorems/NamedNetEvaluateBoxEncloses.lean)) lies in a polytope of that case
+([`NamedNet.violatesAt`](../../../src/CORALean/NN/Operations/NamedNetViolatesAt.lean)). The exact network, its activations the functions of
+their names, then violates the property
+([`NamedNet.violatesAt_sound`](../../../src/CORALean/NN/Theorems/NamedNetViolatesAtSound.lean)).
+
 **`verify` — lines of further layers.** CORA.cpp's verification bounds a floor layer by
-[`floorRelaxation`](../../../src/CORALean/NN/Layers/Theorems/FloorRelaxationEncloses.lean), a product `a b` on a row by a mix of
+[`floorRelaxation`](../../../src/CORALean/NN/Layers/Operations/FloorRelaxation.lean), a product `a b` on a row by a mix of
 its set's line and McCormick's planes
 ([`productSetPlane_holds`](../../../src/CORALean/NN/Layers/Theorems/ProductSetPlaneHolds.lean)), and a softmax from above by a line
 in the inputs of its exponentials
 ([`softmaxUpperLine_holds`](../../../src/CORALean/NN/Layers/Theorems/SoftmaxUpperLineHolds.lean)). CORA has none of these.
 
 **`verify` — max pooling and windows.** A max pooling is such a graph, ReLUs of differences and additions
-([`Real.GraphNet.maxPool_eval`](../../../src/CORALean/NN/Theorems/GraphNetMaxPoolEval.lean)), and a convolution a matrix. CROWN's
-windows (`relu_bab_crown_windows`) leave out exact zeros of the pass on such matrices, so the bounds are the
-whole pass's, which the runs take. Sigmoid and tanh layers have no run here.
+([`Real.GraphNet.maxPool_eval`](../../../src/CORALean/NN/Theorems/GraphNetMaxPoolEval.lean)), and a convolution a matrix.
+CROWN's windows (`relu_bab_crown_windows`) bound a neuron on the net of the pixels that it reads
+([`Conv2dGeometry.reads`](../../../src/CORALean/NN/Layers/Operations/Conv2dGeometryReads.lean),
+[`CrownNet.window`](../../../src/CORALean/NN/Operations/CrownNetWindow.lean)). That net computes the values of the whole one at its slots
+([`CrownNet.window_traces`](../../../src/CORALean/NN/Theorems/CrownNetWindowTraces.lean)), so its bounds hold of the neuron
+([`CrownNet.windowBounds_holds`](../../../src/CORALean/NN/Theorems/CrownNetWindowBoundsHolds.lean)). Sigmoid and tanh layers have no run here.
 
 **`verify` — a search in float32, the bound in float64.** CORA.cpp takes the steps on the slopes and
 multipliers, and picks the neuron to split (`crown_bab_fsb`), by any means it likes; the run gets them as guides

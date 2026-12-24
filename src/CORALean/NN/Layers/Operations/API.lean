@@ -165,6 +165,13 @@ public import CORALean.NN.Layers.Operations.SoftmaxUpperLine
 public import CORALean.NN.Layers.Operations.SigmoidExtremumRelaxation
 public import CORALean.NN.Layers.Operations.SigmoidSecantRelaxation
 public import CORALean.NN.Layers.Operations.TanhSecantRelaxation
+public import CORALean.NN.Layers.Operations.ActivationNameRange
+public import CORALean.NN.Layers.Operations.Conv2dGeometryTap
+public import CORALean.NN.Layers.Operations.Conv2dGeometryMat
+public import CORALean.NN.Layers.Operations.Conv2dGeometryReads
+public import CORALean.NN.Layers.Operations.ActivationNameDerivRange
+public import CORALean.NN.Layers.Operations.ProductBackward
+public import CORALean.NN.Layers.Operations.ProductLineBackward
 
 /-!
 # The standard layers, collected

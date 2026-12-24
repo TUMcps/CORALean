@@ -273,6 +273,7 @@ public import CORALean.Global.IntervalIntegrableMulVecAddOfBounded
 public import CORALean.Global.RepBlockDiag
 public import CORALean.Global.VertexTensor
 public import CORALean.Global.VertexTensorExact
+public import CORALean.Global.ExprFnIsRegularAtOfBox
 
 /-!
 # Global definitions, collected

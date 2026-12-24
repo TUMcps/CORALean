@@ -99,6 +99,13 @@ a tree are open
 so a compact box of them has one. The theorems speak of every solution on the horizon, as before. That one
 exists they do not say.
 
+**`linearize` — the symbolic derivative.** CORA.cpp's `Expr::diff` is the derivative where the expression is regular
+([`ExprData.diffFloat_hasDerivAt`](../../../src/CORALean/Global/ExprDiffFloatHasDerivAt.lean)). The domain check of a box decides that for every
+point of it: the expression as a tree ([`ExprData.toDynExpr`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/ExprDataToDynExpr.lean)) is
+regular on the box ([`ExprData.isRegularAt_of_isRegularCheck`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/ExprDataIsRegularAtOfCheck.lean)).
+CORA.cpp checks the inverse and hyperbolic functions too, by the open domain of the argument's range
+([`ExprFn.isRegularAt_of_box`](../../../src/CORALean/Global/ExprFnIsRegularAtOfBox.lean)).
+
 **`linReach_adaptive` and `reach_adaptive` at `'poly-adaptive'` — float layer.** [`NonlinearSys.FloatHessModel.reachPolyAdaptiveFloat`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/ReachPolyAdaptiveFloat.lean),
 [`NonlinearSys.FloatHessModel.linReachPolyAdaptiveFloat`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/LinReachPolyAdaptiveFloat.lean) and
 [`NonlinearSys.FloatHessModel.linReachPolyAdaptivePassFloat`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/LinReachPolyAdaptivePassFloat.lean)

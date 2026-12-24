@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Operations.StoreMat
 public import CORALean.ContSet.Interval.Float.Operations.BoundaryRatioAt
 public import CORALean.ContSet.Interval.Float.Operations.BoundaryRatio
 public import CORALean.ContSet.Interval.Float.Operations.BoundaryPoint

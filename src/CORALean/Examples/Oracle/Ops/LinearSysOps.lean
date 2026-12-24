@@ -27,8 +27,8 @@ import CORALean.ContDynamics.LinearSys.Operations.ErrorSolutionAdaptiveFloat
 import CORALean.ContDynamics.LinearSys.Operations.ExpIntervalFloat
 import CORALean.ContDynamics.LinearSys.Operations.InputSolutionFloat
 import CORALean.ContDynamics.LinearSys.Operations.IsCanonicalFormFloat
-import CORALean.ContDynamics.LinearSys.Operations.OneStepFloat
-import CORALean.ContDynamics.LinearSys.Operations.OneStepClosedFormFloat
+import CORALean.ContDynamics.LinearSys.Operations.OneStepMoved
+import CORALean.ContDynamics.LinearSys.Operations.OneStepClosedFormMoved
 import CORALean.ContDynamics.LinearSys.Operations.ReachAdaptiveSoundFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachStandardSoundFloat
 import CORALean.ContDynamics.LinearSys.Operations.ReachFloat
@@ -771,15 +771,18 @@ def handleLinearSysStepOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Re
   -- one block of the reachable set: the time-point and time-interval sets
   | "oneStep" =>
     checkFields op req (sysFields ++ ["X", "U", "u", "timeStep", "taylorTerms"])
-    let s := sys.oneStepFloat (← aux_zono dops req "X" n) (← aux_zono dops req "U" n)
-      (← parseVecFixed dops.readExact n (← field req "u")) (← aux_timeStep dops req)
-      (← natField req "taylorTerms")
-    pure [("timePoint", printZonotope dops.showExact s.Rtp),
-      ("timeInterval", printZonotope dops.showExact s.Rti)]
+    -- the center of `U` joins `u` first, else the set over the step would lose its start
+    match sys.oneStepMoved (← aux_zono dops req "X" n) (← aux_zono dops req "U" n)
+        (← parseVecFixed dops.readExact n (← field req "u")) (← aux_timeStep dops req)
+        (← natField req "taylorTerms") with
+    | none => throw "refused: `timeStep` must be positive, `taylorTerms` at least 2 and \
+        admissible, and the error box of `U` must hold 0"
+    | some s => pure [("timePoint", printZonotope dops.showExact s.Rtp),
+        ("timeInterval", printZonotope dops.showExact s.Rti)]
   -- CORA's closed form of the step: `none` when the exponential cannot be enclosed
   | "oneStepClosedForm" =>
     checkFields op req (sysFields ++ ["X", "U", "u", "timeStep", "taylorTerms"])
-    match sys.oneStepClosedFormFloat (← aux_zono dops req "X" n) (← aux_zono dops req "U" n)
+    match sys.oneStepClosedFormMoved (← aux_zono dops req "X" n) (← aux_zono dops req "U" n)
         (← parseVecFixed dops.readExact n (← field req "u")) (← aux_timeStep dops req)
         (← natField req "taylorTerms") with
     | none => pure [("timePoint", Json.null), ("timeInterval", Json.null)]

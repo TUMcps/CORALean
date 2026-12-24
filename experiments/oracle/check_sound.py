@@ -67,6 +67,10 @@ arithmetic -- never floats:
   opposite inequality rows (`check_con_hyperplane`).
 * `syntaxTree.contract`: sampled points of the box have their value in `value`, those with a value in
   the target lie in the contracted box (`check_syntax_tree`).
+* `nnLayer.derivative`: the derivatives at points of the boxes; `nnLayer.productBackward`: the rows
+  before the layer at corners of the set (`check_layer_steps`).
+* `linearSys.oneStep`, `linearSys.oneStepClosedForm`: the states of one step (`check_one_step`).
+* `neuralNetwork.verifyCases`: the boxes hold the property's, the chunks every case once.
 * `linearSys.initReachPost`: runs under corner inputs lie in the sets of every step;
   `linearSys.stepSolutions`: the states of one step lie in each solution
   (`check_init_reach_post`, `check_step_solutions`).
@@ -84,8 +88,10 @@ arithmetic -- never floats:
 * `linParamSys.reachZono`: the same runs at five values of the parameter (`check_param_reach`),
   of a varying type at the corners of the parameters and at runs that switch between them, and
   the ends of its steps' runs lie in `timePoint`.
+* `neuralNetwork.evaluatePoint`, `isCounterexample`, `windowBounds`: the exact output lies in the
+  box, in a polytope of the point's case, between the neurons' bounds (`check_batch17`).
 * `global.linprogScale`: every row is a positive multiple; `global.vertexTensor`: the vertices of
-  every member; `taylm.fromInterval`: the models reach both ends (`check_batch16`).
+  every member; `taylm.fromInterval`, `taylm.affine`: the models reach both ends (`check_batch16`).
 * `floatPrimitives.directed`: the double next to the exact result (`check_directed`).
 * `global.exactTime`: the sums, their nearest doubles and `ratUp` recomputed over ℚ;
   `global.timeSetdiff`: a grid of times is covered before and not after only within `[t0, t1]`;
@@ -99,7 +105,6 @@ arithmetic -- never floats:
 * `neuralNetwork.verifyPgd`, `neurNetContrSys.verify`, `levelSet.intersect`,
   `linearSys.reachKrylov`, `nonlinDASys.linError`, `global.expr`, `global.trajectory`,
   `polytope.compactRows`, `polytope.hullPrograms`, `conZonotope.factorPrograms`,
-  `taylm.affine`,
   the conversions `taylm.fromPolyZonotope`, `taylm.polyZonotope`, `taylm.conPolyZono`, and
   `conPolyZono.rescale` in CORA.cpp's order, and the four
   `onlineReachSetAnalyzer` ops (CORA's epsilon test for ties): served at `nearest` only (no
@@ -959,6 +964,16 @@ def graph_apply(layers, x):
             z = [F(2 / (1 + (-2 * dec(v)).exp()) - 1) for v in z]
         elif act == "square":
             z = [v * v for v in z]
+        elif act == "cube":
+            z = [v * v * v for v in z]
+        elif act == "exp":
+            z = [F(dec(v).exp()) for v in z]
+        elif act == "reciprocal":
+            z = [1 / max(v, F(1)) for v in z]
+        elif act in ("sin", "cos"):
+            # the series, whose terms fall below 1e-60 for the fixtures' arguments
+            z = [F(sum((-1) ** i * dec(v) ** (2 * i + (act == "sin")) /
+                       math.factorial(2 * i + (act == "sin")) for i in range(60))) for v in z]
         elif act == "product":
             h = len(z) // 2
             z = [z[i] * z[h + i] for i in range(h)] + [F(0)] * h
@@ -1780,6 +1795,10 @@ def check_nn_op(op, req, resp, fails):
         return
     if op == "neuralNetwork.rootCheck":
         check_root_check(req, resp, fails)
+        return
+    if op in ("neuralNetwork.evaluatePoint", "neuralNetwork.isCounterexample",
+              "neuralNetwork.windowBounds", "neuralNetwork.verifyCases"):
+        check_batch17(op, req, resp, fails)
         return
     if op == "neuralNetwork.backwardBound":
         check_backward_bound(req, resp, fails)
@@ -3815,8 +3834,28 @@ def step_hulls(point, interval, n):
     return (*box(point), *box(interval))
 
 
+def sum_vec(parts):
+    """The sum of column vectors of the wire, exactly, as one of them."""
+    total = [sum(v) for v in zip(*map(parse_vec, parts))]
+    return {"rows": len(total), "cols": 1, "data": [f"{v.numerator}*2^{-v.denominator.bit_length() + 1}"
+                                                    for v in total]}
+
+
+def check_one_step(op, req, resp, fails):
+    """`linearSys.oneStep`, `oneStepClosedForm`: the states of one step under inputs `u + U` lie in
+    the hulls of both sets, wherever the center of `U` is."""
+    if resp["timePoint"] is None:
+        return
+    n, _, _ = parse_mat(req["A"])
+    unit = {"rows": n, "cols": n, "data": [f"{int(i == j)}*2^0" for i in range(n) for j in range(n)]}
+    sub = {"id": req.get("id"), "A": req["A"], "B": unit, "x0": req["X"]["c"],
+           "G0": req["X"]["G"], "uc": sum_vec([req["u"], req["U"]["c"]]), "GU": req["U"]["G"]}
+    check_linear_runs(op, sub, [parse_scalar(req["timeStep"])],
+                      [step_hulls(resp["timePoint"], resp["timeInterval"], n)], fails)
+
+
 def check_init_reach_post(req, resp, fails):
-    """`linearSys.initReachPost` (`LinearSys.IsCanonicalTrajectory.reachRunNear_outer`): the states
+    """`linearSys.initReachPost` (`LinearSys.IsCanonicalTrajectory.reachRunInput_outer`): the states
     of `linear_runs` lie in the hulls of the sets of every step."""
     n, _, _ = parse_mat(req["A"])
     if len(resp["steps"]) != req["steps"]:
@@ -3825,8 +3864,9 @@ def check_init_reach_post(req, resp, fails):
     sub = {"id": req.get("id"), "A": req["A"], "x0": req["X"]["c"], "G0": req["X"]["G"]}
     if "u" in req or "U" in req:
         sub["B"] = req["B"]
-        if "u" in req:
-            sub["uc"] = req["u"]
+        # the inputs are `u` plus the center of `U` plus its generators
+        parts = ([req["u"]] if "u" in req else []) + ([req["U"]["c"]] if "U" in req else [])
+        sub["uc"] = sum_vec(parts)
         if "U" in req:
             sub["GU"] = req["U"]["G"]
     hulls = [step_hulls(s["timePoint"], s["timeInterval"], n) for s in resp["steps"]]
@@ -4512,6 +4552,113 @@ def check_directed(req, resp, fails):
             fails.append(f"id {req.get('id')}: directed: widen of pair {i}")
 
 
+def conv_apply(layer, x):
+    """The exact convolution of `neuralNetwork.windowBounds` on a point, channel-major."""
+    C, H, W = layer["input"]
+    (kh, kw), (sh, sw) = layer["kshape"], layer.get("stride", [1, 1])
+    (dh, dw), (pt, pl, pb, pr) = layer.get("dilation", [1, 1]), layer.get("pads", [0] * 4)
+    co, _, K = parse_mat(layer["kernel"])
+    g, b, y = layer.get("groups", 1), parse_vec(layer["b"]), []
+    for o in range(co):
+        for i in range((H + pt + pb - dh * (kh - 1) - 1) // sh + 1):
+            for j in range((W + pl + pr - dw * (kw - 1) - 1) // sw + 1):
+                v = b[len(y)]
+                for t, k in enumerate(K[o]):
+                    c = o // (co // g) * (C // g) + t // (kh * kw)
+                    h, w = i * sh + t // kw % kh * dh - pt, j * sw + t % kw * dw - pl
+                    if 0 <= h < H and 0 <= w < W:
+                        v += k * x[(c * H + h) * W + w]
+                y.append(v)
+    return y
+
+
+def layer_derivative(name, t):
+    """The derivative of the activation `name` at `t` (`Decimal`), as CORA.cpp takes it at a kink."""
+    v = {"sigmoid": lambda: 1 / (1 + (-t).exp()), "tanh": lambda: 2 / (1 + (-2 * t).exp()) - 1}
+    if name in v:
+        y = v[name]()
+        return y * (1 - y) if name == "sigmoid" else 1 - y * y
+    return {"identity": lambda: Decimal(1), "relu": lambda: Decimal(int(t > 0)),
+            "exp": lambda: t.exp(), "sin": lambda: decimal_trig(t, False),
+            "cos": lambda: -decimal_trig(t, True), "square": lambda: 2 * t,
+            "cube": lambda: 3 * t * t, "reciprocal": lambda: -1 / (t * t) if t > 1 else Decimal(0),
+            "sign": lambda: Decimal(0), "floor": lambda: Decimal(0)}[name]()
+
+
+def check_layer_steps(op, req, resp, fails):
+    """The derivatives at points of the boxes, and rows through a product at corners of its set."""
+    rid, l, u = req.get("id"), parse_vec(req["l"]), parse_vec(req["u"])
+    if op == "nnLayer.derivative":
+        lo, hi = (parse_vec(resp["slope"][k]) for k in ("inf", "sup"))
+        n = len(l) // 2
+        for t in range(9):
+            x = [a + (b - a) * F(t, 8) for a, b in zip(l, u)]
+            d = [dec(v) for v in x[n:] + x[:n]] if req["activation"] == "product" else [
+                layer_derivative(req["activation"], dec(v)) for v in x]
+            if any(not dec(a) - Decimal("1e-40") <= v <= dec(b) + Decimal("1e-40")
+                   for a, v, b in zip(lo, d, hi)):
+                fails.append(f"id {rid}: derivative: a value leaves its range")
+                return
+        return
+    m, h, G = parse_mat(req["Z"]["G"])
+    c, dr = parse_vec(req["Z"]["c"]), parse_vec(req["dr"]) if "dr" in req else [F(0)] * m
+    (_, _, L), (_, _, M) = parse_mat(req["Lambda"]), parse_mat(resp["Lambda"])
+    for t in range(64):
+        s = [1 if (t * 2654435761 >> j) & 1 else -1 for j in range(h + m)]
+        x = [c[i] + sum(G[i][j] * s[j] for j in range(h)) + dr[i] * s[h + i] for i in range(m)]
+        if any(not a <= v <= b for a, v, b in zip(l, x, u)):
+            continue
+        for row, k, row0, k0 in zip(M, parse_vec(resp["c"]), L, parse_vec(req["c"])):
+            y = k0 + sum(row0[i] * x[i] * x[m // 2 + i] for i in range(m // 2))
+            if sum(a * v for a, v in zip(row, x)) + k > y:
+                fails.append(f"id {rid}: productBackward: the row is above the products'")
+                return
+
+
+def check_batch17(op, req, resp, fails):
+    """A network at a point, a counterexample and CROWN's bounds on the neurons' windows."""
+    rid = req.get("id")
+    if op == "neuralNetwork.verifyCases":
+        (_, _, lo), (_, _, hi), (_, _, l), (_, _, h) = (
+            parse_mat(v[k]) for v in (resp, req) for k in ("lo", "hi"))
+        if any(a > b for x, y in ((lo, l), (h, hi)) for v, w in zip(x, y) for a, b in zip(v, w)):
+            fails.append(f"id {rid}: verifyCases: a box does not hold the property's")
+        if sum(resp["chunks"], []) != list(range(len(l))):
+            fails.append(f"id {rid}: verifyCases: the chunks are not the cases")
+        return
+    x = parse_vec(req["x"])
+    if op == "neuralNetwork.windowBounds":
+        r = parse_vec(req["r"])
+        for t in range(-4, 5):
+            z = [a + b * F((t * (3 * j + 1)) % 9 - 4, 4) for j, (a, b) in enumerate(zip(x, r))]
+            for layer in req["layers"]:
+                y = conv_apply(layer, z)
+                # the bounds hold where every ReLU's input lies in its own
+                if "l" in layer and any(not a <= v <= b for a, v, b in zip(
+                        parse_vec(layer["l"]), y, parse_vec(layer["u"]))):
+                    break
+                z = [max(v, F(0)) for v in y]
+            else:
+                pixels = len(y) // parse_mat(req["layers"][-1]["kernel"])[0]
+                for w, l, u in zip(req["windows"], resp["lower"], resp["upper"]):
+                    for c, a, b in zip(w["channels"], parse_vec(l), parse_vec(u)):
+                        if not a <= y[c * pixels + w["pixel"]] <= b:
+                            fails.append(f"id {rid}: windowBounds: pixel {w['pixel']} channel {c}")
+        return
+    y = graph_apply(req["layers"], x)
+    if op == "neuralNetwork.evaluatePoint":
+        lo, hi = (parse_vec(resp["Y"][k]) for k in ("inf", "sup"))
+        if any(not a <= v <= b for a, v, b in zip(lo, y, hi)):
+            fails.append(f"id {rid}: evaluatePoint: the output leaves its box")
+    elif resp["value"]:
+        (_, _, lo), (_, _, hi), (_, _, A) = (parse_mat(req[k]) for k in ("lo", "hi", "A"))
+        b, K = parse_vec(req["b"]), req["K"]
+        if not any(all(l <= v <= u for l, v, u in zip(lo[c], x, hi[c])) and
+                   all(sum(a * v for a, v in zip(A[i], y)) <= b[i]
+                       for i in range(p * K, (p + 1) * K)) for p, c in enumerate(req["cases"])):
+            fails.append(f"id {rid}: isCounterexample: the output is in no polytope")
+
+
 def check_batch16(op, req, resp, fails):
     """The scaled rows of a linear program, the vertices of a batch and the models of a box."""
     rid = req.get("id")
@@ -4531,12 +4678,12 @@ def check_batch16(op, req, resp, fails):
                 fails.append(f"id {rid}: vertexTensor: a member has other vertices")
     else:
         lo, hi = (parse_vec(req["I"][k]) for k in ("inf", "sup"))
-        for i, T in enumerate(resp["T"]):
+        for i, T in enumerate(resp["T"] if "T" in resp else resp["Y"]):
             zero = [0] * len(lo)
             c = sum((parse_scalar(t["c"]) for t in T["terms"] if t["e"] == zero), F(0))
             r = sum((abs(parse_scalar(t["c"])) for t in T["terms"] if t["e"] != zero), F(0))
             if c - r > lo[i] or c + r < hi[i]:
-                fails.append(f"id {rid}: fromInterval: coordinate {i} leaves an end out")
+                fails.append(f"id {rid}: {op}: coordinate {i} leaves an end out")
 
 
 def check_batch10(op, req, resp, fails):
@@ -4692,7 +4839,6 @@ NEAREST_ONLY_OPS = ("neuralNetwork.verifyPgd", "neurNetContrSys.verify", "levelS
                     "nonlinearReset.synchronize", "nonlinearReset.resolve",
                     "parallelHybridAutomaton.mergeFlows",
                     "parallelHybridAutomaton.mergeTransitionSets",
-                    "taylm.affine",
                     "taylm.fromPolyZonotope", "taylm.polyZonotope", "taylm.conPolyZono",
                     "conPolyZono.rescale",
                     "onlineReachSetAnalyzer.onlineReachSetAnalyzer",
@@ -4746,7 +4892,8 @@ def main() -> int:
                 check_polyzono_op(op, req, resp, fails)
             elif op == "neuralNetwork.evaluateTaylm":
                 check_nn_taylm(req, resp, fails)
-            elif op.startswith("taylm.") and op not in ("taylm.fromZonotope", "taylm.fromInterval"):
+            elif op.startswith("taylm.") and op not in ("taylm.fromZonotope", "taylm.fromInterval",
+                                                              "taylm.affine"):
                 check_taylm_op(op, req, resp, fails)
             elif op in ("nonlinearSys.linReach", "nonlinearSys.linReachAdaptivePass",
                         "nonlinearSys.linReachAdaptive", "nonlinearSys.reach",
@@ -4760,8 +4907,11 @@ def main() -> int:
                         "conZonotope.intersectHPolytope", "zonotope.reducePCA",
                         "taylm.fromZonotope", "polytope.stackRows", "polytope.rescaleCols"):
                 check_batch10(op, req, resp, fails)
-            elif op in ("global.linprogScale", "global.vertexTensor", "taylm.fromInterval"):
+            elif op in ("global.linprogScale", "global.vertexTensor", "taylm.fromInterval",
+                        "taylm.affine"):
                 check_batch16(op, req, resp, fails)
+            elif op in ("nnLayer.derivative", "nnLayer.productBackward"):
+                check_layer_steps(op, req, resp, fails)
             elif op == "floatPrimitives.directed":
                 check_directed(req, resp, fails)
             elif op == "polygon.hausdorffDist":
@@ -4792,6 +4942,8 @@ def main() -> int:
                 check_con_hyperplane(req, resp, fails)
             elif op == "syntaxTree.contract":
                 check_syntax_tree(req, resp, fails)
+            elif op in ("linearSys.oneStep", "linearSys.oneStepClosedForm"):
+                check_one_step(op, req, resp, fails)
             elif op == "linearSys.initReachPost":
                 check_init_reach_post(req, resp, fails)
             elif op == "linearSys.stepSolutions":

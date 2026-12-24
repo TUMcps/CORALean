@@ -182,6 +182,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.IsOriginStored
 public import CORALean.ContSet.Zonotope.Float.Operations.TripleTerms
 public import CORALean.ContSet.Zonotope.Float.Operations.DirReach
 public import CORALean.ContSet.Zonotope.Float.Operations.ZonotopeNormAt
+public import CORALean.ContSet.Zonotope.Float.Operations.MoveCenter
 
 /-!
 # What `Zonotope` computes
