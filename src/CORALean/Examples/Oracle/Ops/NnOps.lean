@@ -56,6 +56,7 @@ import CORALean.Examples.Oracle.Ops.NnInfoOps
 import CORALean.Examples.Oracle.Ops.NnWeightOps
 import CORALean.Examples.Oracle.Ops.NnRegionOps
 import CORALean.Examples.Oracle.Ops.NnVerifyOps
+import CORALean.Examples.Oracle.Ops.SameFormsOps
 import CORALean.Examples.Oracle.Ops.VerifyCasesOps
 
 /-!
@@ -671,7 +672,7 @@ def nnLayerOpNames : List String :=
 /-- Every op of `neuralNetwork.`, without the prefix. -/
 def neuralNetworkOpNames : List String :=
   [ "evaluate", "backwardBound", "evaluateGraph", "rootCheck", "evaluatePoint",
-    "isCounterexample", "windowBounds", "verifyCases", "evaluateTaylm", "normalForm",
+    "isCounterexample", "windowBounds", "verifyCases", "sameForms", "evaluateTaylm", "normalForm",
     "propagateBounds", "backpropIntervalBatch", "backprop", "sensitivity", "backpropZonotopeBatch",
     "computeFGSMAttack", "getInputNeuronOrder", "verifyZonotack",
     "verifyHeuristic", "verifyPgd", "verifyCrownBab",
@@ -725,6 +726,7 @@ def handleNeuralNetworkOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
   | "isCounterexample" => some (isCounterexampleOp dops req)
   | "windowBounds" => some (windowBoundsOp dops req)
   | "verifyCases" => some (verifyCasesOp dops req)
+  | "sameForms" => some (sameFormsOp dops req)
   | "evaluateTaylm" => some (evaluateTaylmOp dops req)
   | "normalForm" => some (normalFormOp dops req)
   | "propagateBounds" => some (propagateBoundsOp dops req)

@@ -14,6 +14,7 @@ public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ConPo
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Interval
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Ellipsoid
+public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytopeSimplex
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytope
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_PolyZonotope
@@ -348,6 +349,18 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n q : ℕ}
 theorem Zonotope.hPolytope_contains (Z : Zonotope (Vec 𝕋 n)) (Aq : Mat 𝕋 q n) :
     Z.toSet ⊆ (Z.hPolytope Aq).toSet :=
   HPolytope.subset_ofBounds _ _
+
+
+-- ===============================  `Zonotope.simplex_contains`  ================================ --
+-- Authors:       Claude Opus 5.6
+-- Written:       24-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- `Zonotope.simplex_contains`: its simplex contains it, whatever the rounded normals are. -/
+theorem Zonotope.simplex_contains (p : ℕ) (Z : Zonotope (Vec 𝕋 n)) :
+    Z.toSet ⊆ (Z.simplex p).toSet :=
+  Z.hPolytope_contains _
 
 end
 

@@ -2,15 +2,17 @@ module
 
 public import CORALean.NN.Operations.CrownNetAffineBab
 public import CORALean.NN.Operations.CrownNetCrownBab
+public import CORALean.NN.Operations.CrownNetEnclose
+public import CORALean.NN.Operations.CrownNetFreeze
 public import CORALean.NN.Operations.CrownNetLayerBounds
 public import CORALean.NN.Operations.CrownNetTighten
-public import CORALean.NN.Operations.CrownNetEnclose
 public import CORALean.NN.Operations.ReluLayerRecord
-public import CORALean.NN.Operations.SetBasedNetCrossingSlots
-public import CORALean.NN.Operations.SetBasedNetExcluded
-public import CORALean.NN.Operations.SetBasedNetRowLowerBounds
 public import CORALean.NN.Operations.SetBasedNetCenterBox
 public import CORALean.NN.Operations.SetBasedNetCheckPoints
+public import CORALean.NN.Operations.SetBasedNetCrossingSlots
+public import CORALean.NN.Operations.SetBasedNetExcluded
+public import CORALean.NN.Operations.SetBasedNetOuterCenter
+public import CORALean.NN.Operations.SetBasedNetRowLowerBounds
 public import CORALean.NN.Operations.ZonotopeOfRadii
 
 @[expose] public section
@@ -29,7 +31,7 @@ weakest first. The run ends at the first that is not verified.
 * `L` – the layers
 * `gens` – the input dimensions with a generator
 * `Φ` – the network over floats, for the counterexamples
-* `round32` – the rounding to binary32
+* `round32` – the roundings to binary32
 * `lo` – the lower ends of the boxes, one per case
 * `hi` – their upper ends
 * `A` – rows of the unsafe polytopes
@@ -152,13 +154,14 @@ def CrownNet.step_polytope {n k : ℕ} {C : Type} (p : ℕ) (F : CrownNet 𝕋 n
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def SetBasedNet.verifyCrownBab (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
-    (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+    (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : SetBasedNet.Round32 𝕋)
+    (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : CrownBab.VerifyOptions 𝕋) (guides : CrownBab.Guides 𝕋 := {}) :
     CrownBab.Verdict (Vec 𝕋 n × Vec 𝕋 (ReluLayer.outDim n L)) × CrownBab.Counts 𝕋 :=
   -- 1. the boxes as centers and radii, and the slots of the first one
   let boxes := (lo.zip hi).zipIdx.map fun ((l, u), c) =>
-    (SetBasedNet.centerBox (Vector.ofFn l) (Vector.ofFn u), c)
+    (SetBasedNet.outerCenter round32 l u, c)
   let slots := match boxes with
     | [] => []
     | (B, _) :: _ => SetBasedNet.crossingSlots n L (Zonotope.ofRadii gens B.1 B.2)
@@ -172,7 +175,9 @@ def SetBasedNet.verifyCrownBab (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : Lis
         (guides.search c p.val) (guides.affine c p.val) (guides.branching c p.val)) opens
     (verdict, { counts with
       opened := opened, searches := [],
-      boxes := [⟨c, record, F.layerBounds, roots, counts.searches⟩] })) boxes
+      boxes := [⟨c, record, F.layerBounds,
+        fun _ => (F.freeze slots (Zonotope.ofRadii gens x r)).net.layerBounds, roots,
+        counts.searches⟩] })) boxes
 
 end CORALean.Float
 

@@ -44,13 +44,13 @@ structure ReluBab.Options (𝕋 : Type) extends SetBasedNet.AdamOptions 𝕋 whe
   margin : 𝕋
   faces : ℕ
 
-/-- What a run says of one box: the box, per ReLU layer the lower and the upper bounds of its
-inputs, of the recorded chain and after CROWN's bounds cut them, and per searched polytope its
-number and the nodes of its search, in the order of the searches. -/
+/-- What a run says of a box: per ReLU layer the bounds of its inputs, recorded, cut by CROWN's and
+of the zonotope's pass there; per search, in order, its polytope and its number of nodes. -/
 structure ReluBab.Box (𝕋 : Type) where
   case : ℕ
   record : List (Array 𝕋 × Array 𝕋)
   layers : List (Array 𝕋 × Array 𝕋)
+  enclosed : List (Array 𝕋 × Array 𝕋)
   searches : List (ℕ × ℕ)
 
 /-- The polytopes left open by the roots, the nodes bounded and those of them closed, the searches'

@@ -9,7 +9,7 @@ public import CORALean.NN.Theorems.SetBasedNetCheckPointsConfirmed
 /-!
 # What a point that the run over ReLU splits reports satisfies
 
-It lies in a case's box, up to binary32, and its float output in a polytope of that case, at every
+It lies in a case's box and its float output in a polytope of that case, at every
 sound dtype: the search reports only what the check confirms (`CrownNet.crownBab_falsified`,
 `SetBasedNet.checkPoints_confirmed`).
 
@@ -18,7 +18,7 @@ sound dtype: the search reports only what the check confirms (`CrownNet.crownBab
 * `L` – the layers
 * `gens` – the input dimensions with a generator
 * `Φ` – the network over floats
-* `round32` – the rounding to binary32
+* `round32` – the roundings to binary32
 * `lo` – the lower ends of the boxes
 * `hi` – their upper ends
 * `A` – rows of the unsafe polytopes
@@ -85,14 +85,15 @@ private theorem CrownNet.aux_falsified {n k : ℕ} {C : Type} (F : CrownNet 𝕋
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SetBasedNet.verifyCrownBab_falsified (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
-    (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+    (Φ : Vec 𝕋 n → Vec 𝕋 (ReluLayer.outDim n L)) (round32 : SetBasedNet.Round32 𝕋)
+    (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : CrownBab.VerifyOptions 𝕋) (guides : CrownBab.Guides 𝕋)
     (f : Vec 𝕋 n × Vec 𝕋 (ReluLayer.outDim n L))
     (hv : (SetBasedNet.verifyCrownBab n L gens Φ round32 lo hi A b pc o guides).1 =
       .falsified f) : -- --- CONCL ---
     f.2 = Φ f.1 ∧ ∃ l u c, ((l, u), c) ∈ (lo.zip hi).zipIdx ∧
-      (∀ i, toReal (round32 (l i)) ≤ toReal (f.1 i) ∧ toReal (f.1 i) ≤ toReal (round32 (u i))) ∧
+      (∀ i, toReal (l i) ≤ toReal (f.1 i) ∧ toReal (f.1 i) ≤ toReal (u i)) ∧
       ∃ p, pc p = c ∧ ∀ r, ∑ j, toReal (A p r j) * toReal (f.2 j) ≤
         toReal (b p r) := by -- --- PROOF ---
   unfold SetBasedNet.verifyCrownBab at hv

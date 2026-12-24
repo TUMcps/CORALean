@@ -2,6 +2,7 @@ module
 
 public import CORALean.NN.Definitions.SetBasedNetBounding
 public import CORALean.NN.Definitions.SetBasedNetSlopeOptions
+public import CORALean.NN.Operations.SetBasedNetCloseEmpty
 public import CORALean.NN.Operations.SetBasedNetExcluded
 public import CORALean.NN.Operations.ZonotopeOfRadii
 public import CORALean.NN.Operations.SetBasedNetRowLowerBounds
@@ -20,7 +21,8 @@ public import CORALean.ContSet.Zonotope.Float.Operations.Materialise
 
 CORA.cpp's `bounding_method` `"zonotope-alpha"`, in its order (`aux_backward_lower`, then
 `aux_optimize`): CROWN's backward bound of the rows of the polytopes that the zonotope leaves open
-in some box, the better of the two bounds kept; then, for the polytopes a box still leaves open, the
+in some box, the better of the two bounds kept; then a box without an input on the sides it
+remembers is closed (`SetBasedNet.closeEmpty`); then, for the polytopes a box still leaves open, the
 slopes of an ascent. With `alpha_method` `"crown"` a row's lower slopes follow the gradient of its
 own bound (`CrownNet.alphaSlopes`); with `"zonotope"` the slopes of the zonotope's lines follow the
 gradient of the open polytopes' best rows (`ReluLayer.slopeGradient`). A polytope once excluded
@@ -166,7 +168,9 @@ def SetBasedNet.crownBounding (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List
     let lower := if o.backward then SetBasedNet.step_better n L σ gens slots A b x r open'.get
       (fun F Λ => (F.withNode [] [] []).backwardBound Λ (fun j => x.get j) fun j => r.get j) lower
       else lower
-    (x, r, c, lower, σ, SetBasedNet.excluded K margin pc lower c)
+    -- a box without an input on its sides is closed before the steps on the slopes
+    (x, r, c, lower, σ, SetBasedNet.closeEmpty n L gens slots x r σ
+      (SetBasedNet.excluded K margin pc lower c))
   -- 3. optimized slopes for the polytopes still open
   let closed := if o.steps = 0 then checked.map fun S => (S.2.2.2.2.2, ([] : List (Array 𝕋))) else
     if o.crown then (sets.zip checked).map fun ((_, _, _, lower, _), x, r, c, _, σ, e) =>

@@ -289,7 +289,9 @@ for the graph with no further hypothesis
 the other side. The check then verifies it
 ([`SetBasedNet.dropEmpty`](../../../src/CORALean/NN/Operations/SetBasedNetDropEmpty.lean)): no input of the box is on its
 sides ([`ReluLayer.sidesEmpty_sound`](../../../src/CORALean/NN/Theorems/ReluLayerSidesEmptySound.lean)), so nothing it excludes
-is reached ([`SetBasedNet.dropEmpty_keepsReached`](../../../src/CORALean/NN/Theorems/SetBasedNetDropEmptyKeepsReached.lean)).
+is reached ([`SetBasedNet.dropEmpty_keepsReached`](../../../src/CORALean/NN/Theorems/SetBasedNetDropEmptyKeepsReached.lean)),
+[`SetBasedNet.closeEmpty_keepsReached`](../../../src/CORALean/NN/Theorems/SetBasedNetCloseEmptyKeepsReached.lean)). With `zonotope-alpha` such
+a box is closed before the steps on the slopes ([`SetBasedNet.closeEmpty`](../../../src/CORALean/NN/Operations/SetBasedNetCloseEmpty.lean)), as in CORA.cpp.
 
 **`verify` — the root by its moved inputs.** CORA.cpp's `lean_root_check` bounds a case's box once by the zonotope of the
 inputs with a positive radius, on a graph with any activations. A box it verifies has no unsafe input
@@ -305,6 +307,14 @@ its set, is a lower bound of the row after it ([`productLineBackward`](../../../
 [`productLineBackward_le`](../../../src/CORALean/NN/Layers/Theorems/ProductLineBackwardLe.lean), and for any line of the
 product [`productBackward_le`](../../../src/CORALean/NN/Layers/Theorems/ProductBackwardLe.lean)).
 
+**`verify` — a product's planes and copied bounds.** The ascent on the product's planes takes a row through any mix of the set's line
+and McCormick's planes; the bound of every step holds
+([`productSetPlaneBackward_le`](../../../src/CORALean/NN/Layers/Theorems/ProductSetPlaneBackwardLe.lean), for any planes
+[`productPlaneBackward_le`](../../../src/CORALean/NN/Layers/Theorems/ProductPlaneBackwardLe.lean)). A neuron takes the bounds of another over as they are
+where both pick the same row of the data ([`CrownNet.sameForm`](../../../src/CORALean/NN/Operations/CrownNetSameForm.lean),
+[`CrownNet.sameForm_traces`](../../../src/CORALean/NN/Theorems/CrownNetSameFormTraces.lean)). Two rows that a pass computed can agree by rounding: then the bound
+of the difference has to be added ([`CrownNet.copiedBound_holds`](../../../src/CORALean/NN/Theorems/CrownNetCopiedBoundHolds.lean)).
+
 **`verify` — the boxes and the chunks.** CORA.cpp bounds the property's box joined with its ends rounded to binary32
 ([`SetBasedNet.outerBox`](../../../src/CORALean/NN/Operations/SetBasedNetOuterBox.lean)), and a property of many cases in chunks
 ([`SetBasedNet.caseChunks`](../../../src/CORALean/NN/Operations/SetBasedNetCaseChunks.lean)). A verdict is a claim on the box of every case
@@ -312,6 +322,10 @@ product [`productBackward_le`](../../../src/CORALean/NN/Layers/Theorems/ProductB
 ([`SetBasedNet.HoldsOnBoxes.mono`](../../../src/CORALean/NN/Theorems/SetBasedNetHoldsOnBoxesMono.lean),
 [`SetBasedNet.holdsOnBoxes_of_outerBox`](../../../src/CORALean/NN/Theorems/SetBasedNetOuterBoxHolds.lean)), and one on every chunk is one on all cases
 ([`SetBasedNet.holdsOnBoxes_of_caseChunks`](../../../src/CORALean/NN/Theorems/SetBasedNetCaseChunksHolds.lean)).
+The searches start there ([`SetBasedNet.outerCenter_holds`](../../../src/CORALean/NN/Theorems/SetBasedNetOuterCenterHolds.lean)); a counterexample is
+searched among the binary32 numbers of the box ([`SetBasedNet.innerBox`](../../../src/CORALean/NN/Operations/SetBasedNetInnerBox.lean)), moved into the
+box itself and evaluated there ([`SetBasedNet.confirm`](../../../src/CORALean/NN/Operations/SetBasedNetConfirm.lean),
+[`SetBasedNet.confirm_sound`](../../../src/CORALean/NN/Theorems/SetBasedNetConfirmSound.lean), [`SetBasedNet.checkPoints_confirmed`](../../../src/CORALean/NN/Theorems/SetBasedNetCheckPointsConfirmed.lean)).
 
 **`verify` — a counterexample.** The search reports a point and its output, found by any means. The point is checked on the
 network itself: it lies in the box of a case, and every output in the box that

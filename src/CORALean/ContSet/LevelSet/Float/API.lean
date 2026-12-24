@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.LevelSet.Float.ExprLevelSet
 public import CORALean.ContSet.LevelSet.Float.Operations.API
 public import CORALean.ContSet.LevelSet.Float.Theorems.API
 

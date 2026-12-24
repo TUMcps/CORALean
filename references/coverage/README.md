@@ -183,7 +183,7 @@ Rulings on borderline cases:
 | [emptySet](contSet/emptySet.md) | contSet | 30 | 2 | 21 | 0 | 0 | 0 | 7 | 0 |
 | [fullspace](contSet/fullspace.md) | contSet | 33 | 5 | 20 | 0 | 0 | 0 | 8 | 1 |
 | [interval](contSet/interval.md) | contSet | 110 | 0 | 92 | 0 | 0 | 0 | 18 | 5 |
-| [levelSet](contSet/levelSet.md) | contSet | 22 | 3 | 10 | 0 | 0 | 0 | 9 | 3 |
+| [levelSet](contSet/levelSet.md) | contSet | 22 | 2 | 11 | 0 | 0 | 0 | 9 | 3 |
 | [polyZonotope](contSet/polyZonotope.md) | contSet | 73 | 1 | 52 | 0 | 2 | 3 | 15 | 10 |
 | [polygon](contSet/polygon.md) | contSet | 46 | 0 | 33 | 0 | 0 | 2 | 11 | 10 |
 | [polytope](contSet/polytope.md) | contSet | 58 | 3 | 40 | 0 | 2 | 1 | 12 | 10 |

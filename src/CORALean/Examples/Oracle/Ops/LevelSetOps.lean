@@ -1,8 +1,12 @@
+import CORALean.ContSet.LevelSet.Float.Operations.Complement
 import CORALean.ContSet.LevelSet.Float.Operations.IntersectFloat
+import CORALean.ContSet.LevelSet.Float.Operations.Lift
+import CORALean.ContSet.LevelSet.Float.Operations.SplitEquality
 import CORALean.HybridDynamics.Operations.LevelSetContainsBoxFloat
 import CORALean.HybridDynamics.Operations.LevelSetIntersectSound
 import CORALean.HybridDynamics.Operations.LevelSetIsIntersectingBoxFloat
 import CORALean.HybridDynamics.Operations.LevelSetTightenDomain
+import CORALean.Examples.Oracle.Ops.ExprOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.ContSet.PolyZonotope.Float.Operations.Construct
 import CORALean.Examples.Oracle.Ops.OpCommon
@@ -17,7 +21,8 @@ import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 `tightenDomain` (`intersectSoundFloat`, `tightenDomainFloat`, every dtype): `f` or `constraints`
 as trees without inputs, with `S`, `tol` or `lo`, `hi`, tunings `p`, `k`, `steps`. The reply is
 `empty`, `box` (then `lo`, `hi`) or the set. `decideBox`: the values, containment and intersection
-of a box (the README has every field).
+of a box. `complement`, `splitEquality`, `lift`: trees with stored constants (the README has every
+field).
 
 ## Inputs
 * `dops` – dtype operations
@@ -27,9 +32,9 @@ of a box (the README has every field).
 * the response fields, or an error message
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       16-December-2026
--- Last update:   ---
+-- Last update:   24-December-2026
 -- Reviewed:      ---
 
 
@@ -146,7 +151,7 @@ private def aux_compOp (j : Json) : Except String CORALean.Real.CompOp := do
   | .ok "le" => pure .le
   | .ok "lt" => pure .lt
   | .ok "eq" => pure .eq
-  | _ => throw "levelSet.decideBox: `op` must be \"le\", \"lt\" or \"eq\""
+  | _ => throw "levelSet: `op` must be \"le\", \"lt\" or \"eq\""
 
 /-- `levelSet.decideBox`: `LevelSet.funHanFloat`, `LevelSet.containsBoxFloat` and
 `LevelSet.isIntersectingBoxFloat`. -/
@@ -168,9 +173,59 @@ def handleLevelSetDecideBox (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     ("contains", Json.bool (LevelSet.containsBoxFloat p cs B)),
     ("isIntersecting", Json.bool (LevelSet.isIntersectingBoxFloat p tol cs B))]
 
+/-- The set of the request: the steps `f` of `program`, each with its comparison of `ops`. -/
+private def aux_exprSet (dops : DtypeOps 𝕋) (req : Json) : Except String (ExprLevelSet 𝕋) := do
+  let steps ← arrField req "program"
+  -- a guaranteed dtype has no value for these constants
+  if dops.guaranteed && steps.any fun st => (fieldOpt st "v").any fun v =>
+      v == Json.null || v == Json.str "inf" || v == Json.str "-inf" then
+    throw "levelSet: a constant that is not finite"
+  let program ← exprProgram dops steps
+  let f ← arrField req "f"
+  let ops ← arrField req "ops"
+  if f.size ≠ ops.size then throw "levelSet: `f` and `ops` need the same length"
+  let cs ← (f.zip ops).mapM fun (j, op) => do
+    let e ← match j.getNat? with
+      | .ok k => program.getD k (.error s!"levelSet: no step {k}")
+      | .error _ => throw "levelSet: `f` lists steps"
+    pure (e, ← aux_compOp (Json.mkObj [("op", op)]))
+  pure ⟨cs.toList⟩
+
+/-- A set as its `trees` and `ops`; `null` without constraints, CORA.cpp's `nullopt`. -/
+private def aux_printSet (dops : DtypeOps 𝕋) (L : ExprLevelSet 𝕋) : Json :=
+  if L.constraints.isEmpty then Json.null else
+    Json.mkObj [("trees", Json.arr (L.constraints.map fun c =>
+        Json.str (exprTreeText dops c.1)).toArray),
+      ("ops", Json.arr (L.constraints.map fun c => Json.str (match c.2 with
+        | .le => "le"
+        | .lt => "lt"
+        | .eq => "eq")).toArray)]
+
+/-- `levelSet.complement` (`ExprLevelSet.complement_exact`). -/
+def handleLevelSetComplement (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "complement" req ["program", "f", "ops"]
+  match (← aux_exprSet dops req).complement with
+  | some C => pure [("L", aux_printSet dops C)]
+  | none => throw "not_supported: only a single constraint with '<' or '<=' has a complement"
+
+/-- `levelSet.splitEquality` (`ExprLevelSet.splitEquality_exact`). -/
+def handleLevelSetSplitEquality (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "splitEquality" req ["program", "f", "ops"]
+  let (eq, ineq) := (← aux_exprSet dops req).splitEquality
+  pure [("eq", aux_printSet dops eq), ("ineq", aux_printSet dops ineq)]
+
+/-- `levelSet.lift` (`ExprLevelSet.lift_exact`): the coordinates `dims` of `N`. -/
+def handleLevelSetLift (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "lift" req ["program", "f", "ops", "N", "dims"]
+  let N ← natField req "N"
+  let dims ← (← arrField req "dims").mapM (·.getNat?)
+  if dims.any (N ≤ ·) then throw "levelSet.lift: `dims` must be below `N`"
+  pure [("L", aux_printSet dops (← (← aux_exprSet dops req).lift dims.toList))]
+
 /-- Every op of `levelSet.`, without the prefix. -/
 def levelSetOpNames : List String :=
-  [ "intersect", "intersectSound", "tightenDomain", "decideBox" ]
+  [ "intersect", "intersectSound", "tightenDomain", "decideBox", "complement", "splitEquality",
+    "lift" ]
 
 /-- `op` of `levelSet.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -180,6 +235,9 @@ def handleLevelSetOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "intersectSound" => some (handleLevelSetIntersectSound dops req)
   | "tightenDomain" => some (handleLevelSetTighten dops req)
   | "decideBox" => some (handleLevelSetDecideBox dops req)
+  | "complement" => some (handleLevelSetComplement dops req)
+  | "splitEquality" => some (handleLevelSetSplitEquality dops req)
+  | "lift" => some (handleLevelSetLift dops req)
   | _ => none
 
 end CORALean.Oracle

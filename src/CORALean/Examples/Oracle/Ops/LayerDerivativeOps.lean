@@ -1,5 +1,6 @@
 import CORALean.NN.Layers.Operations.ActivationNameDerivRange
 import CORALean.NN.Layers.Operations.ProductLineBackward
+import CORALean.NN.Layers.Operations.ProductSetPlaneBackward
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 
@@ -9,7 +10,8 @@ import CORALean.Examples.Oracle.Codec
 `derivative` is the range of the derivative of an activation over boxes, neuron by neuron
 (`ActivationName.derivRange_mem`, `ActivationName.fn_hasDerivAt`), or a product's
 partial derivatives (`productDerivative_hasDerivAt`). `productBackward` takes rows on a product
-layer's outputs to rows on its operands (`productLineBackward_le`).
+layer's outputs to rows on its operands (`productLineBackward_le`), with `mix` and `side`
+at planes of each row's own (`productSetPlaneBackward_le`).
 
 ## Inputs
 * `dops` – dtype operations
@@ -89,7 +91,7 @@ positive least scale `τ` and the margins `w₁`, `w₂` of the line. -/
 def productBackwardOp (dops : DtypeOps 𝕋) (req : Json) (τ : 𝕋) (w₁ : ℕ → Except String 𝕋)
     (w₂ : 𝕋) : Resp := do
   let op := "productBackward"
-  checkFields op req ["Z", "dr", "p", "tiny", "l", "u", "Lambda", "c"]
+  checkFields op req ["Z", "dr", "p", "tiny", "l", "u", "Lambda", "c", "mix", "side"]
   let dz ← parseZonotope dops.readExact (← field req "Z")
   let p ← natField req "p"
   let m := dz.n
@@ -104,8 +106,21 @@ def productBackwardOp (dops : DtypeOps 𝕋) (req : Json) (τ : 𝕋) (w₁ : �
   let w₁ ← w₁ dz.Z.h
   if h : m / 2 + m / 2 = m then
     let at' (v : Vec 𝕋 m) : Vec 𝕋 (m / 2 + m / 2) := fun i => v (Fin.cast h i)
-    let S := Vector.ofFn fun i : Fin R => productLineBackward p τ w₁ w₂ (at' dz.Z.c)
-      (fun k j => dz.Z.G j (Fin.cast h k)) (at' dr) (at' l) (at' u) (at' (Λ i)) (c i)
+    let G : Mat 𝕋 (m / 2 + m / 2) dz.Z.h := fun k j => dz.Z.G j (Fin.cast h k)
+    -- the line of the set, or mixed per row with McCormick's planes
+    let S ← if (fieldOpt req "mix").isSome then do
+        let rows (name : String) := do
+          let d ← parseMatDyn dops.readExact (← field req name)
+          if hd : d.r = R ∧ d.c = m / 2 then
+            pure fun (i : Fin R) (j : Fin (m / 2)) =>
+              d.M (Fin.cast hd.1.symm i) (Fin.cast hd.2.symm j)
+          else throw s!"{op}: `{name}` needs a row of {m / 2} products per row of `Lambda`"
+        let mix ← rows "mix"
+        let side ← rows "side"
+        pure (Vector.ofFn fun i : Fin R => productSetPlaneBackward p τ w₁ w₂ w₂ (mix i) (side i)
+          (at' dz.Z.c) G (at' dr) (at' l) (at' u) (at' (Λ i)) (c i))
+      else pure (Vector.ofFn fun i : Fin R => productLineBackward p τ w₁ w₂ (at' dz.Z.c) G
+        (at' dr) (at' l) (at' u) (at' (Λ i)) (c i))
     pure [("Lambda", printMat dops.showExact fun i j => (S.get i).1 j),
       ("c", printVec dops.showExact fun i => (S.get i).2)]
   else throw s!"{op}: `Z` needs an even dimension, not {m}"

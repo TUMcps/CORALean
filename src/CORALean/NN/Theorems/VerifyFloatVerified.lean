@@ -1,7 +1,8 @@
 module
 
-public import CORALean.NN.Theorems.VerifyFloatChildrenCover
+public import CORALean.NN.Theorems.SetBasedNetOuterCenterHolds
 public import CORALean.NN.Theorems.SetBasedNetRowLowerBoundsLe
+public import CORALean.NN.Theorems.VerifyFloatChildrenCover
 public import CORALean.NN.Theorems.ZonotopeContainsAtOfRadii
 
 @[expose] public section
@@ -28,7 +29,7 @@ runs empty only when every box left it in a batch.
 * `b` – offsets of the rows
 * `o` – the options
 * `Φ` – the network over floats, for the candidates
-* `round32` – the rounding to binary32
+* `round32` – the roundings to binary32
 * `lo` – the lower ends of the boxes, one per case
 * `hi` – their upper ends
 * `c` – a case
@@ -130,7 +131,7 @@ private theorem SetBasedNet.aux_batch {E : SetBasedNet.Enclosures 𝕋 n k}
     {bounding : SetBasedNet.Bounding 𝕋 n} {pc : Fin P → ℕ} {A : Fin P → Mat 𝕋 K k}
     {b : Fin P → Vec 𝕋 K} {o : SetBasedNet.VerifyOptions 𝕋}
     (hB : bounding.KeepsReached H f A b pc o.margin)
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
     (it : ℕ) (batch : List (Vector 𝕋 n × Vector 𝕋 n × ℕ × List SetBasedNet.Side))
     (hfound : (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o it batch).1 = none)
     (hkids : ∀ B ∈ (SetBasedNet.step_batch E bounding Φ round32 lo hi A b pc o it batch).2.1,
@@ -219,7 +220,8 @@ private theorem SetBasedNet.aux_branch {E : SetBasedNet.Enclosures 𝕋 n k}
     {bounding : SetBasedNet.Bounding 𝕋 n} {pc : Fin P → ℕ} {A : Fin P → Mat 𝕋 K k}
     {b : Fin P → Vec 𝕋 K} {o : SetBasedNet.VerifyOptions 𝕋}
     (hB : bounding.KeepsReached H f A b pc o.margin)
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n)) : -- --- CONCL ---
+    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋)
+    (lo hi : List (Vec 𝕋 n)) : -- --- CONCL ---
     ∀ fuel (run : SetBasedNet.VerifyRun 𝕋 n k) Q, run.verified = false →
       (SetBasedNet.step_branch E bounding Φ round32 lo hi A b pc o run fuel
         Q).verified = true →
@@ -274,7 +276,7 @@ theorem SetBasedNet.verify_verified {E : SetBasedNet.Enclosures 𝕋 n k}
     {bounding : SetBasedNet.Bounding 𝕋 n} {pc : Fin P → ℕ} {A : Fin P → Mat 𝕋 K k}
     {b : Fin P → Vec 𝕋 K} {o : SetBasedNet.VerifyOptions 𝕋}
     (hB : bounding.KeepsReached H f A b pc o.margin)
-    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : 𝕋 → 𝕋) (lo hi : List (Vec 𝕋 n))
+    (Φ : Vec 𝕋 n → Vec 𝕋 k) (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
     (hv : (SetBasedNet.verify E bounding Φ round32 lo hi A b pc o).verified = true) {c : ℕ}
     {l u : Vec 𝕋 n} (hl : lo[c]? = some l) (hu : hi[c]? = some u) {z : Vec ℝ n}
     (hz : ∀ j, toReal (l j) ≤ z j ∧ z j ≤ toReal (u j)) {p : Fin P}
@@ -319,13 +321,7 @@ theorem SetBasedNet.verify_verified {E : SetBasedNet.Enclosures 𝕋 n k}
     rw [List.mem_zipIdx_iff_getElem?]
     simp [List.getElem?_zip_eq_some, hl, hu]
   have hroot := hsafe _ (hroots ▸ List.mem_map_of_mem hmem)
-  have hb := SetBasedNet.centerBox_holds (Vector.ofFn l) (Vector.ofFn u)
-  refine hroot z (fun j => ?_) (by simp) p hpc
-  have := hb j
-  simp only [SetBasedNet.aux_get_ofFn] at this
-  rw [abs_le]
-  constructor <;> linarith [(hz j).1, (hz j).2]
-
+  exact hroot z (SetBasedNet.outerCenter_holds round32 hz) (by simp) p hpc
 
 end CORALean.Float
 

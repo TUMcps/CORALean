@@ -1,6 +1,7 @@
 module
 
 public import CORALean.NN.Operations.SetBasedNetCrownBounding
+public import CORALean.NN.Theorems.SetBasedNetCloseEmptyKeepsReached
 public import CORALean.NN.Theorems.SetBasedNetExcludedEqFalse
 public import CORALean.NN.Theorems.SetBasedNetRowLowerBoundsLe
 public import CORALean.NN.Theorems.ZonotopeContainsAtOfRadii
@@ -277,7 +278,8 @@ theorem SetBasedNet.crownBounding_keepsReached (n : ℕ) (L : List (ReluLayer �
       sets checked := by
     rw [← hck, List.forall₂_map_right_iff, List.forall₂_same]
     intro S hmem
-    refine ⟨rfl, rfl, rfl, rfl, SetBasedNet.aux_excluded ?_⟩
+    refine ⟨rfl, rfl, rfl, rfl,
+      SetBasedNet.closeEmpty_keepsReached L gens slots (SetBasedNet.aux_excluded ?_)⟩
     split_ifs
     · exact SetBasedNet.aux_better (hS S hmem) _ fun p i z hz hσ =>
         SetBasedNet.aux_record (A p i) o.toAdamOptions 0 o.step hz hσ

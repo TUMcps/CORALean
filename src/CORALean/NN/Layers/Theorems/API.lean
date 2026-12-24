@@ -148,6 +148,8 @@ public import CORALean.NN.Layers.Theorems.ActivationNameDerivRangeMem
 public import CORALean.NN.Layers.Theorems.ProductDerivativeHasDerivAt
 public import CORALean.NN.Layers.Theorems.ProductBackwardLe
 public import CORALean.NN.Layers.Theorems.ProductLineBackwardLe
+public import CORALean.NN.Layers.Theorems.ProductPlaneBackwardLe
+public import CORALean.NN.Layers.Theorems.ProductSetPlaneBackwardLe
 
 /-!
 # What the standard layers enclose, collected

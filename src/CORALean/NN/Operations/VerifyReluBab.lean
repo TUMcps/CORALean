@@ -1,18 +1,19 @@
 module
 
+public import CORALean.NN.Definitions.ReluBabOptions
+public import CORALean.NN.Operations.CrownBackwardBoundFloat
 public import CORALean.NN.Operations.CrownNetFreeze
 public import CORALean.NN.Operations.CrownNetLayerBounds
 public import CORALean.NN.Operations.CrownNetTighten
 public import CORALean.NN.Operations.CrownNetWithNode
-public import CORALean.NN.Operations.CrownBackwardBoundFloat
 public import CORALean.NN.Operations.FrozenNetReluBab
 public import CORALean.NN.Operations.ReluLayerRecord
+public import CORALean.NN.Operations.SetBasedNetCenterBox
 public import CORALean.NN.Operations.SetBasedNetCrossingSlots
 public import CORALean.NN.Operations.SetBasedNetExcluded
+public import CORALean.NN.Operations.SetBasedNetOuterCenter
 public import CORALean.NN.Operations.SetBasedNetRowLowerBounds
-public import CORALean.NN.Operations.SetBasedNetCenterBox
 public import CORALean.NN.Operations.ZonotopeOfRadii
-public import CORALean.NN.Definitions.ReluBabOptions
 
 @[expose] public section
 
@@ -30,6 +31,7 @@ checks on the way are not part of it.
 * `n` – the inputs
 * `L` – the layers
 * `gens` – the input dimensions with a generator
+* `round32` – the roundings to binary32
 * `lo` – the lower ends of the boxes, one per case
 * `hi` – their upper ends
 * `A` – rows of the unsafe polytopes
@@ -104,13 +106,13 @@ def ReluBab.step_root (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n)
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def SetBasedNet.verifyReluBab (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List (Fin n))
-    (lo hi : List (Vec 𝕋 n))
+    (round32 : SetBasedNet.Round32 𝕋) (lo hi : List (Vec 𝕋 n))
     (A : Fin P → Mat 𝕋 K (ReluLayer.outDim n L)) (b : Fin P → Vec 𝕋 K) (pc : Fin P → ℕ)
     (o : ReluBab.Options 𝕋) (guides : ℕ → ℕ → ReluBab.Guide 𝕋) :
     Bool × ReluBab.Counts 𝕋 :=
   -- 1. the boxes as centers and radii, and the slots of the first one
   let boxes := (lo.zip hi).zipIdx.map fun ((l, u), c) =>
-    (SetBasedNet.centerBox (Vector.ofFn l) (Vector.ofFn u), c)
+    (SetBasedNet.outerCenter round32 l u, c)
   let slots := match boxes with
     | [] => []
     | (B, _) :: _ => SetBasedNet.crossingSlots n L (Zonotope.ofRadii gens B.1 B.2)
@@ -121,7 +123,8 @@ def SetBasedNet.verifyReluBab (n : ℕ) (L : List (ReluLayer 𝕋)) (gens : List
       let run := R.reluBab (A p) (b p) o.margin o.faces (guides c p.val)
       (run.closed, ⟨0, run.nodes, run.verified, run.bounds, [(p.val, run.nodes)], []⟩)) opens
     (v, { counts with
-      opened := opens.length, searches := [], boxes := [⟨c, record, layers, counts.searches⟩] }))
+      opened := opens.length, searches := [], boxes := [⟨c, record, layers,
+        R.net.layerBounds, counts.searches⟩] }))
     boxes
 
 end CORALean.Float

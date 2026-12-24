@@ -70,7 +70,10 @@ arithmetic -- never floats:
 * `nnLayer.derivative`: the derivatives at points of the boxes; `nnLayer.productBackward`: the rows
   before the layer at corners of the set (`check_layer_steps`).
 * `linearSys.oneStep`, `linearSys.oneStepClosedForm`: the states of one step (`check_one_step`).
-* `neuralNetwork.verifyCases`: the boxes hold the property's, the chunks every case once.
+* `neuralNetwork.verifyCases`: the boxes hold the property's, the chunks every case once;
+  `neuralNetwork.sameForms`: the neurons agree at points.
+* `levelSet.complement`, `splitEquality`, `lift`: at three points the constraints hold as those of
+  the request demand; `zonotope.simplex`: corners of the zonotope lie in it (`check_batch18`).
 * `linearSys.initReachPost`: runs under corner inputs lie in the sets of every step;
   `linearSys.stepSolutions`: the states of one step lie in each solution
   (`check_init_reach_post`, `check_step_solutions`).
@@ -213,6 +216,7 @@ only the standard library.
 import itertools
 import json
 import math
+import struct
 import sys
 from decimal import Decimal, getcontext
 from fractions import Fraction as F
@@ -1798,7 +1802,8 @@ def check_nn_op(op, req, resp, fails):
         check_root_check(req, resp, fails)
         return
     if op in ("neuralNetwork.evaluatePoint", "neuralNetwork.isCounterexample",
-              "neuralNetwork.windowBounds", "neuralNetwork.verifyCases"):
+              "neuralNetwork.windowBounds", "neuralNetwork.verifyCases",
+                        "neuralNetwork.sameForms"):
         check_batch17(op, req, resp, fails)
         return
     if op == "neuralNetwork.backwardBound":
@@ -4616,6 +4621,42 @@ def check_layer_steps(op, req, resp, fails):
                 return
 
 
+def check_batch18(op, req, resp, fails):
+    """The rearranged constraints of a level set at points, and a simplex around a zonotope."""
+    import itertools
+    rid = req.get("id")
+    if op == "zonotope.simplex":
+        c, (n, h, G) = parse_vec(req["Z"]["c"]), parse_mat(req["Z"]["G"])
+        A, b = parse_mat(resp["P"]["A"])[2], parse_vec(resp["P"]["b"])
+        if len(A) != n + 1:
+            fails.append(f"id {rid}: simplex: not n + 1 halfspaces")
+        for s in itertools.product([F(-1), F(1)], repeat=h):
+            x = [c[i] + sum(G[i][j] * s[j] for j in range(h)) for i in range(n)]
+            if any(sum(a * v for a, v in zip(row, x)) > d for row, d in zip(A, b)):
+                fails.append(f"id {rid}: simplex: a corner of the zonotope lies outside")
+        return
+
+    holds = {"le": lambda v: v <= 0, "lt": lambda v: v < 0, "eq": lambda v: v == 0}
+    meets = lambda L, x: L is None or all(
+        holds[o](tree_value(t, x)) for t, o in zip(L["trees"], L["ops"]))
+    for x in ([Decimal("0.3"), Decimal("1.7")], [Decimal(2), Decimal("0.6")],
+              [Decimal("-1.1"), Decimal("2.5")]):
+        values = program_values(req["program"], x)
+        was = all(holds[o](values[k]) for k, o in zip(req["f"], req["ops"]))
+        if op == "levelSet.complement":
+            now = not meets(resp["L"], x)
+        elif op == "levelSet.splitEquality":
+            now = meets(resp["eq"], x) and meets(resp["ineq"], x)
+        else:
+            # the coordinates `dims` of a point of the larger space, the others anything
+            y = [Decimal(7)] * req["N"]
+            for j, d in enumerate(req["dims"]):
+                y[d] = x[j]
+            now = meets(resp["L"], y)
+        if was != now:
+            fails.append(f"id {rid}: {op}: the constraints differ at {x}")
+
+
 def check_batch17(op, req, resp, fails):
     """A network at a point, a counterexample and CROWN's bounds on the neurons' windows."""
     rid = req.get("id")
@@ -4624,8 +4665,25 @@ def check_batch17(op, req, resp, fails):
             parse_mat(v[k]) for v in (resp, req) for k in ("lo", "hi"))
         if any(a > b for x, y in ((lo, l), (h, hi)) for v, w in zip(x, y) for a, b in zip(v, w)):
             fails.append(f"id {rid}: verifyCases: a box does not hold the property's")
+        # a search box lies in the property's, or there is no binary32 number in it
+        (_, _, sl), (_, _, sh) = (parse_mat(resp[k]) for k in ("search_lo", "search_hi"))
+        if any(a <= b and not (c <= a and b <= d) and any(
+                abs(struct.unpack("f", struct.pack("f", float(v)))[0] - v) == 0 for v in (c, d))
+               for v in zip(sl, sh, l, h) for a, b, c, d in zip(*v)):
+            fails.append(f"id {rid}: verifyCases: a search box leaves the property's")
         if sum(resp["chunks"], []) != list(range(len(l))):
             fails.append(f"id {rid}: verifyCases: the chunks are not the cases")
+        return
+    if op == "neuralNetwork.sameForms":
+        # the exact values at points in general position
+        n = parse_mat(req["layers"][0]["W"])[1]
+        for t in range(1, 6):
+            z = [F((t * (7 * j + 3)) % 23 - 11, 5 + j) for j in range(n)]
+            for layer in req["layers"]:
+                W, b = parse_mat(layer["W"])[2], parse_vec(layer["b"])
+                z = [sum(a * v for a, v in zip(row, z)) + c for row, c in zip(W, b)]
+            if any(z[i] != z[j] for i, j in enumerate(resp["same"])):
+                fails.append(f"id {rid}: sameForms: two neurons differ at a point")
         return
     x = parse_vec(req["x"])
     if op == "neuralNetwork.windowBounds":
@@ -5289,6 +5347,9 @@ def main() -> int:
                         "conZonotope.intersectHPolytope", "zonotope.reducePCA",
                         "taylm.fromZonotope", "polytope.stackRows", "polytope.rescaleCols"):
                 check_batch10(op, req, resp, fails)
+            elif op in ("levelSet.complement", "levelSet.splitEquality", "levelSet.lift",
+                        "zonotope.simplex"):
+                check_batch18(op, req, resp, fails)
             elif op in ("global.linprogScale", "global.vertexTensor", "taylm.fromInterval",
                         "taylm.affine"):
                 check_batch16(op, req, resp, fails)

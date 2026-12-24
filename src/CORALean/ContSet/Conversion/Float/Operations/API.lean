@@ -50,6 +50,7 @@ public import CORALean.ContSet.Conversion.Float.Operations.ZonoBundle_to_ConZono
 public import CORALean.ContSet.Conversion.Float.Operations.ZonoBundle_to_Zonotope
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Ellipsoid
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytope
+public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytopeSimplex
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_MatPolytope
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_PolyZonotope
