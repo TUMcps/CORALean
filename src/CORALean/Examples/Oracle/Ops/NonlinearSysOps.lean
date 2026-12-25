@@ -4,6 +4,7 @@ import CORALean.ContDynamics.NonlinearSys.Operations.LinReachFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.ReachAlgFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.LinReachLoopFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.LinReachPolyFloat
+import CORALean.ContDynamics.NonlinearSys.Operations.ReachPolyStepsFloat
 import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachPolyFloatOuter
 import CORALean.ContDynamics.NonlinearSys.Operations.ReachLoopFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.LinReachAdaptiveInit
@@ -286,6 +287,39 @@ def handleNonlinearLinReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       pure [("timeInterval", printPolyZonotopeIds dops.showExact S.1.materialise idsTi),
         ("timePoint", printPolyZonotopeIds dops.showExact S.2.1.materialise ids),
         ("abstrerr", printVec dops.showExact S.2.2)]
+
+/-- The steps of `reachPoly` on the wire, each with the identifiers its sets still read: the next
+step's start set is the end set, its identifiers those of that one. -/
+private def aux_polySteps (dops : DtypeOps 𝕋) {n : Nat} :
+    Array Nat → List (NonlinearSys.PolyReachStep 𝕋 n) → List Json
+  | _, [] => []
+  | ids, s :: rest =>
+    -- the enclosure's new factor above the start set's, then `[F] R`'s factors
+    let top := ids.foldl max 0 + 1
+    let idsTi := (ids.push top) ++ ids.map (top + ·)
+    let (ti, tp) := match s.kept with
+      | none => (idsTi, ids)
+      | some (a, b) => (usedPolyZonotopeIds s.full.1 a idsTi, usedPolyZonotopeIds s.full.2.1 b ids)
+    Json.mkObj [("timeInterval", printPolyZonotopeIds dops.showExact s.Rτ ti),
+      ("timePoint", printPolyZonotopeIds dops.showExact s.R tp),
+      ("abstrerr", printVec dops.showExact s.full.2.2)] :: aux_polySteps dops tp rest
+
+/-- `nonlinearSys.reachPoly`: `FloatHessModel.reachPolyStepsFloat`, `steps` steps of `lin` from the
+polynomial zonotope `X0` (`reachPolyStepsFloat_outer`). -/
+def handleNonlinearReachPoly (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reachPoly" req ["n", "m", "f", "p", "X0", "U", "steps", "timeStep", "taylorTerms",
+    "zonotopeOrder", "enlarge", "fuel", "maxError", "tensorOrder", "errorOrder",
+    "intermediateOrder"]
+  let ⟨n, m, fm, _, options⟩ ← aux_setup dops req
+  let X0 ← parsePolyZonotopeFixed dops.readExact n (← field req "X0")
+  let ids ← parsePolyZonotopeIds X0 (← field req "X0")
+  let ⟨enlarge, fuel, maxError⟩ ← aux_loopOptions dops req n
+  let U ← aux_input dops req m
+  match fm.reachPolyStepsFloat U options enlarge fuel maxError (hashedColumnOrder #[])
+      (← parseTensor3 req) false (← natField req "steps") X0 (fun _ => FloatOps.zero) with
+  | none => throw (aux_failMsg fm X0.zonotopeFold.interval U
+        "reachPoly: the error loop or a step failed, or `maxError` was exceeded")
+  | some ss => pure [("steps", Json.arr (aux_polySteps dops ids ss).toArray)]
 
 /-- `nonlinearSys.reach`: `FloatHessModel.reachAlgFloat`, the windows of every step, or at
 `errorBound: "loop"` `reachLoopFloat`. -/
@@ -834,6 +868,7 @@ def natOrDefault (req : Json) (name : String) (d : Nat) : Except String Nat :=
 
 /-- Every op of this file, without the `nonlinearSys.` prefix. -/
 def nonlinearSysOpNames : List String := [ "linReach", "linReachPoly", "reach", "reachAdaptive",
+  "reachPoly",
   "reachPolyAdaptive", "linReachPolyAdaptive", "linReachPolyAdaptivePass",
   "linReachAdaptive", "linReachAdaptivePass", "abstrErrAdaptive", "optimalDeltatAdaptive",
   "varphiTotalAdaptive", "varphiEstAdaptive", "ordersAdaptive", "polyOps", "polyWindow",
@@ -845,6 +880,7 @@ def handleNonlinearSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
   match op with
   | "linReach" => some (handleNonlinearLinReach dops req)
   | "linReachPoly" => some (handleNonlinearLinReachPoly dops req)
+  | "reachPoly" => some (handleNonlinearReachPoly dops req)
   | "reach" => some (handleNonlinearReach dops req)
   | "reachAdaptive" => some (handleNonlinearReachAdaptive dops req)
   | "reachPolyAdaptive" => some (handleNonlinearReachPolyAdaptive dops req)

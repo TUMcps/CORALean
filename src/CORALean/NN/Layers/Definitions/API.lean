@@ -14,6 +14,7 @@ public import CORALean.NN.Layers.Definitions.Conv2dGeometry
 public import CORALean.NN.Layers.Definitions.Enclosure
 public import CORALean.NN.Layers.Definitions.EvalPoly
 public import CORALean.NN.Layers.Definitions.Basic
+public import CORALean.NN.Layers.Definitions.GuardedName
 public import CORALean.NN.Layers.Definitions.InvSqrt
 public import CORALean.NN.Layers.Definitions.InvSqrtRelaxation
 public import CORALean.NN.Layers.Definitions.LeakyRelu

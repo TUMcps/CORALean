@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Layers.Theorems.GuardedNameRangeMem
 public import CORALean.ContSet.Interval.Float.Theorems.Basic
 public import CORALean.ContSet.Interval.Float.Theorems.MulBetweenCorners
 public import CORALean.NN.Layers.Theorems.ActivationNameRangeMem
@@ -99,6 +100,29 @@ private theorem NamedNet.aux_get_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (
   rw [Vector.get]
   simp
 
+omit [ToRat 𝕋] in
+/-- A box of ranges holds every point whose entries the ranges hold. -/
+private theorem NamedNet.aux_ranges {m : ℕ} (r : Fin m → Option (Interval 𝕋)) {y : Vec ℝ m}
+    (hr : ∀ i, ∀ K ∈ r i, toReal K.inf ≤ y i ∧ y i ≤ toReal K.sup) : -- --- CONCL ---
+    ∀ J ∈ step_ranges r, aux_In J y := by -- --- PROOF ---
+  intro J hJ
+  simp only [step_ranges, Option.mem_def] at hJ
+  split_ifs at hJ with hs
+  cases hJ
+  intro i
+  have hi := List.all_eq_true.mp hs i (List.mem_finRange i)
+  rw [aux_get_ofFn] at hi
+  obtain ⟨K, hK⟩ := Option.isSome_iff_exists.mp hi
+  -- the stored entry is the neuron's range
+  have e : ((Vector.ofFn r).map fun o => o.getD ⟨zero, zero⟩).get i = K := by
+    simp only [Vector.get, Vector.toArray_map, Vector.toArray_ofFn, Fin.val_cast,
+      Array.getElem_map, Array.getElem_ofFn]
+    rw [hK]
+    rfl
+  dsimp only
+  rw [e]
+  exact hr i K hK
+
 /-- The activation. -/
 private theorem NamedNet.aux_activate (d : ℕ) {m : ℕ} (a : NamedAct m)
     {I : Interval (Vec 𝕋 m)} {x : Vec ℝ m} (h : aux_In I x) : -- --- CONCL ---
@@ -107,23 +131,9 @@ private theorem NamedNet.aux_activate (d : ℕ) {m : ℕ} (a : NamedAct m)
   cases a with
   -- every neuron has a range, which holds its value
   | elementwise f =>
-    simp only [step_activate, Option.mem_def] at hJ
-    split_ifs at hJ with hs
-    cases hJ
-    intro i
-    have hi := List.all_eq_true.mp hs i (List.mem_finRange i)
-    rw [aux_get_ofFn] at hi
-    obtain ⟨K, hK⟩ := Option.isSome_iff_exists.mp hi
-    have e : ((Vector.ofFn fun i => (f i).range d (I.inf i) (I.sup i)).map
-        fun o => o.getD ⟨zero, zero⟩).get i = K := by
-      simp only [Vector.get, Vector.toArray_map, Vector.toArray_ofFn, Fin.val_cast,
-          Array.getElem_map,
-        Array.getElem_ofFn]
-      rw [hK]
-      rfl
-    dsimp only
-    rw [e]
-    exact (f i).range_mem d (h i).1 (h i).2 K hK
+    exact aux_ranges _ (fun i => (f i).range_mem d (h i).1 (h i).2) J hJ
+  | guarded f =>
+    exact aux_ranges _ (fun i => (f i).range_mem d 60 (h i).1 (h i).2) J hJ
   -- the product of the halves, then zeros
   | product n =>
     simp only [step_activate, Option.mem_def, Option.some.injEq] at hJ

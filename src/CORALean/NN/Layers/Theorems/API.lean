@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Layers.Theorems.GuardedNameRangeMem
 public import CORALean.NN.Layers.Theorems.PolyErrorFitEncloses
 public import CORALean.NN.Layers.Theorems.PolyCellBracketEncloses
 public import CORALean.NN.Layers.Theorems.AbsSubShiftConstLe

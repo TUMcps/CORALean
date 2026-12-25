@@ -467,8 +467,8 @@ private def aux_encloseBases (n : Nat) (req : Json) :
 set_option linter.stepOf false
 
 /-- `location.guardCut` for a polytope guard: the parts of `Location.guardCutFloat` on the bundles
-`R`, per basis of `enclose` the basis `B`, the box `lo`, `hi` in it and the member `Z`; `empty`
-where that basis certainly has none, and then neither has the cut. -/
+`R`, per basis of `enclose` the basis `B`, the constrained zonotopes `cuts` that are boxed, the
+box `lo`, `hi` and the member `Z`; `empty` where that basis certainly has none, as then the cut. -/
 private def aux_guardCutPolytope (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "guardCut" req
     ["n", "guard", "R", "guardIntersect", "guardOrder", "fmPasses", "box", "enclose", "k"]
@@ -486,12 +486,14 @@ private def aux_guardCutPolytope (dops : DtypeOps 𝕋) (req : Json) : Resp := d
     let X := Location.step_cutHull R₀ rest
     let Bs := (← aux_encloseBases n req) (guard.firstEquality?.map Prod.fst) Rs
     let members := Bs.map fun B =>
-      let basis := ("B", printMat dops.showExact B)
+      let cuts := (Location.step_cutSets method guard X Rs B).map
+        (printConZonotope dops.showExact)
+      let basis := [("B", printMat dops.showExact B), ("cuts", Json.arr cuts.toArray)]
       match Location.step_cutBasisBox method guard nv γ X Rs B,
           Location.step_cutBasis method guard nv γ X Rs B with
-      | some box, some Z => Json.mkObj [basis, ("lo", printVec dops.showExact box.inf),
-          ("hi", printVec dops.showExact box.sup), ("Z", printZonotope dops.showExact Z)]
-      | _, _ => Json.mkObj [basis, ("empty", Json.bool true)]
+      | some box, some Z => Json.mkObj (basis ++ [("lo", printVec dops.showExact box.inf),
+          ("hi", printVec dops.showExact box.sup), ("Z", printZonotope dops.showExact Z)])
+      | _, _ => Json.mkObj (basis ++ [("empty", Json.bool true)])
     pure [("members", Json.arr members.toArray)]
 
 set_option linter.stepOf true

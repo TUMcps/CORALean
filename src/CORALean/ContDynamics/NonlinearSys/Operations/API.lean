@@ -20,6 +20,7 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.LinearEmbedding
 public import CORALean.ContDynamics.NonlinearSys.Operations.Linearize
 public import CORALean.ContDynamics.NonlinearSys.Operations.LocalAbstrErr
 public import CORALean.ContDynamics.NonlinearSys.Operations.PrecompStatError
+public import CORALean.ContDynamics.NonlinearSys.Operations.ReachPolyStepsFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.RelinDeltaReach
 public import CORALean.ContDynamics.NonlinearSys.Operations.RelinReach
 public import CORALean.ContDynamics.NonlinearSys.Operations.RelinTimeInterval

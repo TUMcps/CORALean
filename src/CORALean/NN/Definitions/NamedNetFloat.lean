@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Layers.Definitions.GuardedName
 public import CORALean.NN.Definitions.GraphNetFloat
 public import CORALean.NN.Layers.Definitions.ActivationName
 
@@ -30,6 +31,7 @@ namespace CORALean.Float
 inductive NamedAct : ℕ → Type where
   | elementwise {m : ℕ} (f : Fin m → ActivationName) : NamedAct m
   | product (n : ℕ) : NamedAct (n + n)
+  | guarded {m : ℕ} (f : Fin m → GuardedName) : NamedAct m
 
 /-- A layer with `m` outputs after the outputs `Γ`: the source `src` through `W`, the bias `b`,
 the residuals, and the activation. -/

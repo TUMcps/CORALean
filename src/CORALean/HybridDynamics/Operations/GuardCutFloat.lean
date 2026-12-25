@@ -79,12 +79,18 @@ def Location.step_cutMember (B : Mat 𝕋 n n) (X box : Interval (Vec 𝕋 n)) :
   (Location.orthDefectFloat B X
     (Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) B box.zonotope)).materialise
 
+/-- A set cut by the guard, in the basis `B`. -/
+@[step_of Location.guardCutFloat]
+def Location.step_cutSet (B : Mat 𝕋 n n) (guard : HPolytope 𝕋 (Vec 𝕋 n))
+    (cZ : ConZonotope 𝕋 (Vec 𝕋 n)) : ConZonotope 𝕋 (Vec 𝕋 n) :=
+  Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := fun k => ConZonotope 𝕋 (Vec 𝕋 k)) Bᵀ
+    (cZ.intersectHPolytope guard)
+
 /-- The box in the basis `B` of a set cut by the guard. -/
 @[step_of Location.guardCutFloat]
 def Location.step_cutBox (m : ConZonotope.BoxMethod) (B : Mat 𝕋 n n)
     (guard : HPolytope 𝕋 (Vec 𝕋 n)) (cZ : ConZonotope 𝕋 (Vec 𝕋 n)) : Interval (Vec 𝕋 n) :=
-  (ConZonotope.box m (Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := fun k => ConZonotope 𝕋 (Vec 𝕋 k)) Bᵀ
-    (cZ.intersectHPolytope guard))).materialise
+  (ConZonotope.box m (Location.step_cutSet B guard cZ)).materialise
 
 /-- The member cut by all rows of the guard, the ranges of its factors bounded in one pass; none if
 certainly empty. -/
@@ -116,6 +122,24 @@ def Location.step_cutBasisBox (method : GuardMethod) (guard : HPolytope 𝕋 (Ve
     Location.step_cutJoin (Rs.map fun R => if hk : 0 < R.k then
       Location.step_cutBox m B guard ((R.reduce order).materialise.conZonotopeAll hk)
     else Interval.origin n)
+
+/-- The sets whose boxes `step_cutBasisBox` joins for a method that keeps the constraints; none
+for `zonoGirard`, which boxes no constrained zonotope. -/
+@[step_of Location.guardCutFloat]
+def Location.step_cutSets (method : GuardMethod) (guard : HPolytope 𝕋 (Vec 𝕋 n))
+    (X : Interval (Vec 𝕋 n)) (Rs : List (ZonoBundle (Vec 𝕋 n))) (B : Mat 𝕋 n n) :
+    List (ConZonotope 𝕋 (Vec 𝕋 n)) :=
+  match method with
+  | .zonoGirard => []
+  | .nondet _ =>
+    match Location.step_cutJoin (Rs.map (ZonoBundle.boxMeet fun Z =>
+        (Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) Bᵀ Z).interval)) with
+    | none => []
+    | some box => [Location.step_cutSet B guard (Location.step_cutMember B X box).conZonotope]
+  | .conZonotope order _ =>
+    Rs.filterMap fun R => if hk : 0 < R.k then
+      some (Location.step_cutSet B guard ((R.reduce order).materialise.conZonotopeAll hk))
+    else none
 
 /-- The member of the basis `B`, none if certainly empty; `X` is a box of the sets. -/
 @[step_of Location.guardCutFloat]

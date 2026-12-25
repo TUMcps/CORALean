@@ -114,7 +114,7 @@ private theorem aux_box (m : ConZonotope.BoxMethod) (B : Mat 𝕋 n n)
     {guard : HPolytope 𝕋 (Vec 𝕋 n)} {cZ : ConZonotope 𝕋 (Vec 𝕋 n)} {x : Vec ℝ n}
     (hx : x ∈ cZ.toSet) (hg : x ∈ guard.toSet) : -- --- CONCL ---
     Scalar.toRealMat Bᵀ *ᵥ x ∈ (Location.step_cutBox m B guard cZ).toSet := by -- --- PROOF ---
-  unfold Location.step_cutBox
+  unfold Location.step_cutBox Location.step_cutSet
   rw [Interval.materialise_eq]
   have h := ConZonotope.intersectHPolytope_outer _ guard hx hg
   generalize cZ.intersectHPolytope guard = cZ' at h ⊢

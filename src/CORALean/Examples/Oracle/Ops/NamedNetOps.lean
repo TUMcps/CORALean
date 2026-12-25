@@ -47,6 +47,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 private def aux_act (op : String) (k m : ℕ) (j : Json) :
     Except String (Σ m' : ℕ, PLift (m' = m) × NamedAct m') :=
   let named (f : ActivationName) := pure ⟨m, ⟨rfl⟩, .elementwise fun _ => f⟩
+  let guarded (f : GuardedName) := pure ⟨m, ⟨rfl⟩, .guarded fun _ => f⟩
   match (fieldOpt j "activation").bind (·.getStr?.toOption) with
   | none | some "identity" => named .identity
   | some "relu" => named .relu
@@ -60,6 +61,11 @@ private def aux_act (op : String) (k m : ℕ) (j : Json) :
   | some "cube" => named .cube
   | some "sign" => named .sign
   | some "floor" => named .floor
+  -- the activations of CORA.cpp's further layers, three of them with a domain
+  | some "inverse" => guarded .inverse
+  | some "softplus" => guarded .softplus
+  | some "root" => guarded .root
+  | some "inv_sqrt_root" => guarded .invSqrtRoot
   -- the product of the halves
   | some "product" =>
     if h : m % 2 = 0 then pure ⟨m / 2 + m / 2, ⟨by omega⟩, .product (m / 2)⟩
@@ -142,7 +148,8 @@ def evaluatePointOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let ⟨_, G⟩ ← aux_build dops op [n] 0 (← arrField req "layers").toList
   match G.evaluateBox (← aux_depth req) (Interval.point x) with
   | some Y => pure [("Y", printIntervalVec dops.showExact Y.materialise)]
-  | none => throw s!"{op}: an exponential's argument is above `2 ^ k / 2`"
+  | none => throw s!"{op}: a neuron has no range (an exponential's argument above `2 ^ k / 2`, or \
+      a guarded activation outside its domain)"
 
 /-- Whether `x` is a counterexample of the property: it lies in the box `lo`, `hi` of a case (rows,
 one per case) and its output in a polytope of that case (`K` rows of `A y ≤ b` each, `cases`). -/

@@ -35,6 +35,7 @@ noncomputable def NamedAct.real {m : ℕ} (a : NamedAct m) : Real.GraphAct m :=
   match a with
   | .elementwise f => .elementwise fun i => (f i).fn
   | .product n => .product n
+  | .guarded f => .elementwise fun i => (f i).fn
 
 end CORALean.Float
 

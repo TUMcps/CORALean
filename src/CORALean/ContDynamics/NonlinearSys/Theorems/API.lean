@@ -35,6 +35,8 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularAtCont
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularCheckSound
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprThirdEncloseFloatMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatEncloses
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatReachPolyStepsFloatOuter
+public import CORALean.ContDynamics.NonlinearSys.Theorems.ReachPolyStepsFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.StatesToInputsFloatEncloses
 public import CORALean.ContDynamics.NonlinearSys.Theorems.AffinePullbackFloatEncloses
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatLinReachAdaptiveFloatOuter
