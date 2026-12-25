@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContSet.Zonotope.Float.Operations.AllPieces
 public import CORALean.ContSet.Zonotope.Float.Operations.BoxInBasis
+public import CORALean.ContSet.Zonotope.Float.Operations.ContainsBoxSolved
 public import CORALean.ContSet.Zonotope.Float.Operations.EnclosePointsStursberg
 public import CORALean.ContSet.Zonotope.Float.Operations.AbsBoundError
 public import CORALean.ContSet.Zonotope.Float.Operations.AutoTuneSetOrder

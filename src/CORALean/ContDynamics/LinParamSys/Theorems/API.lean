@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.LinParamSys.Theorems.ExistsSeriesPowerSets
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsConstTrajectoryDiscretizeEnclosure
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsConstTrajectoryDiscretizeEnclosureMemReach
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsConstTrajectoryInputSolutionTimeIntervalOuter
@@ -21,6 +22,11 @@ public import CORALean.ContDynamics.LinParamSys.Theorems.InputSolutionOuter
 public import CORALean.ContDynamics.LinParamSys.Theorems.InputSolutionZonoOuter
 public import CORALean.ContDynamics.LinParamSys.Theorems.IsTrajectoryShift
 public import CORALean.ContDynamics.LinParamSys.Theorems.LengthZonoStepsFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.MemInputSeriesFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.MemInputSeriesOneParamFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.MemInputSeriesVaryingFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.MemSeriesPower
+public import CORALean.ContDynamics.LinParamSys.Theorems.MemTieFloat
 public import CORALean.ContDynamics.LinParamSys.Theorems.PeanoBakerInputMemInputSolutionZonoFloat
 public import CORALean.ContDynamics.LinParamSys.Theorems.ReachOrderAdmissible
 public import CORALean.ContDynamics.LinParamSys.Theorems.ReachStepkOuter

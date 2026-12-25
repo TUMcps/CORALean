@@ -90,6 +90,8 @@ arithmetic -- never floats:
 * `zonotope.cubMap`: the exact image at factors of the operand, up to the box `E`.
 * `zonotope.containsBox`, `zonotope.containsFacets`: a `true` holds along all directions with entries
   -1, 0 and 1 (`check_contains`).
+* `linParamSys.inputSeries` with a matrix `A`: runs at constant inputs and four parameters lie in
+  the reply's sets, the correction of the exponential in `F` (`check_input_series`);
 * `linParamSys.reachZono`: the same runs at five values of the parameter (`check_param_reach`),
   of a varying type at the corners of the parameters and at runs that switch between them, and
   the ends of its steps' runs lie in `timePoint`.
@@ -5696,6 +5698,89 @@ def check_support_trace(req, resp, fails):
                     return
 
 
+def scaled_powers(A0, gens, beta):
+    """`A^k / k!` to order 30 at `A = A0 + sum_j (-1)^j beta G_j`."""
+    n = len(A0)
+    A = [[A0[i][j] + sum((-1) ** g * beta * G[i][j] for g, G in enumerate(gens))
+          for j in range(n)] for i in range(n)]
+    pw = [[[F(int(i == j)) for j in range(n)] for i in range(n)]]
+    for k in range(1, 31):
+        pw.append([[sum(A[i][l] * pw[-1][l][j] for l in range(n)) / k for j in range(n)]
+                   for i in range(n)])
+    return pw
+
+
+def check_input_series(req, resp, fails):
+    """`linParamSys.inputSeries` with a matrix `A`: at four values of the parameter and constant
+    inputs, the Taylor series to order 30 of the run lies in the hulls of the reply's sets, and
+    `e^{tA} - I - (t/r) sum_{k <= eta} (rA)^k/k!` in `F` (`mem_inputSeriesOneParamFloat`). At
+    `inputSeriesVarying` the same, and the end of a run whose parameters switch at the middle of
+    the step lies in `Z` (`mem_inputSeriesVaryingFloat`)."""
+    bad = f"id {req.get('id')}: {req['op']}: "
+    n = req["c"]["rows"]
+    r, eta = parse_scalar(req["r"]), req["taylorTerms"]
+    c = parse_vec(req["c"])
+    _, _, A0 = parse_mat(req["A"]["c"])
+    gens = [parse_mat(g)[2] for g in req["A"]["G"]]
+    uc, h, G, _, _ = parse_zonotope(req["U"])
+    utr = parse_vec(req["uTrans"])
+    B = parse_mat(req["B"])[2] if "B" in req else None
+    sets = {k: hull_of_zonotope_json(resp[k]) for k in ("Z", "trans", "correction")}
+    Flo, Fhi = parse_box_mat(resp["F"])
+    eps = F(1, 10**20)
+    points = [[uc[i] + utr[i] for i in range(len(uc))]]
+    points += [[uc[i] + utr[i] + s * G[i][j] for i in range(len(uc))]
+               for j in range(h) for s in (1, -1)]
+    for beta in (F(-1), F(0), F(1, 2), F(1)):
+        pw = scaled_powers(A0, gens, beta)
+        for u in points:
+            v = [(mat_vec(B, u)[i] if B else F(0)) + c[i] for i in range(n)]
+            for t in (r, r / 2, r / 4):
+                x = [sum(t ** (k + 1) / (k + 1) * sum(pw[k][i][j] * v[j] for j in range(n))
+                         for k in range(31)) for i in range(n)]
+                theta = t / r
+                (zlo, zhi), (tlo, thi), (klo, khi) = sets["Z"], sets["trans"], sets["correction"]
+                for i in range(n):
+                    lo = theta * tlo[i] + klo[i] + zlo[i] - thi[i]
+                    hi = theta * thi[i] + khi[i] + zhi[i] - tlo[i]
+                    if t == r:
+                        lo, hi = zlo[i], zhi[i]
+                    if not lo - eps <= x[i] <= hi + eps:
+                        fails.append(bad + f"the run leaves the sets in coordinate {i}")
+                        return
+        for t in (r, r / 3):
+            for i in range(n):
+                for j in range(n):
+                    m = sum(t ** k * pw[k][i][j] for k in range(1, 31))
+                    m -= t / r * sum(r ** k * pw[k][i][j] for k in range(1, eta + 1))
+                    if not Flo[i][j] - eps <= m <= Fhi[i][j] + eps:
+                        fails.append(bad + f"the correction leaves F in entry {i},{j}")
+                        return
+
+
+def check_switched_series(req, resp, fails):
+    """`linParamSys.inputSeriesVarying`: the parameters at one end over the first half of the step
+    and at the other over the second; the end of the run from the origin lies in `Z`."""
+    n, r = req["c"]["rows"], parse_scalar(req["r"])
+    c = parse_vec(req["c"])
+    _, _, A0 = parse_mat(req["A"]["c"])
+    gens = [parse_mat(g)[2] for g in req["A"]["G"]]
+    uc, _, _, _, _ = parse_zonotope(req["U"])
+    u = [a + b for a, b in zip(uc, parse_vec(req["uTrans"]))]
+    v = [(mat_vec(parse_mat(req["B"])[2], u)[i] if "B" in req else F(0)) + c[i] for i in range(n)]
+    zlo, zhi = hull_of_zonotope_json(resp["Z"])
+    for first in (F(-1), F(1)):
+        x = [F(0)] * n
+        for beta in (first, -first):
+            pw, h = scaled_powers(A0, gens, beta), r / 2
+            x = [sum(h ** k * sum(pw[k][i][j] * x[j] for j in range(n)) for k in range(31))
+                 + sum(h ** (k + 1) / (k + 1) * sum(pw[k][i][j] * v[j] for j in range(n))
+                       for k in range(31)) for i in range(n)]
+        if any(not zlo[i] - F(1, 10**20) <= x[i] <= zhi[i] + F(1, 10**20) for i in range(n)):
+            fails.append(f"id {req['id']}: {req['op']}: a switched run ends outside `Z`")
+            return
+
+
 def check_new_set_ops(req, resp, fails):
     op = req["op"]
     if op == "linParamSys.errorSolution":
@@ -5834,6 +5919,11 @@ def main() -> int:
                 check_adaptive_reach(req, resp, fails)
             elif op == "linParamSys.reachZono":
                 check_param_reach(req, resp, fails)
+            elif op == "linParamSys.inputSeries":
+                check_input_series(req, resp, fails)
+            elif op == "linParamSys.inputSeriesVarying":
+                check_input_series(req, resp, fails)
+                check_switched_series(req, resp, fails)
             elif op == "linearSys.reachStandardSound":
                 check_standard_reach(req, resp, fails)
             elif op.split(".")[0] in ("linearARX", "nonlinearARX", "nonlinearSysDT") or op in (

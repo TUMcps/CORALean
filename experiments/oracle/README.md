@@ -866,7 +866,9 @@ interval; only `reachZono` reads a matrix zonotope. `B` is likewise optional, an
 |---|---|---|
 | `reach` | `A`, `B`, `c`, `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder` | `LinParamSys.reachFloat`, with `B`, `c` or `U` `.reachFloatInput`: window `k` from the first by `[e^{[A] t_k}]` (not CORA's `post`), the Taylor order raised until admissible; `timeInterval`; `tFinal` rounded up to a whole number of steps from `tStart` (`Reach.horizon`) |
 | `reachZono` | `A` (a matrix zonotope `c`, `G` a list of ONE generator, of any number for `varying`, `E`), `B` (a matrix), `c` (optional), `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `type` (`constant`, the default, or `varying`), `box`, `boxSteps` | `LinParamSys.reachZonoFloat`, proved an enclosure of every run with a constant parameter at every sound dtype (`LinParamSys.reachZonoFloat_outer`). `e^{A dt}` and the correction by the powers of the one parameter (`MatExp.expmOneParam`, `MatExp.oneParamPowerBoxes`), then window by window as CORA's `post`. In states balanced by powers of two where these admit `timeStep` at a lower order; `timeInterval` and `timePoint`, the sets at the ends of the steps. `varying`, `box`: below the table; fixtures 15700 to 15703 the sampled brake |
-| `inputSeries` | `B` (optional), `c`, `U`, `uTrans`, `zonoPowers`, `intPowers`, `rem`, `r`, `fact`, `lowers`, `phi`, `normA`, `holds`, `order` | `LinParamSys.inputSeriesFloat`, CORA.cpp's `priv_input_solution` in its order (the series, the factorials `(j+1)!`, the lower ends of the boxes, Liou's `phi`, `normA` and whether the inputs hold the origin are inputs, `nearest` only); `Z` (the input solution), `trans`, `correction` |
+| `inputSeries` | `B` (optional), `c`, `U`, `uTrans`, `r`, `order`, `A` (matrix zonotope, one generator), `taylorTerms` | `LinParamSys.inputSeriesOneParamFloat`; replies `Z`, `trans`, `correction`, `F`; every dtype |
+| `inputSeriesVarying` | as `inputSeries`, `A` with any number of generators, `intermediateTerms` | `LinParamSys.inputSeriesVaryingFloat` for time-varying parameters (`mem_inputSeriesVaryingFloat`): the powers of `r A` as matrix zonotopes up to `intermediateTerms`, then interval matrices. Same reply, every dtype; fixtures 19040 to 19042 |
+| `inputSeriesSupplied` | `B` (optional), `c`, `U`, `uTrans`, `r`, `order`, `zonoPowers`, `intPowers`, `rem`, `normA` | `inputSeriesFloat` and `tieFloat` on a supplied series; same reply; unguaranteed dtypes only |
 
 `reachZono`. With `type` `varying`: `LinParamSys.reachZonoVaryingFloat`, for parameters that change at any time (`reachZonoVaryingFloat_outer`): `e^{A dt}` as a matrix zonotope whose orders are independent (`MatExp.expMatZonoEnclosure`), the inputs of every window as one time-varying set. With `box` (an interval) and `boxSteps` `LinParamSys.reachZonoUnboundedFloat`: a second run from the box over the horizon and `boxSteps` steps more; an error unless `X0` and the set after `boxSteps` steps lie in the box; `later`, its windows after the horizon, hold every later state (`reachZonoUnboundedFloat_outer`)
 
@@ -2571,6 +2573,12 @@ What a proven function computes on its way to a verdict, for comparisons (fixtur
   `cuts` are the constrained zonotopes in the basis `B` that `box` is taken of (none for
   `zonoGirard`). With `box` `"cert"` the multipliers are those of Lean's simplex: another
   implementation compares its box at its own multipliers by `conZonotope.intervalCert` on a cut.
+
+## `global.scalarInterval`
+
+CORA.cpp's interval of two scalars (`scalar_interval.h`): `a` and `b`, two ends each. Reply `sum`
+and `product`, each end rounded outward, a corner with a factor `0` being `0`
+(`scalarPlusFloat_mem`, `scalarTimesFloat_mem`; fixtures 18758, 18759), at every dtype.
 
 ## `global.trajectory`
 
