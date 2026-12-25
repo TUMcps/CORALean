@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.LinParamSys.Definitions.InputSeries
 public import CORALean.ContDynamics.LinParamSys.Definitions.ReachUnionExact
 public import CORALean.ContDynamics.LinParamSys.Definitions.IsOrderAdmissibleFloat
 

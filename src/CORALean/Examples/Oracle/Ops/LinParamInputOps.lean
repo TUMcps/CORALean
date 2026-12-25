@@ -1,15 +1,16 @@
-import CORALean.ContDynamics.LinParamSys.Operations.InputSeriesFloat
+import CORALean.ContDynamics.LinParamSys.Operations.InputSeriesOneParamFloat
+import CORALean.ContDynamics.LinParamSys.Operations.InputSeriesVaryingFloat
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.SetCodec
 
 /-!
-# `linParamSys.inputSeries`: the input solution of one step
+# The input solution of one step: `linParamSys.inputSeries` and its two other forms
 
-`LinParamSys.inputSeriesFloat` from `B`, `c`, `U` (centered), `uTrans`, the series (`zonoPowers`,
-`intPowers`, `rem`), the step `r`, the factorials `fact` (`(j+1)!`), the lower ends `lowers` of the
-boxes, Liou's `phi` and `normA`, whether the inputs hold the origin (`holds`) and the `order`. The
-reply is the input solution `Z`, its constant part `trans` and the curvature `correction`. At
-`nearest` only: `fact`, `lowers` and `phi` are the backend's libm.
+`inputSeries` takes a matrix zonotope `A` of one generator and `taylorTerms` and runs
+`LinParamSys.inputSeriesOneParamFloat`; `inputSeriesVarying` takes any `A` of time-varying
+parameters, `intermediateTerms` too, and runs `inputSeriesVaryingFloat`; both at every dtype.
+`inputSeriesSupplied` takes the series itself and only at an unguaranteed dtype, since nothing
+checks that the powers are those of the system. The reply is `Z`, `trans`, `correction` and `F`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -57,45 +58,69 @@ private def aux_matZonotope (dops : DtypeOps 𝕋) (n : Nat) (j : Json) :
     (by obtain ⟨rfl, rfl⟩ := h; exact pure Z)
   else throw s!"a power is {r}×{c}, expected {n}×{n}"
 
-/-- Scalars of the wire. -/
-private def aux_scalars (dops : DtypeOps 𝕋) (name : String) (j : Json) :
-    Except String (List 𝕋) := do
-  match j.getArr? with
-  | .ok a => a.toList.mapM fun x => do
-      dops.readExact name (← scalarField (Json.mkObj [(name, x)]) name)
-  | .error _ => throw s!"`{name}` must be an array"
+
+/-- The system's inputs, the step and the order of a request. -/
+private def aux_inputs (dops : DtypeOps 𝕋) (req : Json) : Except String
+    ((n : Nat) × (m : Nat) × Option (Mat 𝕋 n m) × Vec 𝕋 n × Zonotope (Vec 𝕋 m) × Vec 𝕋 m × 𝕋 ×
+      Nat) := do
+  let cc ← parseVecDyn dops.readExact (← field req "c")
+  let dU ← parseZonotope dops.readExact (← field req "U")
+  let B ← match fieldOpt req "B" with
+    | none => pure none
+    | some jB => some <$> aux_matrix dops cc.1 dU.n "B" jB
+  let uTrans ← parseVecFixed dops.readExact dU.n (← field req "uTrans")
+  let r ← dops.readExact "r" (← scalarField req "r")
+  let order ← natField req "order"
+  pure ⟨cc.1, dU.n, B, cc.2, dU.Z, uTrans, r, order⟩
+
+/-- The reply: the three sets and the mapping. -/
+private def aux_reply (dops : DtypeOps 𝕋) {n : Nat} (res : LinParamSys.InputSeries 𝕋 n)
+    (F : Interval (Mat 𝕋 n n)) : List (String × Json) :=
+  [("Z", printZonotope dops.showExact res.input),
+    ("trans", printZonotope dops.showExact res.trans),
+    ("correction", printZonotope dops.showExact res.correction),
+    ("F", printIntervalMat dops.showExact F)]
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- `linParamSys.inputSeries`: `LinParamSys.inputSeriesFloat`. -/
+/-- `linParamSys.inputSeries`: the series of a one-generator `A`. -/
 def handleInputSeries (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  -- the guaranteed dtypes are refused, the fields are the system, the series and the weights
-  dops.requireUnguaranteed "inputSeries"
-  checkFields "inputSeries" req ["B", "c", "U", "uTrans", "zonoPowers", "intPowers", "rem", "r",
-    "fact", "lowers", "phi", "normA", "holds", "order"]
-  let cc ← parseVecDyn dops.readExact (← field req "c")
-  let n := cc.1
-  let dU ← parseZonotope dops.readExact (← field req "U")
-  -- the input matrix, when the system has one
-  let B ← match fieldOpt req "B" with
-    | none => pure none
-    | some jB => some <$> aux_matrix dops n dU.n "B" jB
-  let uTrans ← parseVecFixed dops.readExact dU.n (← field req "uTrans")
-  -- the series: the matrix-zonotope powers, the interval powers and the remainder
+  checkFields "inputSeries" req ["B", "c", "U", "uTrans", "r", "order", "A", "taylorTerms"]
+  let ⟨n, _, B, c, U, uTrans, r, order⟩ ← aux_inputs dops req
+  let A ← aux_matZonotope dops n (← field req "A")
+  let η ← natField req "taylorTerms"
+  let some (res, F) := LinParamSys.inputSeriesOneParamFloat B c U uTrans A r η order
+    | throw "no bound: `A` needs one generator and a larger `taylorTerms`"
+  pure (aux_reply dops res F)
+
+/-- `linParamSys.inputSeriesVarying`: the mixed series of independent powers, for time-varying
+parameters. -/
+def handleInputSeriesVarying (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "inputSeriesVarying" req
+    ["B", "c", "U", "uTrans", "r", "order", "A", "taylorTerms", "intermediateTerms"]
+  let ⟨n, _, B, c, U, uTrans, r, order⟩ ← aux_inputs dops req
+  let A ← aux_matZonotope dops n (← field req "A")
+  let η ← natField req "taylorTerms"
+  let k ← natField req "intermediateTerms"
+  let some (res, F) := LinParamSys.inputSeriesVaryingFloat B c U uTrans A r k η order
+    | throw "no bound: `intermediateTerms` is between 1 and `taylorTerms`, which must be larger \
+        than `normA * r - 2`"
+  pure (aux_reply dops res F)
+
+/-- `linParamSys.inputSeriesSupplied`: a supplied series, at an unguaranteed dtype. -/
+def handleInputSeriesSupplied (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  dops.requireUnguaranteed "inputSeries with a supplied series"
+  checkFields "inputSeriesSupplied" req ["B", "c", "U", "uTrans", "r", "order", "zonoPowers",
+    "intPowers", "rem", "normA"]
+  let ⟨n, _, B, c, U, uTrans, r, order⟩ ← aux_inputs dops req
   let zonoPowers ← (← arrField req "zonoPowers").toList.mapM (aux_matZonotope dops n)
   let intPowers ← (← arrField req "intPowers").toList.mapM (aux_interval dops n "power")
   let rem ← aux_interval dops n "rem" (← field req "rem")
-  let holds ← match (← field req "holds").getBool? with
-    | .ok b => pure b
-    | .error _ => throw "`holds` must be a boolean"
-  let res := LinParamSys.inputSeriesFloat B cc.2 dU.Z uTrans zonoPowers intPowers rem
-    (← dops.readExact "r" (← scalarField req "r")) (← aux_scalars dops "fact" (← field req "fact"))
-    (← aux_scalars dops "lowers" (← field req "lowers"))
-    (← dops.readExact "phi" (← scalarField req "phi"))
-    (← dops.readExact "normA" (← scalarField req "normA")) holds (← natField req "order")
-  pure [("Z", printZonotope dops.showExact res.1), ("trans", printZonotope dops.showExact res.2.1),
-    ("correction", printZonotope dops.showExact res.2.2)]
+  let normA ← dops.readExact "normA" (← scalarField req "normA")
+  let some res := LinParamSys.inputSeriesFloat B c U uTrans zonoPowers intPowers rem r normA order
+    | throw "no bound: `normA * r / (taylorTerms + 2)` is not below `1`"
+  pure (aux_reply dops res (LinParamSys.tieFloat zonoPowers intPowers rem))
 
 end CORALean.Oracle
 

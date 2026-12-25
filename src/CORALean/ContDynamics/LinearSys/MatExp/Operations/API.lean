@@ -31,6 +31,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalTaylo
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalTaylorTailFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpRemainderEntrywise
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpRemainderEntrywiseFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.FactorialUpFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.InputIntervalTaylorTail
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalW
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalWFloat
@@ -75,6 +76,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Operations.IntervalInputTer
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.IntervalMulVecSet
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.InvFactorialBoundsFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.NormUpperBoundFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.OneParamPowerZonotopesFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ParticularCoeff
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ParticularCoeffSum
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ParticularSolutionError

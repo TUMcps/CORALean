@@ -11,6 +11,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.IntervalInputRemai
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.IntervalInputTermFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.NormSmulLeNormUpperBoundFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.PeanoBakerInputTermMem
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.MemOfMemSmulClosureConvexHull
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.PeanoBakerMemFamily
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.TaylorCoeffBoundsFloat
 public import CORALean.ContDynamics.LinearSys.Operations.Canonical
@@ -85,29 +86,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- A smaller multiple of a point of a hull lies in a closed convex set that holds the larger
-multiple of every generator, if the multiples agree or the origin is a generator. -/
-private theorem aux_scaled_hull {G T : Set (Vec ℝ n)} (hcv : Convex ℝ T) (hcl : IsClosed T)
-    {ct cr : ℝ} (hcr : 0 < cr) (hct : 0 ≤ ct) (hle : ct ≤ cr) (hG : ∀ z ∈ G, cr • z ∈ T)
-    (h0 : ct = cr ∨ (0 : Vec ℝ n) ∈ G) {y : Vec ℝ n}
-    (hy : y ∈ ct • closure (convexHull ℝ G)) : -- --- CONCL ---
-    y ∈ T := by -- --- PROOF ---
-  have hK : ∀ z ∈ closure (convexHull ℝ G), cr • z ∈ T := by
-    have hpre : closure (convexHull ℝ G) ⊆ (fun z => cr • z) ⁻¹' T :=
-      closure_minimal (convexHull_min hG (hcv.linear_preimage (cr • LinearMap.id)))
-        (hcl.preimage (continuous_const_smul cr))
-    exact fun z hz => hpre hz
-  obtain ⟨z, hz, rfl⟩ := hy
-  rcases h0 with rfl | h0
-  · exact hK z hz
-  -- scaled down toward the origin, the point stays in the hull
-  have hz' : (ct / cr) • z ∈ closure (convexHull ℝ G) :=
-    (convex_convexHull ℝ _).closure.smul_mem_of_zero_mem
-      (subset_closure (subset_convexHull ℝ _ h0)) hz
-      ⟨div_nonneg hct hcr.le, (div_le_one hcr).mpr hle⟩
-  have h := hK _ hz'
-  rwa [smul_smul, mul_div_cancel₀ _ hcr.ne'] at h
-
 /-- The terms, each in its float term. -/
 private theorem aux_terms (sys : LinParamSys 𝕄𝒵[𝕋] n) {Â : ℝ → Mat ℝ n n} {u : ℝ → Vec ℝ n}
     (hÂ : ∀ i j a b, IntervalIntegrable (fun s => Â s i j) volume a b)
@@ -150,7 +128,8 @@ private theorem aux_terms (sys : LinParamSys 𝕄𝒵[𝕋] n) {Â : ℝ → Mat
     div_le_div_of_nonneg_right (pow_le_pow_left₀ ht0 htr _) (by positivity)
   -- the two float terms are closed, convex and hold the products
   constructor
-  · refine aux_scaled_hull (Zonotope.convex_toSet _) (Zonotope.isCompact_toSet _).isClosed
+  · refine Real.MatExp.mem_of_mem_smul_closure_convexHull (Zonotope.convex_toSet _)
+      (Zonotope.isCompact_toSet _).isClosed
       (by positivity) (by positivity) hle ?_ hz hmem
     rintro _ ⟨N, hN, v, hv, rfl⟩
     rw [← Matrix.smul_mulVec]
@@ -159,9 +138,11 @@ private theorem aux_terms (sys : LinParamSys 𝕄𝒵[𝕋] n) {Â : ℝ → Mat
     show _ ∈ (Zonotope.matSmul _ _ (sys.A.matPow k)).materialiseMat.toSet
     rw [Zonotope.materialiseMat_eq]
     exact Zonotope.matSmul_outer hc.1 hc.2 _ hN.1
-  · refine aux_scaled_hull (Zonotope.convex_toSet _) (Zonotope.isCompact_toSet _).isClosed
+  · refine Real.MatExp.mem_of_mem_smul_closure_convexHull (Zonotope.convex_toSet _)
+      (Zonotope.isCompact_toSet _).isClosed
       (by positivity) (by positivity) hle ?_ hz hmem
     rintro _ ⟨N, hN, v, hv, rfl⟩
+    -- the box of the power, the same way
     rw [← Matrix.smul_mulVec]
     refine Mtimes.mtimes_outer (𝕄 := ℐ[𝕋]) (ContSet := 𝒵[𝕋]) _ V
       (Set.mem_biUnion ?_ (Set.mem_image_of_mem _ hv))

@@ -5,6 +5,7 @@ import CORALean.Examples.Oracle.Ops.ExprOps
 import CORALean.Examples.Oracle.Ops.LinprogOps
 import CORALean.Examples.Oracle.Ops.TrajectoryOps
 import CORALean.Examples.Oracle.Ops.WireScalars
+import CORALean.Global.ScalarIntervalFloat
 import CORALean.Global.VertexTensor
 
 /-!
@@ -13,7 +14,8 @@ import CORALean.Global.VertexTensor
 The ops of CORA.cpp's own algorithms that no CORA class has: the simplex solver (`linprog`,
 `linprogScale`) and the exact time (`exactTime`, `timeSetdiff`), the symbolic expressions (`expr`,
 `exprSubstitute`), the trajectories (`trajectory`), the vertices of a batch (`vertexTensor`) and
-the identifiers of factors (`drawIds`).
+the identifiers of factors (`drawIds`) and CORA.cpp's interval of two scalars
+(`scalarInterval`).
 
 ## Inputs
 * `dops` – dtype operations
@@ -74,6 +76,20 @@ private def aux_drawIds (req : Json) : Resp := do
   pure [("ids", Lean.toJson (PolyZonotope.drawIds top requests))]
 
 
+/-- `global.scalarInterval`: the sum and the product of the intervals `a` and `b`, two ends each
+(`scalarPlusFloat`, `scalarTimesFloat`). -/
+private def aux_scalarInterval (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "scalarInterval" req ["a", "b"]
+  let ends (name : String) : Except String (𝕋 × 𝕋) := do
+    let #[lo, hi] := ← readFloatScalars dops req name
+      | throw s!"scalarInterval: `{name}` is a list of two ends"
+    pure (lo, hi)
+  let a ← ends "a"
+  let b ← ends "b"
+  let shown (I : 𝕋 × 𝕋) : Json := showFloatScalars dops #[I.1, I.2]
+  pure [("sum", shown (scalarPlusFloat a b)), ("product", shown (scalarTimesFloat a b))]
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `"global.<name>"`; `none` if not served. -/
@@ -89,12 +105,14 @@ def handleGlobalOp (dops : DtypeOps 𝕋) (name : String) (req : Json) : Option 
   | "timeSetdiff" => some (handleTimeSetdiff req)
   | "trajectory" => some (handleTrajectory dops req)
   | "drawIds" => some (aux_drawIds req)
+  | "scalarInterval" => some (aux_scalarInterval dops req)
   | _ => none
 
 /-- The ops of the class `global`. -/
 def globalOpNames : List String :=
   ["linprog", "exactTime", "expr", "exprSubstitute", "timeSetdiff", "trajectory",
-    "linprogScale", "vertexTensor", "horizonStep", "drawIds"]
+    "linprogScale", "vertexTensor", "horizonStep", "drawIds",
+    "scalarInterval"]
 
 end CORALean.Oracle
 

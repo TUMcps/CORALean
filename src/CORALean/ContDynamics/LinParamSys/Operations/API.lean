@@ -4,6 +4,8 @@ public import CORALean.ContDynamics.LinParamSys.Operations.ConstInputSolution
 public import CORALean.ContDynamics.LinParamSys.Operations.ConstPropagate
 public import CORALean.ContDynamics.LinParamSys.Operations.DiscretizeEnclosure
 public import CORALean.ContDynamics.LinParamSys.Operations.ExpEnclosure
+public import CORALean.ContDynamics.LinParamSys.Operations.InputSeriesOneParamFloat
+public import CORALean.ContDynamics.LinParamSys.Operations.InputSeriesVaryingFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.InputSet
 public import CORALean.ContDynamics.LinParamSys.Operations.InputSolution
 public import CORALean.ContDynamics.LinParamSys.Operations.InputSolutionZono
@@ -21,6 +23,8 @@ public import CORALean.ContDynamics.LinParamSys.Operations.ReachUnion
 public import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoOrderFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoUnboundedFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.ReachZonoVaryingFloat
+public import CORALean.ContDynamics.LinParamSys.Operations.SeriesPowerFloat
+public import CORALean.ContDynamics.LinParamSys.Operations.TieFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.TimeInterval
 public import CORALean.ContDynamics.LinParamSys.Operations.ToLinParam
 public import CORALean.ContDynamics.LinParamSys.Operations.ReachOrderFloat

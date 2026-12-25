@@ -10,6 +10,7 @@ public import CORALean.ContDynamics.LinearSys.Theorems.AutoReachFloatOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.AutoRunBudget
 public import CORALean.ContDynamics.LinearSys.Theorems.AutoStepFloatOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.BundleReachOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.ExponentialRemainderFloatSubset
 public import CORALean.ContDynamics.LinearSys.Theorems.HalvingsFloatSpec
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachSelect
 public import CORALean.ContDynamics.LinearSys.Theorems.InputReachSubsetInputSolutionEntrywise
