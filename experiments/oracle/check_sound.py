@@ -94,7 +94,8 @@ arithmetic -- never floats:
   of a varying type at the corners of the parameters and at runs that switch between them, and
   the ends of its steps' runs lie in `timePoint`.
 * `neuralNetwork.evaluatePoint`, `isCounterexample`, `windowBounds`: the exact output lies in the
-  box, in a polytope of the point's case, between the neurons' bounds (`check_batch17`).
+  box, in a polytope of the point's case, between the neurons' bounds; `combineVerdicts`: so does
+  that of a `sat`, and an `unsat` is a step's (`check_batch17`).
 * `global.linprogScale`: every row is a positive multiple; `global.vertexTensor`: the vertices of
   every member; `taylm.fromInterval`, `taylm.affine`: the models reach both ends (`check_batch16`).
 * `floatPrimitives.directed`: the double next to the exact result (`check_directed`).
@@ -1979,6 +1980,7 @@ def check_nn_op(op, req, resp, fails):
         check_root_check(req, resp, fails)
         return
     if op in ("neuralNetwork.evaluatePoint", "neuralNetwork.isCounterexample",
+              "neuralNetwork.combineVerdicts",
               "neuralNetwork.windowBounds", "neuralNetwork.verifyCases",
                         "neuralNetwork.sameForms"):
         check_batch17(op, req, resp, fails)
@@ -4994,6 +4996,19 @@ def check_batch17(op, req, resp, fails):
             if any(z[i] != z[j] for i, j in enumerate(resp["same"])):
                 fails.append(f"id {rid}: sameForms: two neurons differ at a point")
         return
+    if op == "neuralNetwork.combineVerdicts":
+        # a step in chunks is verified if each chunk is and no case is left out
+        cases = set(range(parse_mat(req["lo"])[0]))
+        answers = [s["status"] if "status" in s else "unsat" if all(
+            t["status"] == "unsat" for t in s["chunks"]) and cases == set(
+                sum((t["cases"] for t in s["chunks"]), [])) else "unknown" for s in req["steps"]]
+        if resp["status"] != "sat":
+            # a claim of a step, or none of them made one
+            if (resp["status"] == "unsat") != ("unsat" in answers):
+                fails.append(f"id {rid}: combineVerdicts: {resp['status']} of {answers}")
+            return
+        # the point is one that a counterexample has to be
+        req, resp = {**req, "x": resp["x"]}, {"value": True}
     x = parse_vec(req["x"])
     if op == "neuralNetwork.windowBounds":
         r = parse_vec(req["r"])
@@ -5024,7 +5039,7 @@ def check_batch17(op, req, resp, fails):
         if not any(all(l <= v <= u for l, v, u in zip(lo[c], x, hi[c])) and
                    all(sum(a * v for a, v in zip(A[i], y)) <= b[i]
                        for i in range(p * K, (p + 1) * K)) for p, c in enumerate(req["cases"])):
-            fails.append(f"id {rid}: isCounterexample: the output is in no polytope")
+            fails.append(f"id {rid}: {op.split('.')[1]}: the output is in no polytope")
 
 
 def check_batch16(op, req, resp, fails):

@@ -1,10 +1,12 @@
-import CORALean.NN.Operations.NamedNetViolatesAt
+import CORALean.NN.Operations.NamedNetCombineVerdicts
+import CORALean.NN.Operations.SetBasedNetChunksVerdict
+import CORALean.Examples.Oracle.Ops.Binary32
 import CORALean.Examples.Oracle.Ops.GraphSource
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 
 /-!
-# The ops `neuralNetwork.evaluatePoint` and `neuralNetwork.isCounterexample`
+# The ops `neuralNetwork.evaluatePoint`, `isCounterexample` and `combineVerdicts`
 
 A graph network whose activations are names: a layer is `W`, `b`, `source`, `residuals` as in
 `neuralNetwork.evaluateGraph` and `activation`, one of `identity`, `relu`, `sigmoid`, `tanh`, `exp`,
@@ -12,6 +14,8 @@ A graph network whose activations are names: a layer is `W`, `b`, `source`, `res
 halves' product, then zeros). `evaluatePoint` gives its outputs at `x` as a box
 (`NamedNet.evaluateBox_encloses`), one point at nearest. `isCounterexample` checks that `x` lies in
 the box of a case and its output in a polytope of that case (`NamedNet.violatesAt_sound`).
+`combineVerdicts` is the verdict of `verify` from the answers of its steps and their chunks
+(`NamedNet.combineVerdicts_sound`, `SetBasedNet.chunksVerdict_verified`).
 
 ## Inputs
 * `dops` – dtype operations
@@ -82,6 +86,51 @@ private def aux_build (dops : DtypeOps 𝕋) (op : String) :
 private def aux_depth (req : Json) : Except String ℕ :=
   if (fieldOpt req "k").isSome then natField req "k" else pure 12
 
+/-- A property: a box per case, and the unsafe polytopes with their cases. -/
+private structure aux_Property (𝕋 : Type) (n k : ℕ) where
+  lo : List (Vec 𝕋 n)
+  hi : List (Vec 𝕋 n)
+  P : ℕ
+  K : ℕ
+  A : Fin P → Mat 𝕋 K k
+  b : Fin P → Vec 𝕋 K
+  pc : Fin P → ℕ
+
+/-- The property of the request: `lo`, `hi`, `A`, `b`, `K`, `cases`. -/
+private def aux_property (dops : DtypeOps 𝕋) (op : String) (n k : ℕ) (req : Json) :
+    Except String (aux_Property 𝕋 n k) := do
+  -- the boxes, one row per case
+  let ⟨c, lo⟩ ← parseMatColsFixed dops.readExact n (← field req "lo")
+  let ⟨c', hi⟩ ← parseMatColsFixed dops.readExact n (← field req "hi")
+  if c ≠ c' then throw s!"{op}: `lo` and `hi` need one row per case each"
+  -- the polytopes
+  let K ← natField req "K"
+  let ⟨r, A⟩ ← parseMatColsFixed dops.readExact k (← field req "A")
+  let b ← parseVecFixed dops.readExact r (← field req "b")
+  let cases ← natArrField req "cases"
+  if K = 0 ∨ r ≠ cases.size * K then
+    throw s!"{op}: `A` needs `K` > 0 rows for each of the {cases.size} polytopes of `cases`"
+  -- rows `p K, …, p K + K - 1` are polytope `p`'s
+  let row {α : Type} (v : Fin r → α) (d : α) (p : Fin cases.size) (i : Fin K) : α :=
+    if h : p.val * K + i.val < r then v ⟨_, h⟩ else d
+  pure ⟨List.ofFn lo, List.ofFn hi, cases.size, K, row A fun _ => FloatOps.zero,
+    row b FloatOps.zero, fun p => cases[p]⟩
+
+/-- The answer of a step or of a chunk: `status`, for `sat` with the point `x`. -/
+private def aux_answer (dops : DtypeOps 𝕋) (op : String) (n : ℕ) (fields : List String) (s : Json) :
+    Except String (CrownBab.Verdict (Vec 𝕋 n)) := do
+  checkFields op s fields
+  match ← strField s "status" with
+  | "unsat" => pure .verified
+  | "unknown" => pure .unknown
+  | "sat" =>
+    let x ← parseVecFixed dops.readExact n (← field s "x")
+    -- the rounding of the point first, for its error
+    for i in List.finRange n do
+      let _ ← toBinary32 dops "nearest" (x i)
+    pure (.falsified x)
+  | s => throw s!"{op}: the answer `{s}` is not `sat`, `unsat` or `unknown`"
+
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
@@ -102,23 +151,30 @@ def isCounterexampleOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields op req ["layers", "x", "k", "lo", "hi", "A", "b", "K", "cases"]
   let ⟨n, x⟩ ← parseVecDyn dops.readExact (← field req "x")
   let ⟨k, G⟩ ← aux_build dops op [n] 0 (← arrField req "layers").toList
-  -- the boxes, one row per case
-  let ⟨c, lo⟩ ← parseMatColsFixed dops.readExact n (← field req "lo")
-  let ⟨c', hi⟩ ← parseMatColsFixed dops.readExact n (← field req "hi")
-  if c ≠ c' then throw s!"{op}: `lo` and `hi` need one row per case each"
-  -- the polytopes
-  let K ← natField req "K"
-  let ⟨r, A⟩ ← parseMatColsFixed dops.readExact k (← field req "A")
-  let b ← parseVecFixed dops.readExact r (← field req "b")
-  let cases ← natArrField req "cases"
-  if K = 0 ∨ r ≠ cases.size * K then
-    throw s!"{op}: `A` needs `K` > 0 rows for each of the {cases.size} polytopes of `cases`"
-  -- rows `p K, …, p K + K - 1` are polytope `p`'s
-  let row {α : Type} (v : Fin r → α) (d : α) (p : Fin cases.size) (i : Fin K) : α :=
-    if h : p.val * K + i.val < r then v ⟨_, h⟩ else d
-  let found := G.violatesAt (← aux_depth req) (List.ofFn lo) (List.ofFn hi)
-    (row A fun _ => FloatOps.zero) (row b FloatOps.zero) (fun p => cases[p]) x
+  let S ← aux_property dops op n k req
+  let found := G.violatesAt (← aux_depth req) S.lo S.hi S.A S.b S.pc x
   pure [("value", Json.bool found)]
+
+/-- The verdict of the answers `steps`, in their order: `status` (`sat` with the point `x`, `unsat`
+or `unknown`) of the property that `isCounterexample` takes, or the `chunks` of a step, each with
+its `cases` and its answer. -/
+def combineVerdictsOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  let op := "combineVerdicts"
+  checkFields op req ["layers", "k", "lo", "hi", "A", "b", "K", "cases", "steps"]
+  let L ← parseMatDyn dops.readExact (← field req "lo")
+  let ⟨k, G⟩ ← aux_build dops op [L.c] 0 (← arrField req "layers").toList
+  let S ← aux_property dops op L.c k req
+  let steps ← (← arrField req "steps").toList.mapM fun s => do
+    if (fieldOpt s "chunks").isNone then aux_answer dops op L.c ["status", "x"] s else
+      checkFields op s ["chunks"]
+      let chunks ← (← arrField s "chunks").toList.mapM fun c => do
+        pure ((← natArrField c "cases").toList, ← aux_answer dops op L.c ["cases", "status", "x"] c)
+      pure (SetBasedNet.chunksVerdict S.lo.length chunks)
+  pure <| match G.combineVerdicts (← aux_depth req) (roundings32 dops).near S.lo S.hi S.A S.b S.pc
+      steps with
+  | .verified => [("status", Json.str "unsat")]
+  | .falsified x => [("status", Json.str "sat"), ("x", printVec dops.showExact x)]
+  | .unknown => [("status", Json.str "unknown")]
 
 end CORALean.Oracle
 
