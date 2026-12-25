@@ -53,6 +53,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.LinCombNominalAt
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.LinCombOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MatMulClose
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MatMulDownClose
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.GeneratorErrorEq
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemGeneratorError
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemGeneratorErrorMonomial
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemNominalSet

@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContSet.PolyZonotope.Float.Operations.GeneratorError
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.GeneratorErrorEq
 
 @[expose] public section
 
@@ -47,6 +48,7 @@ theorem PolyZonotope.mem_generatorError {G : Mat 𝕋 n h} {Δ : Mat ℝ n h} {t
     (fun i => ∑ l, Δ i l * t l) ∈ (PolyZonotope.generatorError G).toSet := by -- --- PROOF ---
   intro i
   have key := abs_sum_le_radius (fun i l => le_trans (hG i l) (le_abs_self _)) ht i
+  rw [PolyZonotope.generatorError_eq]
   refine ⟨?_, le_of_abs_le key⟩
   show toReal (neg (radius G i)) ≤ ∑ l, Δ i l * t l
   rw [toReal_neg]

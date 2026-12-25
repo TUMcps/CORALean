@@ -7,6 +7,7 @@ public import CORALean.NN.Layers.Definitions.Tracks
 public import CORALean.NN.Layers.Definitions.Relaxation
 public import CORALean.NN.Layers.Operations.Activation
 public import CORALean.NN.Layers.Theorems.ActivationDeviationMem
+public import CORALean.NN.Layers.Theorems.ActivationEncloseEq
 
 @[expose] public section
 
@@ -55,7 +56,7 @@ theorem Layer.activation_tracks {R : Relaxation 𝕋} {σ : ℝ → ℝ}
   have h := Zonotope.tracks_mtimes_plus (R.step_slopeMat X.interval) (R.box X.interval) X
     (f := fun x i => σ (x i)) (fun x hx => Relaxation.deviation_mem_box (P := fun _ _ => True)
       ⟨fun _ hl hu => hR.sound hl hu⟩ (Zonotope.interval_contains X hx) fun _ => trivial)
-  simpa [Layer.activation, Float.OfInterval.ofInterval, Float.IntervalOuter.interval,
+  simpa [Layer.activation_enclose_eq, Float.OfInterval.ofInterval, Float.IntervalOuter.interval,
     Plus.plus, Mtimes.mtimes, Zonotope.materialise_eq] using h
 
 end CORALean

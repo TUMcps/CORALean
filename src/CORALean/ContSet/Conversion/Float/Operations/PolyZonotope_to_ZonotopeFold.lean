@@ -52,9 +52,11 @@ def PolyZonotope.zonotopeFold (pZ : PolyZonotope (Vec 𝕋 n)) : Zonotope (Vec �
       (List.finRange pZ.p).all (fun k => pZ.E k l % 2 == 0) &&
         !(List.finRange pZ.p).all fun k => pZ.E k l == 0).map Fin.val ++
     (List.range pZ.q).map (pZ.h + ·)
+  -- stored as an array: `pick` looks the indices up again and again in its checks
+  let at_ := idx.toArray
   -- `Z` of the generators about the old center, `Zs` the shift `0.5*sum(Gquad, 2)` as a point
   let Z : Zonotope (Vec 𝕋 n) := (⟨pZ.zonotopeEven.h, pZ.c, pZ.zonotopeEven.G, pZ.I_error⟩ :
-    Zonotope (Vec 𝕋 n)).pick idx.length fun t => idx.getD t.val 0
+    Zonotope (Vec 𝕋 n)).pick idx.length fun t => at_.getD t.val 0
   let Zs : Zonotope (Vec 𝕋 n) := ⟨0, fun i => sumDown fun l => pZ.evenShift l i, Fin.elim0,
     ⟨fun _ => zero, fun i => subUp (sumUp fun l => pZ.evenShift l i)
       (sumDown fun l => pZ.evenShift l i)⟩⟩

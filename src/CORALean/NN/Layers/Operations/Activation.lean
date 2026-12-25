@@ -8,6 +8,9 @@ public import CORALean.ContSet.Conversion.Real.Operations.Basic
 public import CORALean.ContSet.Conversion.Real.Operations.PolyZonotope_to_Interval
 public import CORALean.ContSet.Conversion.Real.Operations.Zonotope_to_Interval
 public import CORALean.ContSet.Interval.Float.Interval
+public import CORALean.ContSet.Interval.Float.Operations.Materialise
+public import CORALean.ContSet.Interval.Float.Operations.MaterialiseMat
+public import CORALean.ContSet.Interval.Float.Operations.Point
 public import CORALean.NN.Layers.Definitions.Relaxation
 public import CORALean.NN.Layers.Layer
 public import CORALean.NN.Layers.Operations.RelaxationBox
@@ -63,7 +66,11 @@ def Relaxation.step_slopeMat (R : Relaxation 𝕋) (I : Interval (Vec 𝕋 n)) :
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def Layer.activation (R : Relaxation 𝕋) : Layer S n n where
-  enclose s := plus (mtimes (R.step_slopeMat (interval s)) s) (ofInterval (R.box (interval s)))
+  enclose s :=
+    -- the box and the slopes are stored: the product reads every slope once per generator
+    let I := (interval s).materialise
+    let M := (Interval.point (R.step_slopeMat I)).materialiseMat
+    plus (mtimes M.inf s) (ofInterval (R.box I).materialise)
 
 end CORALean
 

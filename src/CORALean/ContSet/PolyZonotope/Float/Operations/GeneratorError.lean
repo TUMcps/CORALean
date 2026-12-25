@@ -42,7 +42,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n h : ℕ}
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def PolyZonotope.generatorError (G : Mat 𝕋 n h) : Interval (Vec 𝕋 n) :=
-  Interval.symmetric (radius G)
+  -- stored: both bounds read the radius, a sum over all generators
+  Interval.symmetric (Vector.ofFn (radius G)).get
 
 end CORALean.Float
 
