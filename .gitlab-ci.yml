@@ -251,7 +251,9 @@ build:
     # The oracle's own regression, against the LINKED binaries, which are what CORA.cpp runs (the
     # published tags are these executables). Not through the interpreter: on 2026-11-12 it took
     # 916 s (nearest fixtures) and 868 s (-unsound fixtures) in this job, the linked binaries 159 s
-    # and 59 s locally. Both self-tests at once, each on one core.
+    # and 59 s locally. On 2026-12-25, with the fixtures grown since, one process took 844 s for the
+    # nearest ones on a loaded 16-core machine; in four shards 286 s, the -unsound ones 39 s. Both
+    # self-tests at once, each in up to four shards.
     - |
       ORACLE=.lake/build/bin/oracle sh experiments/oracle/selftest.sh > selftest.log 2>&1 &
       p1=$!
