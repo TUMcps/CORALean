@@ -683,7 +683,7 @@ def parseControlNet (dops : DtypeOps 𝕋) (name : String) (req : Json) (n : ℕ
 def nnLayerOpNames : List String :=
   [ "evaluateZonotope", "evaluatePolyZonotope", "relaxation", "productLine",
     "productPlanes", "productBackward", "derivative", "softmaxSumBounds", "softmaxUpperLine" ] ++
-    nnFormLayerOpNames ++ [ "backpropZonotopeBatch" ] ++ nnRegionOpNames
+    nnFormLayerOpNames ++ [ "backpropZonotopeBatch", "polyError" ] ++ nnRegionOpNames
 
 /-- Every op of `neuralNetwork.`, without the prefix. -/
 def neuralNetworkOpNames : List String :=
