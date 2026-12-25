@@ -813,6 +813,16 @@ or the end of the first step, the crossing is that time-point set, widened by th
 form of CORA's swap of a lone hit. `checkFlow` drops a set if one of its members certainly flows into the invariant. The cut is
 `Location.guardCutFloat`. An op fails if a stay has no enclosure or the queue is not empty after `fuel` entries.
 
+**The verdict** (`reachSound` and `reachSoundNonlinear`): with `specs`, a list of `{"set": {"A", "b"}, "kind": "safeSet" |
+"unsafeSet" | "invariant", "window": {"lo", "hi"}, "locations": [...]}` (`window` and `locations` optional, no location:
+everywhere), the reply also has `verified` (`HybridSoundBranch.checkFloat`). Every set of every branch is checked against every
+specification of its location whose window meets the times of the set, exactly, without a tolerance; a specification of one
+instant is checked on the sets over the steps that hold it. A window that does not meet `[tStart, tFinal]` is not verified, and
+so is a reach that gives no branches (the reply is then `verified: false` alone instead of an error). `verified: true` means that every
+state of every run up to `tFinal`, the states after the jumps among them, satisfies every specification of its location whose
+window holds its time (`HybridAutomaton.reachSoundFloat_verified`, `ExprAutomaton.reachSoundFloat_verified`). Runs into
+`finalLoc` are not followed, and with `checkFlow` (default, linear flows) the stays before a jump are positive.
+
 `hybridAutomaton.reachSoundNonlinear`: `ExprAutomaton.reachSoundFloat` (`ExprAutomaton.reachSoundFloat_outer`), the same for
 nonlinear flows. Fields: `n`, `locations` (each with the trees `f` of `nonlinearSys.`, optionally `m` and `U`, the `invariant`,
 `transitions` and `timeStep`), `taylorTerms`, `zonotopeOrder`, `p` (tuning of the elementary functions), optionally `enlarge` (CORA's
@@ -2350,7 +2360,9 @@ too. Fixtures 15100, 15101, at `nearest` 15110-15112 (in 15112 the rest is `2^-5
 The certificate of a falsified closed loop: the reach from one start state shows a violation, and a
 run with it exists. The fields of `verifyReach` without `X0`, `U`, `depth` and `cuts`; instead the
 initial box `lo`, `hi`, the start state `x0` (refused if outside of the box, compared exactly) and
-the held external input `u`. The grid may be given by `periods` in place of `tFinal`.
+the held external input `u`. With `u_lo`, `u_hi` (optional, sent together) the input used, the
+zero without `u`, is refused outside of these bounds too; the run then starts in the initial box
+under an input of the input set (`falsifyTreesFloat_sound_box`). The grid may be given by `periods` in place of `tFinal`.
 `NeurNetContrSys.falsifyTreesFloat` (`falsifyTreesFloat_sound`, at the guaranteed dtypes) reaches
 from `x0` and stops at the first step end `t`, within the window of a specification, whose set lies
 wholly outside of the safe set or wholly inside of the unsafe one. Every step also passes a

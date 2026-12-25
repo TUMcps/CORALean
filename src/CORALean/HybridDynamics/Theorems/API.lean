@@ -45,6 +45,9 @@ public import CORALean.HybridDynamics.Theorems.ReachFloatOuter
 public import CORALean.HybridDynamics.Theorems.ReachQueueStepFloatEncloses
 public import CORALean.HybridDynamics.Theorems.ReachQueueLoopFloatEncloses
 public import CORALean.HybridDynamics.Theorems.ReachQueueFloatOuter
+public import CORALean.HybridDynamics.Theorems.CheckSoundBranchesFloatSound
+public import CORALean.HybridDynamics.Theorems.ReachSoundFloatVerified
+public import CORALean.HybridDynamics.Theorems.ExprReachSoundFloatVerified
 public import CORALean.HybridDynamics.Theorems.IsRunUntilDwellOfIsRunUntil
 public import CORALean.HybridDynamics.Theorems.LocationIsTrajectoryNotStrictlyInward
 public import CORALean.HybridDynamics.Theorems.LocationMemCheckFlowFloatOfJump

@@ -32,6 +32,7 @@ public import CORALean.HybridDynamics.Operations.ReachFloat
 public import CORALean.HybridDynamics.Operations.ReachQueueFloat
 public import CORALean.HybridDynamics.Operations.ReachQueueLoopFloat
 public import CORALean.HybridDynamics.Operations.ReachQueueStepFloat
+public import CORALean.HybridDynamics.Operations.CheckSoundBranchesFloat
 public import CORALean.HybridDynamics.Operations.LocationGuardOrientFloat
 public import CORALean.HybridDynamics.Operations.LocationQueueSetsFloat
 public import CORALean.HybridDynamics.Operations.LocationQueueJumpFloat
