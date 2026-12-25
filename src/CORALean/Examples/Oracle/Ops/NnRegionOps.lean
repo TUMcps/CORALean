@@ -1,18 +1,19 @@
 import CORALean.Global.Float.Sqrt
+import CORALean.NN.Layers.Operations.PolyErrorFit
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 
 /-!
 # The regions of an activation's polynomials: CORA's findRegionPolys of a ReLU
 
-CORA.cpp's `find_region_polys` at `nearest`, operation by operation: from `lMax` up, a region's
-upper end is halved until the regression fit of the order is within `tol` (then lower orders down
-to a constant), from `uMax` down its lower end. A fit is CORA.cpp's `priv_approx_poly` at
-`regression`: `10 (k + 1)` equidistant points, the Vandermonde matrix by repeated products,
-Householder's least squares, then the ReLU's error (the extremes of `p` on `[l, 0]` and of `p - x`
-on `[0, u]`, at the ends and the bisected roots of the derivative), the polynomial moved by its
-middle. Only the ReLU: arithmetic and `sqrt`, no libm function. The reply is the regions between
-the outer two, sorted; `nearest` only, the regions being decisions on rounded values.
+CORA.cpp's `find_region_polys` at `nearest`: from `lMax` up, a region's upper end is halved until
+the regression fit of the order is within `tol` (then lower orders down to a constant), from `uMax`
+down its lower end. A fit is CORA.cpp's `priv_approx_poly` at `regression`: `10 (k + 1)`
+equidistant points, the Vandermonde matrix by repeated products, Householder's least squares. Its
+error is `polyErrorFit`'s of `cells` cells (`polyErrorFit_encloses`), which also moves the
+constant. Only the ReLU: the fit takes arithmetic and `sqrt`, no libm function. The reply is the
+regions between the outer two, sorted; `nearest` only, the regions being decisions on rounded
+values.
 
 ## Inputs
 * `dops` – dtype operations
@@ -54,73 +55,6 @@ private structure Consts (𝕋 : Type) where
   half : 𝕋
   two : 𝕋
   nat : ℕ → 𝕋
-
-/-- CORA.cpp's `priv_polyval`: Horner from `0`, the highest power first. -/
-private def aux_polyval (p : Array 𝕋) (x : 𝕋) : 𝕋 :=
-  p.foldl (fun v c => addUp (mulUp v x) c) zero
-
-/-- `aux_derivative`: `p[i] (n - 1 - i)`, the constant `0` for a constant. -/
-private def aux_derivative (C : Consts 𝕋) (p : Array 𝕋) : Array 𝕋 :=
-  let n := p.size
-  let out := (Array.range (n - 1)).map fun i => mulUp (p.getD i zero) (C.nat (n - 1 - i))
-  if out.isEmpty then #[zero] else out
-
-/-- `aux_roots`: the real roots of `p` in `[a, b]`; the roots of `p'` cut `[a, b]` into monotone
-pieces and a piece with a sign change is bisected (200 rounds at most). `fuel` bounds the degree. -/
-private def aux_roots (C : Consts 𝕋) : ℕ → Array 𝕋 → 𝕋 → 𝕋 → Array 𝕋
-  | 0, _, _, _ => #[]
-  | fuel + 1, p₀, a, b => Id.run do
-    -- the leading zeros dropped
-    let mut p := p₀
-    while p.size > 1 && aux_eq (p.getD 0 zero) zero do p := p.extract 1 p.size
-    if p.size ≤ 1 then return #[]
-    if p.size = 2 then
-      let r := divUp (neg (p.getD 1 zero)) (p.getD 0 zero)
-      return if le a r && le r b then #[r] else #[]
-    -- the pieces between the ends and the roots of the derivative
-    let pieces := #[a] ++ aux_roots C fuel (aux_derivative C p) a b ++ #[b]
-    let mut out : Array 𝕋 := #[]
-    for i in [0:pieces.size - 1] do
-      let mut lo := pieces.getD i zero
-      let mut hi := pieces.getD (i + 1) zero
-      let fLo := aux_polyval p lo
-      let fHi := aux_polyval p hi
-      if aux_eq fLo zero then out := out.push lo
-      if le zero (mulUp fLo fHi) then continue
-      -- the sign change bisected until the ends meet
-      for _ in [0:200] do
-        let mid := addUp lo (mulUp (subUp hi lo) C.half)
-        if le mid lo || le hi mid then break
-        if aux_lt zero (mulUp (aux_polyval p mid) fLo) then lo := mid else hi := mid
-      out := out.push (addUp lo (mulUp (subUp hi lo) C.half))
-    if aux_eq (aux_polyval p b) zero then out := out.push b
-    return out
-
-/-- `aux_range`: the least and largest value of `p` at `a`, `b` and the roots of `p'`. -/
-private def aux_range (C : Consts 𝕋) (p : Array 𝕋) (a b : 𝕋) : 𝕋 × 𝕋 :=
-  let points := #[a, b] ++ aux_roots C (p.size + 1) (aux_derivative C p) a b
-  let v₀ := aux_polyval p a
-  points.foldl (fun (lo, hi) x => (aux_min lo (aux_polyval p x), aux_max hi (aux_polyval p x)))
-    (v₀, v₀)
-
-/-- `aux_min_max_diff`: the range of `p1 - p2` over `[a, b]`, the shorter one padded in front. -/
-private def aux_minMaxDiff (C : Consts 𝕋) (p1 p2 : Array 𝕋) (a b : 𝕋) : 𝕋 × 𝕋 :=
-  let n := max p1.size p2.size
-  let o1 := n - p1.size
-  let o2 := n - p2.size
-  let p := Array.ofFn fun i : Fin n =>
-    let x := if o1 ≤ i.1 then p1.getD (i.1 - o1) zero else zero
-    if o2 ≤ i.1 then subUp x (p2.getD (i.1 - o2) zero) else x
-  aux_range C p a b
-
-/-- `aux_relu_error`: the ReLU's error radius, the polynomial moved by the middle. -/
-private def aux_reluError (C : Consts 𝕋) (p : Array 𝕋) (l u : 𝕋) : Array 𝕋 × 𝕋 :=
-  let (lo1, hi1) := aux_minMaxDiff C p #[zero, zero] l zero
-  let (lo2, hi2) := aux_minMaxDiff C p #[one, zero] zero u
-  let lo := aux_min lo1 lo2
-  let hi := aux_max hi1 hi2
-  let mid := divUp (addUp hi lo) C.two
-  (p.modify (p.size - 1) (subUp · mid), subUp hi mid)
 
 /-- `aux_solve`: least squares of the columns `A` (the last one the right-hand side) by
 Householder's reflections, then back substitution; `k` unknowns. -/
@@ -174,57 +108,68 @@ private def aux_fit (C : Consts 𝕋) (l u : 𝕋) (k : ℕ) : Array 𝕋 :=
   let cols := (Array.range (k + 1)).map fun j => powers.map fun pw => pw.getD (k - j) zero
   aux_solve C 60 (k + 1) (cols.push ys)
 
+/-- The ReLU's error of `p`, highest power first: `polyErrorFit` over `cells` cells per piece,
+which takes the constant first and moves it by the middle of the deviation. -/
+private def aux_reluError [SoundFloatArithmetic 𝕋] (cells : ℕ) (p : Array 𝕋) (l u : 𝕋) :
+    Except String (Array 𝕋 × 𝕋) :=
+  let n := p.size - 1
+  match polyErrorFit .relu 26 cells (fun i : Fin (n + 1) => p.getD (n - i.val) zero) l u with
+  | some (c, d) => pure ((Array.ofFn c).reverse, d)
+  | none => throw "findRegionPolys: the error of a fit is not enclosed (a NaN entered a cell)"
+
 /-- CORA.cpp's `priv_approx_poly` of the ReLU at `regression`: the linear pieces exactly, else the
 fit and its error. -/
-private def aux_approxPoly (C : Consts 𝕋) (l u : 𝕋) (k : ℕ) : Array 𝕋 × 𝕋 :=
-  if le u zero then (#[zero, zero], zero)
-  else if le zero l then (#[one, zero], zero)
-  else aux_reluError C (aux_fit C l u k) l u
+private def aux_approxPoly [SoundFloatArithmetic 𝕋] (C : Consts 𝕋) (cells : ℕ) (l u : 𝕋) (k : ℕ) :
+    Except String (Array 𝕋 × 𝕋) :=
+  if le u zero then pure (#[zero, zero], zero)
+  else if le zero l then pure (#[one, zero], zero)
+  else aux_reluError cells (aux_fit C l u k) l u
 
 /-- A region `[l, u]` with its polynomial and radius. -/
 private abbrev Region (𝕋 : Type) := 𝕋 × 𝕋 × Array 𝕋 × 𝕋
 
 /-- The fit of order `k` on `[l, u]`, then lower orders down to `0` while below `tol`. -/
-private def aux_lower (C : Consts 𝕋) (tol l u : 𝕋) (k : ℕ) (fit : Array 𝕋 × 𝕋) :
-    Array 𝕋 × 𝕋 := Id.run do
+private def aux_lower [SoundFloatArithmetic 𝕋] (C : Consts 𝕋) (cells : ℕ) (tol l u : 𝕋) (k : ℕ)
+    (fit : Array 𝕋 × 𝕋) : Except String (Array 𝕋 × 𝕋) := do
   let mut best := fit
   for i in [0:k] do
-    let lower := aux_approxPoly C l u (k - 1 - i)
+    let lower ← aux_approxPoly C cells l u (k - 1 - i)
     if le tol lower.2 then break
     best := lower
   return best
 
 /-- From below: the upper end halved until the fit is within `tol` (CORA.cpp's first inner loop). -/
-private def aux_fromBelow (C : Consts 𝕋) (op : String) (tol l u : 𝕋) (k : ℕ) :
-    Except String (𝕋 × Array 𝕋 × 𝕋) := do
+private def aux_fromBelow [SoundFloatArithmetic 𝕋] (C : Consts 𝕋) (cells : ℕ) (op : String)
+    (tol l u : 𝕋) (k : ℕ) : Except String (𝕋 × Array 𝕋 × 𝕋) := do
   let mut ui := u
-  let mut fit := aux_approxPoly C l ui k
+  let mut fit ← aux_approxPoly C cells l ui k
   let mut fuel := 4096
   while aux_lt tol fit.2 do
     if fuel = 0 then throw s!"{op}: the halving did not stop"
     fuel := fuel - 1
     ui := addUp l (mulUp (subUp ui l) C.half)
     if aux_lt (subUp ui l) tol then throw s!"{op}: no polynomial (CORA:notConverged)"
-    fit := aux_approxPoly C l ui k
-  pure (ui, aux_lower C tol l ui k fit)
+    fit ← aux_approxPoly C cells l ui k
+  pure (ui, ← aux_lower C cells tol l ui k fit)
 
 /-- From above: the lower end halved the same way, the error computed again on the fit. -/
-private def aux_fromAbove (C : Consts 𝕋) (op : String) (tol l u : 𝕋) (k : ℕ) :
-    Except String (𝕋 × Array 𝕋 × 𝕋) := do
-  let again (li : 𝕋) := aux_reluError C (aux_approxPoly C li u k).1 li u
+private def aux_fromAbove [SoundFloatArithmetic 𝕋] (C : Consts 𝕋) (cells : ℕ) (op : String)
+    (tol l u : 𝕋) (k : ℕ) : Except String (𝕋 × Array 𝕋 × 𝕋) := do
+  let again (li : 𝕋) := do aux_reluError cells (← aux_approxPoly C cells li u k).1 li u
   let mut li := l
-  let mut fit := again li
+  let mut fit ← again li
   let mut fuel := 4096
   while aux_lt tol fit.2 do
     if fuel = 0 then throw s!"{op}: the halving did not stop"
     fuel := fuel - 1
     li := subUp u (divUp (subUp u li) C.two)
     if aux_lt (subUp u li) tol then throw s!"{op}: no polynomial (CORA:notConverged)"
-    fit := again li
+    fit ← again li
   pure (li, fit)
 
 /-- CORA.cpp's outer loop: a region from below, then one from above, until they meet. -/
-private def aux_regions (C : Consts 𝕋) (op : String) (tol lMax uMax : 𝕋) (k : ℕ) :
+private def aux_regions [SoundFloatArithmetic 𝕋] (C : Consts 𝕋) (cells : ℕ) (op : String)
+    (tol lMax uMax : 𝕋) (k : ℕ) :
     Except String (Array (Region 𝕋)) := do
   let mut l := lMax
   let mut u := uMax
@@ -234,11 +179,11 @@ private def aux_regions (C : Consts 𝕋) (op : String) (tol lMax uMax : 𝕋) (
   while aux_lt l u do
     if fuel = 0 then throw s!"{op}: the regions did not close"
     fuel := fuel - 1
-    let (ui, p, d) ← aux_fromBelow C op tol l u k
+    let (ui, p, d) ← aux_fromBelow C cells op tol l u k
     below := below.push (l, ui, p, d)
     l := ui
     if aux_eq l u then break
-    let (li, p, d) ← aux_fromAbove C op tol l u k
+    let (li, p, d) ← aux_fromAbove C cells op tol l u k
     above := above.push (li, u, p, d)
     u := li
   pure (below ++ above.reverse)
@@ -248,13 +193,16 @@ private def aux_regions (C : Consts 𝕋) (op : String) (tol lMax uMax : 𝕋) (
 
 /-- `op` of `nnLayer.` from this file, run; `none` for a name it does not serve. -/
 @[noinline, nospecialize]
-def handleNnRegionOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
+def handleNnRegionOp [SoundFloatArithmetic 𝕋] (dops : DtypeOps 𝕋) (op : String) (req : Json) :
+    Option Resp :=
   match op with
   | "findRegionPolys" => some (do
-    checkFields op req ["activation", "tol", "order", "lMax", "uMax"]
+    checkFields op req
+      ["activation", "tol", "order", "lMax", "uMax", "cells"]
     if dops.guaranteed then
       throw s!"{op}: not served at the guaranteed dtype `{dops.label}`: the regions are \
         decisions on rounded values; use dtype `nearest`"
+    -- the request: the ReLU, an order, a tolerance and the two ends
     let act ← strField req "activation"
     if act ≠ "relu" then throw s!"{op}: `activation` relu only (sigmoid and tanh take libm)"
     let k ← natField req "order"
@@ -266,8 +214,10 @@ def handleNnRegionOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
       throw s!"{op}: tol > 0 and lMax < uMax"
     let nat (i : ℕ) : 𝕋 := (dops.readExact "count" (.dy ⟨i, 0⟩)).toOption.getD zero
     let C : Consts 𝕋 := ⟨← dops.readExact "half" (.dy ⟨1, -1⟩), nat 2, nat⟩
+    -- the constants of the fit, and the cells of its error
+    let cells ← if (fieldOpt req "cells").isSome then natField req "cells" else pure 1024
     -- the regions, each with its polynomial and radius
-    let R ← aux_regions C op tol lMax uMax k
+    let R ← aux_regions C cells op tol lMax uMax k
     pure [("regions", Json.arr (R.map fun (l, u, p, d) => Json.mkObj [
       ("l", Json.str (dops.showExact l)), ("u", Json.str (dops.showExact u)),
       ("p", printVec dops.showExact (fun i : Fin p.size => p[i])),

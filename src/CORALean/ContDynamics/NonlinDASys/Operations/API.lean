@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.NonlinDASys.Operations.CheckDecomposition
 public import CORALean.ContDynamics.NonlinDASys.Operations.ReachUnion
 public import CORALean.ContDynamics.NonlinDASys.Operations.ReachFloat
 public import CORALean.ContDynamics.NonlinDASys.Operations.ReachFloatChecked

@@ -981,6 +981,12 @@ def graph_apply(layers, x):
             z = [1 / max(v, F(1)) for v in z]
         elif act == "inverse":
             z = [1 / v for v in z]
+        elif act == "softplus":
+            z = [F((1 + dec(v).exp()).ln()) for v in z]
+        elif act == "root":
+            z = [F(dec(v).sqrt()) for v in z]
+        elif act == "inv_sqrt_root":
+            z = [F(1 / dec(v).sqrt()) for v in z]
         elif act in ("sin", "cos"):
             # the series, whose terms fall below 1e-60 for the fixtures' arguments
             z = [F(sum((-1) ** i * dec(v) ** (2 * i + (act == "sin")) /

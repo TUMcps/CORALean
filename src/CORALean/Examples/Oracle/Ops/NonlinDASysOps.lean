@@ -1,5 +1,6 @@
 import CORALean.ContDynamics.NonlinDASys.Operations.NewtonTestTrees
 import CORALean.ContDynamics.NonlinDASys.Operations.LinErrorFloat
+import CORALean.ContDynamics.NonlinDASys.Operations.CheckDecomposition
 import CORALean.ContDynamics.NonlinDASys.Operations.AlgSet
 import CORALean.ContDynamics.NonlinDASys.Operations.ReachLoopFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
@@ -11,14 +12,12 @@ import CORALean.Examples.Oracle.Ops.SetCodec
 /-!
 # The differential-algebraic ops: CORA.cpp's `nonlinDASys` steps
 
-`linError` is `NonlinDASys.linErrorFloat`, the error of CORA.cpp's DAE step (`priv_dae_lin_error`)
-in its order. The request holds the linearization (`xStar`, `yStar`, `uStar`, `gStar` columns; `D`,
-`E`, `Finv`, `CFinv`), the sets `R`, `Vy` and `U0` (none without inputs), `decomposition` (`vGen`,
-`subsystems` of `{X, Y, Uv, Uy, Uu}`; none for the whole system), `errorOrder`, `zonotopeOrder`,
-and `hessians`: per call of `hessian_enclosure` in order, `f` and `g`, an entry `null` (zero) or
-`[lo, hi]`. The reply is the error and the boxes the derivatives were asked for (`boxes`, `{x, y,
-u}` of `{lo, hi}`). At `nearest` only. `reach` is `NonlinDASys.reachLoopFloat`
-(`dynModelFloat_reachLoopFloat_outer`), at every dtype.
+`linError` is `NonlinDASys.linErrorFloat`, the error of CORA.cpp's DAE step
+(`priv_dae_lin_error`) in its order, at `nearest` only: the request holds the linearization, the
+sets `R`, `Vy` and `U0`, the `decomposition` and, per call of `hessian_enclosure`, the
+`hessians`; the reply is the error and the boxes the derivatives were asked for (the oracle's
+README). `reach` is `NonlinDASys.reachLoopFloat` (`dynModelFloat_reachLoopFloat_outer`) and
+`checkDecomposition` is `NonlinDASys.DecompositionIn.ownsAll`, both at every dtype.
 
 ## Inputs
 * `dops` – dtype operations
@@ -88,6 +87,14 @@ private def aux_box (dops : DtypeOps 𝕋) (b : NonlinDASys.LinErrorBox 𝕋) : 
   Json.mkObj [("x", range b.x), ("y", range b.y), ("u", range b.u)]
 
 
+/-- The decomposition of a request, `{vGen, subsystems}`. -/
+private def aux_decomposition (dops : DtypeOps 𝕋) (n p m : Nat) (j : Json) :
+    Except String (NonlinDASys.DecompositionIn 𝕋 n p m) := do
+  let ⟨nv, vGen⟩ ← parseVecDyn dops.readExact (← field j "vGen")
+  let subs ← (← arrField j "subsystems").toList.mapM (aux_subsystem dops n p m nv)
+  pure ⟨nv, vGen, subs⟩
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `nonlinDASys.linError`: `NonlinDASys.linErrorFloat` of the request. -/
@@ -112,10 +119,7 @@ def handleNonlinDASysLinError (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     | some j => do pure (some (← parseZonotopeFixed dops.readExact m j))
   let dec ← match fieldOpt req "decomposition" with
     | none => pure none
-    | some j => do
-      let ⟨nv, vGen⟩ ← parseVecDyn dops.readExact (← field j "vGen")
-      let subs ← (← arrField j "subsystems").toList.mapM (aux_subsystem dops n p m nv)
-      pure (some ⟨nv, vGen, subs⟩)
+    | some j => do pure (some (← aux_decomposition dops n p m j))
   -- the second derivatives at the boxes, in the order they were asked for
   let hessians ← (← arrField req "hessians").toList.mapM fun j => do
     pure (⟨← aux_entries dops (← field j "f"), ← aux_entries dops (← field j "g")⟩ :
@@ -232,13 +236,22 @@ def handleNonlinDASysNewtonTest (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       (← dops.readExact "r" (← scalarField req "r"))))]
   else throw s!"newtonTest: `f` and `g` have {hs.size} components, expected {k}"
 
+/-- `nonlinDASys.checkDecomposition`: whether the decomposition owns every state and every
+algebraic variable (`NonlinDASys.DecompositionIn.ownsAll_owns`); wrong shapes are an error. -/
+def handleNonlinDASysCheckDecomposition (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "checkDecomposition" req ["n", "p", "m", "decomposition"]
+  let d ← aux_decomposition dops (← natField req "n") (← natField req "p") (← natField req "m")
+    (← field req "decomposition")
+  pure [("accepted", Json.bool d.ownsAll)]
+
 /-- Every op of this file, without the `nonlinDASys.` prefix. -/
-def nonlinDASysOpNames : List String := [ "linError", "newtonTest", "reach" ]
+def nonlinDASysOpNames : List String := [ "checkDecomposition", "linError", "newtonTest", "reach" ]
 
 /-- `op` of `nonlinDASys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleNonlinDASysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  | "checkDecomposition" => some (handleNonlinDASysCheckDecomposition dops req)
   | "linError" => some (handleNonlinDASysLinError dops req)
   | "newtonTest" => some (handleNonlinDASysNewtonTest dops req)
   | "reach" => some (handleNonlinDASysReach dops req)

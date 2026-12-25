@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.NonlinDASys.Theorems.CheckDecompositionOwns
 public import CORALean.ContDynamics.NonlinDASys.Theorems.ExistsLocalReduction
 public import CORALean.ContDynamics.NonlinDASys.Theorems.ReachFloatOuter
 public import CORALean.ContDynamics.NonlinDASys.Theorems.ReachFloatCheckedEqSome

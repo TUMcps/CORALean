@@ -15,6 +15,7 @@ public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachPolyAdaptiv
 public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachAdaptivePass
 public import CORALean.ContDynamics.NonlinearSys.Definitions.LinReachAdaptiveLoop
 public import CORALean.ContDynamics.NonlinearSys.Definitions.OptStep
+public import CORALean.ContDynamics.NonlinearSys.Definitions.PolyReachStep
 public import CORALean.ContDynamics.NonlinearSys.Definitions.TunedStep
 public import CORALean.ContDynamics.NonlinearSys.Definitions.CenterAbstrState
 public import CORALean.ContDynamics.NonlinearSys.Definitions.PolyReach

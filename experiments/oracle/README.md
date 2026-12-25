@@ -921,6 +921,7 @@ tree depth, and is high at the sound dtypes.
 | `nonlinearSys.linReachPolyAdaptive` | as `reachPolyAdaptive` with the state `R` (polynomial zonotope), `i`, `t`, `timeStep`, `finitehorizon`, `varphi`, `errAdmHorizon`, `errAdmDeltatopt`, `orders`, `minorder`, `zeroWidthDim`, `steps` | `FloatHessModel.linReachPolyAdaptiveFloat`, one step with its tuning; the state after it, sets unreduced |
 | `nonlinearSys.linReachPolyAdaptivePass` | `n`, `m`, `f`, `p`, `U`, `R` (polynomial zonotope), `timeStep`, `taylorTerms`, `zonotopeOrder`, `errorAdm`, `redFactor`, `enlarge`, `fuel` | `FloatHessModel.linReachPolyAdaptivePassFloat`, one pass of the error loop; `timeInterval`, `timePoint`, `A`, `xs`, `trueError`, `abstrerr`, `Gzero` |
 | `nonlinearSys.linReachPoly` | `n`, `m`, `f`, `p`, `U`, `R` (polynomial zonotope, with `id`), `timeStep`, `taylorTerms`, `zonotopeOrder`, `abstrerr`, `enlarge`, `fuel`, `maxError`, `reduce`, `tensorOrder` (2, the default, or 3 with `errorOrder` and `intermediateOrder`) | `FloatHessModel.linReachPolyLoopFloat`, one step of `lin` from a polynomial zonotope; at `reduce: true` the sets `post` leaves, reduced to `zonotopeOrder` (`linReachPolyFloat`); `timeInterval`, `timePoint` (with `id`), `abstrerr` |
+| `nonlinearSys.reachPoly` | `n`, `m`, `f`, `p`, `U`, `X0` (polynomial zonotope, with `id`), `steps`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `enlarge`, `fuel`, `maxError`, `tensorOrder`, `errorOrder`, `intermediateOrder` as `nonlinearSys.linReachPoly` | `FloatHessModel.reachPolyStepsFloat` (`reachPolyStepsFloat_outer`), CORA.cpp's loop of fixed steps (fixtures 18753, 18754): the first from `X0` at error zero and not reduced, every later one from the end set and error before it, reduced; `steps`, per step `timeInterval`, `timePoint` (with `id`), `abstrerr` |
 | `nonlinearSys.abstrErrAdaptive` | `n`, `m`, `f`, `p`, `U`, `xs`, `Rmax`, `tensorOrder`, `redFactor` | `FloatHessModel.abstrErrAdaptiveFloat`, the Hessian over the box of `Rmax` joined with `xs`; `VerrorDyn`, `trueError` |
 | `nonlinearSys.ordersAdaptive` | `n`, `m`, `f`, `p`, `U`, `A`, `xs`, `zeroWidthDim`, `Gzero` | `NonlinearSys.adaptiveOrdersFloat`; `orders` |
 | `nonlinearSys.polyWindow` | `n`, `A`, `timeStep`, `taylorTerms`, `redFactor`, `p`, `V` (zonotope), `X0` (polynomial zonotope), `Vs` (polynomial zonotope, optional) | `LinearSys.polyWindowFloat` of `ẋ = Ax + u`, `u ∈ V` (CORA.cpp's `priv_poly_window`), and `polyPointFloat` with `Vs`; `timeInterval`, `diff`, `timePoint`; `timeStep` must be positive |
@@ -1359,7 +1360,7 @@ requires them in the output (`check_polyzono_op`).
 | `neuralNetwork.refine` | `layers`, `orders` (as `getOrderPattern`), `heuristic` (per layer a list of scalars, or `null`), `type` (`all`, `layer`, `neuron`), `heuristicKind` (`approx_error`, `layer_bias`, `all`), `maxOrder` (5), `gamma` (0.1) | CORA.cpp's `refine`: the orders of every neuron after one step; `orders`. At `nearest` only |
 | `neuralNetwork.generateRandom` | `inputs`, `outputs`, `layers`, `hidden` (0 or absent: drawn), `sizeDraws` (the units of the sizes drawn, in that order), `draws` (per layer `{W, b}` of units in `(0, 1]`) | CORA.cpp's `randi` `min(hi, lo + floor(u (hi - lo + 1)))` for each size drawn and `2 u - 1` for every weight; the sizes and `network` (`W`, `b` as boxes) |
 | `neuralNetwork.initWeights` | `layers`, `method` (`glorot`, `shi`), `which` (0-based, default all), `draws` (per layer drawn again a column of units: `m n` for glorot, `m n` rounded up to even for shi) or, for shi, `normals` (per layer the `m n` standard normals) | glorot `u (2 a) - a`, `a = 1 / sqrt(n)`; shi Box-Muller as CORA.cpp's `Rng::normal`, `sqrt(c) / n sqrt(-2 log u1) cos(c u2)` (and `sin` for the second of a pair), `c` the double nearest `2 pi`, and with `normals` `z sqrt(c) / n` of each (CORA's `normrnd`, `randn .* sigma`); `layers` (`W` as boxes, `b` zero) |
-| `nnLayer.findRegionPolys` | `activation` (`relu`), `tol`, `order` (at least 1), `lMax`, `uMax` | CORA.cpp's `find_region_polys` between the two outer regions: per region the regression fit (`10 (k + 1)` points, the Vandermonde matrix by repeated products, Householder least squares) and the ReLU's error, lower orders down to `0` while below `tol`; `regions` (`l`, `u`, `p` highest power first, `d`), sorted by `l`. At `nearest` only |
+| `nnLayer.findRegionPolys` | `activation` (`relu`), `tol`, `order` (at least 1), `lMax`, `uMax`, `cells` (1024) | CORA.cpp's `find_region_polys` between the two outer regions: per region the regression fit (`10 (k + 1)` points, the Vandermonde matrix by repeated products, Householder least squares) and the ReLU's error. The error is that of `nnLayer.polyError` over `cells` cells (`polyErrorFit_encloses`), not yet CORA.cpp's two-piece maximum. Then lower orders down to `0` while below `tol`; `regions` (`l`, `u`, `p` highest power first, `d`), sorted by `l`. At `nearest` only |
 | `neuralNetwork.nonlinearSysDT` | `layers` (as above), `x`, `u` (one offset per neuron of every layer, stacked) | CORA.cpp's `NetworkSystemDT`: `y` of `(W h + b) + u_k`, `C` (`IntervalChain.sensitivity` at `x`) and per layer the block `D_k` (the sensitivity of the rest at layer `k`'s pre-activation, every later offset an identity layer); boxes |
 | `neuralNetwork.explain` | `layers` (the kinds of `evaluate`), `x`, `label`, `epsilon`, `featOrder` (0-based), `inputSize` (`[C, H, W]`), `outputThreshold` (0) | CORA's method `standard`: the logit differences as a last layer, `normalForm`, each trial a zonotope through `evaluate` at `regression` (extremum), the box test; `freed`. At `nearest` only |
 | `neuralNetwork.computeReducedNetwork` | `layers` (ReLU, the last may be `identity`), `Z`, `bucketTol` (one or one per layer, 0.01), `reductionRate` (optional), `minSearches` (10) | CORA.cpp's static buckets: the reduced `layers`, `d` (`{c, r}` or `null` per layer), `merged` (0/1 per neuron, `null` for the last), `reductionRate`, `Z` the output set. At `nearest` only |
@@ -1548,7 +1549,9 @@ output's zonotope is above `verified_margin` (at least zero): then no input of t
 
 `neuralNetwork.evaluatePoint` is the network itself at a point, its activations given by name: `identity`, `relu`, `sigmoid`
 (`1 / (1 + exp(-z))`), `tanh`, `exp`, `sin`, `cos`, `reciprocal` (`1 / max(z, 1)`), `square`, `cube` (`(z z) z`), `sign`, `floor`
-or `product` (`[a; b] -> [a b; 0]`). Per layer `z = W h`, the products summed from the last entry, then `+ b`, then each
+or `product` (`[a; b] -> [a b; 0]`). Four more are served: `inverse` (`1 / z`, `z > 0`), `softplus`
+(`log(1 + exp(z))`, any `z`), `root` (`sqrt(z)`, `z >= 0`) and `inv_sqrt_root` (`1 / sqrt(z)`, `z > 0`). Outside it
+there is no box, and `isCounterexample` is `false` (`GuardedName.range_mem`; fixtures 18755 to 18757). Per layer `z = W h`, the products summed from the last entry, then `+ b`, then each
 residual in turn, then the activation. The exact output of the network lies in the box `Y`; at `nearest` both ends are the
 machine's value, CORA.cpp's bit for bit. `k` (default 12) is the reduction depth: exponentials take arguments up to `2^k / 2`.
 `neuralNetwork.isCounterexample` is `true` where `x` lies in the box of a case and `A_p y <= b_p` holds of every output in `Y` for a
@@ -1722,8 +1725,8 @@ The shi weights from normals and the regions of a ReLU's polynomials (batch 11):
 * `initWeights` at shi takes CORA.cpp's standard normals (`normals`) and scales them afterwards, as
   CORA's `normrnd` does: only a product by `sqrt(c) / n` is left, no `log`, `cos` or `sin` of a
   platform's libm. `draws` (Box-Muller with the scale inside the radius) stays served.
-* `findRegionPolys` serves the ReLU, whose fit and error take only arithmetic and `sqrt`. Every
-  step is CORA.cpp's, in its order: the halving of the region's upper end from below and of its
+* `findRegionPolys` serves the ReLU, whose fit takes only arithmetic and `sqrt`. Every step
+  but the error is CORA.cpp's, in its order: the halving of the region's upper end from below and of its
   lower end from above (the error computed again on the fit there, as CORA calls
   `computeApproxError`), the orders `k - 1` down to `0` from below. A region that cannot be
   closed is CORA's `notConverged`. Not served: sigmoid and tanh (`exp` and `tanh` at every sample
@@ -2469,6 +2472,14 @@ row `i` is `null` (zero) or `[lo, hi]`. Reply: `set`, `bound`, `boundX`, `boundY
 `boxes`, the boxes the oracle asks the derivatives for (to compare with the recorded ones).
 `nearest` only.
 
+## `nonlinDASys.checkDecomposition`
+
+CORA.cpp's check that a decomposition leaves no state and no constraint without a remainder,
+`NonlinDASys.DecompositionIn.ownsAll` (`ownsAll_owns`), at every dtype. The request holds `n`,
+`p`, `m` and `decomposition` as `nonlinDASys.linError`, whose shapes are checked by reading it.
+Reply `accepted`: there is a subsystem, every state has a nonzero entry in some `X` and every
+algebraic variable in some `Y`, and neither has a `NaN`. Fixtures 18750-18752.
+
 ## `nonlinDASys.newtonTest`
 
 Whether a steady state is proved near a candidate, `NonlinDASys.newtonTestTrees`
@@ -2557,6 +2568,9 @@ What a proven function computes on its way to a verdict, for comparisons (fixtur
   `{Zs}`, `guardIntersect`, `guardOrder`, `fmPasses`, `box`, `enclose` and `k` as in
   `hybridAutomaton.reachSound`. Reply `members`, per basis of `enclose` the basis `B`, the box
   `lo`, `hi` in it and the member `Z` of `Location.guardCutFloat`, or `empty`: then the cut is.
+  `cuts` are the constrained zonotopes in the basis `B` that `box` is taken of (none for
+  `zonoGirard`). With `box` `"cert"` the multipliers are those of Lean's simplex: another
+  implementation compares its box at its own multipliers by `conZonotope.intervalCert` on a cut.
 
 ## `global.trajectory`
 

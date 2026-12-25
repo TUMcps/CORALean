@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Layers.Operations.GuardedNameRange
 public import CORALean.ContSet.Interval.Float.Instances
 public import CORALean.ContSet.Interval.Float.Operations.Materialise
 public import CORALean.ContSet.Interval.Float.Operations.MulHi
@@ -74,18 +75,24 @@ def NamedNet.step_product {n : ℕ} (I : Interval (Vec 𝕋 (n + n))) : Interval
   Interval.materialise ⟨Fin.addCases (at' Interval.mulLo) fun _ => zero,
     Fin.addCases (at' Interval.mulHi) fun _ => zero⟩
 
+/-- The box of the ranges, stored, or none where a neuron has none. -/
+@[step_of NamedNet.evaluateBox]
+def NamedNet.step_ranges {m : ℕ} (r : Fin m → Option (Interval 𝕋)) :
+    Option (Interval (Vec 𝕋 m)) :=
+  let v : Vector (Option (Interval 𝕋)) m := Vector.ofFn r
+  if (List.finRange m).all fun i => (v.get i).isSome then
+    let J : Vector (Interval 𝕋) m := v.map fun o => o.getD ⟨zero, zero⟩
+    some ⟨fun i => (J.get i).inf, fun i => (J.get i).sup⟩
+  else none
+
 /-- The activation on the box `I`, one range per neuron, all stored. -/
 @[step_of NamedNet.evaluateBox]
 def NamedNet.step_activate (d : ℕ) {m : ℕ} (a : NamedAct m) (I : Interval (Vec 𝕋 m)) :
     Option (Interval (Vec 𝕋 m)) :=
   match a, I with
-  | .elementwise f, I =>
-    let v : Vector (Option (Interval 𝕋)) m := Vector.ofFn fun i => (f i).range d (I.inf i) (I.sup i)
-    if (List.finRange m).all fun i => (v.get i).isSome then
-      let J : Vector (Interval 𝕋) m := v.map fun o => o.getD ⟨zero, zero⟩
-      some ⟨fun i => (J.get i).inf, fun i => (J.get i).sup⟩
-    else none
+  | .elementwise f, I => NamedNet.step_ranges fun i => (f i).range d (I.inf i) (I.sup i)
   | .product _, I => some (NamedNet.step_product I)
+  | .guarded f, I => NamedNet.step_ranges fun i => (f i).range d 60 (I.inf i) (I.sup i)
 
 /-- The layers after the outputs `E`: the last one's box. -/
 @[step_of NamedNet.evaluateBox]
