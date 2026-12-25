@@ -41,6 +41,10 @@ structure LinearSys.VerifySupportResult (𝕋 : Type) (r n : ℕ) where
   falsification : Option (ℚ × Fin r)
   /-- The passes in order, each computed only when asked for. -/
   passes : List (Unit → LinearSys.VerifySupportPassTrace 𝕋 r n)
+  /-- The growth bound `‖S⁻¹e^{tA}S‖ ≤ κ e^{tμ}` of the run: `κ`. -/
+  kappa : 𝕋
+  /-- The rate `μ` of that bound. -/
+  mu : 𝕋
 
 end CORALean
 

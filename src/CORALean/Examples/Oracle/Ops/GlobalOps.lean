@@ -1,3 +1,4 @@
+import CORALean.ContSet.PolyZonotope.Float.Operations.DrawIds
 import CORALean.Examples.Oracle.Ops.SteeringOps
 import CORALean.Examples.Oracle.Ops.ExactTimeOps
 import CORALean.Examples.Oracle.Ops.ExprOps
@@ -11,7 +12,8 @@ import CORALean.Global.VertexTensor
 
 The ops of CORA.cpp's own algorithms that no CORA class has: the simplex solver (`linprog`,
 `linprogScale`) and the exact time (`exactTime`, `timeSetdiff`), the symbolic expressions (`expr`,
-`exprSubstitute`), the trajectories (`trajectory`) and the vertices of a batch (`vertexTensor`).
+`exprSubstitute`), the trajectories (`trajectory`), the vertices of a batch (`vertexTensor`) and
+the identifiers of factors (`drawIds`).
 
 ## Inputs
 * `dops` – dtype operations
@@ -53,6 +55,25 @@ private def aux_vertexTensor (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       | none => Json.null)))]
 
 
+/-- `global.drawIds`: the identifiers that the `requests` draw from the counter `top` on (`0`
+when absent), `{"draw": n}` or `{"reserve": ids}` each (`PolyZonotope.drawIds`). -/
+private def aux_drawIds (req : Json) : Resp := do
+  checkFields "drawIds" req ["requests", "top"]
+  let int (j : Json) : Except String ℤ := match j.getInt? with
+    | .ok k => pure k
+    | .error _ => throw "drawIds: an identifier is an integer"
+  let requests ← (← arrField req "requests").toList.mapM fun j => do
+    checkFields "drawIds" j ["draw", "reserve"]
+    match fieldOpt j "draw", fieldOpt j "reserve" with
+    | some _, none => pure (.inl (← natField j "draw"))
+    | none, some _ => pure (.inr (← (← arrField j "reserve").toList.mapM int))
+    | _, _ => throw "drawIds: a request is `draw` or `reserve`"
+  let top ← match fieldOpt req "top" with
+    | none => pure 0
+    | some j => int j
+  pure [("ids", Lean.toJson (PolyZonotope.drawIds top requests))]
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `"global.<name>"`; `none` if not served. -/
@@ -67,12 +88,13 @@ def handleGlobalOp (dops : DtypeOps 𝕋) (name : String) (req : Json) : Option 
   | "exprSubstitute" => some (handleExprSubstitute dops req)
   | "timeSetdiff" => some (handleTimeSetdiff req)
   | "trajectory" => some (handleTrajectory dops req)
+  | "drawIds" => some (aux_drawIds req)
   | _ => none
 
 /-- The ops of the class `global`. -/
 def globalOpNames : List String :=
   ["linprog", "exactTime", "expr", "exprSubstitute", "timeSetdiff", "trajectory",
-    "linprogScale", "vertexTensor", "horizonStep"]
+    "linprogScale", "vertexTensor", "horizonStep", "drawIds"]
 
 end CORALean.Oracle
 

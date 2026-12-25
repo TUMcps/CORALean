@@ -33,6 +33,7 @@ with the same outputs, and every run of the selected states is approached by car
 * `cands` – rates to try for the growth bound, each with a weight of all states or none
 * `steps` – number of steps of the first pass
 * `shrink` – factor of the step size from pass to pass
+* `window` – any time window per row
 
 ## Hypotheses
 * `htf` – the horizon is nonnegative
@@ -88,18 +89,20 @@ theorem LinearSys.verifySupportReducedFloat_sound (sys : LinearSys 𝕋 n) (c : 
     (G : Mat 𝕋 n m) (Bm : Mat 𝕋 n q) (uc : Vec 𝕋 q) (GU : Mat 𝕋 q k) (Cs : Mat 𝕋 r p)
     (Cm : Mat 𝕋 p n) (d : Vec 𝕋 r) {tFinal : 𝕋} (minStep : 𝕋) (fuel : ℕ)
     (cands : List (𝕋 × Option (Mat 𝕋 n n))) (steps : ℕ) (shrink : 𝕋)
-    (htf : 0 ≤ toReal tFinal) : -- --- CONCL ---
+    (window : Fin r → ℚ × ℚ) (htf : 0 ≤ toReal tFinal) : -- --- CONCL ---
     let U := (fun β => toRealMat Bm *ᵥ (toRealVec uc + toRealMat GU *ᵥ β)) '' Set.Icc (-1) 1
     let res := LinearSys.verifySupportReducedFloat sys.A c G Bm uc GU Cs Cm d tFinal minStep fuel
-      cands steps shrink
+      cands steps shrink window
     (res.verdict = some true →
-      ∀ q (t : ℝ), 0 ≤ t → t ≤ toReal tFinal → ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) →
+      ∀ q (t : ℝ), 0 ≤ t → t ≤ toReal tFinal → ((window q).1 : ℝ) ≤ t → t ≤ ((window q).2 : ℝ) →
+      ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) →
       ∀ y ∈ sys.inputReach (S := ExactSet) U t,
       ((toRealMat Cs * toRealMat Cm) *ᵥ (exp (t • toRealMat sys.A) *ᵥ
         (toRealVec c + toRealMat G *ᵥ b) + y)) q < toReal (d q))
     ∧ (res.verdict = some false →
       ∃ t q, res.falsification = some (t, q) ∧ 0 ≤ t ∧ t ≤ ToRat.toRat tFinal ∧
-      ∃ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) ∧ ∃ y ∈ sys.inputReach (S := ExactSet) U t,
+      (window q).1 ≤ t ∧ t ≤ (window q).2 ∧ ∃ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) ∧
+      ∃ y ∈ sys.inputReach (S := ExactSet) U t,
       toReal (d q) < ((toRealMat Cs * toRealMat Cm) *ᵥ (exp ((t : ℝ) • toRealMat sys.A) *ᵥ
         (toRealVec c + toRealMat G *ᵥ b) + y)) q) := by -- --- PROOF ---
   intro U res
@@ -122,7 +125,7 @@ theorem LinearSys.verifySupportReducedFloat_sound (sys : LinearSys 𝕋 n) (c : 
       fun i => i.elim0, fun i => i.elim0, fun i => i.elim0, fun _ j => j.elim0, fun i => i.elim0⟩
   have hsound := LinearSys.verifySupportFuncFloat_sound sys' (fun i => c (f i))
     (fun i j => G (f i) j) (fun i j => Bm (f i) j) uc GU Cs (fun i j => Cm i (f j)) d minStep fuel
-    (cands.map fun x => (x.1, x.2.map fun P => fun i j => P (f i) (f j))) steps shrink htf
+    (cands.map fun x => (x.1, x.2.map fun P => fun i j => P (f i) (f j))) steps shrink window htf
   -- as a matrix: `P A = A' P`, and the rows of the outputs are those of the selected states
   set P : Mat ℝ S.size n := Matrix.of fun i j => if f i = j then (1 : ℝ) else 0 with hPdef
   have hPA : P * toRealMat sys.A = toRealMat sys'.A * P := by
@@ -162,19 +165,19 @@ theorem LinearSys.verifySupportReducedFloat_sound (sys : LinearSys 𝕋 n) (c : 
       = P *ᵥ (exp (t • toRealMat sys.A) *ᵥ z) := fun t z ht => by
     rw [Matrix.mulVec_mulVec, Matrix.mulVec_mulVec]
     exact congrArg (· *ᵥ z) (sys.inputReach_select sys' P hPA hUb ht).1.symm
-  refine ⟨fun h q t ht0 htT b hb y hy => ?_, fun h => ?_⟩
+  refine ⟨fun h q t ht0 htT hw1 hw2 b hb y hy => ?_, fun h => ?_⟩
   · -- a run of the whole system is carried to one of the selected states
     obtain ⟨-, hin, -⟩ := sys.inputReach_select sys' P hPA hUb ht0
-    have := hsound.1 h q t ht0 htT b hb _ (hin y hy)
+    have := hsound.1 h q t ht0 htT hw1 hw2 b hb _ (hin y hy)
     rwa [hflow t _ ht0, ← Matrix.mulVec_add, ← hrow] at this
   · -- a violation of the selected states has carried runs nearby
-    obtain ⟨t, q, hfa, ht0, htT, b, hb, y', hy', hviol⟩ := hsound.2 h
+    obtain ⟨t, q, hfa, ht0, htT, hw1, hw2, b, hb, y', hy', hviol⟩ := hsound.2 h
     have ht0' : (0 : ℝ) ≤ t := by exact_mod_cast ht0
     obtain ⟨-, -, hnear⟩ := sys.inputReach_select sys' P hPA hUb ht0'
     rw [hflow t _ ht0'] at hviol
     obtain ⟨ε, hε, hball⟩ := aux_near _ _ hviol
     obtain ⟨y, hy, hyε⟩ := hnear y' hy' ε hε
-    refine ⟨t, q, hfa, ht0, htT, b, hb, y, hy, ?_⟩
+    refine ⟨t, q, hfa, ht0, htT, hw1, hw2, b, hb, y, hy, ?_⟩
     rw [hrow, Matrix.mulVec_add]
     exact hball _ (by rwa [add_sub_add_left_eq_sub])
 

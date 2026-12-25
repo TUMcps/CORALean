@@ -429,12 +429,68 @@ private def aux_verifyPass (dops : DtypeOps 𝕋) {r n : Nat}
       ("up", times D.up₀ (·.up)), ("low", col (·.low)),
       ("flag", Json.arr (S.map fun t => Json.arr (Array.ofFn fun q => Json.bool (t.flag q))))])
 
+/-- The optional flag `values` of the zonotope verification, `false` if absent. -/
+private def aux_values (req : Json) : Except String Bool :=
+  match fieldOpt req "values" with
+  | none => pure false
+  | some j => match j.getBool? with
+    | .ok b => pure b
+    | .error _ => throw "`values` must be a boolean"
+
+/-- The optional `window`: per row `null`, the whole horizon, or `{lo, hi}`, `hi` the horizon when
+absent; the ends exactly. -/
+private def aux_windows (dops : DtypeOps 𝕋) (r : Nat) (tFinal : 𝕋) (req : Json) :
+    Except String (Fin r → ℚ × ℚ) := do
+  let T : ℚ := ToRat.toRat tFinal
+  let some j := fieldOpt req "window" | pure fun _ => (0, T)
+  let js ← match j.getArr? with
+    | .ok a => pure a
+    | .error _ => throw "verifySupportFunc: `window` must be an array, one entry per row"
+  if js.size ≠ r then throw s!"verifySupportFunc: `window` needs {r} entries, one per row"
+  let ws ← js.mapM fun w => do
+    if w == Json.null then return (0, T)
+    checkFields "verifySupportFunc" w ["lo", "hi"]
+    let lo : ℚ := ToRat.toRat (← aux_scalar dops w "lo")
+    let hi : ℚ ← match fieldOpt w "hi" with
+      | none => pure T
+      | some _ => pure (ToRat.toRat (← aux_scalar dops w "hi"))
+    pure (lo, hi)
+  pure fun q => ws.getD q.val (0, T)
+
+/-- A witness of the violation of row `ab` at the time `k Δt`: `b` and `beta` the signs that push
+the row's value up, with the points `x0`, `u`, and `proven` whether
+`LinearSys.verifyZonotopeWitnessFloat` shows the violation there. -/
+private def aux_witness (dops : DtypeOps 𝕋) {n m k p o : Nat} (A : Mat 𝕋 n n) (c : Vec 𝕋 n)
+    (G : Mat 𝕋 n m) (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 o n)
+    (ab : Vec 𝕋 o × 𝕋) (Δt : 𝕋) (steps : ℕ) : Json :=
+  let t : 𝕋 := nsmulUp steps Δt
+  let dot {l : Nat} (u v : Vec 𝕋 l) : 𝕋 :=
+    (List.finRange l).foldl (fun acc i => FloatOps.addUp acc (FloatOps.mulUp (u i) (v i)))
+      FloatOps.zero
+  -- the row along the states at `t`, about: `a' C e^{tA}`
+  let ℓ : Vec 𝕋 n := fun i => dot ab.1 fun h => C h i
+  let s := (MatExp.balanceScalesFloat A).sup
+  let w : Vec 𝕋 n := match MatExp.expBallFloat A s t with
+    | some (D, _) => fun j => dot ℓ fun i => D i j
+    | none => ℓ
+  let sign (v : 𝕋) : 𝕋 :=
+    if FloatOps.le FloatOps.zero v then FloatOps.one else FloatOps.neg FloatOps.one
+  let b : Vec 𝕋 m := fun j => sign (dot w fun i => G i j)
+  let β : Vec 𝕋 p := fun j => sign (dot w fun i => dot (Bm i) fun h => GU h j)
+  -- the proof, at the exact time only
+  let proven := decide ((ToRat.toRat t : ℚ) = steps * ToRat.toRat Δt) &&
+    LinearSys.verifyZonotopeWitnessFloat A c G Bm uc GU C ⟨true, [ab]⟩ t b β
+  Json.mkObj [("b", printVec dops.showExact b), ("beta", printVec dops.showExact β),
+    ("x0", printVec dops.showExact fun i => FloatOps.addUp (c i) (dot (G i) b)),
+    ("u", printVec dops.showExact fun i => FloatOps.addUp (uc i) (dot (GU i) β)),
+    ("proven", Json.bool proven)]
+
 /-- `linearSys.verifySupportFunc`: `LinearSys.verifySupportReducedFloat` of `ẋ = Ax + Bu`,
 `u ∈ ⟨uc, GU⟩`, from `⟨x0, G0⟩` against `(Cs C x)_q ≤ d_q`; with `trace` every pass. -/
 def handleLinearSysVerifySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifySupportFunc" req
     ["A", "x0", "G0", "B", "uc", "GU", "Cs", "C", "d", "tFinal", "minStep", "fuel", "growth",
-      "steps", "shrink", "trace"]
+      "steps", "shrink", "trace", "window", "values"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -456,19 +512,29 @@ def handleLinearSysVerifySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp 
     if steps = 0 || !(FloatOps.ltStrict FloatOps.zero shrink &&
         FloatOps.ltStrict shrink FloatOps.one) then
       throw "verifySupportFunc: `steps` must be positive and `shrink` in (0, 1)"
+    let tFinal ← aux_scalar dops req "tFinal"
+    let window ← aux_windows dops Cs.1 tFinal req
     let res := LinearSys.verifySupportReducedFloat A x0 G0.2 inp.2.1 inp.2.2.1 inp.2.2.2.2 Cs.2
-      C.2 d (← aux_scalar dops req "tFinal") (← aux_scalar dops req "minStep")
-      (← natField req "fuel") (← aux_growthCandidates dops n req) steps shrink
+      C.2 d tFinal (← aux_scalar dops req "minStep")
+      (← natField req "fuel") (← aux_growthCandidates dops n req) steps shrink window
     -- the falsifying time as a count of the last step size
     let fals := match res.falsification with
       | none => [("falsStep", Json.null), ("falsSpec", Json.null)]
       | some (t, q) => [("falsStep", Lean.toJson (t / ToRat.toRat res.timeStep).num),
           ("falsSpec", Lean.toJson q.val)]
+    -- the growth bound and, for a violation, its witness
+    let values ← if !(← aux_values req) then pure [] else
+      let witness := match res.falsification with
+        | none => Json.null
+        | some (t, q) => aux_witness dops A x0 G0.2 inp.2.1 inp.2.2.1 inp.2.2.2.2 C.2
+            (Cs.2 q, d q) res.timeStep (t / ToRat.toRat res.timeStep).num.toNat
+      pure [("kappa", Json.str (dops.showExact res.kappa)),
+        ("mu", Json.str (dops.showExact res.mu)), ("witness", witness)]
     pure ([("verified", Lean.toJson (res.verdict == some true)),
       ("falsified", Lean.toJson (res.verdict == some false)),
       ("iterations", Lean.toJson res.iterations),
       ("timeStep", Json.str (dops.showExact res.timeStep)), ("nrSteps", Lean.toJson res.nrSteps)]
-      ++ fals ++ (← match fieldOpt req "trace" with
+      ++ fals ++ values ++ (← match fieldOpt req "trace" with
         | some (Json.bool true) =>
           pure [("trace", Json.arr (res.passes.toArray.map fun p => aux_verifyPass dops (p ())))]
         | none | some (Json.bool false) => pure []
@@ -537,13 +603,23 @@ private def aux_showVerifyZono (dops : DtypeOps 𝕋) {q : Nat} (Y : LinearSys.V
     ("G", Json.arr (Y.G.map (printVec dops.showExact)).toArray),
     ("r", printVec dops.showExact Y.r)]
 
-/-- `linearSys.verifyZonotopePass`: `LinearSys.verifyZonotopePassFloat` on the grid `{timeStep,
-full, budget}` (CORA's tuning, not checked) with specs `{safe, A, b}` (`A y ≤ b`); per step `null`
-(propagated) or the output set `{c, G, r}` and the flags; `steps` `null` with no enclosure. -/
+/-- Per specification and row `a` the support `LinearSys.verifyZonoSupportUpFloat` of a set. -/
+private def aux_supports (dops : DtypeOps 𝕋) {q : Nat} (specs : List (LinearSys.VerifySpecSet 𝕋 q))
+    (Y : LinearSys.VerifyZono 𝕋 q) : Json :=
+  Json.arr (specs.map fun S => Json.arr (S.rows.map fun ab => Json.str (dops.showExact
+    (LinearSys.verifyZonoSupportUpFloat Y ab.1 fun _ => FloatOps.zero))).toArray).toArray
+
+/-- A column box as `{lo, hi}`. -/
+private def aux_showColBox (dops : DtypeOps 𝕋) {r : Nat} (I : Interval (Mat 𝕋 r 1)) : Json :=
+  Json.mkObj [("lo", printVec dops.showExact fun i : Fin r => I.inf i 0),
+    ("hi", printVec dops.showExact fun i : Fin r => I.sup i 0)]
+
+/-- `linearSys.verifyZonotopePass`: `LinearSys.verifyZonotopePassFloat` on the grid; per step `null`
+or the output set and flags, with `values` the supports; `steps` `null` with no enclosure. -/
 def handleLinearSysVerifyZonotopePass (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifyZonotopePass" req
     ["A", "x0", "G0", "B", "uc", "GU", "C", "specs", "grid", "P", "L", "a", "growth",
-      "curvature"]
+      "curvature", "values"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -553,6 +629,7 @@ def handleLinearSysVerifyZonotopePass (dops : DtypeOps 𝕋) (req : Json) : Resp
     let inp ← aux_verifyZonoInput dops n req
     let C ← parseMatColsFixed dops.readExact n (← field req "C")
     let q := C.1
+    let values ← aux_values req
     -- the certificate, the specifications and the grid
     let cert ← parseLyapunovCert dops n req
     let specs ← aux_verifySpecs dops q (← field req "specs")
@@ -564,17 +641,19 @@ def handleLinearSysVerifyZonotopePass (dops : DtypeOps 𝕋) (req : Json) : Resp
     | none => pure [("steps", Json.null)]
     | some outs => pure [("steps", Json.arr (outs.map fun o => match o with
         | none => Json.null
-        | some (Y, fl) => Json.mkObj [("set", aux_showVerifyZono dops Y),
-            ("flags", Json.arr (fl.map Lean.toJson).toArray)]).toArray)]
+        | some (Y, fl) => Json.mkObj ([("set", aux_showVerifyZono dops Y),
+            ("flags", Json.arr (fl.map Lean.toJson).toArray)]
+            ++ if values then [("support", aux_supports dops specs Y)] else [])).toArray)]
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
 
-/-- `linearSys.verifyZonotopeRun`: `LinearSys.verifyZonotopeRunFloat` on the passes' grids, the
-witnesses `{spec, t, b, beta}` and `tFinal`, the fields otherwise as `linearSys.verifyZonotopePass`;
-`verdict` `true` (verified), `false` (a witness holds) or `null` (undecided). -/
+-- the reply's `witnesses` are the boxes that a step of the witness check computes
+set_option linter.stepOf false
+/-- `linearSys.verifyZonotopeRun`: `LinearSys.verifyZonotopeRunFloat` on passes and witnesses;
+`verdict` `true`, `false` or `null`, with `values` also the witnesses' boxes (README). -/
 def handleLinearSysVerifyZonotopeRun (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "verifyZonotopeRun" req
     ["A", "x0", "G0", "B", "uc", "GU", "C", "specs", "passes", "witnesses", "tFinal", "P", "L", "a",
-      "growth", "curvature"]
+      "growth", "curvature", "values"]
   let dA ← parseMatDyn dops.readExact (← field req "A")
   if hA : dA.r = dA.c then
     let n := dA.r
@@ -603,10 +682,21 @@ def handleLinearSysVerifyZonotopeRun (dops : DtypeOps 𝕋) (req : Json) : Resp 
       pure (i, tw, b, β)
     let res := LinearSys.verifyZonotopeRunFloat A x0 G0.2 inp.2.1 inp.2.2.1 inp.2.2.2.2 C.2
       specs cert (← parseCurvatureSpeed req) passes witnesses (← aux_scalar dops req "tFinal")
-    pure [("verdict", match res with
+    let verdict := [("verdict", match res with
       | some v => Lean.toJson v
       | none => Json.null)]
+    if !(← aux_values req) then return verdict
+    -- the boxes the witness check computes
+    let boxes := witnesses.map fun w =>
+      match LinearSys.step_verifyWitnessBoxesFloat A x0 G0.2 inp.2.1 inp.2.2.1 inp.2.2.2.2 C.2
+          w.2.1 w.2.2.1 w.2.2.2 with
+      | some (X₀, u, Y) => Json.mkObj [("x0", aux_showColBox dops X₀),
+          ("u0", aux_showColBox dops u), ("y", aux_showColBox dops Y)]
+      | none => Json.null
+    pure (verdict ++ [("witnesses", Json.arr boxes.toArray)])
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
+
+set_option linter.stepOf true
 
 /-- The skipped stretches of cells `[[a, b], …]` of the adaptive reach, none if absent. -/
 private def aux_adaptiveSkip (req : Json) : Except String (List (ℕ × ℕ)) := do

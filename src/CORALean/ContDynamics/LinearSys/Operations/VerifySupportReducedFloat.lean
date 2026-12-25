@@ -29,6 +29,7 @@ If the outputs see every state, the run is that of the whole system, bit for bit
 * `cands` – rates to try for the growth bound, each with a weight of all states or none
 * `steps` – number of steps of the first pass
 * `shrink` – factor of the step size from pass to pass
+* `window` – per row the closed time window it is required in; default: `[0, t_f]`
 
 ## Output
 * the verdict and the statistics of the run
@@ -65,7 +66,8 @@ def LinearSys.verifySupportReducedFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G :
     (Bm : Mat 𝕋 n q) (uc : Vec 𝕋 q) (GU : Mat 𝕋 q k) (Cs : Mat 𝕋 r p) (Cm : Mat 𝕋 p n)
     (d : Vec 𝕋 r) (tFinal minStep : 𝕋) (fuel : ℕ)
     (cands : List (𝕋 × Option (Mat 𝕋 n n)) := []) (steps : ℕ := 128)
-    (shrink : 𝕋 := half (half one)) :
+    (shrink : 𝕋 := half (half one))
+    (window : Fin r → ℚ × ℚ := fun _ => (0, ToRat.toRat tFinal)) :
     LinearSys.VerifySupportResult 𝕋 r (LinearSys.outputStates A Cs Cm).toArray.size :=
   -- 1. the states
   let S := (LinearSys.outputStates A Cs Cm).toArray
@@ -79,6 +81,7 @@ def LinearSys.verifySupportReducedFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G :
   let cands' := cands.map fun x => (x.1, x.2.map fun P => (LinearSys.step_selectMat P f f).sup)
   -- 3. the verification
   LinearSys.verifySupportFuncFloat A' c' G' B' uc GU Cs C' d tFinal minStep fuel cands' steps shrink
+    window
 
 end CORALean
 

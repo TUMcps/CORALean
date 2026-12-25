@@ -154,9 +154,9 @@ theorem LinearSys.verifyZonotopeRunFloat_sound (sys : LinearSys 𝕋 n) (c : Vec
     split at hw
     · rename_i S hS
       obtain ⟨hle, hwit⟩ := Bool.and_eq_true _ _ ▸ hw
-      obtain ⟨ht, bb, hbb, y, hy, hviol⟩ :=
+      obtain ⟨ht, hbb, -, hy, hviol⟩ :=
         LinearSys.verifyZonotopeWitnessFloat_violated sys c G Bm uc GU C S _ _ _ hwit
-      exact ⟨S, List.mem_of_getElem? hS, _, ht, toReal_le_of_le hle, bb, hbb, y, hy, hviol⟩
+      exact ⟨S, List.mem_of_getElem? hS, _, ht, toReal_le_of_le hle, _, hbb, _, hy, hviol⟩
     · exact absurd hw Bool.false_ne_true
   · -- every specification verified on `[0, t_f]`
     simp only [Option.some.injEq] at hv

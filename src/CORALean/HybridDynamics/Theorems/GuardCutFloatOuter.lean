@@ -131,13 +131,14 @@ private theorem aux_basis (method : GuardMethod) {guard : HPolytope 𝕋 (Vec �
     ∃ Z, Location.step_cutBasis method guard nv γ X Rs B = some Z ∧
       x ∈ Z.toSet := by -- --- PROOF ---
   have hZ : ∀ i, x ∈ (R.Z i).toSet := fun i => SetIntersection.mem_toSet_ofFn.mp hx i
-  unfold Location.step_cutBasis
+  unfold Location.step_cutBasis Location.step_cutBasisBox
   cases method with
   | zonoGirard =>
     obtain ⟨box, hbox, hb⟩ := aux_join (List.mem_map_of_mem (f := ZonoBundle.boxMeet fun Z =>
       Location.zonoGirardBoxFloat B Z [] nv γ) hR) (ZonoBundle.mem_boxMeet _ hk fun i =>
         Location.zonoGirardBoxFloat_mem B (R.Z i) [] nv γ List.mem_cons_self (hZ i) (hγ rfl))
     have hm := aux_member B hX hb
+    dsimp only
     simp only [hbox]
     split_ifs
     · exact ⟨_, rfl, hm⟩
@@ -155,6 +156,7 @@ private theorem aux_basis (method : GuardMethod) {guard : HPolytope 𝕋 (Vec �
         Zonotope.interval_contains _ (Mtimes.mtimes_outer (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) Bᵀ (R.Z i)
           (Set.mem_biUnion rfl (Set.mem_image_of_mem _ (hZ i)))))
     have hc := aux_close (aux_box m B (Zonotope.conZonotope_contains _ (aux_member B hX hb)) hg)
+    dsimp only
     simp only [hbox]
     rw [if_neg (by simp [aux_nonempty hc])]
     exact ⟨_, rfl, aux_member B hX hc⟩
@@ -169,7 +171,7 @@ private theorem aux_basis (method : GuardMethod) {guard : HPolytope 𝕋 (Vec �
       if hk : 0 < R.k then
         Location.step_cutBox m B guard ((R.reduce order).materialise.conZonotopeAll hk)
       else Interval.origin n) hR) (y := Scalar.toRealMat Bᵀ *ᵥ x) (by rw [dif_pos hk]; exact hc)
-    exact ⟨_, by simp only [hbox, Option.map_some], aux_member B hX hb⟩
+    exact ⟨_, by dsimp only; simp only [hbox], aux_member B hX hb⟩
 
 /-- A `mapM` in `Option` whose entries all have an answer with `P` has a list of such answers. -/
 private theorem aux_mapM {α β : Type} {f : α → Option β} {P : β → Prop} :
@@ -217,9 +219,9 @@ theorem Location.guardCutFloat_outer (method : GuardMethod) (Bs : List (Mat 𝕋
     by_contra h0
     exact hany (List.any_eq_true.mpr ⟨R', hR', by simpa using h0⟩)
   -- the box of all sets
-  set X := Interval.orList (R₀.boxMeet Zonotope.interval)
-    (Rs.map (ZonoBundle.boxMeet Zonotope.interval)) with hXdef
+  set X := Location.step_cutHull R₀ Rs with hXdef
   have hX : x ∈ X.toSet := by
+    rw [hXdef, Location.step_cutHull]
     refine Interval.mem_orList (I := R.boxMeet Zonotope.interval) ?_
       (ZonoBundle.mem_boxMeet _ (hk R hR) fun i =>
         Zonotope.interval_contains _ (SetIntersection.mem_toSet_ofFn.mp hx i))

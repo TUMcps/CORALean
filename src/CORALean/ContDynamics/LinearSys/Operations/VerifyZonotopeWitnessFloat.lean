@@ -64,21 +64,18 @@ def LinearSys.step_verifyWitnessPointFloat (c : Vec 𝕋 n) (M : Mat 𝕋 n m) (
   ⟨fun i _ => addDown (c i) (dotDown (M i) v), fun i _ => addUp (c i) (dotUp (M i) v)⟩
 
 
--- =====================================  MAIN DEFINITION  ====================================== --
-
-/-- The witness `c + G b`, `u_c + G_U β` at `t`: its output's box against `S`, after the checks
-`|b|, |β| ≤ 1`, `t > 0` and positive scales. -/
-def LinearSys.verifyZonotopeWitnessFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
-    (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
-    (S : LinearSys.VerifySpecSet 𝕋 q) (t : 𝕋) (b : Vec 𝕋 m) (β : Vec 𝕋 p) : Bool :=
+/-- The boxes a witness is judged by: the initial point `c + G b`, the input `u_c + G_U β` and the
+output `C x(t)`; none where the exponential or the input's solution is not enclosed. -/
+@[step_of LinearSys.verifyZonotopeWitnessFloat]
+def LinearSys.step_verifyWitnessBoxesFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
+    (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n) (t : 𝕋) (b : Vec 𝕋 m)
+    (β : Vec 𝕋 p) :
+    Option (Interval (Mat 𝕋 n 1) × Interval (Mat 𝕋 k 1) × Interval (Mat 𝕋 q 1)) :=
   let s := (MatExp.balanceScalesFloat A).sup
   let X₀ := LinearSys.step_verifyWitnessPointFloat c G b                -- c + G b
-  let U₀ := (Interval.matMul (Interval.point Bm)                         -- B (u_c + G_U β)
-    (LinearSys.step_verifyWitnessPointFloat uc GU β)).materialiseMat
+  let u := LinearSys.step_verifyWitnessPointFloat uc GU β               -- u_c + G_U β
+  let U₀ := (Interval.matMul (Interval.point Bm) u).materialiseMat      -- B u
   let none₀ : Interval (Mat 𝕋 n 0) := Interval.point fun _ j => j.elim0
-  let ok := (List.finRange m).all (fun j => le (absolute (b j)) one) &&
-    (List.finRange p).all (fun j => le (absolute (β j)) one) && ltStrict zero t &&
-    (List.finRange n).all fun i => ltStrict zero (s i)
   match MatExp.expBallFloat A s t, LinearSys.verifyInputSolutionFloat A s t U₀ none₀ with
   | some (D, r), some I =>
     let DX := (Interval.matMul (Interval.point D) X₀).materialiseMat     -- D x₀
@@ -88,12 +85,28 @@ def LinearSys.verifyZonotopeWitnessFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G 
     let Xt : Interval (Mat 𝕋 n 1) :=                                     -- x(t)
       ⟨fun i _ => subDown (addDown (DX.inf i 0) (I.w.inf i 0)) (mulUp e (s i)),
         fun i _ => addUp (addUp (DX.sup i 0) (I.w.sup i 0)) (mulUp e (s i))⟩
-    let Y := (Interval.matMul (Interval.point C) Xt).materialiseMat      -- C x(t)
+    some (X₀, u, (Interval.matMul (Interval.point C) Xt).materialiseMat)  -- C x(t)
+  | _, _ => none
+
+
+-- =====================================  MAIN DEFINITION  ====================================== --
+
+/-- The witness `c + G b`, `u_c + G_U β` at `t`: its output's box against `S`, after the checks
+`|b|, |β| ≤ 1`, `t > 0` and positive scales. -/
+def LinearSys.verifyZonotopeWitnessFloat (A : Mat 𝕋 n n) (c : Vec 𝕋 n) (G : Mat 𝕋 n m)
+    (Bm : Mat 𝕋 n k) (uc : Vec 𝕋 k) (GU : Mat 𝕋 k p) (C : Mat 𝕋 q n)
+    (S : LinearSys.VerifySpecSet 𝕋 q) (t : 𝕋) (b : Vec 𝕋 m) (β : Vec 𝕋 p) : Bool :=
+  let s := (MatExp.balanceScalesFloat A).sup
+  let ok := (List.finRange m).all (fun j => le (absolute (b j)) one) &&
+    (List.finRange p).all (fun j => le (absolute (β j)) one) && ltStrict zero t &&
+    (List.finRange n).all fun i => ltStrict zero (s i)
+  match LinearSys.step_verifyWitnessBoxesFloat A c G Bm uc GU C t b β with
+  | some (_, _, Y) =>
     let up := fun a : Vec 𝕋 q =>
       LinearSys.step_verifyWitnessDotUpFloat a (fun i => Y.inf i 0) (fun i => Y.sup i 0)
     ok && if S.safe then S.rows.any fun ab => ltStrict ab.2 (neg (up (-ab.1)))
       else S.rows.all fun ab => le (up ab.1) ab.2
-  | _, _ => false
+  | none => false
 
 end CORALean
 

@@ -44,19 +44,20 @@ with `F_σ` in `F` (`MatExp.expDiff_mem_verifyCorrectionStateFloat`), so a set f
 * `Δt` – step size
 * `N` – steps
 * `T` – horizon of the falsification
+* `req` – whether a row is required at a time
 * `Lr` – exact rows
 
 ## Hypotheses
 * `hs` – the scales are positive
-* `hv` – `v` bounds `|c| + Σⱼ |gⱼ|`
 * `hβX0` – `βX` is nonnegative
+* `hv` – `v` bounds `|c| + Σⱼ |gⱼ|`
 * `hβX` – `βX` bounds every `vᵢ / sᵢ`
 * `hμ` – `‖S⁻¹ e^{tA} S‖ ≤ κ e^{tμ}` for `t ≥ 0`
 * `hE₀` – the weighted error of each row is at most `E₀`
 
 ## Conclusion
 * every verified step holds its halfspace over the step for all of `X₀`; a falsifying time point
-  lies within `T` and a point of `X₀` violates its halfspace there
+  lies within `T`, its row is required there, and a point of `X₀` violates the halfspace there
 -/
 
 -- Authors:       Claude Opus 5.5
@@ -288,8 +289,8 @@ so far. -/
 private theorem LinearSys.aux_steps {s c : Vec 𝕋 n} {G : Mat 𝕋 n m} {βX : 𝕋}
     {wc : Interval (Vec 𝕋 n)} {WG : Interval (Mat 𝕋 n m)} {wr : Vec 𝕋 n} {βF : 𝕋}
     {I : LinearSys.VerifyInputSolution 𝕋 n p} {g : Interval (Mat 𝕋 n 1)} {βw βg βU : 𝕋}
-    {D : Mat 𝕋 n n} {rD Y f : 𝕋} {d : Vec 𝕋 r} {Δt : 𝕋} {T : ℚ} {Ar : Mat ℝ n n}
-    {Lr : Fin r → Vec ℝ n} {N : ℕ} {u0v wv : Vec ℝ n} {Z : Set (Vec ℝ n)}
+    {D : Mat 𝕋 n n} {rD Y f : 𝕋} {d : Vec 𝕋 r} {Δt : 𝕋} {T : ℚ} {req : Fin r → ℚ → Bool}
+    {Ar : Mat ℝ n n} {Lr : Fin r → Vec ℝ n} {N : ℕ} {u0v wv : Vec ℝ n} {Z : Set (Vec ℝ n)}
     (hs : ∀ i, 0 < toReal (s i)) (hβX0 : 0 ≤ toReal βX) (hΔt : 0 < toReal Δt) (hY0 : 0 ≤ toReal Y)
     (hf0 : 0 ≤ toReal f)
     (hβ : ∀ i, |toReal (c i)| + ∑ j, |toReal (G i j)| ≤ toReal βX * toReal (s i))
@@ -304,13 +305,14 @@ private theorem LinearSys.aux_steps {s c : Vec 𝕋 n} {G : Mat 𝕋 n m} {βX :
     (hinv : LinearSys.aux_stepsInv s c G Ar Lr d wv Z (toReal Δt) Y f k ℓ acc aff cw cwd cov cin)
     (hflags : ∀ i (hi : i < flags.reverse.length) q, flags.reverse[i] q = true →
       LinearSys.aux_holdsOn Ar c G Lr d u0v wv Z (toReal Δt) i q) : -- --- CONCL ---
-    (∀ fl, LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt T
-        k fuel ℓ acc aff cw cwd cov cin flags = .decided fl → fl.length = N ∧
+    (∀ fl, LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt
+        T req k fuel ℓ acc aff cw cwd cov cin flags = .decided fl → fl.length = N ∧
       ∀ i (hi : i < fl.length) q, fl[i] q = true →
         LinearSys.aux_holdsOn Ar c G Lr d u0v wv Z (toReal Δt) i q)
     ∧ (∀ k' q, LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d
-        Δt T k fuel ℓ acc aff cw cwd cov cin flags = .falsified k' q →
+        Δt T req k fuel ℓ acc aff cw cwd cov cin flags = .falsified k' q →
       (k' : ℚ) * ToRat.toRat Δt ≤ T ∧ 0 ≤ (k' : ℚ) * ToRat.toRat Δt ∧
+      req q ((k' : ℚ) * ToRat.toRat Δt) = true ∧
       LinearSys.aux_violatedAt Ar c G Lr d wv Z (toReal Δt) k' q) := by -- --- PROOF ---
   set Dr := exp (toReal Δt • Ar)
   set X := fun b : Fin m → ℝ => toRealVec c + toRealMat G *ᵥ b
@@ -489,14 +491,16 @@ private theorem LinearSys.aux_steps {s c : Vec 𝕋 n} {G : Mat 𝕋 n m} {βX :
     -- a falsifying row at `k + 1`, if within `T`; else the next step
     split
     · next q hfind =>
-      have hlow := List.find?_some hfind
+      have hfound := List.find?_some hfind
+      rw [Bool.and_eq_true] at hfound
+      obtain ⟨hlow, hreq⟩ := hfound
       split_ifs with hT
       · refine ⟨fun fl h => (by cases h), fun k' q' h => ?_⟩
         cases h
         have hΔq : (0 : ℝ) ≤ ((ToRat.toRat Δt : ℚ) : ℝ) := by
           rw [ToRat.toReal_toRat]; exact hΔt.le
         have hΔq' : (0 : ℚ) ≤ ToRat.toRat Δt := by exact_mod_cast hΔq
-        refine ⟨by exact_mod_cast hT, mul_nonneg (Nat.cast_nonneg _) hΔq', ?_⟩
+        refine ⟨by exact_mod_cast hT, mul_nonneg (Nat.cast_nonneg _) hΔq', hreq, ?_⟩
         have hpos := toReal_lt_of_ltStrict hlow
         rw [toReal_zero] at hpos
         -- a point of `X₀` and an input above the lower distance, which is above `d_q`
@@ -836,18 +840,19 @@ set_option maxHeartbeats 400000 in -- the pass is unfolded whole, with every `le
 theorem LinearSys.verifySupportPassFloat_sound (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n}
     {G : Mat 𝕋 n m} {v : Vec 𝕋 n} {βX κ μ : 𝕋} {u₀ : Interval (Mat 𝕋 n 1)}
     {MU : Interval (Mat 𝕋 n p)} {ℓ₀ : Mat 𝕋 r n} {E₀ d : Vec 𝕋 r} {Δt : 𝕋} {N : ℕ} {T : ℚ}
-    {Lr : Fin r → Vec ℝ n} {u0r : Mat ℝ n 1} {Mr : Mat ℝ n p} (hs : ∀ i, 0 < toReal (s i))
-    (hv : ∀ i, |toReal (c i)| + ∑ j, |toReal (G i j)| ≤ toReal (v i)) (hβX0 : 0 ≤ toReal βX)
+    {req : Fin r → ℚ → Bool} {Lr : Fin r → Vec ℝ n} {u0r : Mat ℝ n 1} {Mr : Mat ℝ n p}
+    (hs : ∀ i, 0 < toReal (s i)) (hβX0 : 0 ≤ toReal βX)
+    (hv : ∀ i, |toReal (c i)| + ∑ j, |toReal (G i j)| ≤ toReal (v i))
     (hβX : ∀ i, toReal (v i) ≤ toReal βX * toReal (s i))
     (hμ : ∀ t : ℝ, 0 ≤ t → ‖Real.MatExp.scaleConj (toRealVec s) (exp (t • toRealMat sys.A))‖ ≤
       toReal κ * Real.exp (t * toReal μ))
     (hE₀ : ∀ q, ∑ i, |Lr q i - toReal (ℓ₀ q i)| * toReal (s i) ≤ toReal (E₀ q))
     (hu : u0r ∈ u₀.toSet) (hM : Mr ∈ MU.toSet) : -- --- CONCL ---
     let Z := sys.inputReach (S := ExactSet) ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1) (toReal Δt)
-    let u0v : Vec ℝ n := fun l => u0r l 0
+    let u0v : Vec ℝ n := (u0r · 0)
     let wv := Real.MatExp.expIntegral (toRealMat sys.A) (toReal Δt) *ᵥ u0v
     let ℓ := fun q (j : ℕ) => Lr q ᵥ* exp (toReal Δt • toRealMat sys.A) ^ j
-    (∀ fl, (LinearSys.verifySupportPassFloat sys.A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt N T).1
+    (∀ fl, (LinearSys.verifySupportPassFloat sys.A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt N T req).1
         = .decided fl → 0 < toReal Δt ∧ fl.length = N ∧ ∀ i (hi : i < fl.length) q,
         fl[i] q = true → ∀ t : ℝ, i * toReal Δt ≤ t → t ≤ (i + 1) * toReal Δt → ∀ b : Fin m → ℝ,
         (∀ j, |b j| ≤ 1) → ∀ zs : ℕ → Vec ℝ n, (∀ j < i + 1, zs j ∈ Z) →
@@ -855,14 +860,13 @@ theorem LinearSys.verifySupportPassFloat_sound (sys : LinearSys 𝕋 n) {s c : V
           + ℓ q i ⬝ᵥ (Real.MatExp.expIntegral (toRealMat sys.A) (t - i * toReal Δt) *ᵥ u0v)
           + ∑ j ∈ Finset.range i, ℓ q j ⬝ᵥ wv + ∑ j ∈ Finset.range (i + 1), ℓ q j ⬝ᵥ zs j
           < toReal (d q))
-    ∧ (∀ k q, (LinearSys.verifySupportPassFloat sys.A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt N T).1
-        = .falsified k q → 0 < toReal Δt ∧
-      (k : ℚ) * ToRat.toRat Δt ≤ T ∧ 0 ≤ (k : ℚ) * ToRat.toRat Δt ∧
+    ∧ (∀ k q, (LinearSys.verifySupportPassFloat sys.A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt N T req).1
+        = .falsified k q → 0 < toReal Δt ∧ (k : ℚ) * ToRat.toRat Δt ≤ T ∧
+      0 ≤ (k : ℚ) * ToRat.toRat Δt ∧ req q ((k : ℚ) * ToRat.toRat Δt) = true ∧
       ∃ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) ∧ ∃ zs : ℕ → Vec ℝ n, (∀ j < k, zs j ∈ Z) ∧
         toReal (d q) < Lr q ⬝ᵥ (exp (((k : ℝ) * toReal Δt) • toRealMat sys.A) *ᵥ
-          (toRealVec c + toRealMat G *ᵥ b))
-          + ∑ j ∈ Finset.range k, ℓ q j ⬝ᵥ wv + ∑ j ∈ Finset.range k, ℓ q j ⬝ᵥ zs j)
-    := by -- --- PROOF ---
+          (toRealVec c + toRealMat G *ᵥ b)) + ∑ j ∈ Finset.range k, ℓ q j ⬝ᵥ wv
+          + ∑ j ∈ Finset.range k, ℓ q j ⬝ᵥ zs j) := by -- --- PROOF ---
   intro Z u0v wv ℓ
   have hβ : ∀ i, |toReal (c i)| + ∑ j, |toReal (G i j)| ≤ toReal βX * toReal (s i) :=
     fun i => le_trans (hv i) (hβX i)
@@ -900,7 +904,8 @@ theorem LinearSys.verifySupportPassFloat_sound (sys : LinearSys 𝕋 n) {s c : V
   have hinp := LinearSys.aux_inputBoxes_bound sys hs hΔt hu hM hbox
   -- the steps from `ℓ₀`, with the initial errors and distances
   have hY0 : 0 ≤ toReal Y := by linarith
-  have h := LinearSys.aux_steps (Ar := toRealMat sys.A) (Lr := Lr) (T := T) (d := d) (N := N)
+  have h := LinearSys.aux_steps (Ar := toRealMat sys.A) (Lr := Lr) (T := T) (req := req)
+      (d := d) (N := N)
       hs hβX0 hΔt
       hY0 (by linarith) hβ hY hD hcurv hinp rfl
     N 0 ℓ₀ E₀ (fun q => subUp (addUp (LinearSys.verifySupportUpFloat c G βX (ℓ₀ q)

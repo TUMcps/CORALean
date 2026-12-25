@@ -36,7 +36,8 @@ specification, so `C x(t)` does.
 * `h` – the witness holds
 
 ## Conclusion
-* `t > 0`, and an initial point and an input's contribution whose output violates `S` at `t`
+* `t > 0`, `b` and `β` lie in the unit boxes, and the run from `c + G b` under the constant input
+  `u_c + G_U β` violates `S` in its output at `t`
 -/
 
 -- Authors:       Claude Opus 5.5
@@ -146,9 +147,11 @@ theorem LinearSys.verifyZonotopeWitnessFloat_violated (sys : LinearSys 𝕋 n) (
     (h : LinearSys.verifyZonotopeWitnessFloat sys.A c G Bm uc GU C S t b β
       = true) : -- --- CONCL ---
     let U := (fun β => toRealMat Bm *ᵥ (toRealVec uc + toRealMat GU *ᵥ β)) '' Set.Icc (-1) 1
-    0 < toReal t ∧ ∃ bb : Fin m → ℝ, (∀ j, |bb j| ≤ 1) ∧
-    ∃ y ∈ sys.inputReach (S := ExactSet) U (toReal t),
-      let x := exp (toReal t • toRealMat sys.A) *ᵥ (toRealVec c + toRealMat G *ᵥ bb) + y
+    0 < toReal t ∧ (∀ j, |toRealVec b j| ≤ 1) ∧ (∀ j, |toRealVec β j| ≤ 1) ∧
+    let y := Real.MatExp.expIntegral (toRealMat sys.A) (toReal t) *ᵥ
+      (toRealMat Bm *ᵥ (toRealVec uc + toRealMat GU *ᵥ toRealVec β))
+    y ∈ sys.inputReach (S := ExactSet) U (toReal t) ∧
+      let x := exp (toReal t • toRealMat sys.A) *ᵥ (toRealVec c + toRealMat G *ᵥ toRealVec b) + y
       (S.safe = true → ∃ ab ∈ S.rows, toReal ab.2 < toRealVec ab.1 ⬝ᵥ (toRealMat C *ᵥ x)) ∧
       (S.safe = false → ∀ ab ∈ S.rows, toRealVec ab.1 ⬝ᵥ (toRealMat C *ᵥ x) ≤ toReal ab.2)
     := by -- --- PROOF ---
@@ -158,7 +161,16 @@ theorem LinearSys.verifyZonotopeWitnessFloat_violated (sys : LinearSys 𝕋 n) (
   split at h
   rotate_left
   · simp at h
+  rename_i X₁ u₁ Y hboxes
+  -- the boxes exist where the exponential and the input's solution are enclosed
+  unfold LinearSys.step_verifyWitnessBoxesFloat at hboxes
+  dsimp only at hboxes
+  split at hboxes
+  rotate_left
+  · simp at hboxes
   rename_i D r I hball hsol
+  simp only [Option.some.injEq, Prod.mk.injEq] at hboxes
+  obtain ⟨-, -, rfl⟩ := hboxes
   simp only [Bool.and_eq_true, List.all_eq_true, List.mem_finRange, forall_const] at h
   obtain ⟨⟨⟨⟨hb, hβ⟩, ht⟩, hs⟩, hspec⟩ := h
   set s := (MatExp.balanceScalesFloat sys.A).sup with hsdef
@@ -178,7 +190,7 @@ theorem LinearSys.verifyZonotopeWitnessFloat_violated (sys : LinearSys 𝕋 n) (
   set y := Real.MatExp.expIntegral (toRealMat sys.A) (toReal t) *ᵥ v with hy
   have hyR : y ∈ sys.inputReach (S := ExactSet) U (toReal t) :=
     sys.expIntegral_mem_inputReach (S := ExactSet) ht'.le hvU
-  refine ⟨ht', bb, hcube b hb, y, hyR, ?_⟩
+  refine ⟨ht', hcube b hb, hcube β hβ, hyR, ?_⟩
   intro x
   -- the boxes of `x₀` and `B u`, and the input's solution
   set x₀ := toRealVec c + toRealMat G *ᵥ bb with hx₀

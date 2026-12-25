@@ -48,6 +48,7 @@ over the step, its inner one (`underPU`) to the falsification, `G u₀` to the c
 * `Δt` – float step size
 * `N` – number of steps
 * `T` – horizon of the falsification
+* `req` – whether a row is required at a time; default: always
 
 ## Output
 * not converged, no growth bound, the first falsifying time point, or the verified flags per step
@@ -116,20 +117,23 @@ the steps so far (latest first). -/
 def LinearSys.step_verifySupportStepsFloat (s c : Vec 𝕋 n) (G : Mat 𝕋 n m) (βX : 𝕋)
     (wc : Interval (Vec 𝕋 n)) (WG : Interval (Mat 𝕋 n m)) (wr : Vec 𝕋 n) (βF : 𝕋)
     (I : LinearSys.VerifyInputSolution 𝕋 n p) (g : Interval (Mat 𝕋 n 1)) (βw βg βU : 𝕋)
-    (D : Mat 𝕋 n n) (rD Y f : 𝕋) (d : Vec 𝕋 r) (Δt : 𝕋) (T : ℚ) :
+    (D : Mat 𝕋 n n) (rD Y f : 𝕋) (d : Vec 𝕋 r) (Δt : 𝕋) (T : ℚ) (req : Fin r → ℚ → Bool) :
     ℕ → ℕ → Mat 𝕋 r n → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r →
       List (Fin r → Bool) → LinearSys.VerifySupportOutcome r
   | _, 0, _, _, _, _, _, _, _, flags => .decided flags.reverse
   | k, fuel + 1, ℓ, acc, aff, cw, cwd, cov, cin, flags =>
     let S := LinearSys.step_verifySupportStepFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d ℓ
       acc aff cw cwd cov cin
-    match (List.finRange r).find? fun q => ltStrict zero (S.low q) with
+    let t : ℚ := ((k + 1 : ℕ) : ℚ) * ToRat.toRat Δt                    -- the step's end
+    match (List.finRange r).find? fun q => ltStrict zero (S.low q) && req q t with
     | some q =>
       if ((k + 1 : ℕ) : ℚ) * ToRat.toRat Δt ≤ T then .falsified (k + 1) q
-      else LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt T
+      else LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt
+        T req
         (k + 1) fuel S.rowsNext S.accNext S.up S.cw S.cwd S.cov S.cin (S.flag :: flags)
     | none =>
-      LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt T
+      LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt
+        T req
         (k + 1) fuel S.rowsNext S.accNext S.up S.cw S.cwd S.cov S.cin (S.flag :: flags)
 
 /-- The records of the steps `step_verifySupportStepsFloat` makes from the same state: all `fuel`,
@@ -138,17 +142,18 @@ or those up to the one that falsifies. -/
 def LinearSys.step_verifySupportRecordsFloat (s c : Vec 𝕋 n) (G : Mat 𝕋 n m) (βX : 𝕋)
     (wc : Interval (Vec 𝕋 n)) (WG : Interval (Mat 𝕋 n m)) (wr : Vec 𝕋 n) (βF : 𝕋)
     (I : LinearSys.VerifyInputSolution 𝕋 n p) (g : Interval (Mat 𝕋 n 1)) (βw βg βU : 𝕋)
-    (D : Mat 𝕋 n n) (rD Y f : 𝕋) (d : Vec 𝕋 r) (Δt : 𝕋) (T : ℚ) :
+    (D : Mat 𝕋 n n) (rD Y f : 𝕋) (d : Vec 𝕋 r) (Δt : 𝕋) (T : ℚ) (req : Fin r → ℚ → Bool) :
     ℕ → ℕ → Mat 𝕋 r n → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r → Vec 𝕋 r →
       List (LinearSys.VerifySupportStepData 𝕋 r n)
   | _, 0, _, _, _, _, _, _, _ => []
   | k, fuel + 1, ℓ, acc, aff, cw, cwd, cov, cin =>
     let S := LinearSys.step_verifySupportStepFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d ℓ
       acc aff cw cwd cov cin
-    S :: if (((List.finRange r).find? fun q => ltStrict zero (S.low q)).isSome
+    S :: if (((List.finRange r).find? fun q => ltStrict zero (S.low q)
+            && req q (((k + 1 : ℕ) : ℚ) * ToRat.toRat Δt)).isSome
         && decide (((k + 1 : ℕ) : ℚ) * ToRat.toRat Δt ≤ T)) then []
       else LinearSys.step_verifySupportRecordsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt
-        T (k + 1) fuel S.rowsNext S.accNext S.up S.cw S.cwd S.cov S.cin
+        T req (k + 1) fuel S.rowsNext S.accNext S.up S.cw S.cwd S.cov S.cin
 
 /-- The growth of an error over one step, `≥ e^{μ⁺Δt}` for `a ≥ μ⁺Δt`: exactly one where the rate
 is not positive. -/
@@ -226,17 +231,18 @@ def LinearSys.step_verifySupportSetupFloat {α : Type} (A : Mat 𝕋 n n) (s c :
 the records of its `N` steps, `none` where it could not run. -/
 def LinearSys.verifySupportPassFloat (A : Mat 𝕋 n n) (s c : Vec 𝕋 n) (G : Mat 𝕋 n m)
     (v : Vec 𝕋 n) (βX κ μ : 𝕋) (u₀ : Interval (Mat 𝕋 n 1)) (MU : Interval (Mat 𝕋 n p))
-    (ℓ₀ : Mat 𝕋 r n) (E₀ d : Vec 𝕋 r) (Δt : 𝕋) (N : ℕ) (T : ℚ) :
+    (ℓ₀ : Mat 𝕋 r n) (E₀ d : Vec 𝕋 r) (Δt : 𝕋) (N : ℕ) (T : ℚ)
+    (req : Fin r → ℚ → Bool := fun _ _ => true) :
     LinearSys.VerifySupportOutcome r × (Unit → Option (LinearSys.VerifySupportPassData 𝕋 r n)) :=
   (LinearSys.step_verifySupportSetupFloat A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt .notConverged .noBound
     fun wc WG wr βF I g βw βg βU D rD Y f aff₀ =>
-    LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt T 0 N
+    LinearSys.step_verifySupportStepsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt T req 0 N
       ℓ₀ E₀ aff₀ (fun _ => zero) (fun _ => zero) (fun _ => zero) (fun _ => zero) [],
   fun _ => LinearSys.step_verifySupportSetupFloat A s c G v βX κ μ u₀ MU ℓ₀ E₀ d Δt none none
     fun wc WG wr βF I g βw βg βU D rD Y f aff₀ =>
     some ⟨rD, Y, f, βF, βw, βg, βU, fun q => mulUp Y (E₀ q), aff₀,            -- the values at t_0
       LinearSys.step_verifySupportRecordsFloat s c G βX wc WG wr βF I g βw βg βU D rD Y f d Δt T
-        0 N ℓ₀ E₀ aff₀ (fun _ => zero) (fun _ => zero) (fun _ => zero) (fun _ => zero)⟩)
+        req 0 N ℓ₀ E₀ aff₀ (fun _ => zero) (fun _ => zero) (fun _ => zero) (fun _ => zero)⟩)
 
 end CORALean
 

@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.HPolytope.Float.Operations.IsDisjointHPolytope
 public import CORALean.ContSet.HPolytope.Float.Operations.ProjectHighDim
 public import CORALean.ContSet.HPolytope.Float.Operations.Isequal
 public import CORALean.ContSet.HPolytope.Float.Operations.Not

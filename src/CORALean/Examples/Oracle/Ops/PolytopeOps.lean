@@ -12,6 +12,7 @@ import CORALean.ContSet.HPolytope.Float.Operations.CartProd
 import CORALean.ContSet.HPolytope.Float.Operations.CompactAlignedIneq
 import CORALean.ContSet.HPolytope.Float.Operations.CompactAtoAe
 import CORALean.ContSet.HPolytope.Float.Operations.CompactZeros
+import CORALean.ContSet.HPolytope.Float.Operations.IsDisjointHPolytope
 import CORALean.ContSet.HPolytope.Float.Operations.EmptySet
 import CORALean.ContSet.HPolytope.Float.Operations.Fullspace
 import CORALean.ContSet.HPolytope.Float.Operations.Intersection
@@ -155,11 +156,16 @@ def handlePolyContainsPoint (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     | some r => Json.bool r
     | none => Json.null)]
 
-/-- `polytope.isIntersecting`: `disjoint = true` certifies `P` and `I` or `Z` share no point. -/
+/-- `polytope.isIntersecting`: `disjoint = true` certifies `P` and `I`, `Z`, `zB` or the polytope
+`P2` share no point. -/
 def handlePolyIsIntersecting (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "isIntersecting" req ["P", "I", "Z", "zB", "tol", "type"]
+  checkFields "isIntersecting" req ["P", "I", "Z", "zB", "P2", "tol", "type"]
   checkTol "isIntersecting" req
   let d ← aux_h "isIntersecting" dops req "P"
+  -- a second polytope: `HPolytope.isDisjointHPolytope`
+  if let some j := fieldOpt req "P2" then
+    let P2 ← parseHPolytopeFixed dops.readExact d.n j
+    return [("disjoint", Json.bool (d.P.isDisjointHPolytope P2))]
   match ← aux_probe "isIntersecting" dops req d.n with
   | .box I => pure [("disjoint", Json.bool (IsDisjoint.isDisjoint d.P I))]
   | .zono Z => pure [("disjoint", Json.bool (IsDisjoint.isDisjoint d.P Z))]
