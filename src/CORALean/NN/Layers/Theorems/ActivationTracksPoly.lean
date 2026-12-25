@@ -5,6 +5,7 @@ public import CORALean.NN.Layers.Definitions.Relaxation
 public import CORALean.NN.Layers.Definitions.TracksPoly
 public import CORALean.NN.Layers.Operations.ActivationGI
 public import CORALean.NN.Layers.Theorems.ActivationDeviationMem
+public import CORALean.NN.Layers.Theorems.ActivationEncloseEq
 
 @[expose] public section
 
@@ -55,6 +56,9 @@ theorem Layer.activationGI_tracksPoly {R : Relaxation 𝕋} {σ : ℝ → ℝ}
   -- the layer is this sum, stored
   have e : (Layer.activationGI (n := n) R).enclose X = (PolyZonotope.mtimes
       (R.step_slopeMat X.interval) X).plus (R.box X.interval).zonotope.ofIndep := by
+    letI : Float.OfInterval 𝒫𝒵[𝕋] 𝕋 := Float.OfInterval.polyIndep
+    change (Layer.activation (S := 𝒫𝒵[𝕋]) R).enclose X = _
+    rw [Layer.activation_enclose_eq]
     change ((PolyZonotope.mtimes _ X).materialise.plus _).materialise = _
     rw [PolyZonotope.materialise_eq, PolyZonotope.materialise_eq]
     rfl

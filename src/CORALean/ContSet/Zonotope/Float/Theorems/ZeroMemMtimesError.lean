@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContSet.Zonotope.Float.Operations.Mtimes
+public import CORALean.ContSet.Zonotope.Float.Theorems.GeneratorErrorEq
 
 @[expose] public section
 
@@ -111,6 +112,7 @@ private theorem Zonotope.aux_zero_mem_generatorError (G : Mat 𝕋 n h) : -- ---
   have hnonneg : (0:ℝ) ≤ toReal (radius G i) :=
     le_trans (Finset.sum_nonneg fun j _ => (toReal_absolute (G i j)) ▸ abs_nonneg _)
       (sum_le_sumUp _)
+  rw [Zonotope.generatorError_eq]
   refine ⟨?_, ?_⟩
   · show toReal (neg (radius G i)) ≤ (0:ℝ)
     rw [toReal_neg]; linarith

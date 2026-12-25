@@ -13,6 +13,7 @@ public import CORALean.NN.Layers.Theorems.AbsSubEvalPolyDerivLe
 public import CORALean.NN.Layers.Theorems.AbsSubLeSpread
 public import CORALean.NN.Layers.Theorems.ActivationLayerOfEncloses
 public import CORALean.NN.Layers.Theorems.ActivationOuterWhere
+public import CORALean.NN.Layers.Theorems.ActivationEncloseEq
 public import CORALean.NN.Layers.Theorems.ActivationPolyEncloses
 public import CORALean.NN.Layers.Theorems.ActivationEncloses
 public import CORALean.NN.Layers.Theorems.ActivationDeviationMem

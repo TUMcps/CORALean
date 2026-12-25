@@ -2,6 +2,7 @@ module
 
 public import CORALean.NN.Layers.Operations.Activation
 public import CORALean.NN.Layers.Theorems.ActivationDeviationMem
+public import CORALean.NN.Layers.Theorems.ActivationEncloseEq
 public import CORALean.ContSet.Conversion.Float.Operations.Basic
 public import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Interval
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
@@ -73,7 +74,7 @@ theorem Layer.activation_outer_where {R : Relaxation 𝕋} {P : 𝕋 → 𝕋 �
     rw [hd]
     ring
   have hmem : d ∈ Interval.toSet (R.box J) := Relaxation.deviation_mem_box hR hbox hP
-  rw [hsplit]
+  rw [hsplit, Layer.activation_enclose_eq]
   exact plus_outer _ _ (Set.add_mem_add
     (mtimes_outer _ s (Set.mem_biUnion rfl (Set.mem_image_of_mem _ hx)))
     (ofInterval_outer _ hmem))

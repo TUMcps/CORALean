@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContSet.Zonotope.Float.Operations.Basic
+public import CORALean.ContSet.Zonotope.Float.Theorems.GeneratorErrorEq
 
 @[expose] public section
 
@@ -46,6 +47,7 @@ theorem Zonotope.mem_generatorError {G : Mat 𝕋 n h} {Δ : Mat ℝ n h} {β : 
     (fun i => ∑ j, Δ i j * β j) ∈ (Zonotope.generatorError G).toSet := by -- --- PROOF ---
   intro i
   have key := abs_sum_le_radius (fun i j => le_trans (hG i j) (le_abs_self _)) hβ i
+  rw [Zonotope.generatorError_eq]
   refine ⟨?_, le_of_abs_le key⟩
   show toReal (neg (radius G i)) ≤ ∑ j, Δ i j * β j
   rw [toReal_neg]

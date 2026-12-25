@@ -6,6 +6,7 @@ public import CORALean.ContSet.PolyLevelSet.Real.Operations.GetSubset
 public import CORALean.ContSet.Interval.Float.Theorems.PlusOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.GetSubsetGClose
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemGeneratorErrorMonomial
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.GeneratorErrorEq
 
 @[expose] public section
 
@@ -92,7 +93,7 @@ theorem PolyLevelSet.mem_getSubset_of_real (P : PolyLevelSet 𝕋 n) (hP : ∀ i
   have hr : toReal ((PolyZonotope.generatorError
         (P.lhs.getSubsetGDiff k cen rad)).inf i) ≤ _ ∧ _ ≤ toReal
         ((PolyZonotope.generatorError (P.lhs.getSubsetGDiff k cen rad)).sup i) := hi
-  simp only [PolyZonotope.generatorError, Interval.symmetric, Entrywise.entry, Pi.neg_apply,
+  simp only [PolyZonotope.generatorError_eq, Interval.symmetric, Entrywise.entry, Pi.neg_apply,
     toReal_neg'] at hr
   have hu := add_le_addUp (absolute (P.b_error i)) (radius (P.lhs.getSubsetGDiff k cen rad) i)
   rw [toReal_absolute] at hu

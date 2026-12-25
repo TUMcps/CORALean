@@ -4,6 +4,7 @@ public import CORALean.ContSet.Conversion.Float.Instances
 public import CORALean.ContSet.Interval.Real.Instances
 public import CORALean.Global.Float.Instances.Real.Theorems.Basic
 public import CORALean.NN.Layers.Operations.Activation
+public import CORALean.NN.Layers.Theorems.ActivationEncloseEq
 
 @[expose] public section
 
@@ -98,6 +99,7 @@ private theorem aux_encloseNotMonotone_enclose (I : Real.Interval (Vec ℝ 1)) :
             fun i => aux_encloseNotMonotone_R.offset (I.inf i) (I.sup i)
               + aux_encloseNotMonotone_R.error (I.inf i) (I.sup i)⟩ := by -- --- PROOF ---
   -- every rounding at `ℝ` is the exact operation, and both conversions are the identity
+  rw [Layer.activation_enclose_eq]
   show Real.Interval.plus _ ⟨fun i => _ + -_, fun i => _ + _⟩ = _
   simp only [sub_eq_add_neg]
   rfl

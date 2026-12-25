@@ -3,6 +3,7 @@ module
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalEnclosureFloat
 public import CORALean.ContSet.Interval.Float.Operations.MagnitudeMat
 public import CORALean.ContSet.Interval.Float.Operations.Point
+public import CORALean.ContSet.Interval.Float.Operations.MaterialiseMat
 
 @[expose] public section
 
@@ -53,7 +54,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 /-- `W ≥ E(Δt,η)` entrywise: the enclosure of `e^{|A|Δt}` at order `ηe + 8` less the series. -/
 def MatExp.expRemainderEntrywise (A : Mat 𝕋 n n) (Δt : 𝕋) (η ηe : ℕ) : Mat 𝕋 n n :=
   let M := Interval.magnitudeMat (Interval.point A)                      -- `|A|`
-  let B := Interval.smul Δt Δt (Interval.point M)                        -- `[|A|Δt]`
+  let B := (Interval.smul Δt Δt (Interval.point M)).materialiseMat        -- `[|A|Δt]`, stored
   let T := MatExp.expIntervalTaylor B η                                  -- series up to order `η`
   let X := MatExp.expIntervalEnclosure B (ηe + 8)                        -- encloses `e^{|A|Δt}`
   let w : Mat 𝕋 n n := fun j k => subUp (X.sup j k) (T.inf j k)          -- the entries

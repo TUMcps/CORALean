@@ -58,7 +58,9 @@ def Zonotope.errorRadius (Z : Zonotope (Vec 𝕋 n)) : Vec 𝕋 n :=
 /-- What generators known only to within `G` entrywise cost: coefficients range over
 `[-1, 1]`, so a row sums with no cancellation. The generator counterpart of
 `Interval.residual`, and the box every operation that rounds `G` pays into. -/
-def Zonotope.generatorError (G : Mat 𝕋 n h) : Interval (Vec 𝕋 n) := Interval.symmetric (radius G)
+def Zonotope.generatorError (G : Mat 𝕋 n h) : Interval (Vec 𝕋 n) :=
+  -- stored: both bounds read the radius, a sum over all generators
+  Interval.symmetric (Vector.ofFn (radius G)).get
 
 
 -- =================================  `Zonotope.girardMetric`  ================================== --

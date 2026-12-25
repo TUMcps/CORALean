@@ -61,6 +61,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.MatPlusOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.MatPowOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.MatSmulOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.MatZonotopeContains
+public import CORALean.ContSet.Zonotope.Float.Theorems.GeneratorErrorEq
 public import CORALean.ContSet.Zonotope.Float.Theorems.MemGeneratorError
 public import CORALean.ContSet.Zonotope.Float.Theorems.MemInterior
 public import CORALean.ContSet.Zonotope.Float.Theorems.MemNominalSet
