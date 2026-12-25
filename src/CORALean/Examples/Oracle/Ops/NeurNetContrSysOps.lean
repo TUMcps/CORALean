@@ -363,11 +363,12 @@ def handleNeurNetContrSysCheckReach (dops : DtypeOps 𝕋) (req : Json) : Resp :
   valueBool (NeurNetContrSys.checkReachFloat specs [Δts.map ToRat.toRat] X0 [sets])
 
 /-- `neurNetContrSys.falsifyReach`: `NeurNetContrSys.falsifyTreesFloat` from the state `x0`,
-which lies in the initial box `[lo, hi]` in exact arithmetic, under the external input `u`. -/
+which lies in the initial box `[lo, hi]` in exact arithmetic, under the external input `u`, which
+lies in `[u_lo, u_hi]` where these are sent (`falsifyTreesFloat_sound_box`). -/
 def handleNeurNetContrSysFalsifyReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "falsifyReach" req ["n", "m", "mExt", "f", "p", "layers", "poly_method", "lo", "hi",
-    "x0", "u", "dt", "tFinal", "periods", "timeStep", "timeSteps", "lastSteps", "taylorTerms",
-    "zonotopeOrder", "linearStep", "enlarge", "fuel", "specs"]
+    "x0", "u", "u_lo", "u_hi", "dt", "tFinal", "periods", "timeStep", "timeSteps", "lastSteps",
+    "taylorTerms", "zonotopeOrder", "linearStep", "enlarge", "fuel", "specs"]
   -- the plant, the network and the options, as for the verdict
   let n ← natField req "n"
   let m ← natField req "m"
@@ -391,6 +392,17 @@ def handleNeurNetContrSysFalsifyReach (dops : DtypeOps 𝕋) (req : Json) : Resp
     let u ← match fieldOpt req "u" with
       | some j => parseVecFixed dops.readExact e j
       | none => pure (fun _ => FloatOps.zero)
+    -- the input used, in the input set as numbers
+    match fieldOpt req "u_lo", fieldOpt req "u_hi" with
+    | some a, some b => do
+      let uLo ← parseVecFixed dops.readExact e a
+      let uHi ← parseVecFixed dops.readExact e b
+      for i in List.finRange e do
+        unless ToRat.toRat (uLo i) ≤ (ToRat.toRat (u i) : ℚ) ∧
+            ToRat.toRat (u i) ≤ (ToRat.toRat (uHi i) : ℚ) do
+          throw s!"falsifyReach: `u` is outside of the input set in dimension {i.val}"
+    | none, none => pure ()
+    | _, _ => throw "falsifyReach: `u_lo` and `u_hi` are sent together"
     let enlarge ← scalarOrDefault dops req "enlarge" 2476979795053773 (-51)
     let fuel ← natOrDefault req "fuel" 10000
     let specs ← (← arrField req "specs").toList.mapM (aux_spec dops n)

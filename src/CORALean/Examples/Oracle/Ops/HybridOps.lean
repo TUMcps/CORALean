@@ -6,7 +6,9 @@ import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
+import CORALean.Examples.Oracle.Ops.SpecificationOps
 import CORALean.HybridDynamics.Operations.CalcBasisBox
+import CORALean.HybridDynamics.Operations.CheckSoundBranchesFloat
 import CORALean.HybridDynamics.Operations.CalcBasisFlowFloat
 import CORALean.HybridDynamics.Operations.CalcBasisPcaFloat
 import CORALean.HybridDynamics.Operations.GuardGroups
@@ -506,13 +508,33 @@ private def aux_showBranches (dops : DtypeOps 𝕋) {n : Nat}
     ("times", Json.arr (b.windows.toArray.map fun w => Json.arr #[time w.tlo, time w.thi]))]
   pure [("branches", Json.arr out.toArray)]
 
+/-- `specs` of a reach request, absent as none: per specification `set`, a halfspace polytope,
+`kind`, optionally `window` `{"lo", "hi"}` and `locations` (none: every location). -/
+private def aux_reachSpecs (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
+    Except String (Option (List (List Nat × NeurNetContrSys.VerifySpec 𝕋 n))) := do
+  if (fieldOpt req "specs").isNone then pure none else
+    let specs ← (← arrField req "specs").toList.mapM fun j => do
+      checkFields "specs" j ["set", "kind", "window", "locations"]
+      let kind ← specKindField j
+      let P ← parseHPolytopeFixed dops.readExact n (← field j "set")
+      let window ← match fieldOpt j "window" with
+        | none => pure none
+        | some w => do
+          checkFields "window" w ["lo", "hi"]
+          pure (some (aux_ratOf (← scalarField w "lo"), aux_ratOf (← scalarField w "hi")))
+      let locations ← match fieldOpt j "locations" with
+        | none => pure []
+        | some _ => (← arrField j "locations").toList.mapM fun v => v.getNat?
+      pure (locations, (⟨window, ⟨P, kind⟩⟩ : NeurNetContrSys.VerifySpec 𝕋 n))
+    pure (some specs)
+
 /-- `hybridAutomaton.reachSound`: `HybridAutomaton.reachSoundFloat`, the reach over zonotope bundles
 that holds every run up to `tFinal`; a location may carry a certificate `P`, `L`, `a`, `growth`,
 which is checked. `branches`: per stay `loc`, `parent`, the `sets` and their `times`. -/
 def handleHybridAutomatonReachSound (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachSound" req ["locations", "startLoc", "R0", "tStart", "tFinal", "zonotopeOrder",
     "finalLoc", "guardIntersect", "enclose", "guardOrder", "box", "fmPasses", "checkFlow", "fuel",
-    "k", "curvature"]
+    "k", "curvature", "specs"]
   let checkFlow ← match fieldOpt req "checkFlow" with
     | none => pure true
     | some j => match j.getBool? with
@@ -543,11 +565,22 @@ def handleHybridAutomatonReachSound (dops : DtypeOps 𝕋) (req : Json) : Resp :
         basis := fun _ => basis, checkFlow := checkFlow, fuel := ← aux_natOr req "fuel" 1000 }
     let X₀ ← parseZonoBundleFixed dops.readExact n (← field req "R0")
     let tStart ← dops.readExact "tStart" (← scalarField req "tStart")
+    let specs ← aux_reachSpecs dops n req
     match HA.reachSoundFloat options tStart (← natField req "startLoc") X₀ with
-    | none => throw "reachSound: a stay has no enclosure (step size, scaling), `zonoGirard` met a \
-        guard without an equality row, a set has no zonotope, or the queue did not empty in `fuel` \
-        passes"
-    | some bs => aux_showBranches dops bs
+    -- with specifications a reach that gives no branches is a verdict: not verified
+    | none => match specs with
+      | some _ => pure [("verified", false)]
+      | none => throw "reachSound: a stay has no enclosure (step size, scaling), `zonoGirard` met \
+        a guard without an equality row, a set has no zonotope, or the queue did not empty in \
+        `fuel` passes"
+    | some bs => do
+      let shown ← aux_showBranches dops bs
+      match specs with
+      | none => pure shown
+      | some specs =>
+        let verified := HybridSoundBranch.checkFloat specs (ToRat.toRat tStart)
+          (ToRat.toRat options.tFinal) bs
+        pure (shown ++ [("verified", Json.bool verified)])
 
 /-- A location with a nonlinear flow: `m`, the trees `f`, the input set `U` (the origin when
 absent), the invariant and the transitions. -/
@@ -570,7 +603,7 @@ flows, by linearization with the error loop, that holds every run up to `tFinal`
 def handleHybridAutomatonReachSoundNonlinear (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachSoundNonlinear" req ["n", "locations", "startLoc", "R0", "tStart", "tFinal",
     "taylorTerms", "zonotopeOrder", "p", "enlarge", "rounds", "finalLoc", "guardIntersect",
-    "enclose", "guardOrder", "box", "fmPasses", "fuel", "k"]
+    "enclose", "guardOrder", "box", "fmPasses", "fuel", "k", "specs"]
   let n ← natField req "n"
   -- every location with its own time step
   let ls ← (← arrField req "locations").mapM fun j => do
@@ -594,11 +627,22 @@ def handleHybridAutomatonReachSoundNonlinear (dops : DtypeOps 𝕋) (req : Json)
         basis := fun _ => basis, fuel := ← aux_natOr req "fuel" 1000 }
     let X₀ ← parseZonoBundleFixed dops.readExact n (← field req "R0")
     let tStart ← dops.readExact "tStart" (← scalarField req "tStart")
+    let specs ← aux_reachSpecs dops n req
     match HA.reachSoundFloat options tStart (← natField req "startLoc") X₀ with
-    | none => throw "reachSoundNonlinear: a linearized step failed (its error loop, or a box left \
-        the domain of the flow), `zonoGirard` met a guard without an equality row, a set has no \
-        zonotope, or the queue did not empty in `fuel` passes"
-    | some bs => aux_showBranches dops bs
+    -- with specifications a reach that gives no branches is a verdict: not verified
+    | none => match specs with
+      | some _ => pure [("verified", false)]
+      | none => throw "reachSoundNonlinear: a linearized step failed (its error loop, or a box \
+        left the domain of the flow), `zonoGirard` met a guard without an equality row, a set has \
+        no zonotope, or the queue did not empty in `fuel` passes"
+    | some bs => do
+      let shown ← aux_showBranches dops bs
+      match specs with
+      | none => pure shown
+      | some specs =>
+        let verified := HybridSoundBranch.checkFloat specs (ToRat.toRat tStart)
+          (ToRat.toRat options.tFinal) bs
+        pure (shown ++ [("verified", Json.bool verified)])
 
 /-- A location of `reachSoundPoly`: `m`, the trees `f`, the input set `U` (the origin when absent),
 the invariant and the transitions `guard`, `W`, `w`, `target`. -/

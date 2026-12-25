@@ -2666,6 +2666,12 @@ def check_hybrid_reach(req, resp, fails):
     rid, op, slack = req.get("id"), req["op"], Decimal(10) ** -9
     locs, final = req["locations"], req.get("finalLoc")
 
+    if "branches" not in resp:
+        # a failed reach encloses nothing: the only reply it may give is the negative verdict
+        if resp.get("verified") is not False:
+            fails.append(f"id {rid}: {op}: neither branches nor a negative verdict")
+        return
+
     def rows(P, a, b):
         _, k, A = parse_mat(P[a]) if a in P else (0, 0, [])
         d = parse_vec(P[b]) if b in P else []
