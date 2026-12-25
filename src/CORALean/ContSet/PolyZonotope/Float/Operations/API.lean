@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Combinations
 public import CORALean.ContSet.PolyZonotope.Float.Operations.ConvHullSelf
+public import CORALean.ContSet.PolyZonotope.Float.Operations.DrawIds
 public import CORALean.ContSet.PolyZonotope.Float.Operations.SplitLongestGen
 public import CORALean.ContSet.PolyZonotope.Float.Operations.LongestFactor
 public import CORALean.ContSet.PolyZonotope.Float.Operations.SplitDepFactor

@@ -18,6 +18,7 @@ public import CORALean.Global.ExprEval
 public import CORALean.Global.ExprFloatEval
 public import CORALean.Global.ExprSubstituteFloatEval
 public import CORALean.Global.ExprEvalFloat
+public import CORALean.Global.ExprEvalFloatExact
 public import CORALean.Global.ExprSystemFloat
 public import CORALean.Global.TrajectoryFloat
 public import CORALean.Global.Interfaces

@@ -29,6 +29,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.CubMapOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.AbsorbRoundingFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.AbsorbRoundingNominal
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.AbsorbRoundingOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.DrawIdsFresh
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.EvalPolyOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ExactPlusOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.FiberDownLe

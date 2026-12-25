@@ -367,40 +367,6 @@ def handleTransitionJump (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   else throw s!"jump: `W` has {r} rows, expected {dR.n}; a reset to another dimension is not \
     modelled"
 
-/-- Every op of this file, without the `location.` and `transition.` prefixes. -/
-def locationOpNames : List String :=
-  [ "potInt", "calcBasis", "checkFlow", "guardIntersect_zonoGirard", "guardIntersect_nondetGuard",
-    "guardIntersect_conZonotope", "guardGroups", "reach", "guardOrient", "guardInward",
-    "guardCut", "guardMiss" ]
-
-/-- `op` of `location.`, run; `none` for a name this file does not serve. -/
-@[noinline, nospecialize]
-def handleLocationOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
-  match op with
-  | "potInt" => some (handleLocationPotInt dops req)
-  | "calcBasis" => some (handleLocationCalcBasis dops req)
-  | "checkFlow" => some (handleLocationCheckFlow dops req)
-  | "guardIntersect_zonoGirard" => some (handleGuardZonoGirard dops req)
-  | "guardIntersect_nondetGuard" => some (handleGuardNondet dops req)
-  | "guardIntersect_conZonotope" => some (handleGuardConZonotope dops req)
-  | "guardGroups" => some (handleLocationGuardGroups dops req)
-  | "reach" => some (handleLocationReach dops req)
-  | "guardOrient" => some (handleLocationGuardOrient dops req)
-  | "guardInward" => some (handleLocationGuardInward dops req)
-  | "guardCut" => some (handleLocationGuardCut dops req)
-  | "guardMiss" => some (handleLocationGuardMiss dops req)
-  | _ => none
-
-/-- Every op of `transition.`. -/
-def transitionOpNames : List String := [ "jump" ]
-
-/-- `op` of `transition.`, run; `none` for a name this file does not serve. -/
-@[noinline, nospecialize]
-def handleTransitionOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
-  match op with
-  | "jump" => some (handleTransitionJump dops req)
-  | _ => none
-
 /-- `hybridAutomaton.reach`: `HybridAutomaton.reachQueueFloat`, CORA's `hybridAutomaton/reach` loop
 with `zonoGirard` in the `'box'` or `'pca'` basis and `checkFlow` (default true); `branches`, per
 stay the location, the producing branch, the sets and the two ends of the start time. -/
@@ -496,6 +462,77 @@ private def aux_encloseBases (n : Nat) (req : Json) :
   if names.isEmpty then throw "reachSound: `enclose` is empty"
   let k ← aux_natOr req "k" 8
   pure (aux_enclose names k n)
+
+-- the reply's `members` are what the steps of the guard cut compute
+set_option linter.stepOf false
+
+/-- `location.guardCut` for a polytope guard: the parts of `Location.guardCutFloat` on the bundles
+`R`, per basis of `enclose` the basis `B`, the box `lo`, `hi` in it and the member `Z`; `empty`
+where that basis certainly has none, and then neither has the cut. -/
+private def aux_guardCutPolytope (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "guardCut" req
+    ["n", "guard", "R", "guardIntersect", "guardOrder", "fmPasses", "box", "enclose", "k"]
+  let n ← natField req "n"
+  let guard ← parseHPolytopeFixed dops.readExact n (← field req "guard")
+  let method ← aux_guardMethod req
+  let Rs ← (← arrField req "R").toList.mapM (parseZonoBundleFixed dops.readExact n)
+  match Rs with
+  | [] => throw "guardCut: `R` needs a set"
+  | R₀ :: rest =>
+    if Rs.any (fun R => R.k == 0) || Location.step_cutRefused method guard then
+      throw "guardCut: a bundle without a member, or `zonoGirard` on a guard without an equality"
+    -- the hyperplane, the box of all sets and the bases, as `guardCutFloat` takes them
+    let (nv, γ) := guard.firstEquality?.getD (fun _ => FloatOps.zero, FloatOps.zero)
+    let X := Location.step_cutHull R₀ rest
+    let Bs := (← aux_encloseBases n req) (guard.firstEquality?.map Prod.fst) Rs
+    let members := Bs.map fun B =>
+      let basis := ("B", printMat dops.showExact B)
+      match Location.step_cutBasisBox method guard nv γ X Rs B,
+          Location.step_cutBasis method guard nv γ X Rs B with
+      | some box, some Z => Json.mkObj [basis, ("lo", printVec dops.showExact box.inf),
+          ("hi", printVec dops.showExact box.sup), ("Z", printZonotope dops.showExact Z)]
+      | _, _ => Json.mkObj [basis, ("empty", Json.bool true)]
+    pure [("members", Json.arr members.toArray)]
+
+set_option linter.stepOf true
+
+/-- Every op of this file, without the `location.` and `transition.` prefixes. -/
+def locationOpNames : List String :=
+  [ "potInt", "calcBasis", "checkFlow", "guardIntersect_zonoGirard", "guardIntersect_nondetGuard",
+    "guardIntersect_conZonotope", "guardGroups", "reach", "guardOrient", "guardInward",
+    "guardCut", "guardMiss" ]
+
+/-- `op` of `location.`, run; `none` for a name this file does not serve. -/
+@[noinline, nospecialize]
+def handleLocationOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
+  match op with
+  | "potInt" => some (handleLocationPotInt dops req)
+  | "calcBasis" => some (handleLocationCalcBasis dops req)
+  | "checkFlow" => some (handleLocationCheckFlow dops req)
+  | "guardIntersect_zonoGirard" => some (handleGuardZonoGirard dops req)
+  | "guardIntersect_nondetGuard" => some (handleGuardNondet dops req)
+  | "guardIntersect_conZonotope" => some (handleGuardConZonotope dops req)
+  | "guardGroups" => some (handleLocationGuardGroups dops req)
+  | "reach" => some (handleLocationReach dops req)
+  | "guardOrient" => some (handleLocationGuardOrient dops req)
+  | "guardInward" => some (handleLocationGuardInward dops req)
+  | "guardCut" => some (
+      -- a polytope guard has no `constraints`
+      if ((field req "guard").toOption.bind (fieldOpt · "constraints")).isSome then
+        handleLocationGuardCut dops req
+      else aux_guardCutPolytope dops req)
+  | "guardMiss" => some (handleLocationGuardMiss dops req)
+  | _ => none
+
+/-- Every op of `transition.`. -/
+def transitionOpNames : List String := [ "jump" ]
+
+/-- `op` of `transition.`, run; `none` for a name this file does not serve. -/
+@[noinline, nospecialize]
+def handleTransitionOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
+  match op with
+  | "jump" => some (handleTransitionJump dops req)
+  | _ => none
 
 /-- The branches of a sound reach: the location, the producing branch, the sets of the windows and
 the two ends of the times of every set. -/

@@ -66,7 +66,8 @@ def step_squareMultiply (a : 𝕋) (n : Nat) : 𝕋 :=
         let r' := if k % 2 = 1 then some (match r with | some x => mulUp x base | none => base)
           else r
         go fuel (k / 2) (if k > 1 then mulUp base base else base) r'
-  (go 64 n a none).getD one
+  -- `n` steps are enough, `k` halves in each
+  (go n n a none).getD one
 
 /-- The value of an elementary function at `a`. -/
 @[step_of ExprData.evalFloat]

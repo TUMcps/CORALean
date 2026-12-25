@@ -434,7 +434,7 @@ means alone, so the two neither agree nor nest.
 | `and` | `P2` (both forms) | `HPolytope.intersection`, `VPolytope.intersection` |
 | `cartProd` | `P2` | `HPolytope.cartProd` |
 | `compact` | `method` (`zeros`, `aligned`, `AtoAe`), `dom` (a box the rounding of the rows is paid over), `p` (Newton steps), `tol` | `HPolytope.compactZeros`, `.compactAlignedIneq`, `.compactAtoAe`; `redundant` needs a linear program |
-| `contains`, `isIntersecting` | `I` or `Z` (`isIntersecting` also `zB`), `tol` | `Contains`, `IsDisjoint` (`containsPolytopeInterval`, `...Zonotope`, `isDisjointPolytopeZonoBundle`); `contains`, `disjoint` |
+| `contains`, `isIntersecting` | `I` or `Z` (`isIntersecting` also `zB` or a second polytope `P2`), `tol` | `Contains`, `IsDisjoint` (`containsPolytopeInterval`, `...Zonotope`, `isDisjointPolytopeZonoBundle`); for `P2` a Farkas certificate checked in ℚ, `HPolytope.isDisjointHPolytope` (`isDisjointHPolytope_sound`, fixtures 18720-18726), replies `contains`, `disjoint` |
 | `isIntersectingExact` | `Z` or `cZ`, `threshold` (default the double `1e-6`) | `ConZonotope.isDisjointHPolytopeLP` (`isDisjointHPolytopeLP_sound`): CORA.cpp's program of a common point, `min t` with `A x - t <= b`, `Ae x = be`, `x = c + G z`, `z` in the unit box and the set's own constraints, its answer checked exactly. `value` is `false`, a proof that the sets share no point, if the program is proved empty or `t` proved at least `threshold`; `lower` the proved bound of `t` or `null` (`excessHPolytope_sound`), `empty`. Slacks and error boxes are refused. The unit box is the solver's bounds at `nearest`, rows at the other dtypes; fixtures 15923-15925 |
 | `isequal` | `P2`, `tol` | `HPolytope.isequal` (halfspace form only; `VPolytope` has no float `isequal`, a vertex operand is refused) |
 | `not` | `eps` | `HPolytope.not`; `P`, only for a polytope of one inequality and no equality (the other cases are an error) |
@@ -731,7 +731,7 @@ and `R` are lists:
 | `location.guardGroups` | `hits`, `[transition, set]` pairs as `location.potInt` returns them | `Location.guardGroups`: CORA's `aux_groupSets` and `aux_removeGaps`; `groups`, one `{"transition","sets","minInd","maxInd"}` per crossing, in CORA's order (split-off parts to the front, newest first) |
 | `location.guardOrient` | `invariant` (`A`, `b`), `hyperplane` (`normal`, `d`) | `Location.guardOrientFloat?`: `normal`, `d` pointing out of the invariant where one of its rows certifies the side, else `null` (not CORA's test of a center; fixtures 18124-18135) |
 | `location.guardInward` | `n`, `m`, `f` (trees), `U`, `invariant`, `guard` (polytope or `constraints`), `R` (polynomial zonotopes), `split`, `p`, `piSteps`, `rootSteps` | `GuardRegion.inwardFloat`: `inward`, per set `true` where no stay of positive length leaves through the guard (`inwardFloat_sound`; `checkFlow` of a nonlinear flow; fixtures 18100-18109) |
-| `location.guardCut` | `n`, `guard` (`constraints`), `R`, `tol`, `p`, `piSteps`, `rootSteps` | `GuardRegion.cutFloat` of a level-set guard: `Z`, holding every state of the sets in the guard, `null` where there is none (`cutFloat_outer`; certified, not CORA.cpp's arithmetic; fixtures 18110-18117) |
+| `location.guardCut` | `n`, `guard` (`constraints`), `R`, `tol`, `p`, `piSteps`, `rootSteps` | `GuardRegion.cutFloat` of a level-set guard: `Z`, holding every state of the sets in the guard, `null` where there is none (`cutFloat_outer`, certified, not CORA.cpp's arithmetic, fixtures 18110-18117). A polytope guard is described below |
 | `location.guardMiss` | `n`, `guard` (polytope or `constraints`), `R`, `split`, `p`, `piSteps`, `rootSteps` | `GuardRegion.missFloat`: `miss`, per set `true` where it is proved clear of the region (`missFloat_sound`; fixtures 18118-18123) |
 | `location.checkFlow` | `hyperplane` (`{"normal","d"}`), `R` | `Location.checkFlowFloat`; `keep`, the indices of the sets the flow may carry through |
 | `location.guardIntersect_zonoGirard` | `Bs`, `R0`, `R`, `normal`, `gamma` | `Location.guardIntersectZonoGirardFloat` (a dual bound, not Girard's dichotomic search); any bases, not only orthogonal ones: member `i` is `Bs[i] zonotope(I)` plus `[I - B Bᵀ] zonotope(X)` (`Location.zonoGirardMemberFloat`) unless the defect box is exactly zero; `zB` |
@@ -2535,6 +2535,29 @@ powers of two, CORA.cpp's `linprog_scale_rows` with `keep`: the feasible set sta
 the longest one with its last vertex. A member without a vertex has rows of `null` (NaN).
 The vertices stay (`vertexTensor_exact`), fixture 15884.
 
+## `global.drawIds`
+
+CORA.cpp's `priv_draw_ids` and `priv_reserve_ids`, `PolyZonotope.drawIds`: `requests`, each
+`{"draw": n}` or `{"reserve": ids}`, from the counter `top` (optional, `0`; CORA.cpp's counter is
+one per process). Reply `ids`, per request the identifiers drawn. No identifier is drawn twice and
+none that was reserved before (`PolyZonotope.drawIds_fresh`). Fixtures 18710-18712.
+
+## The values behind a verdict
+
+What a proven function computes on its way to a verdict, for comparisons (fixtures 18730-18734).
+
+* `linearSys.verifyZonotopePass` with `values: true`: every full step also has `support`, per
+  specification and row `a` of it the set's `verifyZonoSupportUpFloat`, `a'c + Σ|a'g| + |a|'r`
+  rounded up. A safe set's flag compares it with the offset; an unsafe set's flag asks for a Farkas
+  certificate in other directions.
+* `linearSys.verifyZonotopeRun` with `values: true`: `witnesses`, per witness the boxes `{lo, hi}`
+  of its initial point `x0`, its input `u0` and its output `y = C x(t)`, `null` where the
+  exponential or the input's solution is not enclosed.
+* `location.guardCut` with a polytope `guard` (`A`, `b`, `Ae`, `be`): `R` is a list of bundles
+  `{Zs}`, `guardIntersect`, `guardOrder`, `fmPasses`, `box`, `enclose` and `k` as in
+  `hybridAutomaton.reachSound`. Reply `members`, per basis of `enclose` the basis `B`, the box
+  `lo`, `hi` in it and the member `Z` of `Location.guardCutFloat`, or `empty`: then the cut is.
+
 ## `global.trajectory`
 
 CORA.cpp's trajectories (`dynamics/trajectory/`; CORA.cpp#602), `TrajectoryFloat.lean`. `T` is
@@ -2615,6 +2638,22 @@ At every dtype. `A` (a square matrix zonotope), `V` (a zonotope), `timeStep`, `t
 (not at earlier times), at any matrix of `A`,
 `LinParamSys.inputSolutionZonoFloat` (`inputReach_subset_inputSolutionZonoFloat`). A `taylorTerms`
 too small for the step is refused.
+
+## Windows and witness of `linearSys.verifySupportFunc`
+
+`window` (optional) has one entry per row of `Cs`: `null`, the whole horizon, or `{lo, hi}`, `hi`
+the horizon when absent. The row is required at the times of this closed window within
+`[0, tFinal]`, compared exactly. `verified` means every row holds at all of them
+(`verifySupportReducedFloat_sound`), and a falsifying time lies in the window of its row. A window
+with no time in `[0, tFinal]` gives neither verdict.
+
+With `values: true` the reply has `kappa` and `mu` of the growth bound `κ e^{tμ}` and, if falsified,
+`witness`: `b`, `beta`, the initial point `x0 = c + G b` and the constant input `u = uc + GU beta`,
+rounded, and `proven`. `true` means `verifyZonotopeWitnessFloat` shows that the run from the exact
+`c + G b` under the exact `uc + GU beta` violates the row at the falsifying time
+(`verifyZonotopeWitnessFloat_violated`). `false` claims nothing about these values, the verdict
+`falsified` stands: it rests on the support bound, with an input that may vary. Fixtures
+18740-18747.
 
 ## The `trace` of `linearSys.verifySupportFunc`
 

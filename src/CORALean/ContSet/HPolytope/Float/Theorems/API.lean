@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContSet.HPolytope.Float.Theorems.Basic
 public import CORALean.ContSet.HPolytope.Float.Theorems.BoxToSlackOuter
+public import CORALean.ContSet.HPolytope.Float.Theorems.IsDisjointHPolytopeSound
 public import CORALean.ContSet.HPolytope.Float.Theorems.LeErrUp
 public import CORALean.ContSet.HPolytope.Float.Theorems.MemSetRhsNominal
 public import CORALean.ContSet.HPolytope.Float.Theorems.MemRescaleColsNominal

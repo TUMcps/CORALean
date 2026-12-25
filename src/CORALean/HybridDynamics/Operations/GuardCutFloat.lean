@@ -94,19 +94,16 @@ def Location.step_cutTighten (guard : HPolytope 𝕋 (Vec 𝕋 n)) (Z : Zonotope
   ((Z.conZonotope.intersectHPolytope guard).rescaleIterFloat (half^[52] one)).map fun cZ =>
     cZ.zonotope
 
-/-- The member of the basis `B`, none if certainly empty; `X` is a box of the sets. -/
+/-- The box in the basis `B` that the member of `B` is made of, none if certainly empty; `X` is a
+box of the sets. -/
 @[step_of Location.guardCutFloat]
-def Location.step_cutBasis (method : GuardMethod) (guard : HPolytope 𝕋 (Vec 𝕋 n)) (nv : Vec 𝕋 n)
-    (γ : 𝕋) (X : Interval (Vec 𝕋 n)) (Rs : List (ZonoBundle (Vec 𝕋 n))) (B : Mat 𝕋 n n) :
-    Option (Zonotope (Vec 𝕋 n)) :=
+def Location.step_cutBasisBox (method : GuardMethod) (guard : HPolytope 𝕋 (Vec 𝕋 n))
+    (nv : Vec 𝕋 n) (γ : 𝕋) (X : Interval (Vec 𝕋 n)) (Rs : List (ZonoBundle (Vec 𝕋 n)))
+    (B : Mat 𝕋 n n) : Option (Interval (Vec 𝕋 n)) :=
   match method with
   | .zonoGirard =>
-    match Location.step_cutJoin (Rs.map (ZonoBundle.boxMeet fun Z =>
-        Location.zonoGirardBoxFloat B Z [] nv γ)) with
-    | none => none
-    | some box =>
-      let Z := Location.step_cutMember B X box
-      if guard.m = 0 ∧ guard.me = 1 then some Z else Location.step_cutTighten guard Z
+    Location.step_cutJoin (Rs.map (ZonoBundle.boxMeet fun Z =>
+      Location.zonoGirardBoxFloat B Z [] nv γ))
   | .nondet m =>                                                    -- the box of the sets, then cut
     match Location.step_cutJoin (Rs.map (ZonoBundle.boxMeet fun Z =>
         (Mtimes.mtimes (𝕄 := Mat 𝕋) (ContSet := 𝒵[𝕋]) Bᵀ Z).interval)) with
@@ -114,11 +111,32 @@ def Location.step_cutBasis (method : GuardMethod) (guard : HPolytope 𝕋 (Vec �
     | some box =>
       let cut := Location.step_cutClose
         (Location.step_cutBox m B guard (Location.step_cutMember B X box).conZonotope)
-      if cut.representsa_emptySet then none else some (Location.step_cutMember B X cut)
+      if cut.representsa_emptySet then none else some cut
   | .conZonotope order m =>
-    (Location.step_cutJoin (Rs.map fun R => if hk : 0 < R.k then
-        Location.step_cutBox m B guard ((R.reduce order).materialise.conZonotopeAll hk)
-      else Interval.origin n)).map (Location.step_cutMember B X)
+    Location.step_cutJoin (Rs.map fun R => if hk : 0 < R.k then
+      Location.step_cutBox m B guard ((R.reduce order).materialise.conZonotopeAll hk)
+    else Interval.origin n)
+
+/-- The member of the basis `B`, none if certainly empty; `X` is a box of the sets. -/
+@[step_of Location.guardCutFloat]
+def Location.step_cutBasis (method : GuardMethod) (guard : HPolytope 𝕋 (Vec 𝕋 n)) (nv : Vec 𝕋 n)
+    (γ : 𝕋) (X : Interval (Vec 𝕋 n)) (Rs : List (ZonoBundle (Vec 𝕋 n))) (B : Mat 𝕋 n n) :
+    Option (Zonotope (Vec 𝕋 n)) :=
+  match Location.step_cutBasisBox method guard nv γ X Rs B with
+  | none => none
+  | some box =>
+    let Z := Location.step_cutMember B X box
+    -- `zonoGirard` has used one equality only: the other rows of the guard cut the member again
+    match method with
+    | .zonoGirard =>
+      if guard.m = 0 ∧ guard.me = 1 then some Z else Location.step_cutTighten guard Z
+    | _ => some Z
+
+/-- The box of all sets, for the defect of the bases. -/
+@[step_of Location.guardCutFloat]
+def Location.step_cutHull (R₀ : ZonoBundle (Vec 𝕋 n)) (Rs : List (ZonoBundle (Vec 𝕋 n))) :
+    Interval (Vec 𝕋 n) :=
+  Interval.orList (R₀.boxMeet Zonotope.interval) (Rs.map (ZonoBundle.boxMeet Zonotope.interval))
 
 /-- Whether the method needs a hyperplane that the guard does not have. -/
 @[step_of Location.guardCutFloat]
@@ -138,8 +156,7 @@ def Location.guardCutFloat (method : GuardMethod) (Bs : List (Mat 𝕋 n n))
   -- 1. the hyperplane of the guard, which `zonoGirard` needs
   let (nv, γ) := guard.firstEquality?.getD (fun _ => zero, zero)
   -- 2. the box of all sets, for the defect of the bases
-  let X := Interval.orList (R₀.boxMeet Zonotope.interval)
-    (Rs.map (ZonoBundle.boxMeet Zonotope.interval))
+  let X := Location.step_cutHull R₀ Rs
   -- 3. the members
   some ((Bs.mapM (Location.step_cutBasis method guard nv γ X (R₀ :: Rs))).map ZonoBundle.ofList)
 

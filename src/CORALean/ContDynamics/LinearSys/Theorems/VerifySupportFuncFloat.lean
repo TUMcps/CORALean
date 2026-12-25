@@ -44,13 +44,15 @@ verified (`LinearSys.verifySupportPassFloat_sound`).
 * `cands` – any rates and weights to try for the growth bound
 * `steps` – any number of steps of the first pass
 * `shrink` – any factor of the step size
+* `window` – any time window per row
 
 ## Hypotheses
 * `htf` – the horizon is nonnegative
 
 ## Conclusion
-* verified: every row holds over `[0, t_f]` for all of `X₀` and every input; falsified: a point of
-  `X₀` and an input violate the returned row at the returned time
+* verified: every row holds at every time of its window within `[0, t_f]` for all of `X₀` and
+  every input; falsified: a point of `X₀` and an input violate the returned row at the returned
+  time, which lies in its window
 -/
 
 -- Authors:       Claude Opus 5.5, Claude Opus 5.6
@@ -225,7 +227,8 @@ private theorem LinearSys.aux_reach_compose (sys : LinearSys 𝕋 n) (L : Vec �
 private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n} {G : Mat 𝕋 n m}
     {v : Vec 𝕋 n} {βX κ μ : 𝕋} {u₀ : Interval (Mat 𝕋 n 1)} {MU : Interval (Mat 𝕋 n k)}
     {ℓ₀ : Mat 𝕋 r n} {E₀ d : Vec 𝕋 r} {T : ℚ} {minStep shrink : 𝕋}
-    {Lr : Fin r → Vec ℝ n} {u0r : Mat ℝ n 1} {Mr : Mat ℝ n k} (hs : ∀ i, 0 < toReal (s i))
+    {window : Fin r → ℚ × ℚ} {Lr : Fin r → Vec ℝ n} {u0r : Mat ℝ n 1}
+    {Mr : Mat ℝ n k} (hs : ∀ i, 0 < toReal (s i))
     (hv : ∀ i, |toReal (c i)| + ∑ j, |toReal (G i j)| ≤ toReal (v i)) (hβX0 : 0 ≤ toReal βX)
     (hβX : ∀ i, toReal (v i) ≤ toReal βX * toReal (s i))
     (hμ : ∀ t : ℝ, 0 ≤ t → ‖Real.MatExp.scaleConj (toRealVec s) (exp (t • toRealMat sys.A))‖ ≤
@@ -233,30 +236,31 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n} {
     (hE₀ : ∀ q, ∑ i, |Lr q i - toReal (ℓ₀ q i)| * toReal (s i) ≤ toReal (E₀ q))
     (hu : u0r ∈ u₀.toSet) (hM : Mr ∈ MU.toSet) : -- --- CONCL ---
     let Uset := (fun z => (fun l => u0r l 0) + z) '' ((fun β => Mr *ᵥ β) '' Set.Icc (-1) 1)
+    let req : Fin r → ℚ → Bool := fun q t => (window q).1 ≤ t && t ≤ (window q).2
     ∀ fuel Δt (U : Fin r → List (ℚ × ℚ)) tf it,
-    (∀ q (t : ℝ), 0 ≤ t → t ≤ T → (∀ iv ∈ U q, ¬((iv.1 : ℝ) ≤ t ∧ t ≤ iv.2)) →
+    (∀ q (t : ℝ), 0 ≤ t → t ≤ T → ((window q).1 : ℝ) ≤ t → t ≤ ((window q).2 : ℝ) →
+      (∀ iv ∈ U q, ¬((iv.1 : ℝ) ≤ t ∧ t ≤ iv.2)) →
       ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) → ∀ y ∈ sys.inputReach (S := ExactSet) Uset t,
-      Lr q ⬝ᵥ (exp (t • toRealMat sys.A) *ᵥ (toRealVec c + toRealMat G *ᵥ b) + y)
-        < toReal (d q)) →
+      Lr q ⬝ᵥ (exp (t • toRealMat sys.A) *ᵥ (toRealVec c + toRealMat G *ᵥ b) + y) < toReal (d q)) →
     ∀ R, R = LinearSys.step_verifySupportLoop sys.A s c G v βX κ μ u₀ MU ℓ₀ E₀ d T minStep
-      shrink fuel Δt      U tf it →
-    (R.verdict = some true → ∀ q (t : ℝ), 0 ≤ t → t ≤ T → ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) →
+      shrink req fuel Δt U tf it →
+    (R.verdict = some true → ∀ q (t : ℝ), 0 ≤ t → t ≤ T → ((window q).1 : ℝ) ≤ t →
+      t ≤ ((window q).2 : ℝ) → ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) →
       ∀ y ∈ sys.inputReach (S := ExactSet) Uset t,
-      Lr q ⬝ᵥ (exp (t • toRealMat sys.A) *ᵥ (toRealVec c + toRealMat G *ᵥ b) + y)
-        < toReal (d q))
+      Lr q ⬝ᵥ (exp (t • toRealMat sys.A) *ᵥ (toRealVec c + toRealMat G *ᵥ b) + y) < toReal (d q))
     ∧ (R.verdict = some false → ∃ t q, R.falsification = some (t, q) ∧ 0 ≤ t ∧ t ≤ T ∧
-      ∃ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) ∧ ∃ y ∈ sys.inputReach (S := ExactSet) Uset t,
+      (window q).1 ≤ t ∧ t ≤ (window q).2 ∧ ∃ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) ∧
+      ∃ y ∈ sys.inputReach (S := ExactSet) Uset t,
       toReal (d q) < Lr q ⬝ᵥ (exp ((t : ℝ) • toRealMat sys.A) *ᵥ
-        (toRealVec c + toRealMat G *ᵥ b) + y))
-    := by -- --- PROOF ---
-  intro Uset fuel
+        (toRealVec c + toRealMat G *ᵥ b) + y)) := by -- --- PROOF ---
+  intro Uset req fuel
   induction fuel with
   | zero => intro Δt U tf it _ R hR; subst hR; simp [LinearSys.step_verifySupportLoop]
   | succ fuel ih =>
     intro Δt U tf it hU R hR
     subst hR
     have hpass := LinearSys.verifySupportPassFloat_sound sys (Δt := Δt)
-      (N := ⌈tf / ToRat.toRat Δt⌉₊) (T := T) (d := d) hs hv hβX0 hβX hμ hE₀ hu hM
+      (N := ⌈tf / ToRat.toRat Δt⌉₊) (T := T) (req := req) (d := d) hs hβX0 hv hβX hμ hE₀ hu hM
     -- one pass, by its outcome: not converged, no bound, falsified, decided
     rw [LinearSys.step_verifySupportLoop]
     dsimp only
@@ -265,8 +269,9 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n} {
     · simp
     -- a falsifying step: its time as a rational, its input composed
     · next k q h =>
-      obtain ⟨hΔt, hT, h0, b, hb, zs, hzs, hviol⟩ := hpass.2 k q h
-      refine ⟨by simp, fun _ => ⟨_, q, rfl, h0, hT, b, hb, ?_⟩⟩
+      obtain ⟨hΔt, hT, h0, hreq, b, hb, zs, hzs, hviol⟩ := hpass.2 k q h
+      simp only [req, Bool.and_eq_true, decide_eq_true_eq] at hreq
+      refine ⟨by simp, fun _ => ⟨_, q, rfl, h0, hT, hreq.1, hreq.2, b, hb, ?_⟩⟩
       have hc : (((k : ℚ) * ToRat.toRat Δt : ℚ) : ℝ) = (k : ℝ) * toReal Δt := by
         push_cast; rw [ToRat.toReal_toRat]
       obtain ⟨y, hy, heq⟩ := LinearSys.aux_reach_compose sys (Lr q) (fun l => u0r l 0) Mr hΔt.le k
@@ -276,16 +281,17 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n} {
     · next fl h =>
       obtain ⟨hΔt, _, hfl⟩ := hpass.1 fl h
       -- every time outside the new `U` holds every row
-      have hU' : ∀ q (t : ℝ), 0 ≤ t → t ≤ T →
+      have hU' : ∀ q (t : ℝ), 0 ≤ t → t ≤ T → ((window q).1 : ℝ) ≤ t →
+          t ≤ ((window q).2 : ℝ) →
           (∀ iv ∈ LinearSys.step_verifySupportUnsat (ToRat.toRat Δt) fl U q,
             ¬((iv.1 : ℝ) ≤ t ∧ t ≤ iv.2)) →
           ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) → ∀ y ∈ sys.inputReach (S := ExactSet) Uset t,
           Lr q ⬝ᵥ (exp (t • toRealMat sys.A) *ᵥ (toRealVec c + toRealMat G *ᵥ b) + y)
             < toReal (d q) := by
-        intro q t ht0 htT hnot b hb y hy
+        intro q t ht0 htT hw1 hw2 hnot b hb y hy
         simp only [LinearSys.step_verifySupportUnsat, Vector.getElem_ofFn] at hnot
         rcases LinearSys.aux_fold _ q t _ _ hnot with hW | ⟨f, hf, hq, ht1, ht2⟩
-        · exact hU q t ht0 htT hW b hb y hy
+        · exact hU q t ht0 htT hw1 hw2 hW b hb y hy
         -- a flagged step holds the row by the pass's soundness
         · obtain ⟨hi, hfi⟩ := List.mem_zipIdx' (x := f.1) (i := f.2) hf
           have hc : ∀ j : ℕ, (((j : ℚ) * ToRat.toRat Δt : ℚ) : ℝ) = (j : ℝ) * toReal Δt := by
@@ -299,7 +305,7 @@ private theorem LinearSys.aux_loop (sys : LinearSys 𝕋 n) {s c : Vec 𝕋 n} {
           exact lt_of_eq_of_lt heq (hfl f.2 hi q (hfi ▸ hq) t ht1 ht2 b hb zs hzs)
       -- all rows verified, the step too small, or the next pass
       split_ifs with hall hmin
-      · refine ⟨fun _ q t ht0 htT b hb => hU' q t ht0 htT ?_ b hb, by simp⟩
+      · refine ⟨fun _ q t ht0 htT hw1 hw2 b hb => hU' q t ht0 htT hw1 hw2 ?_ b hb, by simp⟩
         have := List.all_eq_true.mp hall q (List.mem_finRange q)
         rw [List.isEmpty_iff] at this
         simp [this]
@@ -313,18 +319,20 @@ theorem LinearSys.verifySupportFuncFloat_sound (sys : LinearSys 𝕋 n) (c : Vec
     (G : Mat 𝕋 n m) (Bm : Mat 𝕋 n q) (uc : Vec 𝕋 q) (GU : Mat 𝕋 q k) (Cs : Mat 𝕋 r p)
     (Cm : Mat 𝕋 p n) (d : Vec 𝕋 r) {tFinal : 𝕋} (minStep : 𝕋) (fuel : ℕ)
     (cands : List (𝕋 × Option (Mat 𝕋 n n))) (steps : ℕ) (shrink : 𝕋)
-    (htf : 0 ≤ toReal tFinal) : -- --- CONCL ---
+    (window : Fin r → ℚ × ℚ) (htf : 0 ≤ toReal tFinal) : -- --- CONCL ---
     let U := (fun β => toRealMat Bm *ᵥ (toRealVec uc + toRealMat GU *ᵥ β)) '' Set.Icc (-1) 1
     let res := LinearSys.verifySupportFuncFloat sys.A c G Bm uc GU Cs Cm d tFinal minStep fuel
-      cands steps shrink
+      cands steps shrink window
     (res.verdict = some true →
-      ∀ q (t : ℝ), 0 ≤ t → t ≤ toReal tFinal → ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) →
+      ∀ q (t : ℝ), 0 ≤ t → t ≤ toReal tFinal → ((window q).1 : ℝ) ≤ t → t ≤ ((window q).2 : ℝ) →
+      ∀ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) →
       ∀ y ∈ sys.inputReach (S := ExactSet) U t,
       ((toRealMat Cs * toRealMat Cm) *ᵥ (exp (t • toRealMat sys.A) *ᵥ
         (toRealVec c + toRealMat G *ᵥ b) + y)) q < toReal (d q))
     ∧ (res.verdict = some false →
       ∃ t q, res.falsification = some (t, q) ∧ 0 ≤ t ∧ t ≤ ToRat.toRat tFinal ∧
-      ∃ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) ∧ ∃ y ∈ sys.inputReach (S := ExactSet) U t,
+      (window q).1 ≤ t ∧ t ≤ (window q).2 ∧ ∃ b : Fin m → ℝ, (∀ j, |b j| ≤ 1) ∧
+      ∃ y ∈ sys.inputReach (S := ExactSet) U t,
       toReal (d q) < ((toRealMat Cs * toRealMat Cm) *ᵥ (exp ((t : ℝ) • toRealMat sys.A) *ᵥ
         (toRealVec c + toRealMat G *ᵥ b) + y)) q) := by -- --- PROOF ---
   intro U res
@@ -358,7 +366,9 @@ theorem LinearSys.verifySupportFuncFloat_sound (sys : LinearSys 𝕋 n) (c : Vec
   set βX := maximum FloatOps.zero (maximumOver fun i => divUp (v i) (s i))
   set L := Interval.matMul (Interval.point Cs) (Interval.point Cm)
   set E₀ : Vec 𝕋 r := fun q => sumUp fun j => mulUp (subUp (L.sup q j) (L.inf q j)) (s j)
-  split_ifs with hsc
+  split_ifs with hsc hwin
+  · simp
+  -- a window without a time within the horizon gives no verdict
   · simp
   -- past the check of the scales: they are positive
   have hs : ∀ i, 0 < toReal (s i) := by
@@ -415,15 +425,18 @@ theorem LinearSys.verifySupportFuncFloat_sound (sys : LinearSys 𝕋 n) (c : Vec
     rw [abs_sub_comm, abs_of_nonneg (by simp only [Lr]; linarith)]
     simp only [Lr]; linarith
   have hloop := LinearSys.aux_loop sys hs hv hβX0 hβX hμ hE₀ hu hM (minStep := minStep)
-    (shrink := shrink) (T := ToRat.toRat tFinal) (d := d)
+    (shrink := shrink) (window := window) (T := ToRat.toRat tFinal) (d := d)
   split
   · -- `X₀` itself violates a row, with the input held at zero time
     next q hfind =>
-    refine ⟨by simp, fun _ => ⟨0, q, rfl, le_rfl, ?_, ?_⟩⟩
+    have hfound := List.find?_some hfind
+    rw [Bool.and_eq_true] at hfound
+    obtain ⟨hreq, hlow⟩ := hfound
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hreq
+    refine ⟨by simp, fun _ => ⟨0, q, rfl, le_rfl, ?_, hreq.1, hreq.2, ?_⟩⟩
     · rw [← hT] at htf
       exact_mod_cast htf
-    · have hlow := List.find?_some hfind
-      have hpos : 0 < toReal (subDown (LinearSys.verifySupportDownFloat c G βX (L.sup q) (E₀ q))
+    · have hpos : 0 < toReal (subDown (LinearSys.verifySupportDownFloat c G βX (L.sup q) (E₀ q))
           (d q)) := by
         have := toReal_lt_of_ltStrict hlow
         rwa [toReal_zero] at this
@@ -442,10 +455,11 @@ theorem LinearSys.verifySupportFuncFloat_sound (sys : LinearSys 𝕋 n) (c : Vec
       refine lt_of_lt_of_eq ?_ heq.symm
       rw [zero_smul, NormedSpace.exp_zero, Matrix.one_mulVec]
       linarith
-  · -- the passes from `U = [0, t_f]`
-    obtain ⟨h1, h2⟩ := hloop fuel _ (fun _ => [(0, ToRat.toRat tFinal)]) (ToRat.toRat tFinal) 0
-      (fun q t ht0 htT hnot => (hnot _ List.mem_cons_self
-        ⟨by simpa using ht0, by simpa using htT⟩).elim) _ rfl
+  · -- the passes from the windows within `[0, t_f]`
+    obtain ⟨h1, h2⟩ := hloop fuel _
+      (fun q => [(max (window q).1 0, min (window q).2 (ToRat.toRat tFinal))])
+      (ToRat.toRat tFinal) 0 (fun q t ht0 htT hw1 hw2 hnot => (hnot _ List.mem_cons_self
+        (by push_cast; exact ⟨max_le hw1 ht0, le_min hw2 htT⟩)).elim) _ rfl
     exact ⟨fun h q t ht0 htT => h1 h q t ht0 (hT ▸ htT), h2⟩
 
 end CORALean
