@@ -238,11 +238,14 @@ public import CORALean.NN.Theorems.SetBasedNetDropEmptyKeepsReached
 public import CORALean.NN.Theorems.GraphNetRootSafeSound
 public import CORALean.NN.Theorems.NamedNetEvaluateBoxEncloses
 public import CORALean.NN.Theorems.NamedNetViolatesAtSound
+public import CORALean.NN.Theorems.NamedNetCombineVerdictsSound
 public import CORALean.NN.Theorems.CrownNetWindowTraces
 public import CORALean.NN.Theorems.CrownNetWindowBoundsHolds
 public import CORALean.NN.Theorems.SetBasedNetHoldsOnBoxesMono
 public import CORALean.NN.Theorems.SetBasedNetOuterBoxHolds
 public import CORALean.NN.Theorems.SetBasedNetCaseChunksHolds
+public import CORALean.NN.Theorems.SetBasedNetChunksHolds
+public import CORALean.NN.Theorems.SetBasedNetChunksVerdictVerified
 public import CORALean.NN.Theorems.SetBasedNetOuterCenterHolds
 public import CORALean.NN.Theorems.CrownNetSameFormTraces
 public import CORALean.NN.Theorems.CrownNetCopiedBoundHolds

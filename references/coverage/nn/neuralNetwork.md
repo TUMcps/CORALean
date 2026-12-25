@@ -323,7 +323,8 @@ of the difference has to be added ([`CrownNet.copiedBound_holds`](../../../src/C
 ([`SetBasedNet.HoldsOnBoxes`](../../../src/CORALean/NN/Definitions/SetBasedNetHoldsOnBoxes.lean)). One on larger boxes is one on the property's
 ([`SetBasedNet.HoldsOnBoxes.mono`](../../../src/CORALean/NN/Theorems/SetBasedNetHoldsOnBoxesMono.lean),
 [`SetBasedNet.holdsOnBoxes_of_outerBox`](../../../src/CORALean/NN/Theorems/SetBasedNetOuterBoxHolds.lean)), and one on every chunk is one on all cases
-([`SetBasedNet.holdsOnBoxes_of_caseChunks`](../../../src/CORALean/NN/Theorems/SetBasedNetCaseChunksHolds.lean)).
+([`SetBasedNet.holdsOnBoxes_of_caseChunks`](../../../src/CORALean/NN/Theorems/SetBasedNetCaseChunksHolds.lean)), as for any parts that
+hold every case ([`SetBasedNet.holdsOnBoxes_of_chunks`](../../../src/CORALean/NN/Theorems/SetBasedNetChunksHolds.lean)).
 The searches start there ([`SetBasedNet.outerCenter_holds`](../../../src/CORALean/NN/Theorems/SetBasedNetOuterCenterHolds.lean)); a counterexample is
 searched among the binary32 numbers of the box ([`SetBasedNet.innerBox`](../../../src/CORALean/NN/Operations/SetBasedNetInnerBox.lean)), moved into the
 box itself and evaluated there ([`SetBasedNet.confirm`](../../../src/CORALean/NN/Operations/SetBasedNetConfirm.lean),
@@ -336,6 +337,14 @@ network itself: it lies in the box of a case, and every output in the box that
 ([`NamedNet.violatesAt`](../../../src/CORALean/NN/Operations/NamedNetViolatesAt.lean)). The exact network, its activations the functions of
 their names, then violates the property
 ([`NamedNet.violatesAt_sound`](../../../src/CORALean/NN/Theorems/NamedNetViolatesAtSound.lean)).
+
+**`verify` — the verdict.** CORA.cpp runs a check of the root boxes, an attack, the branch and bound and the attack again; the first
+answer that is `unsat`, or a point that the check accepts, is the verdict
+([`NamedNet.combineVerdicts`](../../../src/CORALean/NN/Operations/NamedNetCombineVerdicts.lean)). `unsat` holds on every box if each step that
+answers it has proven that, and the point of a `sat` violates the property, whatever the steps are
+([`NamedNet.combineVerdicts_sound`](../../../src/CORALean/NN/Theorems/NamedNetCombineVerdictsSound.lean)). A branch and bound in chunks
+([`SetBasedNet.chunksVerdict`](../../../src/CORALean/NN/Operations/SetBasedNetChunksVerdict.lean)) is verified if every chunk is and no case is left
+out ([`SetBasedNet.chunksVerdict_verified`](../../../src/CORALean/NN/Theorems/SetBasedNetChunksVerdictVerified.lean)).
 
 **`verify` — lines of further layers.** CORA.cpp's verification bounds a floor layer by
 [`floorRelaxation`](../../../src/CORALean/NN/Layers/Operations/FloorRelaxation.lean), a product `a b` on a row by a mix of

@@ -1334,6 +1334,7 @@ requires them in the output (`check_polyzono_op`).
 | `neuralNetwork.rootCheck` | `layers` (as `evaluateGraph`), `lo`, `hi`, `A`, `b`, `K`, `verified_margin` | `Float.GraphNet.rootSafe` (`GraphNet.rootSafe_sound`; CORA.cpp's `lean_root_check`); `verified` |
 | `neuralNetwork.evaluatePoint` | `layers` (`W`, `b`, `source`, `residuals`, `activation`), `x`, `k` | `Float.NamedNet.evaluateBox` at the point (`NamedNet.evaluateBox_encloses`; CORA.cpp's `priv_evaluate_points`, below); `Y` (`{inf, sup}`), fixture 15886 |
 | `neuralNetwork.isCounterexample` | as `evaluatePoint`, and `lo`, `hi` (a row per case), `A`, `b`, `K`, `cases` | `Float.NamedNet.violatesAt` (`NamedNet.violatesAt_sound`; CORA.cpp's confirm check of `sat`); `value`, fixture 15887 |
+| `neuralNetwork.combineVerdicts` | as `isCounterexample` without `x`, and `steps` (each `status`: `sat` with `x`, `unsat`, `unknown`; or `chunks`, each with `cases` and its answer) | `Float.NamedNet.combineVerdicts` (`NamedNet.combineVerdicts_sound`, `SetBasedNet.chunksVerdict_verified`; CORA.cpp's `NeuralNetwork::verify`, below); `status`, for `sat` the point `x`, fixtures 15956 to 15958, 15984 to 15987 |
 | `neuralNetwork.windowBounds` | `layers` (`conv`; all but the last with `l`, `u`), `x`, `r`, `windows` (`pixel`, `channels`), `steps`, `step`, `beta1_pow`, `beta2_pow`, `adam_floor` | `Float.CrownNet.windowBounds` (`CrownNet.windowBounds_holds`; CORA.cpp's `priv_window_bounds`, below); `pixels`, `lower`, `upper`, fixtures 15888, 16180 (the order of the sums) |
 | `neuralNetwork.verifyCases` | `lo`, `hi` (a row per case), `K`, `cases`, `max_rows` | `SetBasedNet.outerBox`, `SetBasedNet.caseChunks` (`holdsOnBoxes_of_outerBox`, `holdsOnBoxes_of_caseChunks`), CORA.cpp's `aux_boxes` and `aux_chunk_cases`. Each end joined with its nearest binary32 number, and the cases in chunks of at most `max_rows` rows, `K` per polytope of `cases`. Reply `lo`, `hi`, `chunks`, and `search_lo`, `search_hi`, the binary32 numbers of the boxes, in which counterexamples are searched (`SetBasedNet.innerBox`); fixture 15889 |
 | `neuralNetwork.sameForms` | `layers`, each `W`, `b`, without activations | `CrownNet.sameForm` (`CrownNet.sameForm_traces`): per neuron the first one that is the same, where the layers above pick entries of a layer whose rows agree for both. `same`; fixture 15899 |
@@ -1552,6 +1553,12 @@ residual in turn, then the activation. The exact output of the network lies in t
 machine's value, CORA.cpp's bit for bit. `k` (default 12) is the reduction depth: exponentials take arguments up to `2^k / 2`.
 `neuralNetwork.isCounterexample` is `true` where `x` lies in the box of a case and `A_p y <= b_p` holds of every output in `Y` for a
 polytope `p` of that case. At a guaranteed dtype that proves the network violates the property, whatever search found `x`.
+
+`neuralNetwork.combineVerdicts` is the verdict from the answers of the steps in their order: the first `unsat`, or the first `sat`
+whose point passes the confirm check, else `unknown`. The check rounds the point to binary32 and moves it into the box of a case, if
+it is no farther outside than the rounding of the ends; the moved point has to be a counterexample, and is the reply. An `unsat` is as
+sound as the step that answered it, a `sat` needs no step to be sound. A step in `chunks` has the answer of its first chunk that is
+not `unsat`; if there is none, it is `unsat` only if the chunks hold every case.
 
 `neuralNetwork.windowBounds` bounds neurons of the last convolution of a chain with ReLUs between, each on its receptive
 field. Every entry of `windows` names a pixel and some channels. From the last layer back, the pixels that the layer reads

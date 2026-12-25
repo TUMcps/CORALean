@@ -203,12 +203,14 @@ public import CORALean.NN.Operations.GraphNetRootSafe
 public import CORALean.NN.Operations.NamedNetNetwork
 public import CORALean.NN.Operations.NamedNetEvaluateBox
 public import CORALean.NN.Operations.NamedNetViolatesAt
+public import CORALean.NN.Operations.NamedNetCombineVerdicts
 public import CORALean.NN.Operations.NamedActReal
 public import CORALean.NN.Operations.GatherSlots
 public import CORALean.NN.Operations.CrownNetWindow
 public import CORALean.NN.Operations.CrownNetWindowBounds
 public import CORALean.NN.Operations.SetBasedNetOuterBox
 public import CORALean.NN.Operations.SetBasedNetCaseChunks
+public import CORALean.NN.Operations.SetBasedNetChunksVerdict
 public import CORALean.NN.Operations.SetBasedNetInnerBox
 public import CORALean.NN.Operations.SetBasedNetOuterCenter
 public import CORALean.NN.Operations.CrownNetSameForm
