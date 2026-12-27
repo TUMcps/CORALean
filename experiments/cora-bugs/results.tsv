@@ -204,3 +204,19 @@ contSet/interval:randPoint_	confirmed	randPoint(interval([0;0],[1;0]),'all','ext
 contSet/conZonotope:or	confirmed	or(conZonotope([0;0],eye(2)),ellipsoid(eye(2))) errors: Unrecognized function or variable 'Z'
 contDynamics/linearSys:reachInner	confirmed	for linearSys(-1,3,1,1,2) from 0 with U = 1 +- 0.1 the output at t = 1 is given as 9.739 to 11.318, the outputs are 4.139 to 4.918; for linearSys(-1,1,0,1,0,0,1,1) with U = +-0.1 and W = 5 the state is given as -0.063 to 0.063, the states are 3.097 to 3.224
 contDynamics/linearSys:verify	confirmed	verify(linearSys(-1,1,0,1,0,0,1,2),params,options,specification(polytope(1,1.5),'safeSet')) with R0 = +-0.01, U = +-0.1, V = zonotope(0,1), tFinal = 1 and 'reachavoid:supportFunc' returns 1, the output reaches 2; the same with E = 2, W = zonotope(0,1) and the bound 1 returns 1, the state reaches 1.33; 'reachavoid:zonotope' returns 0 for both
+contSet/conPolyZono:and_	confirmed	conPolyZono(0,1,1,1) is -2 to 2, and its cut with x <= -1.5 is reported empty, where -2 to -1.5 is right; conPolyZono(0,[],[],1) & conPolyZono(1,[],[],1) has dimension 0; conPolyZono([0;0],eye(2),eye(2)) with x1 = 0.5 keeps x1 in -1 to 1
+contSet/conPolyZono:linComb	confirmed	linComb(conPolyZono([0;0],eye(2),eye(2)),[1;1]) errors: Undefined function 'conPolyZonotope'
+contSet/ellipsoid:supportFunc_	confirmed	for ellipsoid([1 0;0 0],[1;2]) along [0;1] the value is 2 and the point [NaN;NaN]
+contSet/polytope:supportFunc_	confirmed	for polytope([1 0],1) along [0;1] the value is Inf and the point [NaN;Inf]
+contSet/fullspace:supportFunc_	confirmed	for fullspace(2) along [1;0] the value is Inf and the point [Inf;NaN]
+contSet/ellipsoid:zonotope	confirmed	zonotope(ellipsoid([4 1;1 2]),'outer:norm') errors: Undefined function 'enc_parallelotope'
+contSet/polytope:and_	confirmed	polytope([],[],eye(2),[.5;.5]) & conZonotope([0;0],eye(2)) is the whole square, where the point is right; polytope([1 0],-3) with the same square is its edge x1 = -1, where the empty set is right
+contSet/zonotope:polytope	confirmed	polytope(zonotope([0;0],eye(2)),'outer:tight') errors: Too many input arguments; for the generators [1 2 0 0;0 0 1 0;0 0 0 1] there are 10 halfspaces, 5 pairs, and 6 rows of comb
+contSet/zonotope:randPoint_	confirmed	9 of 50 boundary points of the zonotope with the generators [1 2 0 0;0 0 1 0;0 0 0 1] are inside
+contSet/contSet:randPoint	confirmed	randPoint(ellipsoid(eye(2),[0;0]),20,'gaussian') gives 7 of 20 points
+contSet/interval:cartProd_	confirmed	cartProd(interval(1,2),interval.empty(1)) has dimension 1 and is not empty
+contSet/interval:mtimes	confirmed	interval([1 0;0 1],[2 0;0 1])*polytope([eye(2);-eye(2)],ones(4,1)) errors: The function 'mtimes' is not implemented
+contSet/conPolyZono:representsa_	confirmed	representsa(conPolyZono(0,1,1,1,2,1),'emptySet'), whose constraint is a1 = 2, returns 0
+contSet/ellipsoid:plus	confirmed	plus(ellipsoid(eye(2)),interval([-1;-1],[1;1]),'inner') has the support 2.4142 along [1;0], the exact sum has 2
+contSet/conZonotope:supportFunc_	confirmed	for conZonotope([0;0],[1;0],1,1), the point (1, 0), the support vector along [0;1] is [0;0]; with the offset 3, an empty set, the value is 0
+specification/specification:check	confirmed	check(specification(polytope([1 0],1),'safeSet'),[0 2 3;0 0 0]) returns indObj = [], the second point violates

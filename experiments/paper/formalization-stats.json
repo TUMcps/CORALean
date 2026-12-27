@@ -6749,7 +6749,7 @@
           "matlab-runtime": 3,
           "deprecated": 0
         },
-        "cora_issues": 5,
+        "cora_issues": 7,
         "findings": {
           "correct": 13,
           "underspecified": 3,
@@ -6807,7 +6807,7 @@
           "matlab-runtime": 47,
           "deprecated": 9
         },
-        "cora_issues": 0,
+        "cora_issues": 1,
         "findings": {
           "correct": 57,
           "underspecified": 20,
@@ -6836,7 +6836,7 @@
           "matlab-runtime": 4,
           "deprecated": 0
         },
-        "cora_issues": 8,
+        "cora_issues": 10,
         "findings": {
           "correct": 39,
           "underspecified": 6,
@@ -6894,7 +6894,7 @@
           "matlab-runtime": 4,
           "deprecated": 0
         },
-        "cora_issues": 1,
+        "cora_issues": 2,
         "findings": {
           "correct": 1,
           "underspecified": 0,
@@ -6923,7 +6923,7 @@
           "matlab-runtime": 11,
           "deprecated": 0
         },
-        "cora_issues": 6,
+        "cora_issues": 8,
         "findings": {
           "correct": 46,
           "underspecified": 9,
@@ -7039,7 +7039,7 @@
           "matlab-runtime": 5,
           "deprecated": 0
         },
-        "cora_issues": 10,
+        "cora_issues": 12,
         "findings": {
           "correct": 48,
           "underspecified": 17,
@@ -7184,7 +7184,7 @@
           "matlab-runtime": 5,
           "deprecated": 2
         },
-        "cora_issues": 16,
+        "cora_issues": 18,
         "findings": {
           "correct": 149,
           "underspecified": 48,
@@ -8858,7 +8858,7 @@
         "not_yet": 8,
         "out_of_scope": 246,
         "needs_float": 28,
-        "cora_issues": 105,
+        "cora_issues": 117,
         "out_of_scope_by_reason": {
           "plotting/display": 51,
           "random/sampling": 37,
@@ -9021,7 +9021,7 @@
       "not_yet": 81,
       "out_of_scope": 527,
       "needs_float": 70,
-      "cora_issues": 203,
+      "cora_issues": 215,
       "out_of_scope_by_reason": {
         "plotting/display": 129,
         "random/sampling": 51,

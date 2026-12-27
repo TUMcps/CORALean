@@ -86,7 +86,7 @@ CORA methods of `contSet/@contSet/`, one row each, and where CORALean answers th
 | `projectHighDim_` | float | [`ContSet.projectHighDim_`](../../../src/CORALean/ContSet/ContSet/Operations/ProjectHighDim.lean), [`ContSet.projectHighDim_outer`](../../../src/CORALean/ContSet/ContSet/Theorems/ProjectHighDimOuter.lean) | route b — generic over the scalar and the set representation: `I(:, proj) * S` through `mtimes` at the selection matrix; outer, for injective `proj` (the zero-padded set); the per-class rows are the exact ones |
 | `projectOnHyperplane` | float | [`ContSet.projectOnHyperplane`](../../../src/CORALean/ContSet/ContSet/Operations/ProjectOnHyperplane.lean), [`ContSet.projectOnHyperplane_outer`](../../../src/CORALean/ContSet/ContSet/Theorems/ProjectOnHyperplaneOuter.lean), [`ContSet.projectOnHyperplane_dot`](../../../src/CORALean/ContSet/ContSet/Theorems/ProjectOnHyperplaneDot.lean) · float: [`ContSet.projectOnHyperplaneFloat`](../../../src/CORALean/ContSet/ContSet/Operations/ProjectOnHyperplaneFloat.lean), [`ContSet.projectOnHyperplaneFloat_outer`](../../../src/CORALean/ContSet/ContSet/Theorems/ProjectOnHyperplaneFloatOuter.lean) | `(I - c cᵀ) S + d c` through `mtimes`, `plus` and `ofPoint`, for the hyperplane `{x \| c ⬝ x = d}` of unit normal `c` (CORA normalizes the constraint first; here that is the caller's). Outer, the orthogonal projections of the points; real scalar only. route b — float, outer: generic over any representation with `Plus`, `OfInterval` and `Mtimes` at the interval-matrix family; the rounded projector is the interval matrix of entries `δᵢⱼ - cᵢ cⱼ` bracketed by directed arithmetic, the translation `d c` a box, both of the stored normal and offset. `projectOnHyperplaneFloat_outer` says the orthogonal projections `x - (c ⬝ x - d) c` of the points, at the real normal and offset the floats read as, lie in the result |
 | `quadMap` | out-of-scope | n/a — matlab-runtime | abstract dispatch stub; implemented per class |
-| `randPoint` | out-of-scope | n/a — random/sampling |  |
+| `randPoint` | out-of-scope | n/a — random/sampling | cora-issue — CORA's `@contSet/randPoint.m` with `'gaussian'` shifts and rotates an ellipsoid and tests the transformed points against the original set, and returns the draws of its last round only. No Lean witness, random points are outside the model (run in MATLAB, see Details) |
 | `randPoint_` | out-of-scope | n/a — random/sampling |  |
 | `recompose` | out-of-scope | n/a — matlab-runtime |  |
 | `reduce` | float | [`Reduce`](../../../src/CORALean/ContSet/ContSet/Interfaces.lean) | route b — the operation class is generic over the representation, and the float representations instantiate it (`Float/Instances.lean`) |
@@ -107,3 +107,7 @@ CORA methods of `contSet/@contSet/`, one row each, and where CORALean answers th
 | `volume_` | out-of-scope | n/a — matlab-runtime | abstract dispatch stub; implemented per class |
 | `zonoBundle` | out-of-scope | n/a — matlab-runtime | abstract dispatch stub; implemented per class |
 | `zonotope` | out-of-scope | n/a — matlab-runtime | abstract dispatch stub; implemented per class |
+
+## Details
+
+**`randPoint` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): randPoint(ellipsoid(eye(2),`[0;0]`),20,'gaussian') gives 7 of 20 points (confirmed).
