@@ -8,6 +8,8 @@ public import CORALean.Global.LinProg.Certify.Operations.ExtremePointsCertified
 public import CORALean.Global.LinProg.Certify.Operations.HullWeights
 public import CORALean.Global.LinProg.Certify.Operations.InHullCertified
 public import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
+public import CORALean.Global.LinProg.Certify.Operations.SolveIndexed
+public import CORALean.Global.LinProg.Certify.Operations.SolveIndexedCertify
 public import CORALean.Global.LinProg.Certify.Operations.SolveQ
 public import CORALean.Global.LinProg.Certify.Operations.WithBoundRows
 public import CORALean.Global.LinProg.Certify.Operations.KeepRowsCertified

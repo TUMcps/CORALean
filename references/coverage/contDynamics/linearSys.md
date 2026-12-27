@@ -530,6 +530,35 @@ constant input whose enclosed output violates the specification
 Verified means every specification holds on `[0, t_f]`; undecided claims nothing
 ([`LinearSys.verifyZonotopeRunFloat_sound`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonotopeRunFloat.lean)).
 
+**`verify` — the zonotope variant, the search.** Between the passes CORA chooses, and the verdict
+is sound for any choice. The first error bound comes from sampled trajectories
+([`LinearSys.verifyZonotopeInitErrorFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/VerifyZonotopeInitErrorFloat.lean),
+the first by CORA.cpp's `ode45`,
+[`LinearSys.simulateOde45Float`](../../../src/CORALean/ContDynamics/LinearSys/Operations/SimulateOde45Float.lean)),
+a suggestion of which only the sign is proved
+([`LinearSys.verifyZonotopeInitErrorFloat_pos`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonotopeInitErrorFloatPos.lean)).
+
+**`verify` — the zonotope variant, the distances.** A pass's output sets are measured against the
+specifications. How far a set reaches out of a halfspace is bounded from above
+([`LinearSys.sub_le_verifyContainmentFloat`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyContainmentFloatLe.lean)).
+The distances of the inner approximation and of the hull of an intersection are linear programs,
+whose real meaning is proved
+([`LinearSys.verifyReachProgramFloat_meaning`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyReachProgramFloatMeaning.lean),
+[`LinearSys.verifyGapProgramFloat_meaning`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyGapProgramFloatMeaning.lean),
+[`LinearSys.verifyHullProgramFloat_meaning`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyHullProgramFloatMeaning.lean));
+their float values are the solver's, which an exact check can bound
+([`IndexedProgram.certify_encloses`](../../../src/CORALean/Global/LinProg/Certify/Theorems/SolveIndexedCertifyEncloses.lean)).
+
+**`verify` — the zonotope variant, the next pass.**
+[`LinearSys.verifyZonotopeRefineFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/VerifyZonotopeRefineFloat.lean)
+picks the next error bound by the distances, positive and at most `0.9` of the last
+([`LinearSys.verifyZonotopeRefineFloat_next`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonotopeRefineFloatNext.lean)),
+so after `k` refinements at most `0.9^k` of the first
+([`LinearSys.verifyZonotopeRefineFloat_progress`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonotopeRefineFloatProgress.lean)).
+Every candidate of a violation is an initial point and an input at a time of the horizon
+([`LinearSys.verifyZonotopeWitnessesFloat_mem`](../../../src/CORALean/ContDynamics/LinearSys/Theorems/VerifyZonotopeWitnessesFloatMem.lean));
+only the witness check above makes it a verdict.
+
 **`verify` — CORA.cpp's Krylov variant, the windows.** CORA.cpp only: the AFF scripts RND02 and
 RND04–06 call `reachSuppFuncsKrylov`, which CORA v2026.1.0 lacks.
 [`LinearSys.verifyKrylovWindowsFloat`](../../../src/CORALean/ContDynamics/LinearSys/Operations/VerifyKrylovWindowsFloat.lean)

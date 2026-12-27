@@ -240,6 +240,20 @@ public import CORALean.ContDynamics.LinearSys.Operations.ReachRunNear
 public import CORALean.ContDynamics.LinearSys.Operations.OneStepMoved
 public import CORALean.ContDynamics.LinearSys.Operations.OneStepClosedFormMoved
 public import CORALean.ContDynamics.LinearSys.Operations.ReachRunInput
+public import CORALean.ContDynamics.LinearSys.Operations.SimulateOde45Float
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyContainmentFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyGapProgramFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyHullLengthFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyHullProgramFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyInnerExcessFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyInnerGapFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyMeetsFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyPolytopesFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyReachProgramFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyTieRowsFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopeInitErrorFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopeRefineFloat
+public import CORALean.ContDynamics.LinearSys.Operations.VerifyZonotopeWitnessesFloat
 
 /-!
 # What a continuous-time linear system computes

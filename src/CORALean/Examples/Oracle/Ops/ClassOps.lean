@@ -17,6 +17,7 @@ import CORALean.Examples.Oracle.Ops.LevelSetOps
 import CORALean.Examples.Oracle.Ops.LinParamSysOps
 import CORALean.Examples.Oracle.Ops.LinearSysDTOps
 import CORALean.Examples.Oracle.Ops.LinearSysOps
+import CORALean.Examples.Oracle.Ops.VerifySearchOps
 import CORALean.Examples.Oracle.Ops.LogicOps
 import CORALean.Examples.Oracle.Ops.MatZonotopeOps
 import CORALean.Examples.Oracle.Ops.NeurNetContrSysOps
@@ -106,7 +107,8 @@ def classOpNames : List String :=
   reachSetAnalyzerOpNames.map ("reachSetAnalyzer." ++ ·) ++
   onlineReachSetAnalyzerOpNames.map ("onlineReachSetAnalyzer." ++ ·) ++
   -- the systems and the networks
-  linearSysOpNames.map ("linearSys." ++ ·) ++ krylovOpNames.map ("krylov." ++ ·) ++
+  linearSysOpNames.map ("linearSys." ++ ·) ++
+  verifySearchOpNames.map ("linearSys." ++ ·) ++ krylovOpNames.map ("krylov." ++ ·) ++
   linearSysDTOpNames.map ("linearSysDT." ++ ·) ++ outputModelOpNames ++
   locationOpNames.map ("location." ++ ·) ++
   linearResetOpNames.map ("linearReset." ++ ·) ++
@@ -155,6 +157,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "sparseMatrix" => handleSparseMatrixOp dops name req
   -- the dynamics, flat and hybrid
   | "linearSys" => (handleLinearSysOp dops name req).orElse fun _ =>
+    (handleVerifySearchOp dops name req).orElse fun _ =>
     handleOutputModelOp dops cls name req
   | "linearSysDT" => (handleLinearSysDTOp dops name req).orElse fun _ =>
     handleOutputModelOp dops cls name req
