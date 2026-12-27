@@ -74,10 +74,16 @@
       "matlab": "not run"
     },
     "verify": {
-      "description": "STL union last set; RA touching, curvature, indices, slivers",
+      "description": "STL union last set; RA touching, curvature, indices, slivers, W/V",
       "kind": "unsound",
       "cex": "VerifySTLKochdumperGloballyCora.lean",
       "matlab": "partly confirmed"
+    },
+    "reachInner": {
+      "description": "feedthrough multiplies the state input; disturbance W is dropped",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "contDynamics/linearSysDT": {
