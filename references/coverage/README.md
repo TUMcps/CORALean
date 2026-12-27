@@ -176,13 +176,13 @@ Rulings on borderline cases:
 |---|---|---|---|---|---|---|---|---|---|
 | [affine](contSet/affine.md) | contSet | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
 | [capsule](contSet/capsule.md) | contSet | 39 | 0 | 26 | 0 | 3 | 0 | 10 | 9 |
-| [conPolyZono](contSet/conPolyZono.md) | contSet | 47 | 1 | 30 | 0 | 7 | 1 | 8 | 4 |
-| [conZonotope](contSet/conZonotope.md) | contSet | 50 | 1 | 31 | 0 | 6 | 1 | 11 | 6 |
+| [conPolyZono](contSet/conPolyZono.md) | contSet | 47 | 1 | 30 | 0 | 7 | 1 | 8 | 5 |
+| [conZonotope](contSet/conZonotope.md) | contSet | 50 | 1 | 31 | 0 | 6 | 1 | 11 | 7 |
 | [contSet](contSet/contSet.md) | contSet | 101 | 1 | 28 | 0 | 0 | 0 | 72 | 0 |
 | [ellipsoid](contSet/ellipsoid.md) | contSet | 50 | 3 | 33 | 0 | 2 | 0 | 12 | 8 |
 | [emptySet](contSet/emptySet.md) | contSet | 30 | 2 | 21 | 0 | 0 | 0 | 7 | 0 |
 | [fullspace](contSet/fullspace.md) | contSet | 33 | 5 | 20 | 0 | 0 | 0 | 8 | 1 |
-| [interval](contSet/interval.md) | contSet | 110 | 0 | 92 | 0 | 0 | 0 | 18 | 5 |
+| [interval](contSet/interval.md) | contSet | 110 | 0 | 92 | 0 | 0 | 0 | 18 | 6 |
 | [levelSet](contSet/levelSet.md) | contSet | 22 | 2 | 11 | 0 | 0 | 0 | 9 | 3 |
 | [polyZonotope](contSet/polyZonotope.md) | contSet | 73 | 1 | 52 | 0 | 2 | 3 | 15 | 10 |
 | [polygon](contSet/polygon.md) | contSet | 46 | 0 | 33 | 0 | 0 | 2 | 11 | 10 |

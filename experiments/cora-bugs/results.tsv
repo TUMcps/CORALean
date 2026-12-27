@@ -199,3 +199,6 @@ others/intervalMatrix:plot	confirmed	plot(intervalMatrix(zeros(2),ones(2)),[1 2]
 others/partition:cellCenter	confirmed	cellCenter(partition([0 1;0 1],[2;2])) errors: Unrecognized method, property, or field 'actualSegmentNr'
 others/partition:partition	confirmed	partition(interval([0;0],[1;1]),[2;2]) errors: Wrong value for the second input argument; partition([0 1;0 1],[2;2]) has 4 cells
 others/matPolytope:plus	confirmed	matPolytope(V)+intervalMatrix(10*ones(2),ones(2)) returns the vertices of V unchanged
+contSet/conPolyZono:supportFunc_	confirmed	for the set x1 = 1 + a1 + 0.25 a3, a1 = 0.7 + 0.5 a2, interval(S,'quadProg') bounds x1 by -0.05 and 1.25; members reach 2.25, the bound of the method 'interval'
+contSet/interval:randPoint_	confirmed	randPoint(interval([0;0],[1;0]),'all','extreme') errors: CLASSNAME argument must be a class that supports ONES; for a full-dimensional interval it gives the vertices
+contSet/conZonotope:or	confirmed	or(conZonotope([0;0],eye(2)),ellipsoid(eye(2))) errors: Unrecognized function or variable 'Z'

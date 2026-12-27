@@ -241,6 +241,12 @@
       "kind": "other",
       "cex": "RepresentsaPointCora.lean",
       "matlab": "confirmed"
+    },
+    "supportFunc_": {
+      "description": "quadProg loses the center; bounds miss the set",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "contSet/conZonotope": {
@@ -274,6 +280,12 @@
     "lift_": {
       "description": "project applies the inverse permutation of lift",
       "kind": "other",
+      "matlab": "confirmed"
+    },
+    "or": {
+      "description": "error message for other classes reads undefined variable",
+      "kind": "other",
+      "fix": null,
       "matlab": "confirmed"
     }
   },
@@ -351,6 +363,12 @@
     "supportFunc_": {
       "description": "zero direction times infinite bound gives NaN",
       "kind": "other",
+      "matlab": "confirmed"
+    },
+    "randPoint_": {
+      "description": "all vertices of a flat interval; always errors",
+      "kind": "other",
+      "fix": null,
       "matlab": "confirmed"
     }
   },
