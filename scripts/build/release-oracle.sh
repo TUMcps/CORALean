@@ -9,6 +9,9 @@
 #
 #   DRY_RUN=1 OUT=/some/scratch sh scripts/build/release-oracle.sh
 #
+# With TESTED=1 the binaries under `.lake/build/bin` are taken as they are: the `build` job has just
+# linked them and run both self-tests.
+#
 # Linux only: `ldd` and `objdump -T` read ELF. OUT defaults to `release/`.
 
 set -eu
@@ -20,12 +23,14 @@ TAG="${CI_COMMIT_TAG:-untagged}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 
-lake build oracle oracle-unsound
+if [ -z "${TESTED:-}" ]; then
+  lake build oracle oracle-unsound
 
-sh experiments/oracle/selftest.sh
-UNSOUND=1 ORACLE=.lake/build/bin/oracle-unsound \
-  REQ=experiments/oracle/requests-unsound.jsonl \
-  EXPECTED=experiments/oracle/expected-unsound.jsonl sh experiments/oracle/selftest.sh
+  sh experiments/oracle/selftest.sh
+  UNSOUND=1 ORACLE=.lake/build/bin/oracle-unsound \
+    REQ=experiments/oracle/requests-unsound.jsonl \
+    EXPECTED=experiments/oracle/expected-unsound.jsonl sh experiments/oracle/selftest.sh
+fi
 
 cp .lake/build/bin/oracle "$OUT/oracle-linux-x86_64"
 cp .lake/build/bin/oracle-unsound "$OUT/oracle-unsound-linux-x86_64"

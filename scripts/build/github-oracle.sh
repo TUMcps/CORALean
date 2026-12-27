@@ -1,5 +1,7 @@
 #!/bin/sh
-# The shell steps of `.gitlab-ci.yml`'s `github-oracle` job, in a script so they run locally:
+# The shell steps that publish the oracle on GitHub, in a script so they run locally. In CI the
+# `build` job packs the binaries it has just linked and tested (TESTED=1 DRY_RUN=1), and the
+# `github-oracle` job pushes that archive (PACKED=1), so nothing is built twice. Without either it
 # builds and self-tests `oracle` and `oracle-unsound` through `release-oracle.sh` (DRY_RUN, no
 # GitLab upload), packs both into `$OUT/oracle-linux-x86_64.tar.xz` with its `.sha256`, and pushes
 # them to the public GitHub repository as the tag `oracle-<yyyymmdd>-<short sha>`. The tag is a
@@ -24,11 +26,16 @@ SHA=$(git rev-parse --short=9 HEAD)
 TAG="oracle-$(date -u +%Y%m%d)-$SHA"
 ARCHIVE=oracle-linux-x86_64.tar.xz
 
-CI_COMMIT_TAG="$TAG" DRY_RUN=1 OUT="$OUT" sh scripts/build/release-oracle.sh
+if [ -z "${PACKED:-}" ]; then
+  CI_COMMIT_TAG="$TAG" DRY_RUN=1 OUT="$OUT" sh scripts/build/release-oracle.sh
+fi
 
 (
   cd "$OUT"
-  tar -cf - oracle-linux-x86_64 oracle-unsound-linux-x86_64 | xz -9 -T0 > "$ARCHIVE"
+  # -6 takes 15 s where -9 takes 100 s, for 60 instead of 57 MB
+  if [ -z "${PACKED:-}" ]; then
+    tar -cf - oracle-linux-x86_64 oracle-unsound-linux-x86_64 | xz -6 -T0 > "$ARCHIVE"
+  fi
   sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
   size=$(wc -c < "$ARCHIVE" | tr -d ' ')
   if [ "$size" -ge 100000000 ]; then
