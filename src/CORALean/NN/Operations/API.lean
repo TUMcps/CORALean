@@ -1,5 +1,17 @@
 module
 
+public import CORALean.NN.Operations.SecantLineJacobianFloat
+public import CORALean.NN.Operations.SinghLineJacobianFloat
+public import CORALean.NN.Operations.LineJacobianDoubledFloat
+public import CORALean.NN.Operations.SquareLineJacobianFloat
+public import CORALean.NN.Operations.ReluChainEnclose
+public import CORALean.NN.Operations.ReluChainGens
+public import CORALean.NN.Operations.ReluChainThroughRelu
+public import CORALean.NN.Operations.ReluChainOfReluLayers
+public import CORALean.NN.Operations.ReluChainSlopeGradient
+public import CORALean.NN.Operations.ReluChainSlopeGradientFloat
+public import CORALean.NN.Operations.ReluLineAtSlope
+public import CORALean.NN.Operations.ReluLineBackprop
 public import CORALean.NN.Operations.CrownChainAppend
 public import CORALean.NN.Operations.CrownChainBackwardBound
 public import CORALean.NN.Operations.CrownChainBackwardRow
@@ -16,6 +28,8 @@ public import CORALean.NN.Operations.CrownRowBoxBound
 public import CORALean.NN.Operations.CrownRowThroughProduct
 public import CORALean.NN.Operations.CrownRowThroughSoftmax
 public import CORALean.NN.Operations.GraphActElementary
+public import CORALean.NN.Operations.IntervalChainSensitivityMagnitudes
+public import CORALean.NN.Operations.IntervalChainSensitivityMagnitudesFloat
 public import CORALean.NN.Operations.IntervalChainSensitivityStack
 public import CORALean.NN.Operations.IntervalChainSensitivityStackFloat
 public import CORALean.NN.Operations.SetBasedNetSlopeAscent

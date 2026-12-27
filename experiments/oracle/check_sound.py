@@ -70,6 +70,8 @@ arithmetic -- never floats:
   the target lie in the contracted box (`check_syntax_tree`).
 * `nnLayer.derivative`: the derivatives at points of the boxes; `nnLayer.productBackward`: the rows
   before the layer at corners of the set (`check_layer_steps`).
+* `nnLayer.lineJacobian`: difference quotients of the line in 60-digit decimals lie in the brackets
+  (`check_line_jacobian`).
 * `linearSys.oneStep`, `linearSys.oneStepClosedForm`: the states of one step (`check_one_step`).
 * `neuralNetwork.verifyCases`: the boxes hold the property's, the chunks every case once;
   `neuralNetwork.sameForms`: the neurons agree at points.
@@ -1386,7 +1388,8 @@ def check_backward_bound(op, req, resp, fails):
 
 def check_slope_gradient(req, resp, fails):
     """`neuralNetwork.slopeGradient`: the outputs of the box's corners lie in the box of `Z`, and the
-    gradient is the difference quotient of `gc' c + sum gG . G` up to 2^-10, computed exactly."""
+    gradient, or with `box` both ends of its boxes, is the difference quotient of
+    `gc' c + sum gG . G` up to 2^-10, computed exactly."""
     import itertools
     rid, L = req.get("id"), req["layers"]
     Ws, bs = [parse_mat(la["W"])[2] for la in L], [parse_vec(la["b"]) for la in L]
@@ -1438,7 +1441,8 @@ def check_slope_gradient(req, resp, fails):
     # the gradient
     al, h = [parse_vec(a) for a in req["slopes"]], F(1, 2 ** 30)
     for k, g in enumerate(resp["gradient"]):
-        for i, v in enumerate(parse_vec(g)):
+        ends = [parse_vec(g[e]) for e in ("inf", "sup")] if req.get("box") else [parse_vec(g)]
+        for i, v in [(i, v) for end in ends for i, v in enumerate(end)]:
             up, dn = [list(a) for a in al], [list(a) for a in al]
             up[k][i] += h
             dn[k][i] -= h
@@ -4940,6 +4944,42 @@ def check_layer_steps(op, req, resp, fails):
                 return
 
 
+def activation_line(kind, method, l, u):
+    """The slope, the offset and the error of the line on `[l, u]`, in decimals."""
+    if kind == "square":
+        return l + u, -(l * u + ((l + u) / 2) ** 2) / 2, (u - l) ** 2 / 8
+    if kind == "tanh":
+        m, o, r = activation_line("sigmoid", method, 2 * l, 2 * u)
+        return 4 * m, 2 * o - 1, 2 * r
+    s = lambda x: 1 / (1 + (-x).exp())
+    if method == "singh":
+        m = min(s(x) * (1 - s(x)) for x in (l, u))
+        lo, hi = s(l) - m * l, s(u) - m * u
+        return m, (lo + hi) / 2, abs(hi - lo) / 2
+    # the secant, with the extremes of the difference at the ends or where s' = m
+    m = (s(u) - s(l)) / (u - l)
+    q = (1 - 4 * m).sqrt()
+    x0 = ((1 + q) / (1 - q)).ln()
+    v = [s(x) - m * x for x in (l, u, x0, -x0) if l <= x <= u]
+    share = Decimal(2) ** -48 * (1 + m * max(abs(l), abs(u)))
+    return m, (max(v) + min(v)) / 2, (max(v) - min(v)) / 2 + share
+
+
+def check_line_jacobian(req, resp, fails):
+    """Difference quotients of the line at each neuron lie in the brackets of its derivatives."""
+    kind, method, h = req["kind"], req.get("method"), Decimal("1e-18")
+    for i, (l, u) in enumerate(zip(parse_vec(req["l"]), parse_vec(req["u"]))):
+        l, u = dec(l), dec(u)
+        for end, a, b in (("l", h, 0), ("u", 0, h)):
+            up, down = (activation_line(kind, method, l + s * a, u + s * b) for s in (1, -1))
+            for part, x, y in zip(("slope", "offset", "error"), up, down):
+                d = (x - y) / (2 * h)
+                lo, hi = (dec(parse_vec(resp[f"{part}_{end}"][k])[i]) for k in ("inf", "sup"))
+                if not lo - Decimal("1e-30") <= d <= hi + Decimal("1e-30"):
+                    fails.append(f"id {req.get('id')}: lineJacobian: neuron {i}: the {part}'s "
+                                 f"derivative in {end} leaves its bracket")
+
+
 def check_batch18(op, req, resp, fails):
     """The rearranged constraints of a level set at points, and a simplex around a zonotope."""
     import itertools
@@ -5877,6 +5917,8 @@ def main() -> int:
                 check_batch16(op, req, resp, fails)
             elif op in ("nnLayer.derivative", "nnLayer.productBackward"):
                 check_layer_steps(op, req, resp, fails)
+            elif op == "nnLayer.lineJacobian":
+                check_line_jacobian(req, resp, fails)
             elif op == "floatPrimitives.directed":
                 check_directed(req, resp, fails)
             elif op == "polygon.hausdorffDist":

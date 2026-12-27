@@ -14,7 +14,7 @@ CORA.cpp's `priv_alpha_gradients`: the derivatives of a function of the output z
 to the slopes of its crossing neurons, by the reverse pass through `ReluLayer.encloseChain`. A line
 of slope `a` has the offset and the error `h / 2`, `h = max(-a l, u - a u)`, so the slope moves the
 center, the generators and `h`; the bounds `l`, `u` move with the set before them. Only tuning: any
-slopes are sound.
+slopes are sound. `ReluChain.slopeGradientFloat` is its enclosure.
 
 ## Inputs
 * `n` – the inputs

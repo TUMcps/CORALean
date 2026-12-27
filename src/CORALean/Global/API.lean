@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.HasDerivAtSSup
 public import CORALean.Global.ConvexHullBySegments
 public import CORALean.Global.ConvexHullFewPoints
 public import CORALean.Global.DetLeTraceDivPow

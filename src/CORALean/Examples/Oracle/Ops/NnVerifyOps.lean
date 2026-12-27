@@ -9,6 +9,8 @@ import CORALean.NN.Operations.VerifyHeuristicFloat
 import CORALean.NN.Operations.VerifyPgdFloat
 import CORALean.NN.Operations.ReluLayerEnclosures
 import CORALean.NN.Operations.ReluLayerSlotWeights
+import CORALean.NN.Operations.ReluChainOfReluLayers
+import CORALean.NN.Operations.ReluChainSlopeGradientFloat
 import CORALean.NN.Operations.ReluLayerInputGenerators
 import CORALean.NN.Operations.ReluLayerListedSplits
 import CORALean.NN.Operations.SetBasedNetScoreSplits
@@ -19,6 +21,7 @@ import CORALean.NN.Operations.ReluGraphLayers
 import CORALean.Examples.Oracle.Ops.Binary32
 import CORALean.Examples.Oracle.Ops.GraphSource
 import CORALean.Examples.Oracle.Ops.OpCommon
+import CORALean.Examples.Oracle.Ops.StlCodec
 import CORALean.Examples.Oracle.Codec
 
 /-!
@@ -918,13 +921,13 @@ def verifyPgdOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     ("evaluations", Lean.toJson run.evaluations), ("candidates", Lean.toJson run.candidates),
     ("descents", Json.arr descents.toArray), ("drawn", Lean.toJson run.drawn)])
 
-/-- `neuralNetwork.slopeGradient`: the output zonotope `Z` of the box `x`, `r` at the `slopes` of
-the crossing ReLUs, and the gradient in them of a function of `Z` with the derivatives `gc`, `gG`
-(`Float.ReluLayer.slopeGradient`, CORA.cpp's `priv_alpha_gradients`). -/
+/-- `neuralNetwork.slopeGradient`: the zonotope `Z` of the box `x`, `r` at the `slopes`, and the
+gradient in them at the derivatives `gc`, `gG` in `Z` (`Float.ReluLayer.slopeGradient`, CORA.cpp's
+`priv_alpha_gradients`), or with `box` its brackets (`ReluChain.slopeGradientFloat`). -/
 @[noinline, nospecialize]
 def slopeGradientOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let op := "slopeGradient"
-  checkFields op req ["layers", "x", "r", "slopes", "gc", "gG"]
+  checkFields op req ["layers", "x", "r", "slopes", "gc", "gG", "box"]
   let ⟨n, x⟩ ← parseVecDyn dops.readExact (← field req "x")
   let r ← parseVecFixed dops.readExact n (← field req "r")
   let layers ← aux_network dops op n (← arrField req "layers").toList
@@ -944,10 +947,20 @@ def slopeGradientOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let G ← parseMatDyn dops.readExact (← field req "gG")
   if G.r ≠ Float.ReluLayer.outDim n layers ∨ G.c ≠ Y.h then
     throw s!"{op}: `gG` needs a row per output and a column for each of the {Y.h} generators"
+  -- the brackets on request
+  let out (g : List Json) :=
+    [("Z", printZonotope dops.showExact Y), ("gradient", Json.arr g.toArray)]
+  if ← boolFieldOr req "box" false then
+    let ⟨k, r⟩ := ReluChain.ofReluLayers n layers
+    let gc ← parseVecFixed dops.readExact k (← field req "gc")
+    let rows := Array.ofFn fun j => Array.ofFn fun i => G.M i j
+    let g := r.slopeGradientFloat α Z.c Z.G gc fun j i => (rows.getD j #[]).getD i FloatOps.zero
+    return out (g.zipIdx.map fun (v, k) =>
+      let own : Array (Bracket 𝕋) := v.extract (offsets.getD k 0) v.size
+      printIntervalVec dops.showExact (n := own.size) ⟨fun i => own[i].lo, fun i => own[i].hi⟩)
   let g := Float.ReluLayer.slopeGradient n layers α Z (Array.ofFn gc)
     (Array.ofFn fun j => Array.ofFn fun i => G.M i j)
-  pure [("Z", printZonotope dops.showExact Y), ("gradient", Json.arr (g.zipIdx.map fun (v, k) =>
-    aux_column dops (v.toList.drop (offsets.getD k 0))).toArray)]
+  pure (out (g.zipIdx.map fun (v, k) => aux_column dops (v.toList.drop (offsets.getD k 0))))
 
 end CORALean.Oracle
 

@@ -47,12 +47,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- `2⁻ʲ` is exactly what `j` halvings of one leave. -/
-private theorem aux_toReal_halfIter (j : ℕ) : toReal (half^[j] (one : 𝕋)) = 1 / 2 ^ j := by
-  induction j with
-  | zero => simp [toReal_one]
-  | succ j ih => rw [Function.iterate_succ_apply', toReal_half, ih, pow_succ]; field_simp
-
 /-- The upper bound of a box holds at every point of it, for every slope. -/
 private theorem aux_extremumUp {E : Enclosure 𝕋} (hE : E.Encloses Real.sigmoid) (m a b : 𝕋)
     {t : ℝ} (ha : toReal a ≤ t) (hb : t ≤ toReal b) : -- --- CONCL ---
@@ -92,48 +86,19 @@ private theorem aux_stationaryLo_le (k : ℕ) (m : 𝕋) (hm : 0 < toReal m) : -
     toReal (step_stationaryLo k m) ≤ 2 * Real.artanh (√(1 - 4 * toReal m)) := by -- --- PROOF ---
   have hs0 : 0 ≤ √(1 - 4 * toReal m) := Real.sqrt_nonneg _
   have hs1 : √(1 - 4 * toReal m) < 1 := by rw [Real.sqrt_lt' one_pos]; nlinarith
+  -- the radicand rounded down is under `1 - 4 m`, so the root is under the real one
+  have hv : toReal (subDown one (nsmulUp 4 m)) ≤ 1 - 4 * toReal m := by
+    have h1 := subDown_le_sub (one : 𝕋) (nsmulUp 4 m)
+    have h2 := le_nsmulUp 4 m
+    rw [toReal_one] at h1
+    push_cast at h2
+    linarith
+  have hA := atanhDownCapped_le k _ ((sqrtDown_le k _).trans (Real.sqrt_le_sqrt hv)) hs0 hs1
+  have hC := addDown_le_add (atanhDownCapped k (sqrtDown k (subDown one (nsmulUp 4 m))))
+    (atanhDownCapped k (sqrtDown k (subDown one (nsmulUp 4 m))))
   unfold step_stationaryLo
   dsimp only
-  split_ifs with hg
-  · -- the capped root from below is under the root and inside `(-1, 1)`
-    set x := minimum (subDown one (half^[52] one))
-      (maximum zero (sqrtDown k (subDown one (nsmulUp 4 m)))) with hx
-    -- the radicand rounded down is under `1 - 4 m`, so the root is under the real one
-    have hv : toReal (subDown one (nsmulUp 4 m)) ≤ 1 - 4 * toReal m := by
-      have h1 := subDown_le_sub (one : 𝕋) (nsmulUp 4 m)
-      have h2 := le_nsmulUp 4 m
-      rw [toReal_one] at h1
-      push_cast at h2
-      linarith
-    have hxs : toReal x ≤ √(1 - 4 * toReal m) := by
-      rw [hx, toReal_minimum, toReal_maximum, toReal_zero]
-      exact le_trans (min_le_right _ _) (max_le hs0
-        (le_trans (sqrtDown_le k _) (Real.sqrt_le_sqrt hv)))
-    -- the cap leaves `1 - x` at least `2⁻⁵²`
-    have hcap : toReal (subDown (one : 𝕋) (half^[52] one)) ≤ 1 - 1 / 2 ^ 52 := by
-      have := subDown_le_sub (one : 𝕋) (half^[52] one)
-      rwa [toReal_one, aux_toReal_halfIter] at this
-    have hxc : toReal x ≤ 1 - 1 / 2 ^ 52 := by
-      rw [hx, toReal_minimum]; exact le_trans (min_le_left _ _) hcap
-    -- the guard puts `x` inside `(-1, 1)`
-    have hneg : 0 < toReal (subDown one (neg x)) := by
-      have := toReal_lt_of_ltStrict hg
-      rwa [toReal_zero] at this
-    have hneg' : -1 < toReal x := by
-      have := subDown_le_sub (one : 𝕋) (neg x)
-      rw [toReal_one, toReal_neg] at this
-      linarith
-    -- so `atanhDown` applies, its ratio being at most `2⁵³ ≤ 2⁶³`
-    have hA := atanhDown_le 64 k x (by linarith [show (0 : ℝ) < 1 / 2 ^ 52 by positivity])
-      hneg (fun hx0 => by
-        rw [div_le_iff₀ (by linarith [show (0 : ℝ) < 1 / 2 ^ 52 by positivity])]
-        have : (1 : ℝ) / 2 ^ 52 * 2 ^ 63 = 2 ^ 11 := by norm_num
-        nlinarith [mul_le_mul_of_nonneg_left (show (1 : ℝ) / 2 ^ 52 ≤ 1 - toReal x by linarith)
-          (show (0 : ℝ) ≤ 2 ^ 63 by positivity)])
-    have hB := Real.artanh_le_artanh hneg' hs1 hxs
-    have hC := addDown_le_add (atanhDown 64 k x) (atanhDown 64 k x)
-    linarith
-  · rw [toReal_zero]; linarith [Real.artanh_nonneg hs0]
+  linarith
 
 /-- The upper bound of the stationary point, where there is one, is above `2 artanh √(1 - 4 m)`. -/
 private theorem aux_le_stationaryHi (k : ℕ) (m h : 𝕋) (hm : 0 < toReal m) (hm4 : toReal m ≤ 1 / 4)

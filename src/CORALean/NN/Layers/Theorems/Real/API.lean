@@ -1,5 +1,10 @@
 module
 
+public import CORALean.NN.Layers.Theorems.Real.SinghLineJacobianIsDerivativeOf
+public import CORALean.NN.Layers.Theorems.Real.SecantLineJacobianIsDerivativeOf
+public import CORALean.NN.Layers.Theorems.Real.HasDerivAtApproxErrorLowSigmoid
+public import CORALean.NN.Layers.Theorems.Real.HasDerivAtApproxErrorUpSigmoid
+public import CORALean.NN.Layers.Theorems.Real.HasDerivAtSecantSlope
 public import CORALean.NN.Layers.Theorems.Real.AbsEvalPolyDerivSubCenterLe
 public import CORALean.NN.Layers.Theorems.Real.AbsSigmoidDerivLeOne
 public import CORALean.NN.Layers.Theorems.Real.AbsSubEvalPolyDerivLe

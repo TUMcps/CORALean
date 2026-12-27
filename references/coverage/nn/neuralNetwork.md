@@ -113,6 +113,13 @@ row summed from the left with every step rounded up bounds the real sum
 ([`sum_mul_le_foldl_addUp_mulUp`](../../../src/CORALean/Global/Float/FoldlDotUp.lean)). It is a
 candidate, as the float function it is given is not the real network.
 
+**`calcSensitivity` — CORA.cpp's sums and maxima.** CORA.cpp orders the splits of `verify` by the
+Jacobians `S` at each activation: the sums `∑ᵢ |Sᵢⱼ|` and the largest `|Sᵢⱼ|`, at least a floor
+([`Real.IntervalChain.sensitivityMagnitudes`](../../../src/CORALean/NN/Operations/IntervalChainSensitivityMagnitudes.lean)).
+The float ones are boxes that hold them, for any activation with enclosed values and stored
+derivatives
+([`IntervalChain.sensitivityMagnitudes_outer`](../../../src/CORALean/NN/Theorems/IntervalChainSensitivityMagnitudesFloatOuter.lean)).
+
 **`getInputNeuronOrder` — the float layer.** Float: `IntervalChain.getInputNeuronOrder` is the same
 ranking at float: `in-order` and `snake` the same index lists, `sensitivity` the stable sort of the
 neurons by the sensitivity of the float chain (`IntervalChain.sensitivity`, the box in place of
@@ -240,6 +247,37 @@ The record of the forward pass holds every ReLU's input in its bounds
 ([`ReluLayer.record_traces`](../../../src/CORALean/NN/Theorems/ReluLayerRecordTraces.lean)), so CROWN's bound of a row holds
 at any slopes
 ([`CrownNet.withNode_backwardBound_le`](../../../src/CORALean/NN/Theorems/CrownNetWithNodeBackwardBoundLe.lean)).
+
+**`verify` — the slopes' gradient is a derivative.** Without rounding, `ReluLayer.encloseChain` at
+slopes in `[0, 1]` and with every error a generator is
+[`ReluChain.enclose`](../../../src/CORALean/NN/Operations/ReluChainEnclose.lean)
+([`ReluLayer.encloseChain_real`](../../../src/CORALean/NN/Theorems/ReluLayerEncloseChainReal.lean)). A function of
+that output zonotope with the derivatives `gc` in its center and `gG` in its generators has the
+derivative
+[`ReluChain.slopeGradient`](../../../src/CORALean/NN/Operations/ReluChainSlopeGradient.lean) in each slope, wherever
+no line has a kink
+([`ReluChain.slopeGradient_hasDerivAt`](../../../src/CORALean/NN/Theorems/ReluChainSlopeGradientHasDerivAt.lean)). The
+float one on brackets holds it, with no hypothesis
+([`ReluChain.slopeGradientFloat_outer`](../../../src/CORALean/NN/Theorems/ReluChainSlopeGradientFloatOuter.lean)).
+
+**`verify` — the derivatives of the lines.** For the reverse pass through a sigmoid, tanh or a square
+CORA.cpp takes the derivatives of the line's slope, offset and error in the bounds `l < u`. Those of
+the sigmoid's secant line, whose error comes from the extremes of `σ(x) - m x`
+([`hasDerivAt_approxErrorUp_sigmoid`](../../../src/CORALean/NN/Layers/Theorems/Real/HasDerivAtApproxErrorUpSigmoid.lean),
+[`hasDerivAt_approxErrorLow_sigmoid`](../../../src/CORALean/NN/Layers/Theorems/Real/HasDerivAtApproxErrorLowSigmoid.lean), by
+Danskin's theorem, [`hasDerivAt_sSup`](../../../src/CORALean/Global/HasDerivAtSSup.lean)), need no further hypothesis, except `|l| ≠ |u|` for the rounding's share
+([`secantLineJacobian_isDerivativeOf`](../../../src/CORALean/NN/Layers/Theorems/Real/SecantLineJacobianIsDerivativeOf.lean)).
+
+**`verify` — the derivatives of the other lines.** Singh's line
+has a kink where the ends have the same derivative
+([`singhLineJacobian_isDerivativeOf`](../../../src/CORALean/NN/Layers/Theorems/Real/SinghLineJacobianIsDerivativeOf.lean)), the square's
+has none
+([`squareChordTangentRelaxation_lineJacobian`](../../../src/CORALean/NN/Layers/Theorems/SquareChordTangentRelaxationLineJacobian.lean)). The
+float ones on brackets hold them, the secant's where the width rounded down is above zero
+([`secantLineJacobianFloat_outer`](../../../src/CORALean/NN/Theorems/SecantLineJacobianFloatOuter.lean),
+[`singhLineJacobianFloat_outer`](../../../src/CORALean/NN/Theorems/SinghLineJacobianFloatOuter.lean),
+[`squareLineJacobianFloat_outer`](../../../src/CORALean/NN/Theorems/SquareLineJacobianFloatOuter.lean)), and tanh's follow
+([`LineJacobian.IsDerivativeOf.doubled`](../../../src/CORALean/NN/Layers/Theorems/LineJacobianIsDerivativeOfDoubled.lean)).
 
 **`verify` — splits of ReLUs with CROWN's bound.** CORA.cpp's `refinement_method` `"crown-bab"`, which
 CORA does not have, is

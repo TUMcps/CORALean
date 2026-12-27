@@ -5,6 +5,7 @@ public import CORALean.Global.Float.SoundFloatArithmetic
 public import CORALean.NN.Definitions.Basic
 public import CORALean.NN.Definitions.Encloses
 public import CORALean.NN.Layers.Definitions.Relu
+public import CORALean.NN.Layers.Theorems.ActivationNameRangeMem
 public import CORALean.NN.Layers.Instances
 public import CORALean.NN.Operations.Basic
 public import CORALean.NN.Operations.ChainEval
@@ -33,6 +34,44 @@ namespace CORALean.Float
 open FloatOps SoundFloatArithmetic
 
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {I J : Bracket 𝕋} {a b : ℝ}
+
+
+-- ==================================  `Bracket.Decides.both`  ================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Two right tests, together. -/
+theorem Bracket.Decides.both {s t : Option Bool} {P Q : Prop} (hs : Bracket.Decides s P)
+    (ht : Bracket.Decides t Q) : Bracket.Decides (Bracket.both s t) (P ∧ Q) := by
+  rcases s with _ | _ | _ <;> rcases t with _ | _ | _ <;> intro v hv <;> cases v <;>
+    simp_all [Bracket.both, Bracket.Decides]
+
+
+-- ==================================  `Bracket.Decides.not`  =================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- A right test, negated. -/
+theorem Bracket.Decides.not {t : Option Bool} {P : Prop} (ht : Bracket.Decides t P) :
+    Bracket.Decides (t.map Bool.not) (¬P) := by
+  rcases t with _ | _ | _ <;> intro v hv <;> cases v <;> simp_all [Bracket.Decides]
+
+
+-- ==================================  `Bracket.Decides.pick`  ================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The chosen bracket holds the chosen number. -/
+theorem Bracket.Decides.pick {t : Option Bool} {P : Prop} [Decidable P] (ht : Decides t P)
+    (hI : P → I.Holds a) (hJ : ¬P → J.Holds b) : (pick t I J).Holds (if P then a else b) := by
+  rcases t with _ | _ | _ <;> by_cases P <;> simp_all [Bracket.pick, Decides, Holds,
+    toReal_minimum, toReal_maximum]
 
 
 -- ===================================  `Bracket.Holds.abs`  ==================================== --
@@ -73,6 +112,68 @@ theorem Bracket.Holds.div (h : I.Holds a) {d : 𝕋} (hd : 0 < toReal d) :
     (div_le_div_of_nonneg_right h.2 hd.le).trans (div_le_divUp _ _ hd)⟩
 
 
+-- ===================================  `Bracket.Holds.half`  =================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The half lies in the bracket's. -/
+theorem Bracket.Holds.half (h : I.Holds a) : I.half.Holds (a / 2) := by
+  simp only [Bracket.half, Bracket.Holds, toReal_half]
+  exact ⟨by linarith [h.1], by linarith [h.2]⟩
+
+
+-- ===================================  `Bracket.Holds.isLe`  =================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The test of `a ≤ b` is right. -/
+theorem Bracket.Holds.isLe (h : I.Holds a) (h' : J.Holds b) : Decides (I.isLe J) (a ≤ b) := by
+  unfold Bracket.isLe; intro v hv; split_ifs at hv with h₁ h₂ <;> cases hv
+  · simpa using (h.2.trans (toReal_le_of_le h₁)).trans h'.1
+  · simpa using (h'.2.trans_lt (toReal_lt_of_ltStrict h₂)).trans_le h.1
+
+
+-- ==================================  `Bracket.Holds.isNeg`  =================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The test of `a < 0` is right. -/
+theorem Bracket.Holds.isNeg (h : I.Holds a) : Decides I.isNeg (a < 0) := by
+  unfold Bracket.isNeg; intro v hv; split_ifs at hv with h₁ h₂ <;> cases hv
+  · simpa using h.2.trans_lt ((toReal_lt_of_ltStrict h₁).trans_eq toReal_zero)
+  · simpa using (toReal_zero.symm.trans_le (toReal_le_of_le h₂)).trans h.1
+
+
+-- ===================================  `Bracket.Holds.max`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The larger number lies in the larger bracket. -/
+theorem Bracket.Holds.max (h : I.Holds a) (h' : J.Holds b) : (I.max J).Holds (Max.max a b) := by
+  simp only [Bracket.Holds, Bracket.max, toReal_maximum]
+  exact ⟨max_le_max h.1 h'.1, max_le_max h.2 h'.2⟩
+
+
+-- ===================================  `Bracket.Holds.min`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The smaller number lies in the smaller bracket. -/
+theorem Bracket.Holds.min (h : I.Holds a) (h' : J.Holds b) : (I.min J).Holds (Min.min a b) := by
+  simp only [Bracket.Holds, Bracket.min, toReal_minimum]
+  exact ⟨min_le_min h.1 h'.1, min_le_min h.2 h'.2⟩
+
+
 -- ===================================  `Bracket.Holds.mul`  ==================================== --
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
@@ -103,9 +204,21 @@ theorem Bracket.Holds.neg (h : I.Holds a) : (-I).Holds (-a) :=
 -- Reviewed:      ---
 
 /-- The negative part lies in the bracket's. -/
-theorem Bracket.Holds.negPart (h : I.Holds a) : I.negPart.Holds (min a 0) := by
+theorem Bracket.Holds.negPart (h : I.Holds a) : I.negPart.Holds (Min.min a 0) := by
   simp only [Bracket.Holds, Bracket.negPart, toReal_minimum, toReal_zero]
   exact ⟨min_le_min_right 0 h.1, min_le_min_right 0 h.2⟩
+
+
+-- =================================  `Bracket.Holds.sigmoid`  ================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The sigmoid lies in its bracket. -/
+theorem Bracket.Holds.sigmoid [ToRat 𝕋] (k : ℕ) (h : I.Holds a) :
+    (I.sigmoid k).Holds (Real.sigmoid a) :=
+  ActivationName.sigmoid.range_mem k h.1 h.2 _ rfl
 
 
 -- ===================================  `Bracket.Holds.sub`  ==================================== --
@@ -118,6 +231,16 @@ theorem Bracket.Holds.negPart (h : I.Holds a) : I.negPart.Holds (min a 0) := by
 theorem Bracket.Holds.sub (h : I.Holds a) (h' : J.Holds b) : (I - J).Holds (a - b) :=
   ⟨(subDown_le_sub _ _).trans (sub_le_sub h.1 h'.2),
     (sub_le_sub h.2 h'.1).trans (sub_le_subUp _ _)⟩
+
+
+-- ===================================  `Bracket.holds_one`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The bracket of `1`. -/
+theorem Bracket.holds_one : (Bracket.point (one : 𝕋)).Holds 1 := ⟨toReal_one.le, toReal_one.ge⟩
 
 
 -- ==================================  `Bracket.holds_point`  =================================== --
@@ -141,6 +264,17 @@ theorem Bracket.holds_sum {n : ℕ} {I : Fin n → Bracket 𝕋} {a : Fin n → 
     (h : ∀ i, (I i).Holds (a i)) : (Bracket.sum I).Holds (∑ i, a i) :=
   ⟨(sumDown_le_sum _).trans (Finset.sum_le_sum fun i _ => (h i).1),
     (Finset.sum_le_sum fun i _ => (h i).2).trans (sum_le_sumUp _)⟩
+
+
+-- ===================================  `Bracket.holds_zero`  =================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The bracket of `0`. -/
+theorem Bracket.holds_zero : (Bracket.point (zero : 𝕋)).Holds 0 :=
+  ⟨toReal_zero.le, toReal_zero.ge⟩
 
 end CORALean.Float
 

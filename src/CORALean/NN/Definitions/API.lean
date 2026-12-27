@@ -1,5 +1,9 @@
 module
 
+public import CORALean.NN.Definitions.ReluChain
+public import CORALean.NN.Definitions.ReluChainIsSmoothAlong
+public import CORALean.NN.Definitions.ReluLine
+public import CORALean.NN.Definitions.ReluLineIsSmoothAlong
 public import CORALean.NN.Definitions.CrownChain
 public import CORALean.NN.Definitions.CrownChainTraces
 public import CORALean.NN.Definitions.CrownPass

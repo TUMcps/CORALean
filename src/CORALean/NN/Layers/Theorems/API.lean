@@ -1,5 +1,7 @@
 module
 
+public import CORALean.NN.Layers.Theorems.LineJacobianIsDerivativeOfDoubled
+public import CORALean.NN.Layers.Theorems.SquareChordTangentRelaxationLineJacobian
 public import CORALean.NN.Layers.Theorems.GuardedNameRangeMem
 public import CORALean.NN.Layers.Theorems.PolyErrorFitEncloses
 public import CORALean.NN.Layers.Theorems.PolyCellBracketEncloses
