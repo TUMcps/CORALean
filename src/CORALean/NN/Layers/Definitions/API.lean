@@ -1,5 +1,7 @@
 module
 
+public import CORALean.NN.Layers.Definitions.LineJacobianIsDerivativeOf
+public import CORALean.NN.Layers.Definitions.LineJacobian
 public import CORALean.NN.Layers.Definitions.ActivationLayer
 public import CORALean.NN.Layers.Definitions.ActivationPoly
 public import CORALean.NN.Layers.Definitions.ActivationPolyExactLayer

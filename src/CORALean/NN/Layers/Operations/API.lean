@@ -1,5 +1,9 @@
 module
 
+public import CORALean.NN.Layers.Operations.SecantLineJacobian
+public import CORALean.NN.Layers.Operations.SinghLineJacobian
+public import CORALean.NN.Layers.Operations.LineJacobianDoubled
+public import CORALean.NN.Layers.Operations.SquareLineJacobian
 public import CORALean.NN.Layers.Operations.GuardedNameRange
 public import CORALean.NN.Layers.Operations.PolyErrorFit
 public import CORALean.NN.Layers.Operations.PolyCellBracket

@@ -2,7 +2,7 @@ module
 
 public import CORALean.NN.Layers.Operations.Basic
 public import CORALean.NN.Layers.Operations.SigmoidEnclosure
-public import CORALean.Global.Float.Atanh
+public import CORALean.Global.Float.AtanhDownCapped
 public import CORALean.Global.Float.Sqrt
 public import CORALean.Global.StepOf
 
@@ -60,15 +60,12 @@ def step_extremumUp (E : Enclosure 𝕋) (m a b : 𝕋) : 𝕋 :=
 def step_extremumLo (E : Enclosure 𝕋) (m a b : 𝕋) : 𝕋 :=
   subDown (E.enclose a).inf (maximum (mulUp m a) (mulUp m b))
 
-/-- A lower bound of `t₀ = 2 artanh √(1 - 4 m)`: `artanh` of the root from below, capped at
-`1 - 2⁻⁵²` as the logarithm's range `2⁶⁴` requires, and zero where `1 + x` is not certified
-positive. -/
+/-- A lower bound of `t₀ = 2 artanh √(1 - 4 m)`: `artanh` of the root from below, capped as the
+logarithm's range requires. -/
 @[step_of sigmoidExtremumRelaxation]
 def step_stationaryLo (k : ℕ) (m : 𝕋) : 𝕋 :=
-  let cap := subDown one (Nat.iterate half 52 one)                             -- 1 - 2⁻⁵²
-  let s := minimum cap (maximum zero (sqrtDown k (subDown one (nsmulUp 4 m))))  -- √(1-4m) below
-  if ltStrict zero (subDown one (neg s)) = true
-  then addDown (atanhDown 64 k s) (atanhDown 64 k s) else zero                 -- 2 artanh s
+  let t := atanhDownCapped k (sqrtDown k (subDown one (nsmulUp 4 m)))           -- √(1-4m) below
+  addDown t t                                                                  -- 2 artanh s
 
 /-- An upper bound of `t₀`: `artanh` of the root from above, or none where the root is not
 certified below one. -/

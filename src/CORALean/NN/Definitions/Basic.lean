@@ -1,5 +1,7 @@
 module
 
+public import CORALean.NN.Definitions.Bracket
+public import CORALean.NN.Layers.Definitions.LineJacobian
 public import CORALean.ContSet.Interval.Float.Interval
 public import CORALean.NN.Definitions.ActivationKind
 public import CORALean.NN.Layers.Definitions.Relu
@@ -47,6 +49,19 @@ inductive InputOrderMethod where
   | sensitivity
   | snake
 
+
+-- ===================================  `LineJacobian.Holds`  =================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Each of six brackets holds its derivative of a line. -/
+def LineJacobian.Holds {𝕋 : Type} [Float.FloatOps 𝕋] [Float.SoundFloatArithmetic 𝕋]
+    (I : LineJacobian (Float.Bracket 𝕋)) (J : LineJacobian ℝ) : Prop :=
+  I.slopeL.Holds J.slopeL ∧ I.slopeU.Holds J.slopeU ∧ I.offsetL.Holds J.offsetL ∧
+    I.offsetU.Holds J.offsetU ∧ I.errorL.Holds J.errorL ∧ I.errorU.Holds J.errorU
+
 end CORALean
 
 
@@ -55,6 +70,16 @@ namespace CORALean.Float
 open FloatOps SoundFloatArithmetic
 
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
+
+
+-- ====================================  `Bracket.Decides`  ===================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- An answered test is right: `t` is the truth of `P`, or open. -/
+def Bracket.Decides (t : Option Bool) (P : Prop) : Prop := ∀ v, t = some v → (v = true ↔ P)
 
 
 -- =====================================  `EnclosesScalar`  ===================================== --

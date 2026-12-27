@@ -1,5 +1,13 @@
 module
 
+public import CORALean.NN.Theorems.BracketHoldsQuot
+public import CORALean.NN.Theorems.SecantLineJacobianFloatOuter
+public import CORALean.NN.Theorems.SinghLineJacobianFloatOuter
+public import CORALean.NN.Theorems.LineJacobianDoubledFloatOuter
+public import CORALean.NN.Theorems.SquareLineJacobianFloatOuter
+public import CORALean.NN.Theorems.ReluChainSlopeGradientFloatOuter
+public import CORALean.NN.Theorems.ReluChainSlopeGradientHasDerivAt
+public import CORALean.NN.Theorems.ReluLayerEncloseChainReal
 public import CORALean.NN.Theorems.CrownChainAppendTraces
 public import CORALean.NN.Theorems.CrownChainBackwardBoundLe
 public import CORALean.NN.Theorems.CrownChainBackwardRowLeast
@@ -13,6 +21,7 @@ public import CORALean.NN.Theorems.CrownRowBoxBoundLe
 public import CORALean.NN.Theorems.CrownRowThroughProductLeast
 public import CORALean.NN.Theorems.CrownRowThroughSoftmaxLeast
 public import CORALean.NN.Theorems.GraphActElementaryImages
+public import CORALean.NN.Theorems.IntervalChainSensitivityMagnitudesFloatOuter
 public import CORALean.NN.Theorems.IntervalChainSensitivityStackFloatOuter
 public import CORALean.NN.Theorems.SetBasedNetCrownExclusionsKeepsReached
 public import CORALean.NN.Theorems.SetBasedNetKeepsReachedOr
@@ -29,6 +38,7 @@ public import CORALean.NN.Theorems.ActivationLipschitz
 public import CORALean.NN.Theorems.AtScheduleEval
 public import CORALean.NN.Theorems.BucketToleranceApprox
 public import CORALean.NN.Theorems.Basic
+public import CORALean.NN.Theorems.BracketHoldsSign
 public import CORALean.NN.Theorems.Classifies
 public import CORALean.NN.Theorems.CompressionPreprocessingOuter
 public import CORALean.NN.Theorems.CrownNetEncloseActHolds

@@ -51,6 +51,7 @@ import CORALean.Examples.Oracle.Ops.CrownOps
 import CORALean.Examples.Oracle.Ops.CrownWindowOps
 import CORALean.Examples.Oracle.Ops.GraphNetOps
 import CORALean.Examples.Oracle.Ops.LayerDerivativeOps
+import CORALean.Examples.Oracle.Ops.LineJacobianOps
 import CORALean.Examples.Oracle.Ops.NamedNetOps
 import CORALean.Examples.Oracle.Ops.TaylmNetOps
 import CORALean.Examples.Oracle.Ops.NnFormOps
@@ -682,7 +683,8 @@ def parseControlNet (dops : DtypeOps 𝕋) (name : String) (req : Json) (n : ℕ
 /-- Every op of `nnLayer.`, without the prefix. -/
 def nnLayerOpNames : List String :=
   [ "evaluateZonotope", "evaluatePolyZonotope", "relaxation", "productLine",
-    "productPlanes", "productBackward", "derivative", "softmaxSumBounds", "softmaxUpperLine" ] ++
+    "productPlanes", "productBackward", "derivative", "lineJacobian", "softmaxSumBounds",
+    "softmaxUpperLine" ] ++
     nnFormLayerOpNames ++ [ "backpropZonotopeBatch", "polyError" ] ++ nnRegionOpNames
 
 /-- Every op of `neuralNetwork.`, without the prefix. -/
@@ -702,6 +704,7 @@ def handleNnLayerOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option R
   | "relaxation" => some (aux_relaxation dops req)
   | "productPlanes" => some (aux_productPlanes dops req)
   | "derivative" => some (layerDerivativeOp dops req)
+  | "lineJacobian" => some (lineJacobianOp dops req)
   | "productBackward" => some (do
     productBackwardOp dops req (← tinyOf dops req)
       (fun h => epsTimes dops (2 * (h + 2) + 16)) bandMargin)

@@ -11,7 +11,9 @@ public import CORALean.NN.Definitions.IntervalChain
 public import CORALean.NN.Definitions.IntervalChainFloat
 public import CORALean.NN.Definitions.HeldChain
 public import CORALean.NN.Definitions.HeldChainFloat
+public import CORALean.NN.Definitions.ReluChain
 public import CORALean.NN.Layers.Definitions.Relu
+public import CORALean.NN.Layers.Operations.ActivationNameRange
 public import CORALean.NN.Definitions.Cat
 public import CORALean.NN.Definitions.Schedule
 public import CORALean.NN.Definitions.WeightAcc
@@ -115,6 +117,19 @@ protected def Bracket.abs (I : Bracket 𝕋) : Bracket 𝕋 :=
   ⟨maximum zero (maximum I.lo (neg I.hi)), maximum (neg I.lo) I.hi⟩
 
 
+-- ======================================  `Bracket.both`  ====================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Both tests hold, open only where neither fails. -/
+def Bracket.both : Option Bool → Option Bool → Option Bool
+  | some true, b => b
+  | some false, _ | none, some false => some false
+  | none, _ => none
+
+
 -- ======================================  `Bracket.div`  ======================================= --
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
@@ -123,6 +138,16 @@ protected def Bracket.abs (I : Bracket 𝕋) : Bracket 𝕋 :=
 
 /-- The quotient by a positive float. -/
 def Bracket.div (I : Bracket 𝕋) (h : 𝕋) : Bracket 𝕋 := ⟨divDown I.lo h, divUp I.hi h⟩
+
+
+-- ======================================  `Bracket.half`  ====================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The half, exact. -/
+def Bracket.half (I : Bracket 𝕋) : Bracket 𝕋 := ⟨FloatOps.half I.lo, FloatOps.half I.hi⟩
 
 
 -- ====================================  `Bracket.instAdd`  ===================================== --
@@ -168,6 +193,48 @@ instance Bracket.instSub : Sub (Bracket 𝕋) :=
   ⟨fun I J => ⟨subDown I.lo J.hi, subUp I.hi J.lo⟩⟩
 
 
+-- ======================================  `Bracket.isLe`  ====================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether `a ≤ b`, open where the brackets do not tell. -/
+def Bracket.isLe (I J : Bracket 𝕋) : Option Bool :=
+  if le I.hi J.lo then some true else if ltStrict J.hi I.lo then some false else none
+
+
+-- =====================================  `Bracket.isNeg`  ====================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether `a < 0`, open where the bracket does not tell. -/
+def Bracket.isNeg (I : Bracket 𝕋) : Option Bool :=
+  if ltStrict I.hi zero then some true else if le zero I.lo then some false else none
+
+
+-- ======================================  `Bracket.max`  ======================================= --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The larger of two. -/
+def Bracket.max (I J : Bracket 𝕋) : Bracket 𝕋 := ⟨maximum I.lo J.lo, maximum I.hi J.hi⟩
+
+
+-- ======================================  `Bracket.min`  ======================================= --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The smaller of two. -/
+def Bracket.min (I J : Bracket 𝕋) : Bracket 𝕋 := ⟨minimum I.lo J.lo, minimum I.hi J.hi⟩
+
+
 -- ====================================  `Bracket.negPart`  ===================================== --
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
@@ -178,6 +245,18 @@ instance Bracket.instSub : Sub (Bracket 𝕋) :=
 def Bracket.negPart (I : Bracket 𝕋) : Bracket 𝕋 := ⟨minimum I.lo zero, minimum I.hi zero⟩
 
 
+-- ======================================  `Bracket.pick`  ====================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- `a` where the test holds, `b` where it fails, their hull where it is open. -/
+def Bracket.pick (t : Option Bool) (I J : Bracket 𝕋) : Bracket 𝕋 :=
+  if t = some true then I else if t = some false then J else
+    ⟨minimum I.lo J.lo, maximum I.hi J.hi⟩
+
+
 -- =====================================  `Bracket.point`  ====================================== --
 -- Authors:       Claude Opus 5.6
 -- Written:       21-December-2026
@@ -186,6 +265,42 @@ def Bracket.negPart (I : Bracket 𝕋) : Bracket 𝕋 := ⟨minimum I.lo zero, m
 
 /-- The bracket of a float. -/
 def Bracket.point (a : 𝕋) : Bracket 𝕋 := ⟨a, a⟩
+
+
+-- ======================================  `Bracket.quot`  ====================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The quotient by a bracket above zero: each end over the end that takes it further out. -/
+def Bracket.quot (I J : Bracket 𝕋) : Bracket 𝕋 :=
+  ⟨minimum (divDown I.lo J.lo) (divDown I.lo J.hi), maximum (divUp I.hi J.lo) (divUp I.hi J.hi)⟩
+
+
+-- ====================================  `Bracket.sigmoid`  ===================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The sigmoid's range. -/
+def Bracket.sigmoid [SoundFloatArithmetic 𝕋] [ToRat 𝕋] (k : ℕ) (I : Bracket 𝕋) :
+    Bracket 𝕋 :=
+  let V : Interval 𝕋 := (ActivationName.sigmoid.range k I.lo I.hi).getD ⟨zero, one⟩
+  ⟨V.inf, V.sup⟩
+
+
+-- ======================================  `Bracket.sign`  ====================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The sign, `[-1, 1]` where the bracket does not tell. -/
+def Bracket.sign (I : Bracket 𝕋) : Bracket 𝕋 :=
+  if ltStrict zero I.lo then .point one else if ltStrict I.hi zero then .point (neg one) else
+    if le zero I.lo && le I.hi zero then .point zero else ⟨neg one, one⟩
 
 
 -- ======================================  `Bracket.sum`  ======================================= --
@@ -371,6 +486,41 @@ end CORALean.Float
 
 namespace CORALean
 
+section
+
+open Float SoundFloatArithmetic
+
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
+
+
+-- ====================================  `ReluChain.asReal`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The real chain a float one denotes: every weight and bias read as a real. -/
+def ReluChain.asReal : ∀ {n k : ℕ}, ReluChain 𝕋 n k → ReluChain ℝ n k
+  | _, _, .nil => .nil
+  | _, _, .linear W b rest => .linear (toRealMat W) (toRealVec b) rest.asReal
+  | _, _, .relu pass rest => .relu pass rest.asReal
+
+
+-- ====================================  `ReluChain.errors`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The neurons of a ReLU layer whose errors get a generator: those not carried on, in order. -/
+def ReluChain.errors {n : ℕ} (pass : Fin n → Bool) : List (Fin n) :=
+  (List.finRange n).filter fun i => !pass i
+
+end
+
+
+section
+
 open Matrix
 
 variable {α : Type} [Semiring α] {n m k d : ℕ}
@@ -448,6 +598,8 @@ def WeightAcc.pushLinear : WeightAcc α n d → Mat α m d → (Fin m → α) �
 def WeightNetwork.eval : ∀ {n m : ℕ}, WeightNetwork α n m → (Fin n → α) → (Fin m → α)
   | _, _, .nil, x => x
   | _, _, .cons L rest, x => rest.eval (L.eval x)
+
+end
 
 end CORALean
 
