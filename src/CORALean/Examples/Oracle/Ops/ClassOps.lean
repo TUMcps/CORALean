@@ -19,6 +19,7 @@ import CORALean.Examples.Oracle.Ops.LinearSysDTOps
 import CORALean.Examples.Oracle.Ops.LinearSysOps
 import CORALean.Examples.Oracle.Ops.VerifySearchOps
 import CORALean.Examples.Oracle.Ops.LogicOps
+import CORALean.Examples.Oracle.Ops.MatPolytopeOps
 import CORALean.Examples.Oracle.Ops.MatZonotopeOps
 import CORALean.Examples.Oracle.Ops.NeurNetContrSysOps
 import CORALean.Examples.Oracle.Ops.NnOps
@@ -27,6 +28,7 @@ import CORALean.Examples.Oracle.Ops.NonlinDASysOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OnlineAnalyzerOps
 import CORALean.Examples.Oracle.Ops.OutputModelOps
+import CORALean.Examples.Oracle.Ops.PartitionOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps2
 import CORALean.Examples.Oracle.Ops.PolygonOps
@@ -58,9 +60,9 @@ every served name, for `ping` and for the unknown-op error.
 * the names served, or the response fields of an op
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       02-November-2026
--- Last update:   ---
+-- Last update:   27-December-2026
 -- Reviewed:      ---
 
 
@@ -88,7 +90,7 @@ def classOpNames : List String :=
   ellipsoidOpNames.map ("ellipsoid." ++ ·) ++
   capsuleOpNames.map ("capsule." ++ ·) ++ emptySetOpNames.map ("emptySet." ++ ·) ++
   fullspaceOpNames.map ("fullspace." ++ ·) ++ intervalMatrixOpNames.map ("intervalMatrix." ++ ·) ++
-  matZonotopeOpNames.map ("matZonotope." ++ ·) ++
+  matZonotopeOpNames.map ("matZonotope." ++ ·) ++ matPolytopeOpNames.map ("matPolytope." ++ ·) ++
   specificationOpNames.map ("specification." ++ ·) ++ stlOpNames.map ("stl." ++ ·) ++
   stlIntervalOpNames.map ("stlInterval." ++ ·) ++
   -- the truth values and the logic signals
@@ -125,7 +127,7 @@ def classOpNames : List String :=
   zonotopeConversionNames.map ("zonotope." ++ ·) ++ nnLayerOpNames.map ("nnLayer." ++ ·) ++
   neuralNetworkOpNames.map ("neuralNetwork." ++ ·) ++ nnSystemOpNames.map ("neuralNetwork." ++ ·) ++
   neurNetContrSysOpNames.map ("neurNetContrSys." ++ ·) ++ globalOpNames.map ("global." ++ ·) ++
-  sparseMatrixOpNames.map ("sparseMatrix." ++ ·)
+  sparseMatrixOpNames.map ("sparseMatrix." ++ ·) ++ partitionOpNames.map ("partition." ++ ·)
 
 /-- `"<cls>.<name>"` at the scalar `dops` names; `none` if the class does not serve it. -/
 @[noinline, nospecialize]
@@ -152,9 +154,11 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   -- the matrices
   | "intervalMatrix" => handleIntervalMatrixOp dops name req
   | "matZonotope" => handleMatZonotopeOp dops name req
+  | "matPolytope" => handleMatPolytopeOp dops name req
   -- the solvers
   | "global" => handleGlobalOp dops name req
   | "sparseMatrix" => handleSparseMatrixOp dops name req
+  | "partition" => handlePartitionOp dops name req
   -- the dynamics, flat and hybrid
   | "linearSys" => (handleLinearSysOp dops name req).orElse fun _ =>
     (handleVerifySearchOp dops name req).orElse fun _ =>

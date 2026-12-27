@@ -57,9 +57,9 @@ the box `I` (default `ConPolyZono.interval`). The ops and their fields: the orac
 * response fields or an error message
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       25-November-2026
--- Last update:   ---
+-- Last update:   27-December-2026
 -- Reviewed:      ---
 
 
@@ -333,7 +333,8 @@ private def aux_minkDiff (op : String) (dops : DtypeOps 𝕋) (req : Json) : Res
 /-- Every op of this file, without the `conPolyZono.` prefix. -/
 def conPolyZonoOpNames : List String :=
   [ "and", "cartProd", "center", "compact", "convHull", "dim", "empty", "exactPlus", "getSubset",
-    "interval", "isequal", "lift", "linComb", "mtimes", "ofConZonotope", "ofPolyZonotope",
+    "interval", "isBounded", "isequal", "lift", "linComb", "mtimes", "ofConZonotope",
+    "ofPolyZonotope",
     "ofZonotope", "origin", "plus", "polyZonotope", "project", "quadMap", "reduce", "representsa",
     "rescale", "split", "splitDepFactor", "splitLongestGen", "zonotope", "isIntersecting",
     "minkDiff", "minkDiffV" ]
@@ -373,6 +374,11 @@ def handleConPolyZonoOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       checkTol op req
       let ⟨_, a, b⟩ ← aux_pair dops req
       valueBool (ConPolyZono.isequal a b))
+  -- a constrained polynomial zonotope is bounded
+  | "isBounded" => some (do
+      checkFields op req ["cPZ"]
+      let _ ← aux_parse dops (← field req "cPZ")
+      valueBool true)
   | "lift" => some (do
       checkFields op req ["cPZ", "N", "dims"]
       let d ← aux_parse dops (← field req "cPZ")
