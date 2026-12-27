@@ -2,6 +2,7 @@ module
 
 public import CORALean.Global.LinProg.Certify.Definitions.Basic
 public import CORALean.Global.LinProg.Certify.Definitions.Feasible
+public import CORALean.Global.LinProg.Certify.Definitions.IndexedProgram
 public import CORALean.Global.LinProg.Certify.Definitions.IsAffineCertificate
 public import CORALean.Global.LinProg.Certify.Definitions.IsCertificate
 

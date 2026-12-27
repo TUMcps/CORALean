@@ -1,5 +1,7 @@
 module
 
+public import CORALean.Global.LinProg.Certify.Definitions.IndexedProgram
+public import CORALean.Global.LinProg.HalfspaceRows
 public import CORALean.Global.LinProg.LinearProgram
 public import CORALean.Global.Float.FloatOps
 
@@ -9,8 +11,9 @@ public import CORALean.Global.Float.FloatOps
 # `Global/LinProg/Certify/Operations`: small declarations
 
 How the solver reads a program's arrays: its rows, their entries and the finite bounds of its
-variables. One section per declaration, at most five code lines each; alphabetical, after the
-sections each one uses (CONTRIBUTING, "Small declarations").
+variables, and how a program over named variables becomes such arrays. One section per declaration,
+at most five code lines each; alphabetical, after the sections each one uses (CONTRIBUTING, "Small
+declarations").
 -/
 
 
@@ -101,6 +104,35 @@ def upperAt (lp : LinProg 𝕋) (j : ℕ) : Option 𝕋 :=
   if !lp.ub.isEmpty && isFiniteBound (lp.ub.getD j zero) then some (lp.ub.getD j zero) else none
 
 end LinProg
+
+section
+
+variable {𝕋 ι : Type}
+
+
+-- =================================  `IndexedProgram.inOrder`  ================================= --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The values of `f` in the solver's order of the variables of `P`. -/
+def IndexedProgram.inOrder {α : Type} (P : IndexedProgram 𝕋 ι) (f : ι → α) : Array α :=
+  Array.ofFn fun j => f (P.order j)
+
+
+-- ==================================  `IndexedProgram.rows`  =================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The rows of `P` as arrays. -/
+def IndexedProgram.rows (P : IndexedProgram 𝕋 ι) : HalfspaceRows 𝕋 :=
+  { n := P.n, A := (P.ineq.map fun r => P.inOrder r.1).toArray, b := (P.ineq.map (·.2)).toArray,
+    Ae := (P.eq.map fun r => P.inOrder r.1).toArray, be := (P.eq.map (·.2)).toArray }
+
+end
 
 end CORALean
 

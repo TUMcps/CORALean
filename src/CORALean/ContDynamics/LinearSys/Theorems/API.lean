@@ -378,6 +378,18 @@ public import CORALean.ContDynamics.LinearSys.Theorems.IsTrajectoryReachRunNearO
 public import CORALean.ContDynamics.LinearSys.Theorems.OneStepMovedOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.OneStepClosedFormMovedOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachRunInputOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyDotFloatReal
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyInnerSetMem
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyReachProgramFloatMeaning
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyGapProgramFloatMeaning
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyHullProgramFloatMeaning
+public import CORALean.ContDynamics.LinearSys.Theorems.SimulateOde45FloatStart
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyContainmentFloatLe
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonoGeneratorsMem
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopeInitErrorFloatPos
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopeRefineFloatNext
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopeRefineFloatProgress
+public import CORALean.ContDynamics.LinearSys.Theorems.VerifyZonotopeWitnessesFloatMem
 
 /-!
 # What `LinearSys` guarantees

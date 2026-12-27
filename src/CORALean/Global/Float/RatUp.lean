@@ -15,7 +15,8 @@ for a horizon `t_f - t_i` held exactly in ℚ that has to become a step.
 
 The result is at least `q` (`le_ratUp`) where `q` is nonnegative and the denominator stays positive
 after the rounding down; `ratUpHolds` tests both. A tuning loop that only wants a candidate needs
-neither: it reads the step it chose back through `ToRat`.
+neither: it reads the step it chose back through `ToRat`. `ratDown q` is the same from below
+(`ratDown_le`).
 
 ## Inputs
 * `q` – rational
@@ -58,6 +59,10 @@ decreasing_by omega
 /-- `q`, rounded up for a positive `q`: the numerator up over the denominator down. -/
 def ratUp (q : ℚ) : 𝕋 :=
   divUp (step_natBracket q.num.toNat).sup (step_natBracket q.den).inf
+
+/-- `q`, rounded down for a nonnegative `q`: the numerator down over the denominator up. -/
+def ratDown (q : ℚ) : 𝕋 :=
+  divDown (step_natBracket q.num.toNat).inf (step_natBracket q.den).sup
 
 /-- Whether `ratUp q` is certainly at least `q`: `q` is nonnegative, and the denominator is positive
 after its rounding down. -/
@@ -111,6 +116,20 @@ theorem le_ratUp {q : ℚ} (h : ratUpHolds 𝕋 q = true) : -- --- CONCL ---
   refine le_trans ?_ (div_le_divUp _ _ hd)
   rw [Rat.cast_def, ← hnum]
   exact div_le_div₀ (le_trans (Nat.cast_nonneg _) hn) hn hd hdle
+
+/-- `ratDown q` is at most a nonnegative `q`. -/
+theorem ratDown_le {q : ℚ} (h : 0 ≤ q) : -- --- CONCL ---
+    toReal (ratDown (𝕋 := 𝕋) q) ≤ (q : ℝ) := by -- --- PROOF ---
+  have hden : (0 : ℝ) < (q.den : ℝ) := by exact_mod_cast q.den_pos
+  have hnum : ((q.num.toNat : ℕ) : ℝ) = q.num := by
+    exact_mod_cast Int.toNat_of_nonneg (Rat.num_nonneg.mpr h)
+  obtain ⟨hn, -⟩ := natBracket_holds (𝕋 := 𝕋) q.num.toNat
+  obtain ⟨-, hd⟩ := natBracket_holds (𝕋 := 𝕋) q.den
+  have hd0 := lt_of_lt_of_le hden hd
+  refine le_trans (divDown_le_div _ _ hd0) ?_
+  rw [Rat.cast_def, ← hnum]
+  exact le_trans (div_le_div_of_nonneg_right hn hd0.le)
+    (div_le_div_of_nonneg_left (Nat.cast_nonneg _) hden hd)
 
 end CORALean.Float
 

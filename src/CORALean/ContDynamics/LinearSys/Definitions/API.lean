@@ -99,6 +99,8 @@ public import CORALean.ContDynamics.LinearSys.Definitions.StepSolutionNear
 public import CORALean.ContDynamics.LinearSys.Definitions.AffineFlow
 public import CORALean.ContDynamics.LinearSys.Definitions.IsReachStateNear
 public import CORALean.ContDynamics.LinearSys.Definitions.IsReachStepNear
+public import CORALean.ContDynamics.LinearSys.Definitions.VerifyDistances
+public import CORALean.ContDynamics.LinearSys.Definitions.VerifyPolytope
 
 /-!
 # What a continuous-time linear system means

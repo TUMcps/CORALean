@@ -373,7 +373,7 @@ def handleLinearSysEnergyGrowth (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- The optional input of a zonotope request: `B`, and the center `uc` and generators `GU` of its
 set. -/
-private def aux_verifyZonoInput (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
+def parseVerifyZonoInput (dops : DtypeOps 𝕋) (n : Nat) (req : Json) :
     Except String (Σ q : Nat, Mat 𝕋 n q × Vec 𝕋 q × (Σ k : Nat, Mat 𝕋 q k)) := do
   match fieldOpt req "B" with
   | none => pure ⟨0, fun _ j => j.elim0, fun j => j.elim0, ⟨0, fun j => j.elim0⟩⟩
@@ -498,7 +498,7 @@ def handleLinearSysVerifySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp 
     -- the initial set, the input, the output matrix, the rows and their offsets
     let x0 ← parseVecFixed dops.readExact n (← field req "x0")
     let G0 ← parseMatRowsFixed dops.readExact n (← field req "G0")
-    let inp ← aux_verifyZonoInput dops n req
+    let inp ← parseVerifyZonoInput dops n req
     let C ← parseMatColsFixed dops.readExact n (← field req "C")
     let Cs ← parseMatColsFixed dops.readExact C.1 (← field req "Cs")
     let d ← parseVecFixed dops.readExact Cs.1 (← field req "d")
@@ -542,7 +542,7 @@ def handleLinearSysVerifySupportFunc (dops : DtypeOps 𝕋) (req : Json) : Resp 
   else throw s!"`A` must be square, not {dA.r}×{dA.c}"
 
 /-- The specifications of the zonotope verification: safe or unsafe, rows `a` with offsets `b`. -/
-private def aux_verifySpecs (dops : DtypeOps 𝕋) (q : Nat) (j : Json) :
+def parseVerifySpecs (dops : DtypeOps 𝕋) (q : Nat) (j : Json) :
     Except String (List (LinearSys.VerifySpecSet 𝕋 q)) := do
   let jspecs ← match j.getArr? with
     | .ok a => pure a
@@ -626,13 +626,13 @@ def handleLinearSysVerifyZonotopePass (dops : DtypeOps 𝕋) (req : Json) : Resp
     let A : Mat 𝕋 n n := cast (congrArg (Mat 𝕋 dA.r) hA.symm) dA.M
     let x0 ← parseVecFixed dops.readExact n (← field req "x0")
     let G0 ← parseMatRowsFixed dops.readExact n (← field req "G0")
-    let inp ← aux_verifyZonoInput dops n req
+    let inp ← parseVerifyZonoInput dops n req
     let C ← parseMatColsFixed dops.readExact n (← field req "C")
     let q := C.1
     let values ← aux_values req
     -- the certificate, the specifications and the grid
     let cert ← parseLyapunovCert dops n req
-    let specs ← aux_verifySpecs dops q (← field req "specs")
+    let specs ← parseVerifySpecs dops q (← field req "specs")
     let grid ← aux_verifyGrid dops (← field req "grid")
     -- the pass, then per step its output set and flags
     let res := LinearSys.verifyZonotopePassFloat A x0 G0.2 inp.2.1 inp.2.2.1 inp.2.2.2.2 C.2
@@ -660,12 +660,12 @@ def handleLinearSysVerifyZonotopeRun (dops : DtypeOps 𝕋) (req : Json) : Resp 
     let A : Mat 𝕋 n n := cast (congrArg (Mat 𝕋 dA.r) hA.symm) dA.M
     let x0 ← parseVecFixed dops.readExact n (← field req "x0")
     let G0 ← parseMatRowsFixed dops.readExact n (← field req "G0")
-    let inp ← aux_verifyZonoInput dops n req
+    let inp ← parseVerifyZonoInput dops n req
     let C ← parseMatColsFixed dops.readExact n (← field req "C")
     let q := C.1
     let cert ← parseLyapunovCert dops n req
     -- the specifications and the passes' grids
-    let specs ← aux_verifySpecs dops q (← field req "specs")
+    let specs ← parseVerifySpecs dops q (← field req "specs")
     let jpasses ← match (← field req "passes").getArr? with
       | .ok a => pure a
       | .error _ => throw "`passes` must be an array"
@@ -724,7 +724,7 @@ def handleLinearSysReachAdaptiveSound (dops : DtypeOps 𝕋) (req : Json) : Resp
     -- the sets, the output matrix and the certificate
     let x0 ← parseVecFixed dops.readExact n (← field req "x0")
     let ⟨_, G0⟩ ← parseMatRowsFixed dops.readExact n (← field req "G0")
-    let ⟨_, Bm, uc, ⟨_, GU⟩⟩ ← aux_verifyZonoInput dops n req
+    let ⟨_, Bm, uc, ⟨_, GU⟩⟩ ← parseVerifyZonoInput dops n req
     let ⟨_, C⟩ ← match fieldOpt req "C" with
       | none => pure ⟨n, aux_eye n⟩
       | some j => parseMatColsFixed dops.readExact n j
@@ -763,7 +763,7 @@ def handleLinearSysReachStandardSound (dops : DtypeOps 𝕋) (req : Json) : Resp
     -- the sets, the output matrix and the certificate
     let x0 ← parseVecFixed dops.readExact n (← field req "x0")
     let ⟨_, G0⟩ ← parseMatRowsFixed dops.readExact n (← field req "G0")
-    let ⟨_, Bm, uc, ⟨_, GU⟩⟩ ← aux_verifyZonoInput dops n req
+    let ⟨_, Bm, uc, ⟨_, GU⟩⟩ ← parseVerifyZonoInput dops n req
     let ⟨_, C⟩ ← match fieldOpt req "C" with
       | none => pure ⟨n, aux_eye n⟩
       | some j => parseMatColsFixed dops.readExact n j
@@ -796,7 +796,7 @@ def handleLinearSysReachStandardPolySound (dops : DtypeOps 𝕋) (req : Json) : 
     if (fieldOpt jX "E").isSome then throw "reachStandardPolySound: `X0` has an error box"
     let X ← parsePolyZonotopeFixed dops.readExact n jX
     let ids ← parsePolyZonotopeIds X jX
-    let ⟨_, Bm, uc, ⟨_, GU⟩⟩ ← aux_verifyZonoInput dops n req
+    let ⟨_, Bm, uc, ⟨_, GU⟩⟩ ← parseVerifyZonoInput dops n req
     let ⟨_, C⟩ ← match fieldOpt req "C" with
       | none => pure ⟨n, aux_eye n⟩
       | some j => parseMatColsFixed dops.readExact n j
