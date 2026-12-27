@@ -80,6 +80,7 @@ public import CORALean.ContSet.Taylm.Float.Theorems.MonomialRangeMem
 public import CORALean.ContSet.Taylm.Float.Theorems.SumRangesMem
 public import CORALean.ContSet.Taylm.Float.Theorems.AccumTermLe
 public import CORALean.ContSet.Taylm.Float.Theorems.AccumTermsLe
+public import CORALean.ContSet.Taylm.Float.Theorems.BnbSearchMem
 public import CORALean.ContSet.Taylm.Float.Theorems.PolyBoundsMonoMem
 public import CORALean.ContSet.Taylm.Float.Theorems.BoundsMonoMem
 public import CORALean.ContSet.Taylm.Float.Theorems.PlusMergedOuter
@@ -99,8 +100,15 @@ public import CORALean.ContSet.Taylm.Float.Theorems.ComposeLagrangeOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.ElemLagrangeOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.RdivideLagrangeOuter
 public import CORALean.ContSet.Taylm.Float.Theorems.DivScalarOuter
+public import CORALean.ContSet.Taylm.Float.Theorems.ExistsScaledOfIsInBox
+public import CORALean.ContSet.Taylm.Float.Theorems.HalveFirstWidestHas
+public import CORALean.ContSet.Taylm.Float.Theorems.OptBernsteinTensorMem
+public import CORALean.ContSet.Taylm.Float.Theorems.OptBnbAdvAppendMem
+public import CORALean.ContSet.Taylm.Float.Theorems.OptBnbInPlaceMem
+public import CORALean.ContSet.Taylm.Float.Theorems.PolyBoundsOnMem
 public import CORALean.ContSet.Taylm.Float.Theorems.RangeMulMem
 public import CORALean.ContSet.Taylm.Float.Theorems.RangePowMem
+public import CORALean.ContSet.Taylm.Float.Theorems.ReexpandMergedOuter
 
 /-!
 # Float Taylor model guarantees, collected

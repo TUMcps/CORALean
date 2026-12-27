@@ -18,6 +18,7 @@ public import CORALean.ContSet.ConPolyZono.Float.Operations.Dependent
 public import CORALean.ContSet.ConPolyZono.Float.Operations.DropRadius
 public import CORALean.ContSet.ConPolyZono.Float.Operations.DropZeroGens
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Empty
+public import CORALean.ContSet.ConPolyZono.Float.Operations.EncloseShared
 public import CORALean.ContSet.ConPolyZono.Float.Operations.ExactPlus
 public import CORALean.ContSet.ConPolyZono.Float.Operations.GetSubset
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Intersection

@@ -37,7 +37,9 @@ public import CORALean.ContSet.Ellipsoid.Float.Theorems.NominalQEq
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.NormUbLe
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.OriginExact
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.PdCheckSound
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.PlusHalderOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.PlusOuter
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.PlusWithinOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.PolygonInner
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.ProjectOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.PsdCheckSound

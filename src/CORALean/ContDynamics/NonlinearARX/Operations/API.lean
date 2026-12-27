@@ -12,6 +12,8 @@ public import CORALean.ContDynamics.NonlinearARX.Operations.FloatJacModelToNonli
 public import CORALean.ContDynamics.NonlinearARX.Operations.RevBlocks
 public import CORALean.ContDynamics.NonlinearARX.Operations.WindowTrees
 public import CORALean.ContDynamics.NonlinearARX.Operations.GeneralOutputDynExpr
+public import CORALean.ContDynamics.NonlinearARX.Operations.ReachFloat
+public import CORALean.ContDynamics.NonlinearARX.Operations.StateSpaceTrees
 
 /-!
 # Nonlinear ARX models: the conversion

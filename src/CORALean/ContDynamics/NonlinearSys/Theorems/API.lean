@@ -178,6 +178,10 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.VarInputsMono
 public import CORALean.ContDynamics.NonlinearSys.Theorems.VarInputsOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.ZonotopeRadiusAttained
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularAtEventually
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIteratedFDerivThree
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatDerivMem
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatDom
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelThirdFloatEncloses
 public import CORALean.ContDynamics.NonlinearSys.Theorems.FlowUpFloatSound
 public import CORALean.ContDynamics.NonlinearSys.Theorems.IsFlowNotInward
 public import CORALean.ContDynamics.NonlinearSys.Theorems.ExprDataIsRegularAtOfCheck

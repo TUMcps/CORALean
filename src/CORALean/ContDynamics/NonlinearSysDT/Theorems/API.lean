@@ -29,6 +29,12 @@ public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ComputeGOFloatOuterO
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.FloatJacModelOfDynExprEnclosesAt
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.MemSimulateDynExpr
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.GeneralOutputDynExprOuter
+public import CORALean.ContDynamics.NonlinearSysDT.Theorems.LinErrorFloatDom
+public import CORALean.ContDynamics.NonlinearSysDT.Theorems.LinErrorFloatMem
+public import CORALean.ContDynamics.NonlinearSysDT.Theorems.LinReachFloatOuter
+public import CORALean.ContDynamics.NonlinearSysDT.Theorems.LinReachPolyFloatOuter
+public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ReachFloatOuter
+public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ReachPolyFloatOuter
 
 /-!
 # What `NonlinearSysDT` guarantees

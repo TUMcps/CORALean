@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.NonlinearARX.Theorems.ComputeGOOutput
 public import CORALean.ContDynamics.NonlinearARX.Theorems.ComputeGOFloatOuter
+public import CORALean.ContDynamics.NonlinearARX.Theorems.EvalStateSpaceTrees
 public import CORALean.ContDynamics.NonlinearARX.Theorems.OutputOuter
 public import CORALean.ContDynamics.NonlinearARX.Theorems.OutputSelMulVec
 public import CORALean.ContDynamics.NonlinearARX.Theorems.ReachOuter
@@ -14,6 +15,7 @@ public import CORALean.ContDynamics.NonlinearARX.Theorems.FloatModelEnclosesToNo
 public import CORALean.ContDynamics.NonlinearARX.Theorems.FloatJacModelEnclosesToNonlinearSysDTFloat
 public import CORALean.ContDynamics.NonlinearARX.Theorems.EvalWindowTrees
 public import CORALean.ContDynamics.NonlinearARX.Theorems.GeneralOutputDynExprOuter
+public import CORALean.ContDynamics.NonlinearARX.Theorems.ReachFloatOuter
 
 /-!
 # What the conversion guarantees

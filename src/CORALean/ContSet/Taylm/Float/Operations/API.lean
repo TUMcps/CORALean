@@ -72,6 +72,7 @@ public import CORALean.ContSet.Taylm.Float.Operations.TimesZeroInf
 public import CORALean.ContSet.Taylm.Float.Operations.MonomialRange
 public import CORALean.ContSet.Taylm.Float.Operations.AccumTerm
 public import CORALean.ContSet.Taylm.Float.Operations.AccumTerms
+public import CORALean.ContSet.Taylm.Float.Operations.BnbSearch
 public import CORALean.ContSet.Taylm.Float.Operations.PolyBoundsMono
 public import CORALean.ContSet.Taylm.Float.Operations.BoundsMono
 public import CORALean.ContSet.Taylm.Float.Operations.PlusMerged
@@ -82,9 +83,15 @@ public import CORALean.ContSet.Taylm.Float.Operations.PowBinary
 public import CORALean.ContSet.Taylm.Float.Operations.ConstSparse
 public import CORALean.ContSet.Taylm.Float.Operations.FromRange
 public import CORALean.ContSet.Taylm.Float.Operations.DivScalar
+public import CORALean.ContSet.Taylm.Float.Operations.HalveFirstWidest
+public import CORALean.ContSet.Taylm.Float.Operations.OptBernsteinTensor
+public import CORALean.ContSet.Taylm.Float.Operations.OptBnbAdvAppend
+public import CORALean.ContSet.Taylm.Float.Operations.OptBnbInPlace
+public import CORALean.ContSet.Taylm.Float.Operations.PolyBoundsOn
 public import CORALean.ContSet.Taylm.Float.Operations.RangeMul
 public import CORALean.ContSet.Taylm.Float.Operations.RangeTrig
 public import CORALean.ContSet.Taylm.Float.Operations.RangePow
+public import CORALean.ContSet.Taylm.Float.Operations.ReexpandMerged
 
 /-!
 # Float Taylor model operations, collected

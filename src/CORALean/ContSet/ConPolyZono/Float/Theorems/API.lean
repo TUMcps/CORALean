@@ -16,6 +16,7 @@ public import CORALean.ContSet.ConPolyZono.Float.Theorems.ConvHullOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.DependentExact
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.DropZeroGensOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.EmptyExact
+public import CORALean.ContSet.ConPolyZono.Float.Theorems.EncloseSharedOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.ExactPlusOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.GetSubsetOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.GetSubsetPointOuter

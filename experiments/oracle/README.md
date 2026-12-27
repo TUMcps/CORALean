@@ -357,6 +357,7 @@ carries no identifiers):
 
 | op | fields | float definition |
 |---|---|---|
+| `enclose` | `cPZ2`, a set with the same exponents and constraints | `ConPolyZono.encloseShared` (`encloseShared_outer`): the segments between the points of both sets at equal factors, one factor more; CORA.cpp's bit for bit at `nearest` |
 | `and`, `plus`, `linComb`, `convHull`, `exactPlus` | `cPZ2` | `ConPolyZono.intersection`, `.plus`, `.linComb`, `.convHull`, `.exactPlus` (both sets on the same `p` factors) |
 | `cartProd` | `cPZ2` (any dimension) | `ConPolyZono.cartProd` |
 | `mtimes` | `M` | `ConPolyZono.mtimes` |
@@ -498,11 +499,13 @@ convex vertex polytopes of the plane; result `pgon`):
 | `norm`, `radius` | `k` (`radius`: `p`), `type` (2) | `Ellipsoid.normUb`, `.radius`; `value`. `p` of `radius` is the number of Newton steps of the square roots, not CORA's index of the semi-axis: the result is an upper bound of CORA's largest radius (`sqrt(max(eig(Q)))`), the Euclidean ball about the center that contains `E`. CORALean has no float definition of the `i`-th semi-axis (it needs an eigendecomposition), so CORA's `radius(E, i)` is not served |
 | `origin` | `n` | `Ellipsoid.origin` |
 | `dim`, `isnan` | | the dimension; whether an entry is NaN (`noNaN`), CORA's constant `false` on finite entries; `value` |
+| `plus` | `E2`, `beta` (positive) | `Ellipsoid.plusHalder` (`plusHalder_outer`): a point shifts, in one dimension the radii add, otherwise the shape `(1 + 1/beta) Q1 + (1 + beta) Q2`; `beta` is the fixed point CORA.cpp's loop finds; `E` |
 | `minkDiff` | `point` | `Ellipsoid.minkDiffPoint`, `q - p` rounded down and its residual in the box; `E`. The difference of two ellipsoids is not served |
 | `supportFunc` | `dir`, `k`, `type` (`upper`) | `Ellipsoid.supportFuncUp`: `d'q` (`dotUp`) plus `sqrtUp k (max(0, quadUp d))` plus the error box's bound, added upward; `value` (`Ellipsoid.supportFuncUp_le`). At `nearest` CORA's `d'q + sqrt(d'(Q d))` bit for bit |
 | `vertices` | `k`, one dimension | `Ellipsoid.vertices`; `V` |
 | `zonotope` | | `Ellipsoid.zonotope`; `Z` |
-| `conPolyZono`, `polyZonotope` | `U` (`n x n`), `s` (column): CORA.cpp's `svd` of `Q` | `Ellipsoid.conPolyZonoCora`, `.polyZonotopeCora`, CORA.cpp's conversions in its order, the generator columns `U diag(sqrt(s))` (`nearest` only); `cPZ` (no identifiers), `P` (identifiers `1..n`) |
+| `conPolyZono` | none | `Ellipsoid.conPolyZono` (`conPolyZono_contains`): the columns of a Cholesky factor from above that `isOuterFactor` certifies, else the ellipsoid's box; CORA.cpp's bit for bit at `nearest`; `cPZ` (no identifiers) |
+| `polyZonotope` | `U` (`n x n`), `s` (column): CORA.cpp's `svd` of `Q` | `Ellipsoid.polyZonotopeCora`, CORA.cpp's conversion in its order, the generator columns `U diag(sqrt(s))` (`nearest` only); `P` (identifiers `1..n`) |
 
 `capsule.` (`Ops/CapsuleOps.lean`; result `C`):
 
@@ -659,12 +662,33 @@ The runs and general output models of discrete-time and ARX systems (`Ops/Output
 | `nonlinearARX.nonlinearSysDT` | `p`, `m`, `f`, `x`, `u`, `k` | one step of `NonlinearARX.windowTrees` (`eval_windowTrees`): the next window `Y` |
 | `linearSys.nonlinearSys` | `A`, `X` | `LinearSys.nonlinearSysDynExpr` (`eval_nonlinearSysDynExpr`, `ofDynExpr_enclosesAt`): the box `Y` of `A x` over `X`, every row from the first term on, and the Jacobian `J` |
 
+`linearARX.reach` has `A`, `B`, `K` and `u` as `computeGO` and `simulate`, `Y0` (the set of the first `p`
+outputs, oldest first), `U` (`{0}`) and optionally `V`, a set of output noise. The reply is the output
+set `Y` of each time point by `LinearARX.reachFloat` (`reachFloat_outer`), with the noise as further
+inputs (`LinearARX.withNoise`, `withNoise_step`), `u(k)` in `u[k] ⊕ U`: CORA.cpp's order at every
+dtype, bit for bit at `nearest`.
+
+The reachable sets of nonlinear discrete-time and ARX systems (`Ops/NonlinearReachDTOps.lean`) are in
+CORA.cpp's order at every dtype, bit for bit at `nearest`. Common fields: the trees `f`, `tensorOrder`
+(2 or 3), `errorOrder` (the order the deviations are reduced to for the quadratic map),
+`zonotopeOrder`, `k` (20) and the input set `U` (`{0}`). The model of the trees with their third
+derivatives is `NonlinearSys.dynModelThirdFloat` (`dynModelThirdFloat_encloses`); a run whose boxes
+leave the domain of a tree is refused.
+
+| op | fields | definition and result |
+|---|---|---|
+| `nonlinearSysDT.reach` | `n`, `m`, `X0`, `steps` | `NonlinearSysDT.reachFloat` (`reachFloat_outer`; the step `linReachFloat`, its error `linErrorFloat_mem`): the states `R` after each step and the `error` that was added |
+| `nonlinearSysDT.reachPoly` | as `reach`, `X0` a polynomial zonotope | `NonlinearSysDT.reachPolyFloat` (`reachPolyFloat_outer`); the sets keep the identifiers they read |
+| `nonlinearARX.reach` | `p`, `m`, `Y0` (the window of the first `p` outputs, oldest first), `u` (a row per time point), `K` | `NonlinearARX.reachFloat` (`reachFloat_outer`) for the state-space form `NonlinearARX.stateSpaceTrees` with the past inputs as states (`eval_stateSpaceTrees`): the output sets `Y` of the `K` time points, `u(k)` in `u[k] ⊕ U` |
+
 `linearSysDT.reach` has `A`, `X0`, `U`, the set of the input in the state space (`B U + E W + c`) of
 every step, and `order`. The reply `R` has the sets at the times 0 to the number of steps, each the
 one step of `LinearSysDT.reach` from the last (`reach_one_outer`); at every dtype.
 
 `linearSysDT.` (`Ops/LinearSysDTOps.lean`) serves the set-based observers of CORA.cpp's
-`LinearSysDT::observe` in its order, at `nearest` only. Every request has the system (`A`; `C`,
+`LinearSysDT::observe` in its order, at every dtype: every estimate holds the state
+(`observeStripBasedCoraFloat_outer`, `observePropagationCoraFloat_outer`,
+`observeIntervalCoraFloat_outer`). Every request has the system (`A`; `C`,
 `B`, `c`, `D`, `k`, `E`, `F` when it has them), `u` (one row per step, optional) and `y` (one row
 per step), `X0`, and `W` (in the space of `E`) and `V` (in that of `F`) if there are any. The data is
 `LinearSysDT.observeDataCoraFloat`: `y - D u - k`, `0 + B u + c`, `W` and `V` mapped by `E` and `F`.
@@ -1240,7 +1264,7 @@ signal format above.
 | `trajectoryAnalyzer.analyze` | `n`, `aps`, `t`, `x` (`K x n`), `loc` (per sample, from 1) | `TrajectoryAnalyzer.analyze` of the first trajectory; the Boolean `sigs` |
 | `reachSetAnalyzer.reachSetAnalyzer`, `analyzeTimeInterval`, `signals` | `n`, `aps`, `dur`, `masks` (finite Boolean signals by name), `steps` (`{"set","loc","lo","hi"}`) | `ReachSetAnalyzer.mk?`, then `.analyzeTimeInterval` per step, `.signals`; the Kleene `sigs` |
 | `reachSetAnalyzer.analyzeSingle`, `analyze` | the same, `R` (a branch, or the branches) | `.analyzeSingle`, `.analyze` (a fresh analyzer per path, the branches in CORA's order); `sigs`, or `branches` |
-| `onlineReachSetAnalyzer.onlineReachSetAnalyzer`, `observeSet`, `forcePropagation`, `getVerdict` | `n`, `aps`, `phi` (desugared, over `{"op":"ap","name"}`), `propFreq`, `drop`, `eps`, `obs` (`{"set","I","loc"}`), `force` | `OnlineReachSetAnalyzer.mk?`, `.observeSetFloat` per observation, `.forcePropagationFloat` if `force`, `.getVerdict`; `verdict` (four-valued) and `numObservations`. `nearest` only: ties are CORA's epsilon test |
+| `onlineReachSetAnalyzer.onlineReachSetAnalyzer`, `observeSet`, `forcePropagation`, `getVerdict` | `n`, `aps`, `phi` (desugared, over `{"op":"ap","name"}`), `propFreq`, `drop`, `eps`, `obs` (`{"set","I","loc"}`), `force` | `OnlineReachSetAnalyzer.mk?`, `.observeSetFloat` per observation, `.forcePropagationFloat` if `force`, `.getVerdict`; `verdict` (four-valued) and `numObservations`. A `True` or `False` is the exact analyzer's (`observeSetFloat_sound`, propagation after every observation of disjoint times). `eps` (default `0`) is the tolerance of a tie; other than `0` at `nearest` only |
 
 The structure ops answer alike at every dtype: they copy the numbers or compare them. Bit for bit
 against CORA.cpp at `nearest` (`test_lean_spec_analyzers`, random formulas, polytopes,
@@ -1627,8 +1651,8 @@ The Taylor-model ops (`taylm.*`, `Ops/TaylmOps.lean`): a model is `{"vars", "max
 
 | op | fields | definition; reply |
 |---|---|---|
-| `interval` | `T`, `method` (`int`, `bnb`, `bnbAdv`, `bernstein`; default `int`), `eps` (default `2^-10`), `fuel` (default 32) | `Taylm.boundsMono`, `Taylm.optBnb`, `Taylm.optBnbAdv`, `Taylm.optBernstein` (`optBnb_mem` and its siblings): the monomial bounds, branch and bound without and with the re-expansion of every box, or the Bernstein coefficients (at most 20000). Any `eps` and `fuel` is sound; `fuel` caps the steps; `I`. Every dtype |
-| `reexpand` | `T`, `m`, `r` | `Taylm.reexpand` (`reexpand_outer`): the model at `m + r s`, equal monomials not merged. An error unless every `abs m + abs r` is at most 1, rounded up; `T`. Every dtype |
+| `interval` | `T`, `method` (`int`, `bnb`, `bnbAdv`, `bernstein`; default `int`), `eps` (default `2^-10`), `fuel` (default 100000) | `Taylm.boundsMono`, `Taylm.optBnbInPlace`, `Taylm.optBnbAdvAppend`, `Taylm.optBernsteinTensor` (`optBnbInPlace_mem` and its siblings), in CORA.cpp's order, bit for bit at `nearest`: the monomial bounds, branch and bound without and with the re-expansion of every box, or the Bernstein coefficients (at most 20000). Any `eps` is sound; a search that needs more than `fuel` steps is an error; `I`. Every dtype |
+| `reexpand` | `T`, `m`, `r` | `Taylm.reexpandMerged` (`reexpandMerged_outer`): the model at `m + r s`, equal monomials merged and exact zeros dropped, CORA.cpp's bit for bit at `nearest`. An error unless every `abs m + abs r` is at most 1, rounded up; `T`. Every dtype |
 | `sum`, `prod` | `T`, an array of models of one number of variables | `Taylm.sumMerged`, `Taylm.prodMerged` (`sumMerged_outer`, `prodMerged_outer`): the models added or multiplied from the first to the last, each product at the running order; `T` |
 | `trace` | `A`, a square array of rows of models | `Taylm.traceMerged` (`traceMerged_outer`), `sumMerged` of the diagonal; `T` |
 | `det` | `A` | `Taylm.detMerged` (`detMerged_outer`), CORA.cpp's Laplace expansion along the first row (`A_00 det M_0`, then `plus` / `minus` of `A_0j det M_j`); `T` |
@@ -1640,8 +1664,8 @@ The Taylor-model ops (`taylm.*`, `Ops/TaylmOps.lean`): a model is `{"vars", "max
 | `rangeTrig` | `I` (`{inf, sup}`), `cosine`, `p` | `Taylm.rangeTrig` (`Taylm.rangeTrig_mem`), CORA.cpp's `trig_over_peaks`: per coordinate the range `R` of the sine, or the cosine, by its values at the ends and the peaks between them. Every dtype; fixture 15917 |
 | `rangePow` | `I`, `j` (0 to 4096) | `Taylm.rangePow` (`Taylm.rangePow_mem`), CORA.cpp's `power_by_squares` at an exponent from 0 on: `R`. Every dtype; fixture 15918 |
 | `fromInterval` | `I` (`{inf, sup}`), `maxOrder` | `Interval.taylm` (`Interval.taylm_contains`): `T`, per coordinate the center and its radius `max(sup - c, c - inf)`, zero coefficients kept. Every dtype; fixture 15885 |
-| `fromPolyZonotope` | `P` (no error box), `maxOrder` (default 6) | `PolyZonotope.taylmCora`, CORA.cpp's `from_poly_zonotope`. The variables are `1 a_j` for the factors, then one per independent generator. The monomial of each dependent generator is `1 a_k^E_kl` by `timesMerged` and `powBinary`, and coordinate `i` is `c_i` plus `G_li` times each monomial plus `GI_ji` times each `a_(p+j)` (`scale`, `plusMerged`, left to right); `T`, one model per coordinate. `nearest` only |
-| `polyZonotope`, `conPolyZono` | `T`, an array of models of one number of variables | `Taylm.polyZonotopeCora`, CORA.cpp's `poly_zonotope`: the terms of degree at least 1 as generators, the constant terms and the midpoints of the remainders in the center, the radii as independent generators, then CORA's constructor (zero generators dropped); `P` on the identifiers `1..k`; `cPZ` the same without rows (`PolyZonotope.conPolyZono`). `nearest` only (`Taylm.polyZonotope` is the sound one) |
+| `fromPolyZonotope` | `P`, `maxOrder` (default 6) | `PolyZonotope.taylmCora`, CORA.cpp's `from_poly_zonotope`. The variables are `1 a_j` for the factors, then one per independent generator. The monomial of each dependent generator is `1 a_k^E_kl` by `timesMerged` and `powBinary`, and coordinate `i` is `c_i` plus `G_li` times each monomial plus `GI_ji` times each `a_(p+j)` (`scale`, `plusMerged`, left to right), the error box joined; `T`, one model per coordinate, which hold `P` (`PolyZonotope.taylmCora_contains`) |
+| `polyZonotope`, `conPolyZono` | `T`, an array of models of one number of variables | `Taylm.polyZonotopeCora`, CORA.cpp's `poly_zonotope`: the terms of degree at least 1 as generators, the constant terms and the midpoints of the remainders in the center, the radii as independent generators, then CORA's constructor (zero generators dropped); `P` on the identifiers `1..k`; `cPZ` the same without rows (`PolyZonotope.conPolyZono`). Both hold the models (`Taylm.polyZonotopeCora_contains`) |
 
 `Taylm.composeLagrange` is CORA.cpp's `priv_compose`: around the constant term `c`, the series
 `sum_k a_k (T - c)^k` up to the model's order with the centers of the coefficients at `c`, and the
@@ -1661,10 +1685,8 @@ outside a function's domain (`log`, `asin`, `acos`, `tan`, the divisor) is an er
 `1/2 - (i - 1)`, the power `x^k` the running product of the ends from `1`, the range
 `[sqrt(hi) / hi^k, sqrt(lo) / lo^k]` (`[sqrt(lo), sqrt(hi)]` at `k = 0`) times that factor, then
 times `1 / k!` (fixtures 10857-10874, and 1200 random cases at orders 1 to 15; a hull that reaches
-`0` is an error, as in CORA.cpp). Not served: `reexpand`, which takes `std::pow` of the box's
-centers and radii; libm's `pow` is not correctly rounded, so repeated products would not agree bit
-for bit. The bounding methods `bnb`, `bnbAdv`, `linQuad` and `bernstein` of `interval`: CORA.cpp's loops are
-not yet formalized in its order, and `bnb` also takes `std::pow`.
+`0` is an error, as in CORA.cpp). The bounding methods `bnb`, `bnbAdv` and `bernstein` of `interval`
+and `reexpand` are in CORA.cpp's order (fixtures 15851-15870). Not served: the method `linQuad`.
 
 The network forms of CORA.cpp's port:
 
@@ -2005,7 +2027,7 @@ Rows of the further classes not served, by reason:
   planar polygon's box), `isequal` of vertex polytopes, and `box`, `interval`, `vertices`,
   `convHull`, `mtimes`, `plus` of a halfspace polytope. `matZonotope.volume`: no float definition.
 * A scalar with a proof obligation, a witness or a direction list. `ellipsoid`:
-  `isIntersecting`, `volume`, `plus`, `minkDiff` of two ellipsoids, `polygon`.
+  `isIntersecting`, `volume`, `minkDiff` of two ellipsoids, `polygon`.
 * `ellipsoid.enclose`: the outer hull of two ellipsoids is an SDP, an argument of `Ellipsoid.enclose`.
   `ellipsoid.generators` has only the real eigendecomposition, and `empty` no float definition.
 * `polygon`: `and` (`Polygon.and` is the box of each pair of boxes), `volume` (the box's area),

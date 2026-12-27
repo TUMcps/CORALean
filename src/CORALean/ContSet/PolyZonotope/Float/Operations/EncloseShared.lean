@@ -5,8 +5,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Operations.HalfDiff
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Midpoint
 public import CORALean.ContSet.PolyZonotope.Float.Operations.HalfDiffError
 public import CORALean.ContSet.PolyZonotope.Float.Operations.MidpointResidual
-public import CORALean.ContSet.Zonotope.Float.Operations.LinComb
-public import CORALean.ContSet.Zonotope.Float.Operations.Pick
+public import CORALean.ContSet.Zonotope.Float.Operations.EncloseCut
 
 @[expose] public section
 
@@ -34,7 +33,7 @@ the first one's; the theorem says so.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       13-November-2026
--- Last update:   ---
+-- Last update:   27-December-2026
 -- Reviewed:      ---
 
 
@@ -73,16 +72,6 @@ def PolyZonotope.step_encloseGap (c₁ c₂ : Vec 𝕋 n) (g₁ g₂ : Fin h →
     (fun l i => subUp (half (subUp (g₁ l i) (g₂ l i))) (half (subDown (g₁ l i) (g₂ l i)))))
     (fun _ i => subUp (half (subUp (c₁ i) (c₂ i))) (half (subDown (c₁ i) (c₂ i))))
 
-/-- The enclosure of the independent parts, CORA's `[(Gcut+Gequal)/2, cG, (Gcut-Gequal)/2]` (the
-center column in the middle) when both have as many generators, `Zonotope.linComb`'s otherwise. -/
-@[step_of PolyZonotope.encloseShared]
-def PolyZonotope.step_encloseIndep (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) : Zonotope (Vec 𝕋 n) :=
-  let Z := Zonotope.linComb Z₁ Z₂
-  if Z₁.h = Z₂.h then
-    Z.pick Z.h fun t =>
-      if t.val < Z₁.h then t.val else if t.val = Z₁.h then Z₁.h + Z₂.h else t.val - 1
-  else Z
-
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
@@ -92,7 +81,7 @@ def PolyZonotope.encloseShared (A B : PolyZonotope (Vec 𝕋 n)) (hh : B.h = A.h
   let g₂ : Fin A.h → Vec 𝕋 n := fun l => B.G (Fin.cast hh.symm l)
   -- `Z = enclose(zonotope([0, GI1]), zonotope([0, GI2]))`
   let Z : Zonotope (Vec 𝕋 n) :=
-    PolyZonotope.step_encloseIndep ⟨A.q, fun _ => zero, A.GI, Interval.origin n⟩
+    Zonotope.encloseCut ⟨A.q, fun _ => zero, A.GI, Interval.origin n⟩
       ⟨B.q, fun _ => zero, B.GI, Interval.origin n⟩
   { p := A.p + 1
     h := A.h + A.h + 1

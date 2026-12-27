@@ -4,6 +4,7 @@ import CORALean.ContSet.ConPolyZono.Float.Operations.CartProd
 import CORALean.ContSet.ConPolyZono.Float.Operations.Compact
 import CORALean.ContSet.ConPolyZono.Float.Operations.ConvHull
 import CORALean.ContSet.ConPolyZono.Float.Operations.Empty
+import CORALean.ContSet.ConPolyZono.Float.Operations.EncloseShared
 import CORALean.ContSet.ConPolyZono.Float.Operations.ExactPlus
 import CORALean.ContSet.ConPolyZono.Float.Operations.GetSubset
 import CORALean.ContSet.ConPolyZono.Float.Operations.Intersection
@@ -190,6 +191,24 @@ def handleConPolyZonoExactPlus (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   if hp : a.p = b.p then pure [aux_set dops "cPZ" (ConPolyZono.exactPlus a b hp)]
   else throw s!"exactPlus: the sets have {a.p} and {b.p} factors, they must share them"
 
+/-- `conPolyZono.enclose`: the segments between the points of two sets at equal factors
+(`ConPolyZono.encloseShared`); both have the same exponents and constraints. -/
+def handleConPolyZonoEnclose (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "enclose" req ["cPZ", "cPZ2"]
+  let ⟨_, a, b⟩ ← aux_pair dops req
+  let rows := fun {p h : Nat} (E : Fin p → Fin h → ℕ) =>
+    (List.finRange h).map fun l => (List.finRange p).map fun k => E k l
+  let nums := fun {r c : Nat} (M : Mat 𝕋 r c) => (printMat dops.showExact M).compress
+  -- the same constraints, as they are written
+  let same := a.p == b.p && rows a.E == rows b.E && a.cons.m == b.cons.m &&
+    rows a.cons.R == rows b.cons.R && nums a.cons.A == nums b.cons.A &&
+    nums (fun i (_ : Fin 1) => a.cons.b i) == nums (fun i (_ : Fin 1) => b.cons.b i) &&
+    nums (fun i (_ : Fin 1) => a.cons.b_error i) == nums (fun i (_ : Fin 1) => b.cons.b_error i)
+  if hh : b.h = a.h then
+    if same then
+      return [aux_set dops "cPZ" (a.encloseShared b.polyZonotope (hashedColumnOrder #[]) hh)]
+  throw "enclose: the sets need the same factors, exponents and constraints"
+
 /-- `conPolyZono.split`: the halves of the box `I` along coordinate `dim`, intersected with the set
 (`ConPolyZono.splitWith`). -/
 def handleConPolyZonoSplit (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -332,8 +351,8 @@ private def aux_minkDiff (op : String) (dops : DtypeOps 𝕋) (req : Json) : Res
 
 /-- Every op of this file, without the `conPolyZono.` prefix. -/
 def conPolyZonoOpNames : List String :=
-  [ "and", "cartProd", "center", "compact", "convHull", "dim", "empty", "exactPlus", "getSubset",
-    "interval", "isBounded", "isequal", "lift", "linComb", "mtimes", "ofConZonotope",
+  [ "and", "cartProd", "center", "compact", "convHull", "dim", "empty", "enclose", "exactPlus",
+    "getSubset", "interval", "isBounded", "isequal", "lift", "linComb", "mtimes", "ofConZonotope",
     "ofPolyZonotope",
     "ofZonotope", "origin", "plus", "polyZonotope", "project", "quadMap", "reduce", "representsa",
     "rescale", "split", "splitDepFactor", "splitLongestGen", "zonotope", "isIntersecting",
@@ -368,6 +387,7 @@ def handleConPolyZonoOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       checkFields op req ["n"]
       pure [aux_set dops "cPZ" (ConPolyZono.empty (𝕋 := 𝕋) (← natField req "n"))])
   | "exactPlus" => some (handleConPolyZonoExactPlus dops req)
+  | "enclose" => some (handleConPolyZonoEnclose dops req)
   | "getSubset" => some (handleConPolyZonoGetSubset dops req)
   | "isequal" => some (do
       checkFields op req ["cPZ", "cPZ2", "tol"]

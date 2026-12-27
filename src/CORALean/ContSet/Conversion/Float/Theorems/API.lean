@@ -62,6 +62,7 @@ public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeConPolyZono
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeConZonotopeContains
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeEllipsoidContains
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeIntervalContains
+public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeTaylmCoraContains
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeTaylmExact
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeContains
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeEvenContains
@@ -75,6 +76,7 @@ public import CORALean.ContSet.Conversion.Float.Theorems.SpectraShadowZonotopeCo
 public import CORALean.ContSet.Conversion.Float.Theorems.TaylmConPolyZonoContains
 public import CORALean.ContSet.Conversion.Float.Theorems.TaylmIntervalContains
 public import CORALean.ContSet.Conversion.Float.Theorems.TaylmPolyZonotopeContains
+public import CORALean.ContSet.Conversion.Float.Theorems.TaylmPolyZonotopeCoraContains
 public import CORALean.ContSet.Conversion.Float.Theorems.VPolytopeConZonotopeContains
 public import CORALean.ContSet.Conversion.Float.Theorems.VPolytopeHPolytopeContains
 public import CORALean.ContSet.Conversion.Float.Theorems.VPolytopeIntervalMatrixContains

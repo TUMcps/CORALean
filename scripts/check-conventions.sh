@@ -203,6 +203,14 @@ src/CORALean/ContSet/Zonotope/Float/Theorems/IntersectStripCoraOuter.lean | the 
 src/CORALean/ContSet/Zonotope/Float/Operations/ReduceCombastelCora.lean | CORA.cpp's reduce_combastel in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSysDT/Definitions/ObserveStripCutCora.lean | the cuts of CORA.cpp's strip-based observers, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveDataCoraFloat.lean | CORA.cpp's data of the observers in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContDynamics/LinearSysDT/Theorems/ObserveDataCoraFloatMem.lean | ObserveDataCoraFloat holds the exact data, not a refutation
+src/CORALean/ContDynamics/LinearSysDT/Theorems/ObserveStripBasedCoraFloatOuter.lean | the enclosure theorem of ObserveStripBasedCoraFloat, not a refutation
+src/CORALean/ContDynamics/LinearSysDT/Theorems/ObservePropagationCoraFloatOuter.lean | the enclosure theorem of ObservePropagationCoraFloat, not a refutation
+src/CORALean/ContDynamics/LinearSysDT/Theorems/ObserveIntervalCoraFloatOuter.lean | the enclosure theorem of ObserveIntervalCoraFloat, not a refutation
+src/CORALean/ContDynamics/LinearSysDT/Definitions/ObserveIntervalStateCora.lean | the state of ObserveIntervalCoraFloat, not a refutation
+src/CORALean/ContSet/Conversion/Float/Theorems/PolyZonotopeTaylmCoraContains.lean | the enclosure theorem of PolyZonotope_to_TaylmCora, not a refutation
+src/CORALean/ContSet/Conversion/Float/Theorems/TaylmPolyZonotopeCoraContains.lean | the enclosure theorem of Taylm_to_PolyZonotopeCora, not a refutation
+src/CORALean/ContSet/Interval/Float/Operations/HalveCora.lean | the halving of CORA.cpp by a division, not a refutation: the name says whose rounding it is
 src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveStripBasedCoraFloat.lean | CORA.cpp's strip-based observers in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSysDT/Operations/ObservePropagationCoraFloat.lean | CORA.cpp's intersection-free observers in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveIntervalCoraFloat.lean | CORA.cpp's interval observer in its own order, not a refutation: the name says whose algorithm it is
@@ -228,7 +236,6 @@ src/CORALean/ContSet/Zonotope/Float/Operations/ReduceUnderApproxSumCora.lean | C
 src/CORALean/ContDynamics/LinearSys/Operations/ReachInnerCora.lean | CORA.cpp's Inner reachable sets of a linear system in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSys/Operations/ReachInnerStatesCora.lean | CORA.cpp's Inner state sets of a linear system in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContSet/Ellipsoid/Float/Operations/GeneratorColumnsCora.lean | CORA.cpp's priv_generator_columns of an ellipsoid in its own order, not a refutation: the name says whose algorithm it is
-src/CORALean/ContSet/Conversion/Float/Operations/Ellipsoid_to_ConPolyZonoCora.lean | CORA.cpp's Ellipsoid::con_poly_zono in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContSet/Conversion/Float/Operations/Ellipsoid_to_PolyZonotopeCora.lean | CORA.cpp's Ellipsoid::poly_zonotope in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSys/Operations/SupportCounterexample.lean | the corrected counterexample of [1, Sec. 4.2], which the verification search extracts a run from; a repair, not a refutation
 src/CORALean/ContDynamics/LinearSys/Theorems/HeldSimSupportCounterexample.lean | the corrected counterexample reaches the lower bound exactly; a repair that other theorems use

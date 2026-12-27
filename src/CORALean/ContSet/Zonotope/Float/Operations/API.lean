@@ -184,6 +184,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.TripleTerms
 public import CORALean.ContSet.Zonotope.Float.Operations.DirReach
 public import CORALean.ContSet.Zonotope.Float.Operations.ZonotopeNormAt
 public import CORALean.ContSet.Zonotope.Float.Operations.MoveCenter
+public import CORALean.ContSet.Zonotope.Float.Operations.MtimesIntervalMatStored
 
 /-!
 # What `Zonotope` computes

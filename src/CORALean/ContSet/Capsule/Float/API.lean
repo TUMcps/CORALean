@@ -37,6 +37,7 @@ public import CORALean.ContSet.Capsule.Float.Theorems.OriginExact
 public import CORALean.ContSet.Capsule.Float.Theorems.EmptyExact
 public import CORALean.ContSet.Capsule.Float.Theorems.ProjectExact
 public import CORALean.ContSet.Capsule.Float.Theorems.BoundDotLe
+public import CORALean.ContSet.Capsule.Float.Theorems.BoundDotUpLe
 public import CORALean.ContSet.Capsule.Float.Theorems.RadiusLe
 public import CORALean.ContSet.Capsule.Float.Theorems.PlusOuter
 public import CORALean.ContSet.Capsule.Float.Theorems.MtimesOuter

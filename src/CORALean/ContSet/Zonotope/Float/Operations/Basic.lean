@@ -97,6 +97,18 @@ def Zonotope.pointHi (Z : Zonotope (Vec 𝕋 n)) (β : Vec 𝕋 Z.h) : Vec 𝕋 
   addUp (Z.c i) (dotUp (fun j => Z.G j i) β)
 
 
+-- ====================================  `Zonotope.pointIn`  ==================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       27-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- A point known to within a box, as a zonotope without generators: the lower corner is stored and
+the box around it is the error box, so a box that is a point gives `Zonotope.point`. -/
+def Zonotope.pointIn (I : Interval (Vec 𝕋 n)) : Zonotope (Vec 𝕋 n) :=
+  { Zonotope.point I.inf with I_error := Interval.residual I.inf I.sup I.inf }
+
+
 -- ====================================  `Zonotope.pointLo`  ==================================== --
 -- Authors:       Claude Opus 5.5
 -- Written:       04-October-2026

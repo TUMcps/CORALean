@@ -2,6 +2,8 @@ module
 
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseRowsFloatEq
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatDerivMem
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatDom
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprDiffHasDerivAt
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEvalDiffDiffComm
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularAtContDiffAt
@@ -96,116 +98,6 @@ private theorem aux_taylor {g G₁ G₂ : ℝ → ℝ} (hg : ∀ s ∈ Set.Icc (
   refine ⟨c, ⟨hc.1.le, (hc.2.trans hs₁.2).le⟩, ?_⟩
   linarith
 
-/-- The `i`-th box of a row of boxes built by `Array.ofFn`. -/
-private theorem aux_getD_ofFn {α : Type} {k : ℕ} (g : Fin k → α) (d : α) (i : Fin k) :
-    (Array.ofFn g).getD i d = g i := by
-  simp [Array.getD_eq_getD_getElem?]
-
-/-- What `dom` accepts: every tree of the field and of its first and second derivatives passes the
-check on the box. -/
-private theorem aux_dom {p : ℕ} {f : Fin n → DynExpr 𝕋} {X : Interval (Vec 𝕋 n)}
-    {U : Interval (Vec 𝕋 m)}
-    (hD : (NonlinearSys.dynModelFloat p n m f).dom X U = true) : -- --- CONCL ---
-    (∀ i, (f i).isRegularCheck p X U = true)
-      ∧ (∀ i (a : Fin (n + m)), ((f i).diff n a).isRegularCheck p X U = true)
-      ∧ ∀ i (a b : Fin (n + m)), (((f i).diff n ↑(min a b)).diff n
-        ↑(max a b)).isRegularCheck p X U = true := by -- --- PROOF ---
-  simp only [NonlinearSys.dynModelFloat, DynExpr.encloseRowsFloat_eq,
-    Interval.materialise_eq, Bool.and_eq_true,
-    Array.all_eq_true', Array.mem_ofFn, Array.mem_map, forall_exists_index,
-    forall_apply_eq_imp_iff, and_imp] at hD
-  refine ⟨hD.1.1, hD.1.2, fun i a b => ?_⟩
-  simpa [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, (min a b).isLt] using hD.2 i a b
-
-/-- A tree's value at a point of a box it passes the check on lies between the ends of its
-range. -/
-private theorem aux_mem {p : ℕ} {e : DynExpr 𝕋} {X : Interval (Vec 𝕋 n)}
-    {U : Interval (Vec 𝕋 m)} (he : e.isRegularCheck p X U = true) {x : Vec ℝ n} {u : Vec ℝ m}
-    (hx : x ∈ X.toSet) (hu : u ∈ U.toSet) :
-    toReal ((e.encloseFloat p X U).inf 0) ≤ e.eval x u
-      ∧ e.eval x u ≤ toReal ((e.encloseFloat p X U).sup 0) :=
-  DynExpr.encloseFloat_mem_of_isInDomain (DynExpr.isRegularCheck_sound he).1 hx hu 0
-
-/-- The field box holds the trees' values. -/
-private theorem aux_f_mem {p : ℕ} {f : Fin n → DynExpr 𝕋}
-    {X : Interval (Vec 𝕋 n)} {U : Interval (Vec 𝕋 m)}
-    (hD : (NonlinearSys.dynModelFloat p n m f).dom X U = true) {x : Vec ℝ n} {u : Vec ℝ m}
-    (hx : x ∈ X.toSet) (hu : u ∈ U.toSet) : -- --- CONCL ---
-    (fun i => (f i).eval x u)
-      ∈ ((NonlinearSys.dynModelFloat p n m f).f X U).toSet := by -- --- PROOF ---
-  intro i
-  set M := NonlinearSys.dynModelFloat p n m f with hM
-  show toReal ((M.f X U).inf i) ≤ (f i).eval x u ∧ (f i).eval x u ≤ toReal ((M.f X U).sup i)
-  simpa [hM, NonlinearSys.dynModelFloat, DynExpr.encloseRowsFloat_eq,
-    Interval.materialise_eq, aux_getD_ofFn] using
-    aux_mem ((aux_dom hD).1 i) hx hu
-
-/-- The state Jacobian box holds, in row `i`, the first derivatives at a point `(xs i, us i)` of
-the boxes. -/
-private theorem aux_jacX_mem {p : ℕ} {f : Fin n → DynExpr 𝕋}
-    {X : Interval (Vec 𝕋 n)} {U : Interval (Vec 𝕋 m)}
-    (hD : (NonlinearSys.dynModelFloat p n m f).dom X U = true) {xs : Fin n → Vec ℝ n}
-    {us : Fin n → Vec ℝ m} (hx : ∀ i, xs i ∈ X.toSet) (hu : ∀ i, us i ∈ U.toSet) : -- --- CONCL ---
-    (fun i j => ((f i).diff n j).eval (xs i) (us i) : Mat ℝ n n)
-      ∈ ((NonlinearSys.dynModelFloat p n m f).jacX X U).toSet := by -- --- PROOF ---
-  rintro ⟨i, j⟩
-  set M := NonlinearSys.dynModelFloat p n m f with hM
-  set e := (f i).diff n j
-  show toReal ((M.jacX X U).inf i j) ≤ e.eval (xs i) (us i)
-    ∧ e.eval (xs i) (us i) ≤ toReal ((M.jacX X U).sup i j)
-  have hj : (j : ℕ) < n + m := by omega
-  simpa [hM, e, NonlinearSys.dynModelFloat, DynExpr.encloseRowsFloat_eq,
-    Interval.materialise_eq, aux_getD_ofFn,
-    Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hj] using
-    aux_mem ((aux_dom hD).2.1 i (Fin.castAdd m j)) (hx i) (hu i)
-
-/-- The input Jacobian box holds, in row `i`, the first derivatives by the inputs at a point
-`(xs i, us i)` of the boxes. -/
-private theorem aux_jacU_mem {p : ℕ} {f : Fin n → DynExpr 𝕋}
-    {X : Interval (Vec 𝕋 n)} {U : Interval (Vec 𝕋 m)}
-    (hD : (NonlinearSys.dynModelFloat p n m f).dom X U = true) {xs : Fin n → Vec ℝ n}
-    {us : Fin n → Vec ℝ m} (hx : ∀ i, xs i ∈ X.toSet) (hu : ∀ i, us i ∈ U.toSet) : -- --- CONCL ---
-    (fun i j => ((f i).diff n (n + j)).eval (xs i) (us i) : Mat ℝ n m)
-      ∈ ((NonlinearSys.dynModelFloat p n m f).jacU X U).toSet := by -- --- PROOF ---
-  rintro ⟨i, j⟩
-  set M := NonlinearSys.dynModelFloat p n m f with hM
-  set e := (f i).diff n (n + j)
-  show toReal ((M.jacU X U).inf i j) ≤ e.eval (xs i) (us i)
-    ∧ e.eval (xs i) (us i) ≤ toReal ((M.jacU X U).sup i j)
-  simpa [hM, e, NonlinearSys.dynModelFloat, DynExpr.encloseRowsFloat_eq,
-    Interval.materialise_eq, aux_getD_ofFn,
-    Array.getD_eq_getD_getElem?] using
-    aux_mem ((aux_dom hD).2.1 i (Fin.natAdd n j)) (hx i) (hu i)
-
-/-- The Hessian box of component `i` holds its second derivatives at a point of the boxes. -/
-private theorem aux_hess_mem {p : ℕ} {f : Fin n → DynExpr 𝕋}
-    {X : Interval (Vec 𝕋 n)} {U : Interval (Vec 𝕋 m)}
-    (hD : (NonlinearSys.dynModelFloat p n m f).dom X U = true) {x : Vec ℝ n} {u : Vec ℝ m}
-    (hx : x ∈ X.toSet) (hu : u ∈ U.toSet) (i : Fin n) : -- --- CONCL ---
-    (fun a b => (((f i).diff n a).diff n b).eval x u : Mat ℝ (n + m) (n + m))
-      ∈ ((NonlinearSys.dynModelFloat p n m f).hess X U i).toSet := by -- --- PROOF ---
-  rintro ⟨a, b⟩
-  set M := NonlinearSys.dynModelFloat p n m f with hM
-  -- the entry's tree, and the second derivative it stands for, by the symmetry of the Hessian
-  set e := ((f i).diff n ↑(min a b)).diff n ↑(max a b) with he
-  have hsymm : (((f i).diff n a).diff n b).eval x u = e.eval x u := by
-    rcases le_total a b with h | h
-    · rw [he, min_eq_left h, max_eq_right h]
-    · rw [he, min_eq_right h, max_eq_left h]
-      have hreg : ∀ {e : DynExpr 𝕋}, e.isRegularCheck p X U = true → e.IsRegularAt x u :=
-        fun h => (DynExpr.isRegularCheck_sound h).2 _ hx _ hu
-      exact DynExpr.eval_diff_diff_comm (hreg ((aux_dom hD).1 i))
-        fun v => hreg ((aux_dom hD).2.1 i v)
-  show toReal ((M.hess X U i).inf a b) ≤ (((f i).diff n a).diff n b).eval x u
-    ∧ (((f i).diff n a).diff n b).eval x u ≤ toReal ((M.hess X U i).sup a b)
-  rw [hsymm]
-  show toReal ((M.hess X U i).inf a b) ≤ e.eval x u ∧ e.eval x u ≤ toReal ((M.hess X U i).sup a b)
-  simpa [hM, e, NonlinearSys.dynModelFloat, DynExpr.encloseRowsFloat_eq,
-    Interval.materialise_eq, aux_getD_ofFn,
-    Array.getD_eq_getD_getElem?] using
-    aux_mem ((aux_dom hD).2.2 i a b) hx hu
-
-
 omit [ToRat 𝕋] in
 /-- A field that is `C¹` at every point of a box is Lipschitz in the state a little beyond it: the
 points where it is `C¹` are open, so they hold a closed neighborhood of the box, compact and
@@ -260,13 +152,15 @@ theorem NonlinearSys.dynModelFloat_encloses {p : ℕ} {f : Fin n → DynExpr �
     fun X U hD => ?_⟩, fun X U xs us hD hDs hxs hus x hx u hu => ?_⟩
   -- 1. the field
   · rw [hsys]
-    exact aux_f_mem hD hx hu
+    exact (NonlinearSys.dynModelFloat_deriv_mem (xs := fun _ => x) (us := fun _ => u) hD
+      (fun _ => hx) fun _ => hu).1
   -- 2. the slope: per row the mean value theorem on the segment
   · set dx := x - x'
     set du := u - u'
     have hline : ∀ i, ∀ s ∈ Set.Icc (0 : ℝ) 1, HasDerivAt _ _ s := fun i s hs =>
       DynExpr.hasDerivAt_eval_line (dx := dx) (du := du)
-        (hreg ((aux_dom hD).1 i) (aux_segment_mem hx hx' hs) (aux_segment_mem hu hu' hs))
+        (hreg ((NonlinearSys.dynModelFloat_dom hD).1 i) (aux_segment_mem hx hx' hs)
+          (aux_segment_mem hu hu' hs))
     have hrow : ∀ i, ∃ c ∈ Set.Ioo (0 : ℝ) 1, (f i).eval x u - (f i).eval x' u'
         = ∑ v : Fin (n + m), ((f i).diff n v).eval (x' + c • dx) (u' + c • du)
           * Fin.append dx du v := by
@@ -283,9 +177,9 @@ theorem NonlinearSys.dynModelFloat_encloses {p : ℕ} {f : Fin n → DynExpr �
     -- the slope's rows: the derivatives at that row's point, inside the boxes
     choose c hc hceq using hrow
     have hcI : ∀ i, c i ∈ Set.Icc (0 : ℝ) 1 := fun i => Set.Ioo_subset_Icc_self (hc i)
-    refine ⟨_, aux_jacX_mem hD (fun i => aux_segment_mem hx hx' (hcI i))
-      (fun i => aux_segment_mem hu hu' (hcI i)), _, aux_jacU_mem hD
-      (fun i => aux_segment_mem hx hx' (hcI i)) (fun i => aux_segment_mem hu hu' (hcI i)), ?_⟩
+    obtain ⟨_, hJx, hJu, _⟩ := NonlinearSys.dynModelFloat_deriv_mem hD
+      (fun i => aux_segment_mem hx hx' (hcI i)) (fun i => aux_segment_mem hu hu' (hcI i))
+    refine ⟨_, hJx, _, hJu, ?_⟩
     rw [hsys, hsys]
     funext i
     rw [Pi.sub_apply, hceq i, hsplit]
@@ -295,7 +189,8 @@ theorem NonlinearSys.dynModelFloat_encloses {p : ℕ} {f : Fin n → DynExpr �
         ContDiffAt ℝ 1 (fun z : Vec ℝ n × Vec ℝ m => sys.f z.1 z.2) (x, u) := by
       intro x hx u hu
       simp only [hsys]
-      exact contDiffAt_pi.mpr fun i => (hreg ((aux_dom hD).1 i) hx hu).contDiffAt
+      exact contDiffAt_pi.mpr fun i =>
+        (hreg ((NonlinearSys.dynModelFloat_dom hD).1 i) hx hu).contDiffAt
     exact aux_lipschitz_near hC
   -- 4. the expansion: per row Rolle's theorem twice on the segment from the point
   · set x₀ := toRealVec xs
@@ -311,19 +206,20 @@ theorem NonlinearSys.dynModelFloat_encloses {p : ℕ} {f : Fin n → DynExpr �
       have hsegu := fun s hs => aux_segment_mem (s := s) hu hus hs
       obtain ⟨c, hc, h⟩ := aux_taylor (g := fun s => (f i).eval (x₀ + s • dx) (u₀ + s • du))
         (fun s hs => DynExpr.hasDerivAt_eval_line
-          (hreg ((aux_dom hD).1 i) (hseg s hs) (hsegu s hs)))
+          (hreg ((NonlinearSys.dynModelFloat_dom hD).1 i) (hseg s hs) (hsegu s hs)))
         (fun s hs => HasDerivAt.fun_sum fun v _ => ((DynExpr.hasDerivAt_eval_line
-          (hreg ((aux_dom hD).2.1 i v) (hseg s hs) (hsegu s hs))).mul_const _))
+          (hreg ((NonlinearSys.dynModelFloat_dom hD).2.1 i v) (hseg s hs)
+            (hsegu s hs))).mul_const _))
       refine ⟨c, hc, ?_⟩
       simpa [dx, du] using h
     -- the Jacobian at the point, the Hessian at each row's point of the segment
     choose c hc hceq using hrow
     have hp : x₀ ∈ (Interval.point xs).toSet := Interval.mem_point (α := Vec 𝕋 n) xs
     have hq : u₀ ∈ (Interval.point us).toSet := Interval.mem_point (α := Vec 𝕋 m) us
-    refine ⟨_, aux_jacX_mem (xs := fun _ => x₀) (us := fun _ => u₀) hDs (fun _ => hp)
-      (fun _ => hq), _, aux_jacU_mem (xs := fun _ => x₀) (us := fun _ => u₀) hDs
-      (fun _ => hp) (fun _ => hq), _, fun i => aux_hess_mem hD
-      (aux_segment_mem hx hxs (hc i)) (aux_segment_mem hu hus (hc i)) i, ?_⟩
+    obtain ⟨_, hJx, hJu, _⟩ := NonlinearSys.dynModelFloat_deriv_mem (xs := fun _ => x₀)
+      (us := fun _ => u₀) hDs (fun _ => hp) (fun _ => hq)
+    refine ⟨_, hJx, _, hJu, _, (NonlinearSys.dynModelFloat_deriv_mem hD
+      (fun i => aux_segment_mem hx hxs (hc i)) (fun i => aux_segment_mem hu hus (hc i))).2.2.2, ?_⟩
     rw [hsys, hsys]
     funext i
     rw [Pi.sub_apply, hceq i, hsplit]

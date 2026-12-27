@@ -15,7 +15,7 @@ Along a run whose next output is the value of the trees `f`, the next window is 
 ## Inputs
 * `f` – trees of the next output
 * `y` – outputs of the run
-* `v` – inputs of every step
+* `v` – the inputs the next output reads
 * `k` – start of the window
 * `s` – coordinate of the window
 
@@ -44,10 +44,10 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {q m p : ℕ}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem NonlinearARX.eval_windowTrees (f : Fin q → DynExpr 𝕋) {y : ℕ → Vec ℝ q}
-    {v : ℕ → Vec ℝ m} (hy : ∀ k i, y (k + p) i = (f i).eval (NonlinearARX.stack p y k) (v k))
-    (k : ℕ) (s : Fin (p * q)) : -- --- CONCL ---
+    {v : Vec ℝ m} (k : ℕ) (hy : ∀ i, y (k + p) i = (f i).eval (NonlinearARX.stack p y k) v)
+    (s : Fin (p * q)) : -- --- CONCL ---
     NonlinearARX.stack p y (k + 1) s
-      = (NonlinearARX.windowTrees f s).eval (NonlinearARX.stack p y k) (v k) := by -- --- PROOF ---
+      = (NonlinearARX.windowTrees f s).eval (NonlinearARX.stack p y k) v := by -- --- PROOF ---
   have hs := (finProdFinEquiv.symm s).1.isLt
   unfold NonlinearARX.windowTrees
   split_ifs with h

@@ -28,6 +28,7 @@ import CORALean.Examples.Oracle.Ops.NonlinDASysOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OnlineAnalyzerOps
 import CORALean.Examples.Oracle.Ops.OutputModelOps
+import CORALean.Examples.Oracle.Ops.NonlinearReachDTOps
 import CORALean.Examples.Oracle.Ops.PartitionOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps2
@@ -112,6 +113,7 @@ def classOpNames : List String :=
   linearSysOpNames.map ("linearSys." ++ ·) ++
   verifySearchOpNames.map ("linearSys." ++ ·) ++ krylovOpNames.map ("krylov." ++ ·) ++
   linearSysDTOpNames.map ("linearSysDT." ++ ·) ++ outputModelOpNames ++
+  nonlinearReachDTOpNames ++
   locationOpNames.map ("location." ++ ·) ++
   linearResetOpNames.map ("linearReset." ++ ·) ++
   linearResetSoundOpNames.map ("linearReset." ++ ·) ++
@@ -166,7 +168,9 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "linearSysDT" => (handleLinearSysDTOp dops name req).orElse fun _ =>
     handleOutputModelOp dops cls name req
   -- the discrete-time and ARX systems
-  | "linearARX" | "nonlinearARX" | "nonlinearSysDT" => handleOutputModelOp dops cls name req
+  | "linearARX" | "nonlinearARX" | "nonlinearSysDT" =>
+    (handleOutputModelOp dops cls name req).orElse fun _ =>
+    handleNonlinearReachDTOp dops cls name req
   | "krylov" => handleKrylovOp dops name req
   | "location" => handleLocationOp dops name req
   | "linearReset" => (handleLinearResetOp dops name req).orElse fun _ =>

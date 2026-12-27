@@ -9,10 +9,10 @@ import CORALean.Specification.OnlineReachSetAnalyzer.Operations.ObserveSetFloat
 
 `onlineReachSetAnalyzer.<name>` runs CORALean's float definitions
 (Specification/OnlineReachSetAnalyzer/Operations/) on boxes: `mk?` of the desugared formula
-`phi`, `observeSetFloat` of each observation in `obs` (CORA.cpp's tie test with `eps`),
-`forcePropagationFloat` if `force`, then `getVerdict`. The four names serve the same run. The
-float definitions have no soundness theorem, so the ops are served at `nearest` only; the wire
-format is in experiments/oracle/README.md.
+`phi`, `observeSetFloat` of each observation in `obs`, `forcePropagationFloat` if `force`, then
+`getVerdict`. The four names serve the same run. Times are compared exactly, which
+`observeSetFloat_sound` needs; `eps` other than `0`, CORA's tolerance for a tie, is served at
+`nearest` only. The wire format is in experiments/oracle/README.md.
 
 ## Inputs
 * `dops` – dtype operations
@@ -25,7 +25,7 @@ format is in experiments/oracle/README.md.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       16-December-2026
--- Last update:   ---
+-- Last update:   27-December-2026
 -- Reviewed:      ---
 
 
@@ -74,6 +74,35 @@ private def aux_some {α : Type} (op what : String) : Option α → Except Strin
   | some a => pure a
   | none => throw s!"{op}: {what} (CORA:wrongValue)"
 
+/-- The analyzer of `phi`, `observeSetFloat` of every observation, `forcePropagationFloat` if
+`force`, and the verdict (`observeSetFloat_sound`). -/
+private def aux_run (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp := do
+  checkFields op req ["n", "aps", "phi", "propFreq", "drop", "eps", "obs", "force"]
+  let n ← natField req "n"
+  let aps ← (← arrField req "aps").toList.mapM (parseBoxAp dops n)
+  let φ ← aux_parseFormula dops aps (← field req "phi")
+  -- the analyzer of the formula
+  let freq ← natField req "propFreq"
+  let drop ← boolFieldOr req "drop" true
+  let eps ← match fieldOpt req "eps" with
+    | none => pure FloatOps.zero
+    | some _ => do dops.readExact "eps" (← scalarField req "eps")
+  if dops.guaranteed && !(FloatOps.le eps FloatOps.zero && FloatOps.le FloatOps.zero eps) then
+    throw s!"{op}: at the guaranteed dtype `{dops.label}` ties are exact, `eps` must be 0"
+  let obj ← aux_some op "no analyzer of the formula"
+    (OnlineReachSetAnalyzer.mk? (S := ℐ𝒱[𝕋]) (d := n) φ freq drop)
+  -- the observations in turn, then the forced propagation
+  let obs ← (← arrField req "obs").toList.mapM fun o => do
+    pure (← parseIntervalVecFixed dops.readExact n (← field o "set"),
+      ← parseStlInterval dops (← field o "I"), ← natField o "loc")
+  let obj ← aux_some op "an observation fails" (obs.foldlM (fun obj o =>
+    obj.observeSetFloat eps o.1 o.2.1 o.2.2) obj)
+  let obj ← if ← boolFieldOr req "force" false then
+      aux_some op "the propagation fails" (obj.forcePropagationFloat eps)
+    else pure obj
+  let v ← aux_some op "an analyzer without nodes" obj.getVerdict
+  pure [("verdict", printTruth v), ("numObservations", Lean.toJson obj.numObservations)]
+
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
@@ -81,32 +110,10 @@ private def aux_some {α : Type} (op what : String) : Option α → Except Strin
 @[noinline, nospecialize]
 def handleOnlineReachSetAnalyzerOp (dops : DtypeOps 𝕋) (op : String) (req : Json) :
     Option Resp :=
-  if !(["onlineReachSetAnalyzer", "observeSet", "forcePropagation", "getVerdict"].contains op)
-  then none else some (do
-    checkFields op req ["n", "aps", "phi", "propFreq", "drop", "eps", "obs", "force"]
-    if dops.guaranteed then
-      throw s!"{op}: not served at the guaranteed dtype `{dops.label}`: the float analyzer decides \
-        ties by CORA's epsilon test; use dtype `nearest`"
-    let n ← natField req "n"
-    let aps ← (← arrField req "aps").toList.mapM (parseBoxAp dops n)
-    let φ ← aux_parseFormula dops aps (← field req "phi")
-    -- the analyzer of the formula
-    let freq ← natField req "propFreq"
-    let drop ← boolFieldOr req "drop" true
-    let eps ← dops.readExact "eps" (← scalarField req "eps")
-    let obj ← aux_some op "no analyzer of the formula"
-      (OnlineReachSetAnalyzer.mk? (S := ℐ𝒱[𝕋]) (d := n) φ freq drop)
-    -- the observations in turn, then the forced propagation
-    let obs ← (← arrField req "obs").toList.mapM fun o => do
-      pure (← parseIntervalVecFixed dops.readExact n (← field o "set"),
-        ← parseStlInterval dops (← field o "I"), ← natField o "loc")
-    let obj ← aux_some op "an observation fails" (obs.foldlM (fun obj o =>
-      obj.observeSetFloat eps o.1 o.2.1 o.2.2) obj)
-    let obj ← if ← boolFieldOr req "force" false then
-        aux_some op "the propagation fails" (obj.forcePropagationFloat eps)
-      else pure obj
-    let v ← aux_some op "an analyzer without nodes" obj.getVerdict
-    pure [("verdict", printTruth v), ("numObservations", Lean.toJson obj.numObservations)])
+  match op with
+  | "onlineReachSetAnalyzer" | "observeSet" | "forcePropagation" | "getVerdict" =>
+    some (aux_run dops op req)
+  | _ => none
 
 /-- Every op of `onlineReachSetAnalyzer.`, without the prefix. -/
 def onlineReachSetAnalyzerOpNames : List String :=

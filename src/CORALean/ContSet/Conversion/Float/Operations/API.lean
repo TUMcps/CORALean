@@ -13,7 +13,6 @@ public import CORALean.ContSet.Conversion.Float.Operations.ConZonotope_to_Interv
 public import CORALean.ContSet.Conversion.Float.Operations.ConZonotope_to_IntervalTight
 public import CORALean.ContSet.Conversion.Float.Operations.ConZonotope_to_SpectraShadow
 public import CORALean.ContSet.Conversion.Float.Operations.Ellipsoid_to_ConPolyZono
-public import CORALean.ContSet.Conversion.Float.Operations.Ellipsoid_to_ConPolyZonoCora
 public import CORALean.ContSet.Conversion.Float.Operations.Ellipsoid_to_PolyZonotopeCora
 public import CORALean.ContSet.Conversion.Float.Operations.Ellipsoid_to_SpectraShadow
 public import CORALean.ContSet.Conversion.Float.Operations.Ellipsoid_to_Zonotope
