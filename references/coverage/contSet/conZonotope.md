@@ -219,3 +219,5 @@ refuted by the run, and its counterexample theorem is removed).
 **`supportFunc_` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): confirmed, as a crash: supportFunc_(conZonotope(0,1,0,1),1,'upper') (A=0, b=1) aborts with MATLAB:lang:StackOverflow (`aux_supportFunc_unconstrained` l. 87, `interval(dir'*cZ)`); with two generators (conZonotope(0,[1 1],[0 0],1)) the same; the public supportFunc, interval(cZ) and contains(cZ,0) abort too, and representsa(cZ,'emptySet') returns 0. With b=0 (the trivial row) supportFunc_ returns 1..
 
 **`or` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): or(conZonotope(`[0;0]`,eye(2)),ellipsoid(eye(2))) errors: Unrecognized function or variable 'Z' (confirmed).
+
+**`supportFunc_` — cora-issue, a direction orthogonal to all generators.** `aux_trySpecialCases` returns the center as the support vector, also if the constraints exclude it or the set is empty. MATLAB R2024b, CORA v2026.1.0 (904a444): for conZonotope(`[0;0]`,`[1;0]`,1,1), the point (1, 0), the support vector along `[0;1]` is `[0;0]`; with the offset 3, an empty set, the value is 0 (confirmed).

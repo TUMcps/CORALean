@@ -253,6 +253,18 @@
       "kind": "unsound",
       "fix": null,
       "matlab": "confirmed"
+    },
+    "and_": {
+      "description": "halfspace and hyperplane cuts ignore independent generators",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "linComb": {
+      "description": "linear combination with a point calls a missing function",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "contSet/conZonotope": {
@@ -337,8 +349,20 @@
       "matlab": "confirmed"
     },
     "plus": {
-      "description": "cell array of summands: cellfun without cell, crash",
+      "description": "'inner' returns an outer set; cell array of summands crashes",
+      "kind": "unsound",
+      "matlab": "confirmed"
+    },
+    "supportFunc_": {
+      "description": "support vector is NaN for a flat ellipsoid",
       "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "zonotope": {
+      "description": "'outer:norm' by default calls a missing function",
+      "kind": "other",
+      "fix": null,
       "matlab": "confirmed"
     }
   },
@@ -373,6 +397,18 @@
     },
     "randPoint_": {
       "description": "all vertices of a flat interval; always errors",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "cartProd_": {
+      "description": "product with the empty interval is the other interval",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "mtimes": {
+      "description": "interval matrix times polytope is refused, though implemented",
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
@@ -566,6 +602,18 @@
       "description": "empty as point, $\\mathbb{R}^n$ as hyperplane, zero rows, halfspace crash",
       "kind": "other",
       "cex": "RepresentsaIntervalCora.lean",
+      "matlab": "confirmed"
+    },
+    "supportFunc_": {
+      "description": "support vector is NaN for an unbounded direction",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "and_": {
+      "description": "ignores equalities; keeps an edge of an empty intersection",
+      "kind": "other",
+      "fix": null,
       "matlab": "confirmed"
     }
   },
@@ -768,6 +816,18 @@
       "description": "valero loses a generator; five accepted techniques crash",
       "kind": "unsound",
       "cex": "ReduceValeroCora.lean",
+      "matlab": "confirmed"
+    },
+    "polytope": {
+      "description": "'outer:tight' and 'outer:volume' crash; generator combinations misaligned",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "randPoint_": {
+      "description": "boundary points are inside for parallel generators",
+      "kind": "other",
+      "fix": null,
       "matlab": "confirmed"
     }
   },
@@ -1101,6 +1161,12 @@
       "description": "rank-deficient matrix maps to the whole space",
       "kind": "other",
       "matlab": "confirmed"
+    },
+    "supportFunc_": {
+      "description": "support vector is NaN where the direction is zero",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "others/markovchain": {
@@ -1224,6 +1290,14 @@
     },
     "partition": {
       "description": "interval as state space calls interval/partition; always errors",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    }
+  },
+  "contSet/contSet": {
+    "randPoint": {
+      "description": "gaussian points tested in the wrong coordinates; too few",
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"

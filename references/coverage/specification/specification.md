@@ -87,3 +87,5 @@ row of `A x <= b`, so it gets `0` as a point on the boundary does; the distance 
 mismatch above is a wrong magnitude.
 
 **`robustness` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): robustness(specification(unit cube [0,1]^3,'safeSet'),`[2;2;0.5]`) = -2 and at `[2;2;2]` = -1.73205. robustness of the safe set 0<=x1<=1, x2=0 (a polytope with `Ae = [0 1]`) at (0.5, 1) = -0, where the distance to the set is 1 (confirmed).
+
+**`check` — cora-issue, the third output.** `indObj` looks for false entries of the reduced answer, so it is empty for a list of points. MATLAB R2024b, CORA v2026.1.0 (904a444): check(specification(polytope(`[1 0]`,1),'safeSet'),`[0 2 3;0 0 0]`) returns `indObj` = `[]`, the second point violates (confirmed).
