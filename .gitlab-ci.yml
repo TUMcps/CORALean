@@ -253,24 +253,24 @@ build:
     # 916 s (nearest fixtures) and 868 s (-unsound fixtures) in this job, the linked binaries 159 s
     # and 59 s locally. On 2026-12-25, with the fixtures grown since, one process took 844 s for the
     # nearest ones on a loaded 16-core machine; in four shards 286 s, the -unsound ones 39 s. Both
-    # self-tests at once, each in up to four shards.
-    - |
-      ORACLE=.lake/build/bin/oracle sh experiments/oracle/selftest.sh > selftest.log 2>&1 &
-      p1=$!
-      UNSOUND=1 REQ=experiments/oracle/requests-unsound.jsonl \
-        EXPECTED=experiments/oracle/expected-unsound.jsonl \
-        ORACLE=.lake/build/bin/oracle-unsound sh experiments/oracle/selftest.sh > selftest-unsound.log 2>&1 &
-      p2=$!
-      s=0; wait $p1 || s=1; wait $p2 || s=1
-      cat selftest.log selftest-unsound.log
-      echo "oracle self-tests took $(($(date +%s) - t0))s since the link started"
-      test "$s" -eq 0
+    # self-tests at once, each in up to four shards, and neither again for a binary and requests
+    # that passed before (the script says why that is enough).
+    - sh scripts/build/oracle-selftests.sh
+    - echo "oracle self-tests took $(($(date +%s) - t0))s since the link started"
     # What no proof can say: whether the machine and the C lake emits do what `IsTrustedHardware`
     # assumes. Sampled, exactly, against the soft-float `IEEE .binary64`; see the README.
     # Linked above, since the interpreter would run the toolchain's precompiled primitives, and
     # this is about the C compiled from our own definitions.
     - "\"$(dirname \"$(elan which lean)\")/clang\" --version | head -1"
     - .lake/build/bin/hardwarecheck | tee hardwarecheck.log
+    # On main the tested oracles are packed for `github-oracle`, which only pushes them: until
+    # 2026-12-27 it built and tested them once more, 16 minutes. `objdump` finds the glibc minimum.
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        apt-get install -y -qq --no-install-recommends binutils xz-utils
+        TESTED=1 DRY_RUN=1 sh scripts/build/github-oracle.sh
+        rm release/oracle-linux-x86_64 release/oracle-unsound-linux-x86_64
+      fi
   # Only for a failure of the runner itself. Not `script_failure`: the clone is
   # the one step that fails for reasons outside the tree and it retries itself
   # above, so a script failure here is a compile error, a warning, a demo whose
@@ -289,6 +289,7 @@ build:
       - hardwarecheck.log
       - selftest.log
       - selftest-unsound.log
+      - release/
     expire_in: 1 week
   rules:
     # The nightly pipeline runs `build-cold` instead.
@@ -488,30 +489,18 @@ github-mirror:
 # `oracle-<yyyymmdd>-<sha>` (steps: `scripts/build/github-oracle.sh`), where CORA.cpp's CI
 # downloads them. On main only, since `GITHUB_DEPLOY_KEY` is protected: by itself when the oracle's
 # requests change (every oracle batch touches `experiments/oracle/`), by hand otherwise. `needs`
-# waits for a green `build`, whose Lake cache it pulls, so the link costs minutes, not a rebuild.
+# waits for a green `build` and takes the archive that it packed: nothing is built here.
 github-oracle:
-  extends: [.lean-setup, .lake-cache]
+  image: debian:bookworm-slim
   needs: [build, conventions]
   interruptible: false
-  cache:
-    key:
-      files:
-        - lean-toolchain
-        - lake-manifest.json
-    paths:
-      - .lake-cache/
-    policy: pull
   before_script:
-    - !reference [.lean-setup, before_script]
-    # `objdump` for the glibc minimum, `xz` for the archive, `ssh` for the push.
-    - apt-get install -y -qq --no-install-recommends binutils xz-utils openssh-client
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates openssh-client
     - mkdir -p ~/.ssh && chmod 700 ~/.ssh
     - printf '%s' "$GITHUB_DEPLOY_KEY" | base64 -d > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
     - echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
   script:
-    - !reference [.lean-setup, script]
-    - sh scripts/build/github-oracle.sh
-  after_script: []
+    - PACKED=1 sh scripts/build/github-oracle.sh
   artifacts:
     paths:
       - release/oracle-linux-x86_64.tar.xz.sha256
