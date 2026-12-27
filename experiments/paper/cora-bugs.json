@@ -88,11 +88,11 @@
   },
   "contDynamics/linearSysDT": {
     "executeObserver": {
-      "description": "Hinf-G, ESO-A/B miss state; observers drop U, c, k, E",
+      "description": "Hinf-G, ESO-A to -D miss state; drop U,c,k,E",
       "kind": "unsound",
       "cex": "ObserveEsoA1D.lean",
       "fix": "ObserveEsoA.lean",
-      "matlab": "not run"
+      "matlab": "partly confirmed"
     },
     "reach": {
       "description": "last output set unchecked; violation at tFinal missed",
@@ -349,7 +349,7 @@
       "matlab": "confirmed"
     },
     "plus": {
-      "description": "'inner' returns an outer set; cell array of summands crashes",
+      "description": "'inner' returns outer set; cell and flat summands crash",
       "kind": "unsound",
       "matlab": "confirmed"
     },
@@ -360,7 +360,19 @@
       "matlab": "confirmed"
     },
     "zonotope": {
-      "description": "'outer:norm' by default calls a missing function",
+      "description": "'outer:norm' and 'outer:norm_bnd' crash",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "or": {
+      "description": "union with a point ends in a solver error",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "and_": {
+      "description": "disjoint ellipsoids: inner intersection ends in a solver error",
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
@@ -621,6 +633,12 @@
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
+    },
+    "ellipsoid": {
+      "description": "'inner' with SDPT3 returns an ellipsoid outside the polytope",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "contSet/probZonotope": {
@@ -838,6 +856,12 @@
     },
     "randPoint_": {
       "description": "boundary points are inside for parallel generators",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "ellipsoid": {
+      "description": "dependent generators: shape and center of different dimensions",
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
