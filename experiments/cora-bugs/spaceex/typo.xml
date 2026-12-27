@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<sspaceex version="0.2" math="SpaceEx">
+ <component id="c">
+  <param name="x" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="v" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <location id="1" name="l1"><invariant>x &gt;= 0</invariant><flow>x' == v &amp; v' == -1</flow></location>
+  <transition source="1" target="1"><guard>x &lt;= 0</guard><assignment>vv := -0.5*v</assignment></transition>
+ </component>
+</sspaceex>

@@ -1,0 +1,38 @@
+<?xml version="1.0" ?>
+<sspaceex version="0.2" math="SpaceEx">
+ <component id="a">
+  <param name="x" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="go" type="label" local="false" d1="1" d2="1" dynamics="any"/>
+  <location id="1" name="l1">
+   <flow>x' == 1</flow>
+  </location>
+  <transition source="1" target="1">
+   <label>go</label>
+   <guard>x &gt;= 5</guard>
+  </transition>
+ </component>
+ <component id="b">
+  <param name="z" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="start" type="label" local="false" d1="1" d2="1" dynamics="any"/>
+  <location id="1" name="l1">
+   <flow>z' == 1</flow>
+  </location>
+  <transition source="1" target="1">
+   <label>start</label>
+   <guard>z &gt;= 5</guard>
+  </transition>
+ </component>
+ <component id="n">
+  <param name="x" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="z" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="go" type="label" local="false" d1="1" d2="1" dynamics="any"/>
+  <bind component="a" as="a1">
+   <map key="x">x</map>
+   <map key="go">go</map>
+  </bind>
+  <bind component="b" as="b1">
+   <map key="z">z</map>
+   <map key="start">go</map>
+  </bind>
+ </component>
+</sspaceex>

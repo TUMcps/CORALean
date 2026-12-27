@@ -1,0 +1,15 @@
+<?xml version="1.0" ?>
+<sspaceex version="0.2" math="SpaceEx">
+ <component id="c">
+  <param name="x" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="u" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <location id="1" name="l1">
+   <invariant/>
+   <flow>x' &lt;= 1</flow>
+  </location>
+  <transition source="1" target="1">
+   <guard>x &gt;= 5</guard>
+   <assignment>x := 0</assignment>
+  </transition>
+ </component>
+</sspaceex>
