@@ -40,6 +40,7 @@ public import CORALean.ContDynamics.LinearSysDT.Definitions.IsHMinusLmiGain
 public import CORALean.ContDynamics.LinearSysDT.Definitions.IsHMinusLmiPhi
 public import CORALean.ContDynamics.LinearSysDT.Definitions.IsHMinusStepPositive
 public import CORALean.ContDynamics.LinearSysDT.Definitions.GeneralOutput
+public import CORALean.ContDynamics.LinearSysDT.Definitions.ObserveIntervalStateCora
 
 /-!
 # Discrete-time linear systems, collected

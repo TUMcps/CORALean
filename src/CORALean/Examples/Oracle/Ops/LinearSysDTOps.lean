@@ -12,10 +12,10 @@ import CORALean.Examples.Oracle.Ops.SetCodec
 # `linearSysDT.*`: the reachable sets, and CORA.cpp's set-based observers
 
 `reach` (`A`, `X0`, `order`, the input sets `U` of the steps, in the state space) gives `R`, `X0`
-and the set after each step.
-CORA.cpp's observers of `LinearSysDT::observe` in its order, at `nearest` only. A request has
-the system (`A`; `C`, `B`, `c`, `D`, `k`, `E`, `F` if any), `u` and `y` (a row per step), `X0`,
-and `W`, `V` if any (in the spaces of `E`, `F`); the data is `LinearSysDT.observeDataCoraFloat`.
+and the set after each step. The observers are those of `LinearSysDT::observe`; every estimate holds
+the state (`observeStripBasedCoraFloat_outer`). A request has the system (`A`; `C`, `B`, `c`,
+`D`, `k`, `E`, `F` if any), `u` and `y` (a row per step), `X0`, and `W`, `V` if any (in the spaces
+of `E`, `F`); the data is `LinearSysDT.observeDataCoraFloat`.
 `observeStripBased` takes `cut` (`alamoFRad`, `columns` or `gain` with `gain`/`gains`, `bravo`
 with `choices`, `-1` none) and `order`; `observePropagation` `gain`/`gains` and `order`;
 `observeInterval` `gain`. The reply `R` has the estimates, one per measurement.
@@ -53,8 +53,8 @@ private structure aux_Observe (𝕋 : Type) (n p : Nat) where
   X₀ : Zonotope (Vec 𝕋 n)
   W : Zonotope (Vec 𝕋 n)
   V : Zonotope (Vec 𝕋 p)
-  y : List (Vec 𝕋 p)
-  d : List (Vec 𝕋 n)
+  y : List (Interval (Vec 𝕋 p))
+  d : List (Interval (Vec 𝕋 n))
 
 /-- A matrix of the wire of the shape `r × c`. -/
 private def aux_mat (dops : DtypeOps 𝕋) (r c : Nat) (name : String) (j : Json) :
@@ -188,7 +188,6 @@ def handleLinearSysDTReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- `linearSysDT.observeStripBased`: `LinearSysDT.observeStripBasedCoraFloat`. -/
 def handleObserveStripBased (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  dops.requireUnguaranteed "observeStripBased"
   checkFields "observeStripBased" req (aux_fields ++ ["cut", "gain", "gains", "choices", "order"])
   let ⟨n, p, o⟩ ← aux_observe dops req
   let cut ← aux_cut dops n p req
@@ -197,7 +196,6 @@ def handleObserveStripBased (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- `linearSysDT.observePropagation`: `LinearSysDT.observePropagationCoraFloat`. -/
 def handleObservePropagation (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  dops.requireUnguaranteed "observePropagation"
   checkFields "observePropagation" req (aux_fields ++ ["gain", "gains", "order"])
   let ⟨n, p, o⟩ ← aux_observe dops req
   aux_zonotopes dops (LinearSysDT.observePropagationCoraFloat o.A o.C
@@ -205,7 +203,6 @@ def handleObservePropagation (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- `linearSysDT.observeInterval`: `LinearSysDT.observeIntervalCoraFloat`. -/
 def handleObserveInterval (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  dops.requireUnguaranteed "observeInterval"
   checkFields "observeInterval" req (aux_fields ++ ["gain"])
   let ⟨n, p, o⟩ ← aux_observe dops req
   let L ← aux_mat dops n p "gain" (← field req "gain")

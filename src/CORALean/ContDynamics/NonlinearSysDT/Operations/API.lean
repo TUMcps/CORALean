@@ -17,6 +17,11 @@ public import CORALean.ContDynamics.NonlinearSysDT.Operations.FloatJacModelOfDyn
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.IsRegularOn
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.SimulateDynExpr
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.GeneralOutputDynExpr
+public import CORALean.ContDynamics.NonlinearSysDT.Operations.LinErrorFloat
+public import CORALean.ContDynamics.NonlinearSysDT.Operations.LinReachFloat
+public import CORALean.ContDynamics.NonlinearSysDT.Operations.LinReachPolyFloat
+public import CORALean.ContDynamics.NonlinearSysDT.Operations.ReachFloat
+public import CORALean.ContDynamics.NonlinearSysDT.Operations.ReachPolyFloat
 
 /-!
 # What `NonlinearSysDT` computes

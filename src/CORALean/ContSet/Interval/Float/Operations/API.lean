@@ -91,10 +91,13 @@ public import CORALean.ContSet.Interval.Float.Operations.MatVolume
 public import CORALean.ContSet.Interval.Float.Operations.MatNorm
 public import CORALean.ContSet.Interval.Float.Operations.InfNorm
 public import CORALean.ContSet.Interval.Float.Operations.ContainsMat
+public import CORALean.ContSet.Interval.Float.Operations.CubicBox
 public import CORALean.ContSet.Interval.Float.Operations.Unvec
 public import CORALean.ContSet.Interval.Float.Operations.IntervalMatrix
 public import CORALean.ContSet.Interval.Float.Operations.ExactSquare
+public import CORALean.ContSet.Interval.Float.Operations.HalveCora
 public import CORALean.ContSet.Interval.Float.Operations.PiRange
+public import CORALean.ContSet.Interval.Float.Operations.Quotient
 
 /-!
 # What `Interval` computes

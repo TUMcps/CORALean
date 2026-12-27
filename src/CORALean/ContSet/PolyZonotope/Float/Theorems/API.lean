@@ -161,6 +161,7 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.AppendImageMem
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsAtMtimes
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsAtPlusOfIndep
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.DropZeroIndepFromTracks
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.EncloseSharedFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.IsIntersectingHPolytopeSound
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemToSetIffContainsAt
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MtimesIntervalMatE

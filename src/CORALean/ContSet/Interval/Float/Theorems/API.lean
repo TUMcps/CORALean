@@ -133,6 +133,7 @@ public import CORALean.ContSet.Interval.Float.Theorems.MatNormLe
 public import CORALean.ContSet.Interval.Float.Theorems.MatNormNominalLe
 public import CORALean.ContSet.Interval.Float.Theorems.InfNormLe
 public import CORALean.ContSet.Interval.Float.Theorems.ContainsMatSound
+public import CORALean.ContSet.Interval.Float.Theorems.CubicBoxOuter
 public import CORALean.ContSet.Interval.Float.Theorems.VecExact
 public import CORALean.ContSet.Interval.Float.Theorems.VecRepresentsaEmptySetSound
 public import CORALean.ContSet.Interval.Float.Theorems.VecRepresentsaOriginSound
@@ -143,6 +144,7 @@ public import CORALean.ContSet.Interval.Float.Theorems.ExactSquareOuter
 public import CORALean.ContSet.Interval.Float.Theorems.OrListOuter
 public import CORALean.ContSet.Interval.Float.Theorems.SumTermsMatOuter
 public import CORALean.ContSet.Interval.Float.Theorems.PiRangeMem
+public import CORALean.ContSet.Interval.Float.Theorems.QuotientOuter
 
 /-!
 # What `Interval` guarantees

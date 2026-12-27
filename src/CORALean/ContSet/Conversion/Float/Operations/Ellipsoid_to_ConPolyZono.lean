@@ -2,11 +2,15 @@ module
 
 public import CORALean.ContSet.Conversion.Real.Operations.Ellipsoid_to_ConPolyZono
 public import CORALean.ContSet.ConPolyZono.Float.ConPolyZono
+public import CORALean.ContSet.Conversion.Float.Operations.Basic
+public import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
 public import CORALean.ContSet.Ellipsoid.Float.Ellipsoid
 public import CORALean.ContSet.Ellipsoid.Float.Operations.BoxRadius
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IsOuterFactor
 public import CORALean.ContSet.Ellipsoid.Float.Operations.OuterFactor
 public import CORALean.ContSet.Interval.Float.Operations.Basic
+public import CORALean.ContSet.Interval.Float.Operations.Materialise
+public import CORALean.ContSet.Interval.Float.Operations.Point
 public import CORALean.ContSet.InflatedContSet.Theorems.MonoSubset
 
 @[expose] public section
@@ -17,7 +21,8 @@ public import CORALean.ContSet.InflatedContSet.Theorems.MonoSubset
 CORA's construction with its factor `G = V √D` of `Q` replaced by `outerFactor`, a factor from
 above that `isOuterFactor` certifies (`G Gᵀ ⪰ Q`): the constraint entries `one`, `neg (half one)`
 and the point `half one` are stored exactly, and the center is copied. Where the factor is not
-certified, the generators are zero and the ellipsoid's box `q ± sqrt(diag(Q))` joins the error box.
+certified, the result is that of the ellipsoid's box `q ± sqrt(diag(Q))`. CORA.cpp's numbers at
+`nearest`.
 
 ## Inputs
 * `E` – ellipsoid
@@ -65,12 +70,14 @@ def Ellipsoid.conPolyZonoOfFactor (G : Mat 𝕋 n n) (q : Vec 𝕋 n) (I : Inter
 
 /-- The conversion with the certified factor, or with the box where there is none. -/
 def Ellipsoid.conPolyZono (E : Ellipsoid 𝕋 n) : ConPolyZono 𝕋 (Vec 𝕋 n) :=
-  -- a factor of `Q` from above, certified or replaced by `0`
-  let G₀ : Mat 𝕋 n n := Ellipsoid.outerFactor E.Q
-  let ok : Bool := Ellipsoid.isOuterFactor E.Q G₀
-  let G : Mat 𝕋 n n := if ok then G₀ else fun _ _ => zero
-  Ellipsoid.conPolyZonoOfFactor G E.q (if ok then E.I_error
-    else E.I_error.plus (Interval.symmetric (Ellipsoid.boxRadius 64 E)))
+  -- a factor of `Q` from above, stored
+  let G := (Interval.point (Ellipsoid.outerFactor E.Q)).materialiseMat.inf
+  if Ellipsoid.isOuterFactor E.Q G then Ellipsoid.conPolyZonoOfFactor G E.q E.I_error
+  -- not certified: the box
+  else
+    let r := Ellipsoid.boxRadius 64 E
+    ((⟨fun i => subDown (E.q i) (r i), fun i => addUp (E.q i) (r i)⟩ :
+      Interval (Vec 𝕋 n)).plus E.I_error).zonotope.conPolyZono
 
 end CORALean.Float
 

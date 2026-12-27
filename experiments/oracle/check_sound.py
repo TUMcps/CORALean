@@ -56,6 +56,15 @@ arithmetic -- never floats:
 * `linearSys.reachAdaptiveSound`: the steps cover the grid without a gap, their errors are within
   the bound, and the same runs lie in the hulls of their steps' sets (`check_adaptive_reach`).
 * `linearSys.reachStandardSound`: the same runs over its fixed steps (`check_standard_reach`).
+* `taylm.fromPolyZonotope`, `taylm.polyZonotope`, `taylm.conPolyZono`: points of the operand at
+  sampled factors lie in the result (`check_taylm_convert`).
+* `conPolyZono.enclose`: the segments at factors of a grid lie in the reply (`check_cpz_enclose`).
+* `ellipsoid.plus`: the shape is above Halder's, exactly (`check_ellipsoid_plus`).
+* `ellipsoid.conPolyZono`: the factor covers the shape matrix, exactly (`check_ellipsoid_cpz`).
+* `nonlinearSysDT.reach`, `reachPoly`, `nonlinearARX.reach`, `linearARX.reach`: sampled runs stay in the sets
+  (`check_nonlinear_dt_reach`).
+* `linearSysDT.observe...`: the states of sampled runs whose measurements are the given ones lie in
+  the estimates (`check_dt_observe`).
 * `linearSysDT.reach`: every set reaches as far as `A R + U` of the one before (`check_dt_reach`).
 * `conZonotope.supportFunc`, `zonoBundle.supportFunc` with `lambda`: no point of a grid of the factors
   is beyond the value (`check_support_dual`).
@@ -116,9 +125,7 @@ arithmetic -- never floats:
 * `neuralNetwork.verifyPgd`, `neurNetContrSys.verify`, `levelSet.intersect`,
   `linearSys.reachKrylov`, `nonlinDASys.linError`, `global.expr`, `global.trajectory`,
   `polytope.compactRows`, `polytope.hullPrograms`, `conZonotope.factorPrograms`,
-  the conversions `taylm.fromPolyZonotope`, `taylm.polyZonotope`, `taylm.conPolyZono`, and
-  `conPolyZono.rescale` in CORA.cpp's order, and the four
-  `onlineReachSetAnalyzer` ops (CORA's epsilon test for ties): served at `nearest` only (no
+  `conPolyZono.rescale` in CORA.cpp's order: served at `nearest` only (no
   soundness theorem); the sound oracle must refuse them, an `ok` reply is a finding
   (`NEAREST_ONLY_OPS`).
 * `polytope.isIntersectingExact`: the least excess over the rows of the polytope, exactly;
@@ -225,6 +232,7 @@ only the standard library.
 import itertools
 import json
 import math
+import random
 import struct
 import sys
 from decimal import Decimal, getcontext
@@ -3327,11 +3335,48 @@ def taylm_function(name, v):
     return asin if name == "asin" else 2 * decimal_atan(one) - asin
 
 
+def check_taylm_convert(op, req, resp, fails):
+    """`taylm.fromPolyZonotope` (`PolyZonotope.taylmCora_contains`): points of the set, both ends of its
+    error box included, lie in the models at their factors; `taylm.polyZonotope`, `conPolyZono`
+    (`Taylm.polyZonotopeCora_contains`): the models with both ends of their remainders lie in the
+    set at the same factors, coordinate by coordinate."""
+    rid, rng = req.get("id"), random.Random(req.get("id"))
+    value = lambda c, G, Exp, a: [v + sum(g * m for g, m in zip(row, monomials(Exp, a)))
+                                  for v, row in zip(c, G)]
+    for _ in range(40):
+        if op == "taylm.fromPolyZonotope":
+            P, T = req["P"], resp["T"]
+            GI, p = parse_mat(P["GI"])[2], P["Exp"]["rows"]
+            t = [F(rng.randint(-4, 4), 4) for _ in range(p + P["GI"]["cols"])]
+            x = value(parse_vec(P["c"]), parse_mat(P["G"])[2], P["Exp"], t[:p])
+            E = parse_box(P["E"]) if "E" in P else ([F(0)] * len(x), [F(0)] * len(x))
+            for i, v in enumerate(x):
+                v += sum(g * b for g, b in zip(GI[i], t[p:]))
+                (lo, hi), q = taylm_rem(T[i]), taylm_eval(T[i], t)
+                if not (lo <= v + E[0][i] - q and v + E[1][i] - q <= hi):
+                    fails.append(f"id {rid}: {op}: coordinate {i} leaves its model")
+                    return
+        else:
+            T, P = req["T"], resp["P" if op == "taylm.polyZonotope" else "cPZ"]
+            t = [F(rng.randint(-4, 4), 4) for _ in range(T[0]["vars"])]
+            y = value(parse_vec(P["c"]), parse_mat(P["G"])[2], P["Exp"], t)
+            GI, (lo, hi) = parse_mat(P["GI"])[2], parse_box(P["E"])
+            for i, m in enumerate(T):
+                r = sum(abs(g) for g in GI[i]) if GI else F(0)
+                for rem in taylm_rem(m):
+                    if not lo[i] - r <= taylm_eval(m, t) + rem - y[i] <= hi[i] + r:
+                        fails.append(f"id {rid}: {op}: model {i} leaves the set")
+                        return
+
+
 def check_taylm_op(op, req, resp, fails):
     """The output model holds the operation on every function `poly + r` the inputs hold, at
     grid points of the box and the ends of the remainders."""
     rid = req.get("id")
     name = op[len("taylm."):]
+    if name in ("fromPolyZonotope", "polyZonotope", "conPolyZono"):
+        check_taylm_convert(op, req, resp, fails)
+        return
     if name in ("rangeTrig", "rangePow"):
         # the function at points of each coordinate
         lo, hi = parse_vec(req["I"]["inf"]), parse_vec(req["I"]["sup"])
@@ -4374,6 +4419,173 @@ def check_zono_cubmap(req, resp, fails):
                 fails.append(f"id {req['id']}: zonotope.cubMap: output {i} misses a point")
 
 
+def check_cpz_enclose(req, resp, fails):
+    """`conPolyZono.enclose` (`ConPolyZono.encloseShared_outer`): at factors of a grid that satisfy
+    the constraints, the points of both sets and those between lie in the hull of the reply at these
+    factors and the value of the new one."""
+    P, Q, R = req["cPZ"], req["cPZ2"], resp["cPZ"]
+    q = P["GI"]["cols"], Q["GI"]["cols"]
+    for a in factor_grid(P["Exp"]["rows"]):
+        if not rows_hold(P, a):
+            continue
+        for s in (-1, 1):
+            x, y = pz_point(P, a, [F(s)] * q[0]), pz_point(Q, a, [F(-s)] * q[1])
+            for lam in (F(0), F(1, 3), F(1)):
+                z = [lam * u + (1 - lam) * v for u, v in zip(x, y)]
+                lo, hi = poly_fiber_hull(R, [*a, 2 * lam - 1])
+                if not all(l <= v <= h for l, v, h in zip(lo, z, hi)):
+                    fails.append(f"id {req.get('id')}: conPolyZono.enclose misses {list(map(float, z))}")
+                    return
+
+
+def positive_semidefinite(M):
+    """Whether the symmetric matrix `M` is, by exact elimination: a zero pivot needs a zero row."""
+    M, n = [list(r) for r in M], len(M)
+    for k in range(n):
+        if M[k][k] < 0 or M[k][k] == 0 and any(M[k][j] for j in range(k, n)):
+            return False
+        for i in range(k + 1, n):
+            f = M[i][k] / M[k][k] if M[k][k] else F(0)
+            M[i] = [a - f * b for a, b in zip(M[i], M[k])]
+    return True
+
+
+def check_ellipsoid_cpz(req, resp, fails):
+    """`ellipsoid.conPolyZono` (`Ellipsoid.conPolyZono_contains`), exactly: `G G' - Q` is positive
+    semidefinite and the constraint is that of the unit ball, or the axis-aligned generators reach
+    the roots of the diagonal of `Q`; the center is the ellipsoid's."""
+    P, tag = resp["cPZ"], f"id {req.get('id')}: ellipsoid.conPolyZono"
+    Q, G, n = parse_mat(req["E"]["Q"])[2], parse_mat(P["G"])[2], P["c"]["rows"]
+    c, q = parse_vec(P["c"]), parse_vec(req["E"]["q"])
+    if not P["A"]["rows"]:
+        lo, hi = parse_box(P["E"])
+        for i in range(n):
+            ends = q[i] - c[i] + G[i][i] - lo[i], c[i] + G[i][i] + hi[i] - q[i]
+            if min(ends) < 0 or min(ends) ** 2 < Q[i][i]:
+                fails.append(f"{tag}: the box is too small in the coordinate {i}")
+        return
+    if c != q:
+        fails.append(f"{tag}: the center differs")
+    square = [2 if i == j < n else 1 if i == j else 0 for i in range(n + 1) for j in range(n + 1)]
+    unit = [int(i == j) for i in range(n + 1) for j in range(n)]
+    if (parse_mat(P["A"])[2] != [[F(1)] * n + [F(-1, 2)]] or parse_vec(P["b"]) != [F(1, 2)]
+            or P["EC"]["data"] != square or P["Exp"]["data"] != unit):
+        fails.append(f"{tag}: the constraint is not that of the unit ball")
+    M = [[sum(a * b for a, b in zip(G[i], G[j])) - Q[i][j] for j in range(n)] for i in range(n)]
+    if not positive_semidefinite(M):
+        fails.append(f"{tag}: G G' - Q is not positive semidefinite")
+
+
+def check_ellipsoid_plus(req, resp, fails):
+    """`ellipsoid.plus` (`Ellipsoid.plusHalder_outer`), exactly, for shapes of full rank and points:
+    the shape is above that of the sum's enclosure, the centers add up to the box."""
+    tag = f"id {req.get('id')}: ellipsoid.plus"
+    Q1, Q2, Q = (parse_mat(r["Q"])[2] for r in (req["E"], req["E2"], resp["E"]))
+    q1, q2, q = (parse_vec(r["q"]) for r in (req["E"], req["E2"], resp["E"]))
+    n, b = len(q), parse_scalar(req["beta"])
+    lo, hi = parse_box(resp["E"]["E"])
+    if not all(q[i] + lo[i] <= q1[i] + q2[i] <= q[i] + hi[i] for i in range(n)):
+        fails.append(f"{tag}: the center leaves the box")
+    if n == 1 and any(map(any, Q1)) and any(map(any, Q2)):
+        # the radii add: sqrt(Q) >= sqrt(Q1) + sqrt(Q2)
+        rest = Q[0][0] - Q1[0][0] - Q2[0][0]
+        if rest < 0 or rest * rest < 4 * Q1[0][0] * Q2[0][0]:
+            fails.append(f"{tag}: the radius is too small")
+        return
+    w1, w2 = (1 + 1 / b, 1 + b) if any(map(any, Q1)) and any(map(any, Q2)) else (F(1), F(1))
+    # an operand the oracle cannot certify enters as its box: the square roots of the diagonal
+    slack = [min(q1[i] + q2[i] - q[i] - lo[i], q[i] + hi[i] - q1[i] - q2[i]) for i in range(n)]
+    for a, c in ((1, 1), (1, 0), (0, 1)):
+        boxed = Q2 if a else Q1
+        if positive_semidefinite([[Q[i][j] - a * w1 * Q1[i][j] - c * w2 * Q2[i][j]
+                                   for j in range(n)] for i in range(n)]) and (
+                a and c or all(slack[i] ** 2 >= boxed[i][i] for i in range(n))):
+            return
+    fails.append(f"{tag}: the shape is not above that of the sum")
+
+
+def check_nonlinear_dt_reach(op, req, resp, fails):
+    """`nonlinearSysDT.reach`, `reachPoly`, `nonlinearARX.reach`, `linearARX.reach`
+    (`reachFloat_outer`, `reachPolyFloat_outer`): in random directions, no run from a point of the start set under inputs
+    of the input set leaves a set of the reply (up to 1e-9, for the elementary functions)."""
+    rid, rng, arx = req.get("id"), random.Random(req.get("id")), op.endswith("ARX.reach")
+    if op == "linearARX.reach":
+        f, m, req = None, req["B"][0]["cols"], {**req, "p": len(req["A"])}
+    else:
+        f, m = req["f"], req["m"]
+    tol = F(1, 10**9)
+
+    def tree(t, x, u):
+        if "x" in t or "u" in t:
+            return x[t["x"]] if "x" in t else u[t["u"]]
+        if "const" in t:
+            return parse_scalar(t["const"])
+        a = [tree(b, x, u) for b in t["args"]]
+        v = {"add": lambda: a[0] + a[1], "sub": lambda: a[0] - a[1], "mul": lambda: a[0] * a[1],
+             "div": lambda: a[0] / a[1], "neg": lambda: -a[0], "pow": lambda: a[0] ** t["exponent"]}
+        return v[t["op"]]() if t["op"] in v else F(getattr(math, t["op"])(float(a[0])))
+
+    def point(Z):
+        """A point of a zonotope or a polynomial zonotope at random factors."""
+        x = parse_vec(Z["c"])
+        G = [(parse_mat(Z["G"])[2], None)]
+        if "Exp" in Z:
+            a = [F(rng.randint(-4, 4), 4) for _ in range(Z["Exp"]["rows"])]
+            G = [(G[0][0], monomials(Z["Exp"], a)), (parse_mat(Z["GI"])[2], None)]
+        for M, w in G:
+            w = w or [F(rng.choice((-4, -4, -1, 3, 4, 4)), 4) for _ in range(len(M[0]) if M else 0)]
+            x = [v + sum(g * b for g, b in zip(r, w)) for v, r in zip(x, M)]
+        return x
+
+    def leaves(Z, x):
+        rows = [r + (parse_mat(Z["GI"])[2][i] if "GI" in Z and parse_mat(Z["GI"])[2] else [])
+                for i, r in enumerate(parse_mat(Z["G"])[2])] or [[] for _ in x]
+        lo, hi = parse_box(Z["E"]) if "E" in Z else ([F(0)] * len(x), [F(0)] * len(x))
+        for _ in range(6):
+            d = [F(rng.randint(-3, 3)) for _ in x]
+            top = sum(a * c + max(a * l, a * h) for a, c, l, h in zip(d, parse_vec(Z["c"]), lo, hi))
+            top += sum(abs(sum(a * r[j] for a, r in zip(d, rows))) for j in range(len(rows[0])))
+            if sum(a * v for a, v in zip(d, x)) > top + tol:
+                return True
+        return False
+
+    for _ in range(12):
+        x = point(req["Y0" if arx else "X0"])
+        inputs = lambda: point(req["U"]) if "U" in req else [F(0)] * m
+        if arx:
+            p, K = req["p"], req["K"]
+            q = len(f) if f else req["A"][0]["rows"]
+            shift = parse_mat(req["u"])[2] if "u" in req else [[F(0)] * m] * K
+            u = [[a + b for a, b in zip(inputs(), r)] for r in shift]
+            y = [x[i * q:(i + 1) * q] for i in range(p)]
+            for k in range(p, K):
+                window, past = sum(y[k - p:k], []), sum(u[k - p:k + 1], [])
+                if f:
+                    y.append([F(float(tree(t, window, past))) for t in f])
+                    continue
+                # the linear model, the newest output and input first
+                new = point(req["V"]) if "V" in req else [F(0)] * q
+                for M, v in [*zip(req["A"], y[::-1]), *zip(req["B"], u[k::-1])]:
+                    new = [a + sum(g * b for g, b in zip(r, v))
+                           for a, r in zip(new, parse_mat(M)[2])]
+                y.append(new)
+            sets, run = resp["Y"], y[:K]
+        else:
+            run = []
+            for _ in range(req["steps"]):
+                v = inputs()
+                x = [F(float(tree(t, x, v))) for t in f]
+                run.append(x)
+            sets = resp["R"]
+        if len(sets) != len(run):
+            fails.append(f"id {rid}: {op}: {len(sets)} sets for {len(run)} time points")
+            return
+        for k, (Z, v) in enumerate(zip(sets, run)):
+            if leaves(Z, v):
+                fails.append(f"id {rid}: {op}: a run leaves the set {k}")
+                return
+
+
 def check_output_model(op, req, resp, fails):
     """`simulate` and `computeGO` of the discrete-time and ARX systems: the exact run lies in the
     boxes, and the maps applied to a run of deviations give the exact ones (a tree with an
@@ -4681,6 +4893,68 @@ def check_dt_reach(req, resp, fails):
             image = [sum(A[i][j] * d[i] for i in range(n)) for j in range(n)]
             if support(R[k + 1], d) + tol < support(R[k], image) + support(parse_zonotope(U), d):
                 fails.append(f"id {rid}: linearSysDT.reach: step {k + 1} misses a point")
+
+
+def solve_exact(M, b):
+    """The solution of the square system `M x = b` over the rationals, none if `M` is singular."""
+    n = len(M)
+    rows = [list(r) + [v] for r, v in zip(M, b)]
+    for i in range(n):
+        pivot = next((r for r in range(i, n) if rows[r][i] != 0), None)
+        if pivot is None:
+            return None
+        rows[i], rows[pivot] = rows[pivot], rows[i]
+        rows[i] = [v / rows[i][i] for v in rows[i]]
+        for r in range(n):
+            if r != i:
+                rows[r] = [v - rows[r][i] * w for v, w in zip(rows[r], rows[i])]
+    return [r[n] for r in rows]
+
+
+def check_dt_observe(op, req, resp, fails):
+    """`linearSysDT.observe...` (`observeStripBasedCoraFloat_outer` and its siblings): sampled runs
+    from `X0` under `W`; the noise that explains `y(k)` is solved from the generators of `F V`, and
+    a state whose noises so far lie in `V` lies in the estimate, in the axis directions and their
+    sums."""
+    rid, R = req.get("id"), resp["R"]
+    A, C, B, D, E, F_ = (parse_mat(req[k])[2] for k in ("A", "C", "B", "D", "E", "F"))
+    c, k0 = parse_vec(req["c"]), parse_vec(req["k"])
+    us, ys = parse_mat(req["u"])[2], parse_mat(req["y"])[2]
+    apply = lambda M, x: [sum(m * v for m, v in zip(row, x)) for row in M]
+    if len(R) != len(ys):
+        fails.append(f"id {rid}: {op}: not one estimate per measurement")
+        return
+    X0, W, V = (parse_zonotope(req[k]) for k in ("X0", "W", "V"))
+    n, gens = len(A), [apply(F_, [row[j] for row in V[2]]) for j in range(len(V[2][0]))]
+    M = [[g[i] for g in gens] for i in range(len(C))]
+    point = lambda Z, f: [v + sum(g * t for g, t in zip(row, f)) for v, row in zip(Z[0], Z[2])]
+    rng, seen = random.Random(rid), 0
+    factors = lambda m: [F(rng.randint(-4, 4), 4) for _ in range(m)]
+    for _ in range(5000):
+        x = point(X0, factors(len(X0[2][0])))
+        for k, y in enumerate(ys):
+            # the noise of the measurement, about the center of `V`
+            v = [a - b - d - e - f for a, b, d, e, f in
+                 zip(y, apply(C, x), apply(D, us[k]), k0, apply(F_, V[0]))]
+            f = solve_exact(M, v)
+            if any(abs(t) > 1 for t in f):
+                break
+            seen += 1
+            for d in ([F(s * (i == j or w)) for i in range(n)] for j in range(n)
+                      for s in (1, -1) for w in (0, 1)):
+                if "inf" in R[k]:
+                    lo, hi = parse_box(R[k])
+                    reach = sum(max(a * p, a * q) for a, p, q in zip(d, lo, hi))
+                else:
+                    Z = parse_zonotope(R[k])
+                    reach = zono_support(Z[0], Z[2], Z[3], Z[4], d)
+                if sum(a * b for a, b in zip(d, x)) > reach:
+                    fails.append(f"id {rid}: {op}: estimate {k} misses a state")
+                    return
+            w = apply(E, point(W, factors(len(W[2][0]))))
+            x = [a + b + g + h for a, b, g, h in zip(apply(A, x), apply(B, us[k]), c, w)]
+    if seen < 10:
+        fails.append(f"id {rid}: {op}: only {seen} sampled states fit the measurements")
 
 
 def poly_fiber_hull(P, a):
@@ -5290,14 +5564,9 @@ NEAREST_ONLY_OPS = ("neuralNetwork.verifyPgd", "neurNetContrSys.verify", "levelS
                     "nonlinearReset.synchronize", "nonlinearReset.resolve",
                     "parallelHybridAutomaton.mergeFlows",
                     "parallelHybridAutomaton.mergeTransitionSets",
-                    "taylm.fromPolyZonotope", "taylm.polyZonotope", "taylm.conPolyZono",
                     "conPolyZono.rescale",
-                    "onlineReachSetAnalyzer.onlineReachSetAnalyzer",
-                    "onlineReachSetAnalyzer.observeSet", "onlineReachSetAnalyzer.forcePropagation",
-                    "onlineReachSetAnalyzer.getVerdict", "linearSysDT.observeStripBased",
-                    "linearSysDT.observePropagation", "linearSysDT.observeInterval",
                     "zonotope.reduceUnderApproxSum", "linearSys.reachInner",
-                    "ellipsoid.conPolyZono", "ellipsoid.polyZonotope")
+                    "ellipsoid.polyZonotope")
 
 CPZ_OPS = ("conPolyZono.dim", "conPolyZono.center", "conPolyZono.representsa",
            "conPolyZono.interval")
@@ -5998,6 +6267,15 @@ def main() -> int:
                 check_switched_series(req, resp, fails)
             elif op == "linearSys.reachStandardSound":
                 check_standard_reach(req, resp, fails)
+            elif op == "conPolyZono.enclose":
+                check_cpz_enclose(req, resp, fails)
+            elif op == "ellipsoid.plus":
+                check_ellipsoid_plus(req, resp, fails)
+            elif op == "ellipsoid.conPolyZono":
+                check_ellipsoid_cpz(req, resp, fails)
+            elif op in ("nonlinearSysDT.reach", "nonlinearSysDT.reachPoly", "nonlinearARX.reach",
+                        "linearARX.reach"):
+                check_nonlinear_dt_reach(op, req, resp, fails)
             elif op.split(".")[0] in ("linearARX", "nonlinearARX", "nonlinearSysDT") or op in (
                     "linearSysDT.simulate", "linearSysDT.computeGO", "linearSys.nonlinearSys"):
                 check_output_model(op, req, resp, fails)
@@ -6012,6 +6290,8 @@ def main() -> int:
             elif op.split(".")[0] in ("linearReset", "nonlinearReset", "transition") and (
                     op.endswith("Sound") or op.endswith("Box")):
                 check_resets(op, req, resp, fails)
+            elif op.startswith("linearSysDT.observe"):
+                check_dt_observe(op, req, resp, fails)
             elif op == "linearSysDT.reach":
                 check_dt_reach(req, resp, fails)
             elif op == "linearSys.reachStandardPolySound":

@@ -1,5 +1,7 @@
 import CORALean.ContDynamics.LinearARX.Operations.GeneralOutputFloat
+import CORALean.ContDynamics.LinearARX.Operations.ReachFloat
 import CORALean.ContDynamics.LinearARX.Operations.SimulateFloat
+import CORALean.ContDynamics.LinearARX.Operations.WithNoise
 import CORALean.ContDynamics.LinearSys.Operations.NonlinearSysDynExpr
 import CORALean.ContDynamics.LinearSysDT.Operations.GeneralOutputFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.SimulateFloat
@@ -184,6 +186,27 @@ private def aux_arxModel (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     zero
   pure [("C", aux_mats dops K C), ("D", aux_mats₂ dops K K D)]
 
+/-- `linearARX.reach`: `LinearARX.reachFloat`, the output sets of the time points `0` to `K - 1`
+with the input `u(k)` in `u[k] ⊕ U`; a set `V` of output noise extends the inputs
+(`LinearARX.withNoise`). -/
+private def aux_arxReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reach" req ["A", "B", "Y0", "U", "V", "u", "K"]
+  let ⟨q, m, p, sys⟩ ← aux_linearARX dops req
+  let K ← aux_steps req
+  let Y₀ ← parseZonotopeFixed dops.readExact (p * q) (← field req "Y0")
+  let U : Zonotope (Vec 𝕋 m) ← match fieldOpt req "U" with
+    | some j => parseZonotopeFixed dops.readExact m j
+    | none => pure (Zonotope.point fun _ => zero)
+  let u ← aux_signal dops m K "u" req
+  let L ← match fieldOpt req "V" with
+    | none => pure ((List.range K).map (sys.reachFloat Y₀ U u))
+    | some j => do
+      let V ← parseZonotopeFixed dops.readExact q j
+      pure ((List.range K).map (sys.withNoise.reachFloat Y₀ (U.cartProd V)
+        fun k => Fin.append (u k) fun _ => zero))
+  if !noNaN (𝕋 := 𝕋) L then throw nanMsg
+  pure [("Y", Json.arr (L.toArray.map (printZonotope dops.showExact)))]
+
 
 /-- `nonlinearSysDT.simulate`: `NonlinearSysDT.simulateDynExpr`, the state as output without `g`. -/
 private def aux_nonlinearSimulate (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -300,6 +323,7 @@ def handleOutputModelOp (dops : DtypeOps 𝕋) (cls op : String) (req : Json) : 
   | "linearSysDT", "computeGO" => some (aux_linearModel dops req)
   | "linearARX", "simulate" => some (aux_arxSimulate dops req)
   | "linearARX", "computeGO" => some (aux_arxModel dops req)
+  | "linearARX", "reach" => some (aux_arxReach dops req)
   -- the systems of trees
   | "nonlinearSysDT", "simulate" => some (aux_nonlinearSimulate dops req)
   | "nonlinearSysDT", "computeGO" => some (aux_nonlinearModel dops req)
@@ -312,6 +336,7 @@ def handleOutputModelOp (dops : DtypeOps 𝕋) (cls op : String) (req : Json) : 
 /-- Every op of this file. -/
 def outputModelOpNames : List String :=
   [ "linearSysDT.simulate", "linearSysDT.computeGO", "linearARX.simulate", "linearARX.computeGO",
+    "linearARX.reach",
     "nonlinearSysDT.simulate", "nonlinearSysDT.computeGO", "nonlinearARX.simulate",
     "nonlinearARX.computeGO", "nonlinearARX.nonlinearSysDT", "linearSys.nonlinearSys" ]
 

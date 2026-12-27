@@ -21,6 +21,7 @@ import CORALean.ContSet.Ellipsoid.Float.Operations.MinkDiffPoint
 import CORALean.ContSet.Ellipsoid.Float.Operations.MtimesCora
 import CORALean.ContSet.Ellipsoid.Float.Operations.NormUb
 import CORALean.ContSet.Ellipsoid.Float.Operations.Origin
+import CORALean.ContSet.Ellipsoid.Float.Operations.PlusHalder
 import CORALean.ContSet.Ellipsoid.Float.Operations.Project
 import CORALean.ContSet.Ellipsoid.Float.Operations.Radius
 import CORALean.ContSet.Ellipsoid.Float.Operations.Reindex
@@ -28,7 +29,7 @@ import CORALean.ContSet.Ellipsoid.Float.Operations.RepresentsaOrigin
 import CORALean.ContSet.Ellipsoid.Float.Operations.RepresentsaPoint
 import CORALean.ContSet.Ellipsoid.Float.Operations.SupportFuncUp
 import CORALean.ContSet.Ellipsoid.Float.Operations.Vertices
-import CORALean.ContSet.Conversion.Float.Operations.Ellipsoid_to_ConPolyZonoCora
+import CORALean.ContSet.Conversion.Float.Operations.Ellipsoid_to_ConPolyZono
 import CORALean.ContSet.Conversion.Float.Operations.Ellipsoid_to_PolyZonotopeCora
 import CORALean.ContSet.PolyZonotope.Float.Operations.Materialise
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
@@ -209,6 +210,16 @@ private def aux_interval (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let s ← aux_boxS dops req d.E
   pure [("I", printIntervalVec dops.showExact (Ellipsoid.interval d.E s))]
 
+/-- `ellipsoid.plus`: `Ellipsoid.plusHalder` at the weight `beta`, which must be positive. -/
+private def aux_plus (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  let op := "plus"
+  checkFields op req ["E", "E2", "beta"]
+  let d ← parseEllipsoid dops.readExact (← field req "E")
+  let e2 ← parseEllipsoidFixed dops.readExact d.n (← field req "E2")
+  let β ← aux_scalar dops req "beta"
+  if FloatOps.le β FloatOps.zero then throw "plus: `beta` must be positive"
+  pure [aux_set dops (Ellipsoid.plusHalder β d.E e2)]
+
 /-- `ellipsoid.isBadDir`: `Ellipsoid.isGoodDir` at the eigenvalue bound `mu`; `good`. -/
 private def aux_isBadDir (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let op := "isBadDir"
@@ -247,7 +258,7 @@ def ellipsoidOpNames : List String :=
   [ "and", "cartProd", "center", "conPolyZono", "construct", "contains", "dim", "ellipsoidNorm",
     "enclosePoints", "interval", "intersectStrip", "isBadDir", "isBigger", "isBounded", "isFullDim",
     "isequal", "isnan", "lift", "minkDiff", "mtimes", "mtimesCora", "norm", "origin",
-    "polyZonotope", "project", "radius",
+    "plus", "polyZonotope", "project", "radius",
     "reduce", "representsa", "supportFunc", "vertices", "zonotope" ]
 
 /-- `op` of `ellipsoid.`, run; `none` for a name this file does not serve. -/
@@ -333,6 +344,7 @@ def handleEllipsoidOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option
           throw "norm: `type` must be 2, the float definition is the Euclidean norm"
       let d ← parseEllipsoid dops.readExact (← field req "E")
       valueScalar dops.showExact (Ellipsoid.normUb (← natField req "k") d.E))
+  | "plus" => some (aux_plus dops req)
   | "origin" => some (do
       checkFields op req ["n"]
       pure [aux_set dops (Ellipsoid.origin (𝕋 := 𝕋) (← natField req "n"))])
@@ -362,13 +374,12 @@ def handleEllipsoidOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option
   -- the arms from `supportFunc` on
   | "supportFunc" => some (aux_supportFunc dops req)
   | "vertices" => some (handleEllipsoidVertices dops req)
-  -- CORA.cpp's conversions in its order, from its decomposition `Q = U diag(s) U'` (nearest only)
+  -- the conversion with a certified factor of `Q`
   | "conPolyZono" => some (do
-      dops.requireUnguaranteed s!"ellipsoid.{op}"
-      checkFields op req ["E", "U", "s"]
+      checkFields op req ["E"]
       let d ← parseEllipsoid dops.readExact (← field req "E")
-      let (U, s) ← aux_svdInput dops d.n req
-      pure [("cPZ", printConPolyZono dops.showExact (Ellipsoid.conPolyZonoCora d.E U s))])
+      pure [("cPZ", printConPolyZono dops.showExact (Ellipsoid.conPolyZono d.E))])
+  -- CORA.cpp's conversion in its order, from its decomposition `Q = U diag(s) U'` (nearest only)
   | "polyZonotope" => some (do
       dops.requireUnguaranteed s!"ellipsoid.{op}"
       checkFields op req ["E", "U", "s"]

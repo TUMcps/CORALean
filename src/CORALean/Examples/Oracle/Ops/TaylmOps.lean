@@ -1,31 +1,31 @@
 import CORALean.ContDynamics.NonlinearSys.Operations.DynExprEvalTaylm
+import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ConPolyZono
+import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_TaylmCora
+import CORALean.ContSet.Conversion.Float.Operations.Taylm_to_PolyZonotopeCora
 import CORALean.ContSet.Taylm.Float.Operations.Affine
-import CORALean.ContSet.Taylm.Float.Operations.BoundDot
-import CORALean.ContSet.Taylm.Float.Operations.RepresentsaEmptySet
-import CORALean.ContSet.Taylm.Float.Operations.RepresentsaPoint
-import CORALean.ContSet.Taylm.Float.Operations.BoundsMono
 import CORALean.ContSet.Taylm.Float.Operations.Basic
+import CORALean.ContSet.Taylm.Float.Operations.BoundDot
+import CORALean.ContSet.Taylm.Float.Operations.BoundsMono
 import CORALean.ContSet.Taylm.Float.Operations.DetMerged
 import CORALean.ContSet.Taylm.Float.Operations.DivScalar
 import CORALean.ContSet.Taylm.Float.Operations.ElemLagrange
 import CORALean.ContSet.Taylm.Float.Operations.FromRange
+import CORALean.ContSet.Taylm.Float.Operations.OptBernsteinTensor
+import CORALean.ContSet.Taylm.Float.Operations.OptBnbAdvAppend
+import CORALean.ContSet.Taylm.Float.Operations.OptBnbInPlace
 import CORALean.ContSet.Taylm.Float.Operations.PlusScalar
 import CORALean.ContSet.Taylm.Float.Operations.PowBinary
 import CORALean.ContSet.Taylm.Float.Operations.ProdMerged
 import CORALean.ContSet.Taylm.Float.Operations.RdivideLagrange
+import CORALean.ContSet.Taylm.Float.Operations.ReexpandMerged
+import CORALean.ContSet.Taylm.Float.Operations.RepresentsaEmptySet
+import CORALean.ContSet.Taylm.Float.Operations.RepresentsaPoint
 import CORALean.ContSet.Taylm.Float.Operations.Scale
-import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ConPolyZono
-import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_TaylmCora
-import CORALean.ContSet.Conversion.Float.Operations.Taylm_to_PolyZonotopeCora
+import CORALean.Examples.Oracle.Codec
 import CORALean.Examples.Oracle.Ops.ConPolyZonoOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
-import CORALean.Examples.Oracle.Codec
-import CORALean.ContSet.Taylm.Float.Operations.Reexpand
-import CORALean.ContSet.Taylm.Float.Operations.OptBnbAdv
-import CORALean.ContSet.Taylm.Float.Operations.OptBnb
-import CORALean.ContSet.Taylm.Float.Operations.OptBernstein
 
 /-!
 # The Taylor-model ops: CORA's `taylm` arithmetic as CORA.cpp computes it
@@ -148,18 +148,13 @@ private def aux_parseMatrix (dops : DtypeOps 𝕋) (op : String) (req : Json) :
   pure ⟨n, d, fun i j => if h : i.val * (d + 1) + j.val < m + 1 then T ⟨_, h⟩ else T 0⟩
 
 /-- `taylm.fromPolyZonotope`: CORA.cpp's `Taylm::from_poly_zonotope` (`PolyZonotope.taylmCora`),
-the models of the coordinates over the factors and then the independent generators. -/
+the models of the coordinates over the factors and then the independent generators; they hold the
+set (`PolyZonotope.taylmCora_contains`). -/
 private def aux_fromPolyZonotope (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  dops.requireUnguaranteed "taylm.fromPolyZonotope"
   checkFields "fromPolyZonotope" req ["P", "maxOrder"]
   let pj ← field req "P"
   let ⟨n, _⟩ ← parseVecDyn dops.readExact (← field pj "c")
   let pZ ← parsePolyZonotopeFixed dops.readExact n pj
-  -- the error box is not carried: CORA.cpp's sets have none
-  if (List.finRange n).any fun i => !(FloatOps.le (pZ.I_error.inf i) FloatOps.zero &&
-      FloatOps.le FloatOps.zero (pZ.I_error.sup i) && FloatOps.le FloatOps.zero (pZ.I_error.inf i)
-      && FloatOps.le (pZ.I_error.sup i) FloatOps.zero) then
-    throw "fromPolyZonotope: the set must have no error box"
   -- CORA.cpp's default order is 6
   let N ← match fieldOpt req "maxOrder" with
     | some _ => natField req "maxOrder"
@@ -168,11 +163,10 @@ private def aux_fromPolyZonotope (dops : DtypeOps 𝕋) (req : Json) : Resp := d
   let T := PolyZonotope.taylmCora N pZ
   pure [("T", Json.arr ((List.finRange n).toArray.map fun i => aux_model dops (T i)))]
 
-/-- `taylm.polyZonotope` and `taylm.conPolyZono`: CORA.cpp's `Taylm::poly_zonotope`
-(`Taylm.polyZonotopeCora`, the zero independent generators dropped) over the identifiers
-`1..k`, and that set without constraint rows. -/
+/-- `taylm.polyZonotope`, `taylm.conPolyZono`: `Taylm.polyZonotopeCora` over the identifiers `1..k`
+without its zero independent generators, and that set without constraint rows; both hold the models
+(`Taylm.polyZonotopeCora_contains`). -/
 private def aux_toSet (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp := do
-  dops.requireUnguaranteed s!"taylm.{op}"
   checkFields op req ["T"]
   let ⟨k, _, T⟩ ← aux_parseList dops op (← arrField req "T").toList
   let P := PolyZonotope.nonzeroIndepGens (Taylm.polyZonotopeCora T (hashedColumnOrder #[]))
@@ -204,16 +198,19 @@ private def aux_bounds (dops : DtypeOps 𝕋) (d : DynTaylm 𝕋) (req : Json) :
     | none => pure "int"
     | some _ => strField req "method"
   let search : Except String (𝕋 × Nat) := do
-    pure (← scalarOrDefault dops req "eps" 1 (-10), ← natOrDefault req "fuel" 32)
+    pure (← scalarOrDefault dops req "eps" 1 (-10), ← natOrDefault req "fuel" 100000)
+  let settled : Option (Interval 𝕋) → Except String (Interval 𝕋)
+    | some I => pure I
+    | none => throw s!"interval: `{method}` did not settle within `fuel` steps"
   match method with
   | "int" => pure d.T.boundsMono
-  | "bnb" => let (eps, fuel) ← search; pure (d.T.optBnb eps fuel)
-  | "bnbAdv" => let (eps, fuel) ← search; pure (d.T.optBnbAdv eps fuel)
+  | "bnb" => let (eps, fuel) ← search; settled (d.T.optBnbInPlace eps fuel)
+  | "bnbAdv" => let (eps, fuel) ← search; settled (d.T.optBnbAdvAppend eps fuel)
   -- the grid of the Bernstein coefficients has `(N + 1) ^ n` points
   | "bernstein" =>
     let N : Nat := (d.T.terms.map fun a => Finset.univ.sup a.2).foldr max 0
     if (N + 1) ^ d.n > 20000 then throw "interval: more than 20000 Bernstein coefficients"
-    pure d.T.optBernstein
+    pure d.T.optBernsteinTensor
   | m => throw s!"interval: no method `{m}`, one of int, bnb, bnbAdv, bernstein"
 
 
@@ -322,7 +319,7 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
     if !((List.finRange d.n).all fun k => FloatOps.le (FloatOps.addUp (absolute (m k))
         (absolute (r k))) FloatOps.one) then
       throw "reexpand: the box must lie in [-1, 1], |m| + |r| <= 1 rounded up"
-    pure (aux_print dops (d.T.reexpand m r)))
+    pure (aux_print dops (d.T.reexpandMerged m r)))
   -- the constructors CORA.cpp's network evaluation builds a neuron from
   | "constant" => some (do
     checkFields op req ["c", "vars", "maxOrder"]

@@ -22,6 +22,8 @@ public import CORALean.ContDynamics.LinearARX.Operations.IdentifyCandidate
 public import CORALean.ContDynamics.LinearARX.Operations.IdentifyRegressor
 public import CORALean.ContDynamics.LinearARX.Operations.SimulateFloat
 public import CORALean.ContDynamics.LinearARX.Operations.GeneralOutputFloat
+public import CORALean.ContDynamics.LinearARX.Operations.ReachFloat
+public import CORALean.ContDynamics.LinearARX.Operations.WithNoise
 
 /-!
 # Linear ARX models: the conversion

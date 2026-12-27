@@ -189,7 +189,7 @@ theorem NonlinearARX.generalOutputDynExpr_outer [ToRat 𝕋] {κ K t : ℕ} {f :
     -- the window, then the maps in their boxes
     · have e : NonlinearARX.stack p y (t + 1) = fun s => (NonlinearARX.windowTrees f s).eval
           (NonlinearARX.stack p y t) (toRealVec (NonlinearARX.feed p u t)) :=
-        funext (NonlinearARX.eval_windowTrees f hy t)
+        funext (NonlinearARX.eval_windowTrees f t (hy t))
       rw [e]
       exact hE.f_mem _ hW _ hu
     · rw [Interval.materialiseMat_eq]; exact Interval.matMul_outer _ _ hA hP

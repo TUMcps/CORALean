@@ -35,6 +35,9 @@ public import CORALean.ContDynamics.LinearARX.Theorems.IdentifyCandidateLeastSqu
 public import CORALean.ContDynamics.LinearARX.Theorems.IdentifyLeCandidate
 public import CORALean.ContDynamics.LinearARX.Theorems.MemSimulateFloat
 public import CORALean.ContDynamics.LinearARX.Theorems.GeneralOutputFloatOuter
+public import CORALean.ContDynamics.LinearARX.Theorems.LengthGeneralOutputFloat
+public import CORALean.ContDynamics.LinearARX.Theorems.ReachFloatOuter
+public import CORALean.ContDynamics.LinearARX.Theorems.WithNoiseStep
 
 /-!
 # What the conversion guarantees

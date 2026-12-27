@@ -36,6 +36,8 @@ public import CORALean.ContSet.Ellipsoid.Float.Operations.Origin
 public import CORALean.ContSet.Ellipsoid.Float.Operations.OuterFactor
 public import CORALean.ContSet.Ellipsoid.Float.Operations.PdCheck
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Plus
+public import CORALean.ContSet.Ellipsoid.Float.Operations.PlusHalder
+public import CORALean.ContSet.Ellipsoid.Float.Operations.PlusWithin
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Polygon
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Project
 public import CORALean.ContSet.Ellipsoid.Float.Operations.PsdCheck
