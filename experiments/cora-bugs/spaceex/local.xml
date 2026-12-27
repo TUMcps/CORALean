@@ -1,0 +1,31 @@
+<?xml version="1.0" ?>
+<sspaceex version="0.2" math="SpaceEx">
+ <component id="a">
+  <param name="x" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="w" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <location id="1" name="l1">
+   <flow>x' == w &amp; w' == 1</flow>
+  </location>
+  <transition source="1" target="1">
+   <guard>x &gt;= 5</guard>
+  </transition>
+ </component>
+ <component id="i">
+  <param name="x" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="w" type="real" local="true" d1="1" d2="1" dynamics="any"/>
+  <bind component="a" as="a1">
+   <map key="x">x</map>
+   <map key="w">w</map>
+  </bind>
+ </component>
+ <component id="n">
+  <param name="x" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="z" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <bind component="i" as="i1">
+   <map key="x">x</map>
+  </bind>
+  <bind component="i" as="i2">
+   <map key="x">z</map>
+  </bind>
+ </component>
+</sspaceex>

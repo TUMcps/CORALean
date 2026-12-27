@@ -1,0 +1,37 @@
+<?xml version="1.0" ?>
+<sspaceex version="0.2" math="SpaceEx">
+ <component id="a">
+  <param name="x" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="u" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <location id="1" name="l1">
+   <flow>x' == u</flow>
+  </location>
+  <transition source="1" target="1">
+   <guard>x &gt;= 5</guard>
+  </transition>
+ </component>
+ <component id="b">
+  <param name="z" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="w" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <location id="1" name="l1">
+   <flow>z' == w</flow>
+  </location>
+  <transition source="1" target="1">
+   <guard>z &gt;= 5</guard>
+  </transition>
+ </component>
+ <component id="n">
+  <param name="x" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="z" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="u1" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="u2" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <bind component="a" as="a1">
+   <map key="x">x</map>
+   <map key="u">u1</map>
+  </bind>
+  <bind component="b" as="b1">
+   <map key="z">z</map>
+   <map key="w">u2</map>
+  </bind>
+ </component>
+</sspaceex>

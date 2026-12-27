@@ -1,0 +1,22 @@
+<?xml version="1.0" ?>
+<sspaceex version="0.2" math="SpaceEx">
+ <component id="a">
+  <param name="x" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="y" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <location id="1" name="l1">
+   <invariant>y == 2*x &amp; y &lt;= 4</invariant>
+   <flow>x' == 1</flow>
+  </location>
+  <transition source="1" target="1">
+   <guard>y &gt;= 4</guard>
+  </transition>
+ </component>
+ <component id="n">
+  <param name="x" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <param name="y" type="real" local="false" d1="1" d2="1" dynamics="any"/>
+  <bind component="a" as="a1">
+   <map key="x">x</map>
+   <map key="y">y</map>
+  </bind>
+ </component>
+</sspaceex>

@@ -6,7 +6,7 @@ the scripts that produced it and the record.
 
 * `R.m` — the harness: `R(id, code)` evaluates the MATLAB statements `code` (which set `out`), catches
   an error and prints `RES|id|output`.
-* `runs/run01.m` … `runs/run22.m` — the batches, in the order they were run, errors of the invocation
+* `runs/run01.m` … `runs/run24.m` — the batches, in the order they were run, errors of the invocation
   included (a batch that failed because of a wrong call was repeated in a later one). Run one with
   `matlab -batch "run('experiments/cora-bugs/runs/run01.m')" | grep '^RES'`; CORA must be on the path
   (`installCORA`). `em/encloseMany.m` and `em/filterOut.m` are copies of the zonotope methods, which MATLAB cannot dispatch
@@ -29,6 +29,9 @@ the scripts that produced it and the record.
   guard, and not at another step.
 * `runs/run22.m` — `linearSys/post` with `'wrapping-free'` under a constant input: the first time-point set that misses the
   state, and the same run with `'standard'`.
+* `runs/run23.m` — the SpaceEx converter, both directions, on the small models of `spaceex/`; `spaceex/sxModel.m` converts one
+  into a temporary folder and returns the object.
+* `runs/run24.m` — matrix sets and `partition`: sum, plots, one entry, the center of the current cell, an interval.
 * `results.tsv` — the record: coverage row, status (`confirmed`, `partly confirmed`, `not reproduced`,
   `not run`) and the observed output, as written into the notes. The status is also the `matlab` field
   of `cora-bugs.json`.

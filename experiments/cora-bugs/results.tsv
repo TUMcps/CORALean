@@ -180,3 +180,22 @@ others/matPolytope:simplePlus	confirmed	expmIndMixed(matPolytope(V),1,3) errors 
 others/matZonotope:reduce	confirmed	reduce(matZonotope,'girard',2) errors: Not enough input arguments (reduce line 36)
 others/matZonotope:replaceId	confirmed	replaceId(matZonotope(zeros(2,2),ones(2,2,3)),[1;2]) errors: Unrecognized method, property, or field 'id' for class 'matZonotope'
 others/matZonotope:vertices	confirmed	vertices(matZonotope(zeros(1,4),ones(1,4))) returns 2 by 2 matrices; vertices(matZonotope(zeros(2,3),ones(2,3))) errors in vec2mat: Size arguments must be real integers
+others/spaceex2cora:automatonProduct	confirmed	the flat automaton of same_label.xml has 2 transitions; (5,0) is in the guard of the first, (0,5) in that of the second, where the model needs x >= 5 and z >= 5
+others/spaceex2cora:FormalizeBaseComponent	confirmed	converting order.xml as a flat automaton errors: Too many input arguments
+others/spaceex2cora:outputMatricesComp2Comp	confirmed	order.xml with y2 == 2*x and y1 == 3*v gives the output matrix [2 0;0 3] for (y1, y2); right is [0 3;2 0]
+others/spaceex2cora:classifyVariablesParallel	confirmed	inputs.xml with x' == u1 and z' == u2 binds both components to [0 1]
+others/spaceex2cora:applyRenames	confirmed	labels.xml maps go and start to go, and the transitions keep the labels go and start; local.xml as a flat automaton errors: Error in converter spaceex2cora
+others/spaceex2cora:eq2set	confirmed	cond.xml with the invariant y == 2*x & y <= 4 gives an invariant of the class emptySet; right is x <= 2
+others/spaceex2cora:data2ParallelHA	confirmed	stay.xml (x' == 1, guard x >= 5, no invariant) and uinv.xml (invariant u <= 1 on the input): x = 6 is outside of the invariant of both
+others/spaceex2cora:parseAssignment	confirmed	rflow.xml with the flow x' <= 1 gives A = 0, B = 0, c = 0
+others/spaceex2cora:eq2linSys	confirmed	typo.xml with the reset vv := -0.5*v, vv not declared, gives the identity as the reset, parallel and flat
+others/spaceex2cora:parseSpaceExConfig	confirmed	last_line.cfg, which ends with its forbidden line, errors: Output argument "configSpecs" (and possibly others) not assigned a value; the same with one more line gives 2 specifications
+others/spaceex2cora:parseForbidden	confirmed	two_lines.cfg errors: Unrecognized function or variable 'fileDesc'
+others/spaceex2cora:spaceex2cora	confirmed	converting stay.xml with an output folder and not_last_line.cfg errors: Undefined function 'strlen'
+others/cora2spaceex:cora2spaceex	confirmed	a reset x := x + [1;0]*u with the label go comes back with B = [0;0] and an empty label; the invariant fullspace(2) errors: Given invariant set class not supported
+others/matPolytope:plot	confirmed	plot(matPolytope(V),[1 2]) errors: Index exceeds the number of array elements
+others/matZonotope:subsref	confirmed	for the generators [1 2;3 4] and [5 6;7 8], Z(1,2) has the generator 2; right are 2 and 6
+others/intervalMatrix:plot	confirmed	plot(intervalMatrix(zeros(2),ones(2)),[1 2]) errors: Unrecognized function or variable 'intMat'
+others/partition:cellCenter	confirmed	cellCenter(partition([0 1;0 1],[2;2])) errors: Unrecognized method, property, or field 'actualSegmentNr'
+others/partition:partition	confirmed	partition(interval([0;0],[1;1]),[2;2]) errors: Wrong value for the second input argument; partition([0 1;0 1],[2;2]) has 4 cells
+others/matPolytope:plus	confirmed	matPolytope(V)+intervalMatrix(10*ones(2),ones(2)) returns the vertices of V unchanged

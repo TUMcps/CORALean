@@ -1031,6 +1031,12 @@
       "description": "interval summand silently dropped from the sum",
       "kind": "unsound",
       "matlab": "confirmed"
+    },
+    "plot": {
+      "description": "reads the undefined variable intMat; always errors",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "others/matPolytope": {
@@ -1057,6 +1063,12 @@
     "expmInd": {
       "description": "plus prunes matrix entries instead of vertices",
       "kind": "unsound",
+      "matlab": "confirmed"
+    },
+    "plot": {
+      "description": "reads its first argument from varargin; always errors",
+      "kind": "other",
+      "fix": null,
       "matlab": "confirmed"
     }
   },
@@ -1088,6 +1100,108 @@
     "vertices": {
       "description": "one-argument vec2mat assumes square; wrong shape or error",
       "kind": "other",
+      "matlab": "confirmed"
+    },
+    "subsref": {
+      "description": "single entry keeps one generator number, drops the rest",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    }
+  },
+  "others/spaceex2cora": {
+    "automatonProduct": {
+      "description": "flat product ignores labels; joint jumps taken one by one",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "FormalizeBaseComponent": {
+      "description": "flat conversion crashes for several local outputs",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "outputMatricesComp2Comp": {
+      "description": "output equations matched by position; outputs get swapped",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "classifyVariablesParallel": {
+      "description": "unbound inputs all become global input 1",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "applyRenames": {
+      "description": "label maps have no effect; local variables clash",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "eq2set": {
+      "description": "a condition on an output gives an empty invariant",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "data2ParallelHA": {
+      "description": "missing invariant forces jumps the model leaves open",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "parseAssignment": {
+      "description": "ranges in flows and resets are read as zero",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "eq2linSys": {
+      "description": "assignment to an undeclared variable is lost without a message",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "parseSpaceExConfig": {
+      "description": "last line of a configuration file is ignored",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "parseForbidden": {
+      "description": "forbidden region over several lines crashes",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "spaceex2cora": {
+      "description": "crashes with an output folder and a configuration file",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    }
+  },
+  "others/cora2spaceex": {
+    "cora2spaceex": {
+      "description": "drops inputs of resets; misplaces labels; refuses unbounded invariants",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    }
+  },
+  "others/partition": {
+    "cellCenter": {
+      "description": "one-argument call reads a removed property; always errors",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "partition": {
+      "description": "interval as state space calls interval/partition; always errors",
+      "kind": "other",
+      "fix": null,
       "matlab": "confirmed"
     }
   }

@@ -237,18 +237,18 @@ Rulings on borderline cases:
 | [ProbOccupancyPrediction](others/ProbOccupancyPrediction.md) | others | 25 | 0 | 0 | 0 | 0 | 21 | 4 | 0 |
 | [commonocean2cora](others/commonocean2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | [commonroad2cora](others/commonroad2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
-| [cora2spaceex](others/cora2spaceex.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
-| [intervalMatrix](others/intervalMatrix.md) | others | 39 | 2 | 21 | 0 | 1 | 5 | 10 | 4 |
+| [cora2spaceex](others/cora2spaceex.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| [intervalMatrix](others/intervalMatrix.md) | others | 39 | 2 | 21 | 0 | 1 | 5 | 10 | 5 |
 | [markovchain](others/markovchain.md) | others | 12 | 5 | 0 | 0 | 0 | 2 | 5 | 1 |
-| [matPolytope](others/matPolytope.md) | others | 20 | 4 | 7 | 0 | 0 | 1 | 8 | 5 |
-| [matZonotope](others/matZonotope.md) | others | 33 | 3 | 15 | 0 | 3 | 2 | 10 | 3 |
+| [matPolytope](others/matPolytope.md) | others | 20 | 4 | 7 | 0 | 0 | 1 | 8 | 6 |
+| [matZonotope](others/matZonotope.md) | others | 33 | 3 | 15 | 0 | 3 | 2 | 10 | 4 |
 | [matrixSet](others/matrixSet.md) | others | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | [neuralnetwork2cora](others/neuralnetwork2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
-| [partition](others/partition.md) | others | 12 | 3 | 7 | 0 | 0 | 0 | 2 | 0 |
+| [partition](others/partition.md) | others | 12 | 3 | 7 | 0 | 0 | 0 | 2 | 2 |
 | [powerSystem2cora](others/powerSystem2cora.md) | others | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
 | [road](others/road.md) | others | 15 | 0 | 0 | 0 | 0 | 9 | 6 | 0 |
 | [simulation](others/simulation.md) | others | 7 | 0 | 0 | 0 | 0 | 4 | 3 | 0 |
-| [spaceex2cora](others/spaceex2cora.md) | others | 40 | 0 | 0 | 0 | 0 | 0 | 40 | 0 |
+| [spaceex2cora](others/spaceex2cora.md) | others | 40 | 0 | 0 | 0 | 0 | 0 | 40 | 12 |
 <!-- /coverage-counts -->
 
 `python3 scripts/check-references.py --fix` rewrites the table above.
