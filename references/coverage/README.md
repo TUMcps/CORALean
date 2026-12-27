@@ -185,9 +185,9 @@ Rulings on borderline cases:
 | [interval](contSet/interval.md) | contSet | 110 | 0 | 92 | 0 | 0 | 0 | 18 | 8 |
 | [levelSet](contSet/levelSet.md) | contSet | 22 | 2 | 11 | 0 | 0 | 0 | 9 | 3 |
 | [polyZonotope](contSet/polyZonotope.md) | contSet | 73 | 1 | 52 | 0 | 2 | 3 | 15 | 10 |
-| [polygon](contSet/polygon.md) | contSet | 46 | 0 | 33 | 0 | 0 | 2 | 11 | 10 |
+| [polygon](contSet/polygon.md) | contSet | 46 | 0 | 33 | 0 | 0 | 2 | 11 | 11 |
 | [polytope](contSet/polytope.md) | contSet | 58 | 3 | 40 | 0 | 2 | 1 | 12 | 12 |
-| [probZonotope](contSet/probZonotope.md) | contSet | 28 | 2 | 15 | 0 | 2 | 0 | 9 | 5 |
+| [probZonotope](contSet/probZonotope.md) | contSet | 28 | 2 | 15 | 0 | 2 | 0 | 9 | 6 |
 | [spectraShadow](contSet/spectraShadow.md) | contSet | 33 | 0 | 24 | 0 | 0 | 0 | 9 | 6 |
 | [taylm](contSet/taylm.md) | contSet | 51 | 1 | 36 | 0 | 2 | 0 | 12 | 1 |
 | [zonoBundle](contSet/zonoBundle.md) | contSet | 44 | 3 | 31 | 0 | 3 | 0 | 7 | 6 |

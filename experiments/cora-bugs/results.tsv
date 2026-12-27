@@ -51,7 +51,7 @@ contSet/polygon:isIntersecting_	confirmed	isIntersecting(square of half-width 1e
 contSet/polygon:isequal	confirmed	isequal(P,P) errors (MATLAB:rank:matrixWithNaNInf, removeCollinearVertices2D l. 56) for P=polygon([0 1 1 0 -1 -1],[0 1 -1 0 -1 1]) (stored with a NaN separator) and for a square minus a square hole; the false answer of the idx loop was not reproduced (a vertex repeated within 1e-9 gives true; polygon(V) starts both lists at the same vertex)
 contSet/polygon:minkDiff	not run	the note gives no concrete input
 contSet/polygon:minus	confirmed	minus(polygon,polygon) errors: Unrecognized function or variable 'S'
-contSet/polygon:quadMap	not run	no Lean witness; the note gives no concrete input
+contSet/polygon:quadMap	confirmed	quadMap(P,P,Q) of two squares does not hold the image (15.75, 2.25) of the points (1.5, 1.5) and (10.5, 1.5); with one square as the second polygon: Index exceeds the number of array elements
 contSet/polygon:randPoint_	confirmed	randPoint(polygon([0 1 1 0],[0 0 1 1]),'all','extreme') returns two points, [0 0;0 1] (columns (0,0) and (0,1)), not the four vertices
 contSet/polygon:removeCollinearPoints	confirmed	removeCollinearPoints of the U polygon polygon([0 3 3 2 2 1 1 0],[0 0 3 3 1 1 3 3]): area 7 before and after, contains((1.5,2)) is 0 before and 1 after
 contSet/polygon:representsa_	confirmed	representsa(polygon.empty(),'origin') returns 1
@@ -220,3 +220,5 @@ contSet/conPolyZono:representsa_	confirmed	representsa(conPolyZono(0,1,1,1,2,1),
 contSet/ellipsoid:plus	confirmed	plus(ellipsoid(eye(2)),interval([-1;-1],[1;1]),'inner') has the support 2.4142 along [1;0], the exact sum has 2
 contSet/conZonotope:supportFunc_	confirmed	for conZonotope([0;0],[1;0],1,1), the point (1, 0), the support vector along [0;1] is [0;0]; with the offset 3, an empty set, the value is 0
 specification/specification:check	confirmed	check(specification(polytope([1 0],1),'safeSet'),[0 2 3;0 0 0]) returns indObj = [], the second point violates
+contSet/polygon:compact_	confirmed	three squares of area 6, at [0;0], [3;0] and [8;5], have area 14.18 after compact(P,'douglasPeucker',0.5)
+contSet/probZonotope:singleGenPlot	confirmed	singleGenPlot(probZonotope([0 0.5],0.3)) errors: Undefined function 'gaussian'

@@ -7010,7 +7010,7 @@
           "matlab-runtime": 6,
           "deprecated": 1
         },
-        "cora_issues": 10,
+        "cora_issues": 11,
         "findings": {
           "correct": 0,
           "underspecified": 0,
@@ -7068,7 +7068,7 @@
           "matlab-runtime": 3,
           "deprecated": 0
         },
-        "cora_issues": 5,
+        "cora_issues": 6,
         "findings": {
           "correct": 0,
           "underspecified": 0,
@@ -8858,7 +8858,7 @@
         "not_yet": 8,
         "out_of_scope": 246,
         "needs_float": 28,
-        "cora_issues": 117,
+        "cora_issues": 119,
         "out_of_scope_by_reason": {
           "plotting/display": 51,
           "random/sampling": 37,
@@ -9021,7 +9021,7 @@
       "not_yet": 81,
       "out_of_scope": 527,
       "needs_float": 70,
-      "cora_issues": 215,
+      "cora_issues": 217,
       "out_of_scope_by_reason": {
         "plotting/display": 129,
         "random/sampling": 51,

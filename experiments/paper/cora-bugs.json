@@ -527,7 +527,7 @@
     "quadMap": {
       "description": "pairs polygons index-wise instead of all pairs",
       "kind": "unsound",
-      "matlab": "not run"
+      "matlab": "confirmed"
     },
     "randPoint_": {
       "description": "extreme points masked by row mask; two vertices only",
@@ -544,6 +544,12 @@
       "description": "all over no vertices; empty polygon reported as origin",
       "kind": "other",
       "cex": "RepresentsaOriginCora.lean",
+      "matlab": "confirmed"
+    },
+    "compact_": {
+      "description": "'douglasPeucker' joins the regions of a polygon",
+      "kind": "other",
+      "fix": null,
       "matlab": "confirmed"
     }
   },
@@ -643,6 +649,12 @@
       "description": "ignores deterministic generators; below the mean's norm",
       "kind": "unsound",
       "cex": "SupCora.lean",
+      "matlab": "confirmed"
+    },
+    "singleGenPlot": {
+      "description": "one-dimensional density calls a missing function",
+      "kind": "other",
+      "fix": null,
       "matlab": "confirmed"
     }
   },
