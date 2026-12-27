@@ -56,6 +56,7 @@ arithmetic -- never floats:
 * `linearSys.reachAdaptiveSound`: the steps cover the grid without a gap, their errors are within
   the bound, and the same runs lie in the hulls of their steps' sets (`check_adaptive_reach`).
 * `linearSys.reachStandardSound`: the same runs over its fixed steps (`check_standard_reach`).
+* `linearSysDT.reach`: every set reaches as far as `A R + U` of the one before (`check_dt_reach`).
 * `conZonotope.supportFunc`, `zonoBundle.supportFunc` with `lambda`: no point of a grid of the factors
   is beyond the value (`check_support_dual`).
 * `atomicProposition.evaluatePoint`, `canBeTrue`, `canBeFalse`: the answer of the exact test
@@ -4663,6 +4664,25 @@ def check_standard_reach(req, resp, fails):
     check_linear_runs("reachStandardSound", req, [dt] * N, hulls, fails)
 
 
+def check_dt_reach(req, resp, fails):
+    """`linearSysDT.reach` (`LinearSysDT.reach_one_outer`): the first set is `X0`, and in the axis
+    directions and their sums every set reaches as far as `A R + U` of the one before."""
+    rid, Us, R = req.get("id"), req["U"], [parse_zonotope(Z) for Z in resp["R"]]
+    if len(R) != len(Us) + 1 or R[0] != parse_zonotope(req["X0"]):
+        fails.append(f"id {rid}: linearSysDT.reach: not X0 and a set per step")
+        return
+    A = parse_mat(req["A"])[2]
+    n, tol = len(A), F(0) if req["dtype"] != "nearest" else F(1, 10**12)
+    support = lambda Z, d: zono_support(Z[0], Z[2], Z[3], Z[4], d)
+    dirs = [[F(s * (i == j or w)) for i in range(n)] for j in range(n) for s in (1, -1)
+            for w in (0, 1)]
+    for k, U in enumerate(Us):
+        for d in dirs:
+            image = [sum(A[i][j] * d[i] for i in range(n)) for j in range(n)]
+            if support(R[k + 1], d) + tol < support(R[k], image) + support(parse_zonotope(U), d):
+                fails.append(f"id {rid}: linearSysDT.reach: step {k + 1} misses a point")
+
+
 def poly_fiber_hull(P, a):
     """The hull of a wire polynomial zonotope at the factors `a`, exact: `(lo, hi)`."""
     c, G, GI = parse_vec(P["c"]), parse_mat(P["G"])[2], parse_mat(P["GI"])[2]
@@ -5626,6 +5646,14 @@ def check_taylm_query(req, resp, fails):
         fails.append(f"id {req['id']}: {req['op']}: {bad}")
 
 
+def check_pz_origin(req, resp, fails):
+    """`polyZonotope.origin`: the center and the error box zero, no generators."""
+    P, zero = resp["P"], [0] * req["n"]
+    if [parse_vec(v) for v in (P["c"], P["E"]["inf"], P["E"]["sup"])] != [zero] * 3 \
+            or P["G"]["cols"] or P["GI"]["cols"]:
+        fails.append(f"id {req['id']}: {req['op']}: not the origin")
+
+
 def check_level_set_rows(req, resp, fails):
     """A point satisfies the polytope exactly where it satisfies the rows of the level set."""
     Q = req["P"]
@@ -5889,6 +5917,8 @@ def main() -> int:
                 check_slope_gradient(req, resp, fails)
             elif op == "location.calcBasis":
                 check_calc_basis(req, resp, fails)
+            elif op == "polyZonotope.origin":
+                check_pz_origin(req, resp, fails)
             elif op.startswith("polyZonotope.") or op in ("interval.polyZonotope",
                                                           "zonotope.polyZonotope"):
                 check_polyzono_op(op, req, resp, fails)
@@ -5982,6 +6012,8 @@ def main() -> int:
             elif op.split(".")[0] in ("linearReset", "nonlinearReset", "transition") and (
                     op.endswith("Sound") or op.endswith("Box")):
                 check_resets(op, req, resp, fails)
+            elif op == "linearSysDT.reach":
+                check_dt_reach(req, resp, fails)
             elif op == "linearSys.reachStandardPolySound":
                 check_standard_poly_reach(req, resp, fails)
             elif op.startswith("interval."):

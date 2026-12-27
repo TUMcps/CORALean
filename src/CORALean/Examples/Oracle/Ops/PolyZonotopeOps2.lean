@@ -11,6 +11,7 @@ import CORALean.ContSet.PolyZonotope.Float.Operations.Jacobian
 import CORALean.ContSet.PolyZonotope.Float.Operations.LinComb
 import CORALean.ContSet.PolyZonotope.Float.Operations.MatMap
 import CORALean.ContSet.PolyZonotope.Float.Operations.Mul
+import CORALean.ContSet.PolyZonotope.Float.Operations.Origin
 import CORALean.ContSet.PolyZonotope.Float.Operations.OuterApprox
 import CORALean.ContSet.PolyZonotope.Float.Operations.PartZonotope
 import CORALean.ContSet.PolyZonotope.Float.Operations.Isequal
@@ -50,9 +51,9 @@ parts `P1`, `P2`), `noIndep`, `lift` (`N`, `dims`), `isBounded`, `isFullDim`, `i
 * the names of the ops served, or the response fields of an op
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       23-November-2026
--- Last update:   ---
+-- Last update:   27-December-2026
 -- Reviewed:      ---
 
 
@@ -179,7 +180,8 @@ private def aux_numbered (dops : DtypeOps 𝕋) {n : Nat} (R : PolyZonotope (Vec
 
 /-- Every op of `polyZonotope.` served here, without the prefix. -/
 def polyZonotopeOpNames2 : List String :=
-  [ "replaceId", "restoreId", "rmId", "onlyId", "noIndep", "lift", "isBounded", "isFullDim",
+  [ "replaceId", "restoreId", "rmId", "onlyId", "noIndep", "lift", "origin", "isBounded",
+    "isFullDim",
     "isequal", "representsa", "sum", "restructure", "jacobian", "linComb", "convHull", "getSubset",
     "resolve", "matMap", "cubMap", "partZonotope", "outerApprox", "split", "mul", "compactGens" ]
 
@@ -253,6 +255,11 @@ def handlePolyZonotopeOp2 (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
     let d ← aux_parse dops (← field req "P")
     let e ← liftPerm req d.n
     pure [("P", printPolyZonotopeIds dops.showExact (d.pZ.reindex e.symm).materialise d.id)])
+  -- the origin of `n` dimensions, without generators
+  | "origin" => some (do
+    checkFields op req ["n"]
+    pure [("P", printPolyZonotopeIds dops.showExact
+      (PolyZonotope.origin (𝕋 := 𝕋) (← natField req "n")) #[])])
   -- a polynomial zonotope is bounded
   | "isBounded" => some (do
     checkFields op req ["P"]

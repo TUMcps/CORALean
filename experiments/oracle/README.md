@@ -367,6 +367,7 @@ carries no identifiers):
 | `splitDepFactor`, `getSubset` | `factor` (an identifier); `cen`, `rad` | `ConPolyZono.splitDepFactor`; `.getSubset`, the factor as `cen + rad alpha` in both blocks, the binomial terms unmerged |
 | `splitLongestGen` | | `ConPolyZono.splitLongestGen` (`longestFactor`; the set twice when there is no factor) |
 | `isequal`, `representsa` (`point`) | `cPZ2`, `tol` (`0`) | `ConPolyZono.isequal`, `.representsa_point`; `value` |
+| `isBounded` | | constant `true`: the set is compact (`ConPolyZono.isCompact_toSet`); `value`; fixtures 19327, at `nearest` 19351 |
 | `dim`, `center` | | the dimension, `ConPolyZono.center`; `value`, `c` |
 | `polyZonotope`, `zonotope`, `interval` | | `ConPolyZono.polyZonotope` (the constraints dropped), `.zonotope` (both blocks, nothing halved), `.interval`; `P`, `Z`, `I` |
 | `origin`, `empty` | `n` | `ConPolyZono.origin`, `.empty` (the row `0 = 1`) |
@@ -579,6 +580,28 @@ the field `n` and call the exact-layer definitions. A set result is `E` or `F`, 
 | `vertices` | | `Zonotope.matPolytope`, at most 2^20 generators; `V`, `E` |
 | `zonotope` | | `Zonotope.vec`; `Z` |
 
+`matPolytope.` (`Ops/MatPolytopeOps.lean`; operand `mP`, `{"V": [matrix, ...]}` with an optional
+error box `E`, result `mP`; fixtures 19300-19308, at `nearest` 19330-19336):
+
+| op | fields | float definition |
+|---|---|---|
+| `mtimes` | `mP2` | `VPolytope.matMul` (`matMul_outer`): every vertex of `mP` times every one of `mP2`, the latter fastest |
+| `mpower` | `exponent` (square `mP`) | `VPolytope.mpower` (`mpower_outer`): the identity, the set, or the product with the set from the right |
+| `polytope` | | `VPolytope.vec` (`vec_exact`), the columns of every vertex stacked; `P` with `V` |
+| `ofPolytope` | `P` (with `V`) for `mP` | `VPolytope.matPolytope` (`matPolytope_exact`), every vertex as a column: CORA's `polytope/matPolytope` |
+
+`partition.` (`Ops/PartitionOps.lean`; fixtures 19310-19320, at `nearest` 19340-19347). The operand
+`dividers` holds one column of at least two increasing numbers per dimension. Cells and segments
+count from 1, as in CORA:
+
+| op | fields | float definition |
+|---|---|---|
+| `nrOfCells` | | `GridPartition.nrOfCells`; `value` |
+| `cellSegments` | `cells` | `GridPartition.cellSegments`; `segments`, a row per cell |
+| `cellIndices` | `segments` | `GridPartition.cellIndices`; `cells`, 0 for a row out of range |
+| `cellIntervals`, `cellPolytopes`, `cellZonotopes` | `cells` (all without it) | `GridPartition.cellIntervals`, `.cellPolytopes`, `.cellZonotopes`; `Is`, `Ps`, `Zs`; a number that is no cell is left out |
+| `cellCenter` | `cells` (all without it) | `GridPartition.cellCenter` (`cellCenter_mem`); `Is`, a box around each center (its two ends equal at `nearest`), empty if a number is no cell |
+
 `linearSys.` (`Ops/LinearSysOps.lean`; the system's fields `A`, `B`, `c`, `C`, `D`, `k`, `E`, `F`
 at the top level of the request; `timeStep`, `taylorTerms`, `zonotopeOrder` CORA's names):
 
@@ -635,6 +658,10 @@ The runs and general output models of discrete-time and ARX systems (`Ops/Output
 | `nonlinearARX.computeGO` | as `simulate` | `NonlinearARX.generalOutputDynExpr` (`generalOutputDynExpr_outer`): from the time point `p - 1` on the window `W` and its maps `A` of the first window, `B[j]` of the input `u(j)`, `F[j]` of the linearization error at `p + j`. CORA.cpp's `C`, `D`, `E` are the last blocks of the rows |
 | `nonlinearARX.nonlinearSysDT` | `p`, `m`, `f`, `x`, `u`, `k` | one step of `NonlinearARX.windowTrees` (`eval_windowTrees`): the next window `Y` |
 | `linearSys.nonlinearSys` | `A`, `X` | `LinearSys.nonlinearSysDynExpr` (`eval_nonlinearSysDynExpr`, `ofDynExpr_enclosesAt`): the box `Y` of `A x` over `X`, every row from the first term on, and the Jacobian `J` |
+
+`linearSysDT.reach` has `A`, `X0`, `U`, the set of the input in the state space (`B U + E W + c`) of
+every step, and `order`. The reply `R` has the sets at the times 0 to the number of steps, each the
+one step of `LinearSysDT.reach` from the last (`reach_one_outer`); at every dtype.
 
 `linearSysDT.` (`Ops/LinearSysDTOps.lean`) serves the set-based observers of CORA.cpp's
 `LinearSysDT::observe` in its order, at `nearest` only. Every request has the system (`A`; `C`,
@@ -1273,6 +1300,7 @@ absent):
 | `polyZonotope.rmId` | `P`, `ids` | `PolyZonotope.rmId` (the factors fixed at 1), then `construct` (equal columns added in CORA's hash order, zero ones dropped) |
 | `polyZonotope.onlyId` | `P`, `ids` | `PolyZonotope.onlyId`, each part through `construct`; `P1` (the factors `id`, with the center), `P2` (the rest, center 0, the independent block) |
 | `polyZonotope.noIndep`, `lift` (`N`, `dims`) | `P` | `PolyZonotope.noIndep`, `PolyZonotope.reindex` |
+| `polyZonotope.origin` | `n` | `P`: `PolyZonotope.origin` (`origin_exact`), no generators and no identifiers; fixtures 19326, at `nearest` 19350 |
 | `polyZonotope.isBounded`, `isFullDim`, `isequal` (`Q`, `tol` 0), `representsa` (`type` `point`) | `P` | `value`: constant `true`, `PolyZonotope.isFullDim`, `PolyZonotope.isequal` (structural and in order: a `true` is a proof, CORA.cpp's compares after `compact` and up to order), `PolyZonotope.representsa_point` |
 | `polyZonotope.sum` | `P`, `L` (sets with the identifiers of `P`) | `PolyZonotope.sum`, then `construct`; the center `c + (L0.c + (L1.c + ...))` |
 | `polyZonotope.restructure` | `P` | `PolyZonotope.restructure`; the fresh factors get the identifiers above the set's |
@@ -1985,7 +2013,7 @@ Rows of the further classes not served, by reason:
   definitions are outer sets, not CORA's polyshape results; `center` (no float centroid), `minkDiff` and
   `quadMap` (not yet), and the boundary methods (`compact`, `removeCollinearPoints`, the `polyshape`
   constructor), which CORALean does not formalize.
-* A class without a wire format: `spectraShadow`, `matPolytope`, and every constructor,
+* A class without a wire format: `spectraShadow`, and every constructor,
   which CORALean states as a `Set`. `conPolyZono`: `or` (a nonzero slack row, `unionConErr`),
   `quadMap` (the error box absorbed as generators), `minkDiff`, `supportFunc` (a bound `u` of the
   dependent part as an argument), `rescale` (CORA's `contractPoly` as an argument), `isFullDim`

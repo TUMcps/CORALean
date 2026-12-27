@@ -1,13 +1,18 @@
+import CORALean.ContDynamics.LinearSysDT.Operations.CanonicalFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObserveDataCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObserveIntervalCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObservePropagationCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObserveStripBasedCoraFloat
+import CORALean.ContDynamics.LinearSysDT.Operations.Reach
+import CORALean.ContSet.Zonotope.Float.Instances
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.SetCodec
 
 /-!
-# `linearSysDT.*`: CORA.cpp's set-based observers
+# `linearSysDT.*`: the reachable sets, and CORA.cpp's set-based observers
 
+`reach` (`A`, `X0`, `order`, the input sets `U` of the steps, in the state space) gives `R`, `X0`
+and the set after each step.
 CORA.cpp's observers of `LinearSysDT::observe` in its order, at `nearest` only. A request has
 the system (`A`; `C`, `B`, `c`, `D`, `k`, `E`, `F` if any), `u` and `y` (a row per step), `X0`,
 and `W`, `V` if any (in the spaces of `E`, `F`); the data is `LinearSysDT.observeDataCoraFloat`.
@@ -23,9 +28,9 @@ with `choices`, `-1` none) and `order`; `observePropagation` `gain`/`gains` and 
 * the response fields, or an error message
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   27-December-2026
 -- Reviewed:      ---
 
 
@@ -166,6 +171,21 @@ private def aux_zonotopes (dops : DtypeOps 𝕋) {n : Nat} (R : List (Zonotope (
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
+/-- `linearSysDT.reach`: `LinearSysDT.reach` of one step for each input set, at every dtype. -/
+def handleLinearSysDTReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "reach" req ["A", "X0", "U", "order"]
+  let jA ← field req "A"
+  let n ← natField jA "cols"
+  let sys := LinearSysDT.canonicalFloat (← aux_mat dops n n "A" jA)
+  let X₀ ← parseZonotopeFixed dops.readExact n (← field req "X0")
+  let Us ← (← arrField req "U").toList.mapM (parseZonotopeFixed dops.readExact n)
+  match ← natField req "order" with
+  | 0 => throw "`order` must be positive"
+  | o + 1 =>
+    let R := Us.foldl (init := [X₀]) fun R U =>
+      sys.reach (S := 𝒵[𝕋]) ⟨R.headD X₀, U, 0, 1⟩ ⟨o + 1, o.succ_pos⟩ :: R
+    aux_zonotopes dops R.reverse
+
 /-- `linearSysDT.observeStripBased`: `LinearSysDT.observeStripBasedCoraFloat`. -/
 def handleObserveStripBased (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   dops.requireUnguaranteed "observeStripBased"
@@ -194,7 +214,7 @@ def handleObserveInterval (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of `linearSysDT.`. -/
 def linearSysDTOpNames : List String :=
-  ["observeStripBased", "observePropagation", "observeInterval"]
+  ["observeStripBased", "observePropagation", "observeInterval", "reach"]
 
 /-- `op` of `linearSysDT.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -203,6 +223,7 @@ def handleLinearSysDTOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
   | "observeStripBased" => some (handleObserveStripBased dops req)
   | "observePropagation" => some (handleObservePropagation dops req)
   | "observeInterval" => some (handleObserveInterval dops req)
+  | "reach" => some (handleLinearSysDTReach dops req)
   | _ => none
 
 end CORALean.Oracle
