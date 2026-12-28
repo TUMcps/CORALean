@@ -102,6 +102,12 @@
       "kind": "unsound",
       "fix": null,
       "matlab": "confirmed"
+    },
+    "falsify": {
+      "description": "Koopman leaves a point initial set; parmas typo",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "contDynamics/linearSysDT": {
@@ -187,6 +193,12 @@
     "linearize": {
       "description": "'linRem' ties the entries of the remainder matrix together",
       "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "falsify": {
+      "description": "fine nominal input reads a misspelled variable",
+      "kind": "other",
       "fix": null,
       "matlab": "confirmed"
     }
@@ -1151,6 +1163,12 @@
       "description": "reach-set window keeps the last set's robustness, not the minimum",
       "kind": "unsound",
       "matlab": "not run"
+    },
+    "gradientRobustness": {
+      "description": "release gradient has wrong sign; lenght typo crashes",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "specification/stlInterval": {
@@ -1423,6 +1441,80 @@
     "powerSystem2cora": {
       "description": "fault at generator $k>1$ drops an algebraic variable",
       "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    }
+  },
+  "others/road": {
+    "intersection": {
+      "description": "distance filter drops overlaps; crash probability too small",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "segCenter": {
+      "description": "several segments with deviations raise an index error",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "display": {
+      "description": "reads a field that a road does not have",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    }
+  },
+  "others/ProbOccupancyPrediction": {
+    "segmentCenter": {
+      "description": "several segments or fewer deviations raise index errors",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "getPolytopeForSegment": {
+      "description": "returns a 4-dimensional set for a road segment",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "getSegmentsForManeuver": {
+      "description": "segment headings are wrong for lengths other than one",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "calculateCrashProbability": {
+      "description": "calls a function that does not exist for segments",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "plotHistobars": {
+      "description": "passes an invalid option to plot and fails",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "plotPositionDistribution": {
+      "description": "calls a missing function and fails",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    }
+  },
+  "others/commonroad2cora": {
+    "commonroad2cora": {
+      "description": "moving polygon obstacles stay at the origin; boundary, goals",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    }
+  },
+  "others/commonocean2cora": {
+    "commonocean2cora": {
+      "description": "moving polygon obstacles stay at the origin; crashes, goals",
+      "kind": "unsound",
       "fix": null,
       "matlab": "confirmed"
     }

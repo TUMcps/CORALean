@@ -327,3 +327,5 @@ cube.
 **`zonotope` — oracle form.** `zonotopeFold` is `zonotopeEven` with CORA's order of generators (`[G(:, ~isEvenColumn), 0.5 * Gquad, GI]`) and the center plus the rounded sum of the shift terms. Against MATLAB on integer data the constant column is the only mismatch.
 
 **`enclose` — oracle form.** One new factor stands for the position on the segment, and the independent part is the zonotope enclosure about the origin. With equal numbers of independent generators the layout is CORA's (the center column in the middle, `Zonotope.pick`); for unequal numbers it is `Zonotope.linComb`'s, not CORA's. Other identifiers are padded to the union; a set with a constant dependent generator is then refused.
+
+**`contains_` — MATLAB run, a further witness.** MATLAB R2024b, CORA v2026.1.0 (904a444): for pZ = polyZonotope(`[0;0]`,`eye(2)`,[],`eye(2)`), [res,cert] = contains(pZ,`[0.5;0.5]`,'approx') returns res 1 and cert 0, though the documentation says that res true implies cert true (`@polyZonotope/contains_.m` l. 88, 119-129: the point branch never sets `cert`) (confirmed).

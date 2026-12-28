@@ -8,7 +8,7 @@ CORA methods of `contDynamics/@nonlinearSys/`, one row each, and where CORALean 
 |---|---|---|---|
 | `display` | out-of-scope | n/a — plotting/display |  |
 | `eq` | out-of-scope | n/a — matlab-runtime |  |
-| `falsify` | out-of-scope | n/a — solver-dependent | optimisation and wall-clock search for a falsifying trajectory |
+| `falsify` | out-of-scope | n/a — solver-dependent | optimisation and wall-clock search for a falsifying trajectory. cora-issue — CORA's `@nonlinearSys/falsify.m` (l. 541) reads `parmas.u` for a nominal input `params.u` with more pieces than the grid, and fails. No Lean witness, falsification depends on solvers (run in MATLAB, see Details) |
 | `getPrintSystemInfo` | out-of-scope | n/a — plotting/display |  |
 | `getfcn` | out-of-scope | n/a — matlab-runtime |  |
 | `identify` | proved | [`NonlinearSys.identify`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/Identify.lean), [`NonlinearSys.identifyCandidate`](../../../src/CORALean/ContDynamics/NonlinearSys/Operations/IdentifyCandidate.lean), [`NonlinearSys.identifyCandidate_fit`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/IdentifyCandidateFit.lean), [`NonlinearSys.identify_le_candidate`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/IdentifyLeCandidate.lean) | partial: algorithm `dmd` only, real layer (`noncomputable`), not float. The basis `φ` (`options.basis`, `options.phi`) and the SVD `X1 = V S Wᵀ` of its values at the data are arguments (a factorization, not computed), and so is `computeError` (`err`, compared by `lt`); the data points come as `dx`, whose finite differences (`getDataPoints`) are not modelled. Guarantees, both about the data and not the dynamics: if the data obeys `ẋ = A' φ(x, u)` for some `A'`, the full-rank candidate reproduces `dx` at every point exactly; and the system returned has `err` no larger than any rank's candidate. Details below. |
@@ -303,3 +303,5 @@ error), with a theorem for any list that contains `timeStepInner` (read from the
 **`taylor` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): taylor(nonlinearSys(@(x,u) [x(2); -x(1)+u(1)],2,1)) errors: Unable to resolve the name 'sys.nrOfDims' (confirmed).
 
 **`linearize` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): for x1' = x1², x2' = -x1² from `zonotope([0;0],[1;0])`, one step of 0.1, the time-point set with alg = 'linRem' leaves out the end (1.111, -0.111) of the run from (1, 0) by 0.157; with alg = 'lin' it holds it (confirmed).
+
+**`falsify` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): params.u = zeros(1,20) with nrConstInp = 5 errors: Unable to resolve the name 'parmas.u' (confirmed).

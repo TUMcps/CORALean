@@ -197,13 +197,13 @@ Rulings on borderline cases:
 | [linParamSys](contDynamics/linParamSys.md) | contDynamics | 11 | 1 | 6 | 0 | 0 | 0 | 4 | 4 |
 | [linProbSys](contDynamics/linProbSys.md) | contDynamics | 8 | 3 | 0 | 0 | 0 | 0 | 5 | 3 |
 | [linearARX](contDynamics/linearARX.md) | contDynamics | 7 | 1 | 4 | 0 | 0 | 0 | 2 | 0 |
-| [linearSys](contDynamics/linearSys.md) | contDynamics | 33 | 1 | 21 | 0 | 0 | 1 | 10 | 5 |
+| [linearSys](contDynamics/linearSys.md) | contDynamics | 33 | 1 | 21 | 0 | 0 | 1 | 10 | 6 |
 | [linearSysDT](contDynamics/linearSysDT.md) | contDynamics | 17 | 4 | 7 | 0 | 0 | 0 | 6 | 2 |
 | [neurNetContrSys](contDynamics/neurNetContrSys.md) | contDynamics | 5 | 0 | 4 | 1 | 0 | 0 | 1 | 0 |
 | [nonlinDASys](contDynamics/nonlinDASys.md) | contDynamics | 13 | 4 | 5 | 5 | 0 | 1 | 3 | 5 |
 | [nonlinParamSys](contDynamics/nonlinParamSys.md) | contDynamics | 9 | 1 | 3 | 3 | 0 | 1 | 4 | 1 |
 | [nonlinearARX](contDynamics/nonlinearARX.md) | contDynamics | 8 | 0 | 5 | 4 | 0 | 0 | 3 | 1 |
-| [nonlinearSys](contDynamics/nonlinearSys.md) | contDynamics | 18 | 3 | 6 | 6 | 0 | 1 | 8 | 4 |
+| [nonlinearSys](contDynamics/nonlinearSys.md) | contDynamics | 18 | 3 | 6 | 6 | 0 | 1 | 8 | 5 |
 | [nonlinearSysDT](contDynamics/nonlinearSysDT.md) | contDynamics | 11 | 1 | 7 | 6 | 0 | 0 | 3 | 2 |
 | [abstractReset](hybridDynamics/abstractReset.md) | hybridDynamics | 4 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
 | [hybridAutomaton](hybridDynamics/hybridAutomaton.md) | hybridDynamics | 15 | 0 | 2 | 0 | 0 | 2 | 11 | 1 |
@@ -229,14 +229,14 @@ Rulings on borderline cases:
 | [reachSetAnalyzer](specification/reachSetAnalyzer.md) | specification | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 1 |
 | [rtl](specification/rtl.md) | specification | 5 | 0 | 4 | 0 | 0 | 0 | 1 | 0 |
 | [specification](specification/specification.md) | specification | 14 | 0 | 2 | 0 | 0 | 6 | 6 | 3 |
-| [stl](specification/stl.md) | specification | 52 | 2 | 30 | 0 | 0 | 15 | 5 | 5 |
+| [stl](specification/stl.md) | specification | 52 | 2 | 30 | 0 | 0 | 15 | 5 | 6 |
 | [stlInterval](specification/stlInterval.md) | specification | 19 | 1 | 16 | 0 | 0 | 0 | 2 | 1 |
 | [syntaxTree](specification/syntaxTree.md) | specification | 27 | 0 | 27 | 0 | 0 | 0 | 0 | 3 |
 | [tentativeKleeneSignal](specification/tentativeKleeneSignal.md) | specification | 6 | 0 | 5 | 0 | 0 | 0 | 1 | 0 |
 | [trajectoryAnalyzer](specification/trajectoryAnalyzer.md) | specification | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
-| [ProbOccupancyPrediction](others/ProbOccupancyPrediction.md) | others | 25 | 0 | 0 | 0 | 0 | 21 | 4 | 0 |
-| [commonocean2cora](others/commonocean2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
-| [commonroad2cora](others/commonroad2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| [ProbOccupancyPrediction](others/ProbOccupancyPrediction.md) | others | 25 | 0 | 0 | 0 | 0 | 21 | 4 | 6 |
+| [commonocean2cora](others/commonocean2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| [commonroad2cora](others/commonroad2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | [cora2spaceex](others/cora2spaceex.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | [intervalMatrix](others/intervalMatrix.md) | others | 39 | 2 | 21 | 0 | 1 | 5 | 10 | 5 |
 | [markovchain](others/markovchain.md) | others | 12 | 5 | 0 | 0 | 0 | 2 | 5 | 3 |
@@ -246,7 +246,7 @@ Rulings on borderline cases:
 | [neuralnetwork2cora](others/neuralnetwork2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | [partition](others/partition.md) | others | 12 | 3 | 7 | 0 | 0 | 0 | 2 | 2 |
 | [powerSystem2cora](others/powerSystem2cora.md) | others | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 1 |
-| [road](others/road.md) | others | 15 | 0 | 0 | 0 | 0 | 9 | 6 | 0 |
+| [road](others/road.md) | others | 15 | 0 | 0 | 0 | 0 | 9 | 6 | 3 |
 | [simulation](others/simulation.md) | others | 7 | 0 | 0 | 0 | 0 | 4 | 3 | 3 |
 | [spaceex2cora](others/spaceex2cora.md) | others | 40 | 0 | 0 | 0 | 0 | 0 | 40 | 12 |
 <!-- /coverage-counts -->
