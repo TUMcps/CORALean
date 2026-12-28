@@ -188,7 +188,7 @@ Rulings on borderline cases:
 | [polygon](contSet/polygon.md) | contSet | 46 | 0 | 33 | 0 | 0 | 2 | 11 | 11 |
 | [polytope](contSet/polytope.md) | contSet | 58 | 3 | 40 | 0 | 2 | 1 | 12 | 13 |
 | [probZonotope](contSet/probZonotope.md) | contSet | 28 | 2 | 15 | 0 | 2 | 0 | 9 | 6 |
-| [spectraShadow](contSet/spectraShadow.md) | contSet | 33 | 0 | 24 | 0 | 0 | 0 | 9 | 8 |
+| [spectraShadow](contSet/spectraShadow.md) | contSet | 33 | 0 | 24 | 0 | 0 | 0 | 9 | 9 |
 | [taylm](contSet/taylm.md) | contSet | 51 | 1 | 36 | 0 | 2 | 0 | 12 | 1 |
 | [zonoBundle](contSet/zonoBundle.md) | contSet | 44 | 3 | 31 | 0 | 3 | 0 | 7 | 6 |
 | [zonotope](contSet/zonotope.md) | contSet | 80 | 3 | 58 | 0 | 5 | 0 | 14 | 19 |
@@ -234,12 +234,12 @@ Rulings on borderline cases:
 | [syntaxTree](specification/syntaxTree.md) | specification | 27 | 0 | 27 | 0 | 0 | 0 | 0 | 3 |
 | [tentativeKleeneSignal](specification/tentativeKleeneSignal.md) | specification | 6 | 0 | 5 | 0 | 0 | 0 | 1 | 0 |
 | [trajectoryAnalyzer](specification/trajectoryAnalyzer.md) | specification | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
-| [ProbOccupancyPrediction](others/ProbOccupancyPrediction.md) | others | 25 | 0 | 0 | 0 | 0 | 21 | 4 | 6 |
+| [ProbOccupancyPrediction](others/ProbOccupancyPrediction.md) | others | 25 | 0 | 0 | 0 | 0 | 21 | 4 | 9 |
 | [commonocean2cora](others/commonocean2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | [commonroad2cora](others/commonroad2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | [cora2spaceex](others/cora2spaceex.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | [intervalMatrix](others/intervalMatrix.md) | others | 39 | 2 | 21 | 0 | 1 | 5 | 10 | 5 |
-| [markovchain](others/markovchain.md) | others | 12 | 5 | 0 | 0 | 0 | 2 | 5 | 3 |
+| [markovchain](others/markovchain.md) | others | 12 | 5 | 0 | 0 | 0 | 2 | 5 | 4 |
 | [matPolytope](others/matPolytope.md) | others | 20 | 4 | 7 | 0 | 0 | 1 | 8 | 6 |
 | [matZonotope](others/matZonotope.md) | others | 33 | 3 | 15 | 0 | 3 | 2 | 10 | 4 |
 | [matrixSet](others/matrixSet.md) | others | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |

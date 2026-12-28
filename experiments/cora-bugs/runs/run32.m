@@ -1,0 +1,56 @@
+% run32: the findings of the car models, the traffic modes and two functions of spectrahedral shadows. CORA writes
+% generated files into its models folder: run it on a copy of CORA.
+here = fileparts(fileparts(mfilename('fullpath'))); addpath(here, fullfile(here,'traffic'));
+tmp = tempname; mkdir(tmp); cd(tmp);
+fArray.segLengthOther = 5; save(fullfile(tmp,'f.mat'),'fArray');
+
+% car models: traffic/smallCar.m is CORA's initCar on a small grid
+global F %#ok<GVMIS>
+F = ['''' fullfile(tmp,'f.mat') ''''];
+R('initBicycle', '[HA,o,s,u] = initBicycle(); out = ''no error'';');
+R('carReach initCar', ['carReach(' F ',pwd,@initCar); out = ''no error'';']);
+R('carReach inputs', ['P = carReach(' F ',pwd,@smallCar); T = full(P.T.T); A = T(1:2:end,1:2:end); B = T(2:2:end,2:2:end); ' ...
+    'out = sprintf(''max |T(u1) - T(u2)| = %g, cell of position 1, speed [8,12]: %s'', max(abs(A(:)-B(:))), mat2str(A(:,2)'',4));']);
+R('carReach_reach initCar', ['carReach_reach(' F ',pwd,@initCar); out = ''no error'';']);
+R('carReach_reach braking', ['P = carReach_reach(' F ',pwd,@smallCar); T = full(P.T.T); A = T(1:2:end,1:2:end); ' ...
+    '[HA,~,p] = smallCar(); p.x0 = [1;14]; p.u = -1; p.startLoc = 4; [~,x] = simulate(HA,p); ' ...
+    'out = sprintf(''run from (1,14) with u = -1 ends in %s; column of position 1, speed [12,16]: probability of speed [8,12] %g, of speed [12,16] %g'', ' ...
+    'mat2str(x(:,end)'',4), sum(A(2:5,6)), sum(A(6:9,6)));']);
+R('build4road outside', ['mc = markovchain(partition([0 2;0 2],[2;2])); S.T = [5 0.5]; S.OT = [5 0.5]; mc = build4road(mc,S,1,1); ' ...
+    'T = get(mc,''T''); out = sprintf(''size %s, column sums %s'', mat2str(size(T.T{1})), mat2str(full(sum(T.T{1}))));']);
+
+% traffic simulation: 10 x 2 cells, 2 inputs, 3 steps, nothing moves
+global L M %#ok<GVMIS>
+L = ['s.stateField = partition([0 20;1 3],[10;2]); s.initialStateSet = interval([14.5;1.2],[15.5;1.8]); ' ...
+    's.transitionMatrix.T = speye(42); s.transitionMatrix.OT = speye(42); s.GammaFull = speye(42); s.initialInputProb = [0.5 0.5]; ' ...
+    's.projMat = kron(speye(21),[1 1]); s.speedRes = ones(42,1); s.freeDrivingProb = [0.5 0.5]; s.runs = 3; s.tranFilter = []; ' ...
+    's.tranProb = [0.5 0.5 0.5]; spec.nrOfInputs = 2; spec.timeStep = 0.5; '];
+R('simulate every call', [L 's.mode = ''freeDriving''; s.inputField = partition([-1 1],2); s.gamma = 0.2; s.type = ''car''; ' ...
+    's.profileHandle = @(pos,acc) 100; simulate(simulation(s,spec)); out = ''no error'';']);
+R('partition get', 'get(partition([0 4],4),''nrOfSegments''); out = ''no error'';');
+for k = [5 6]
+    R(sprintf('simulateOptimized roadCrossing %d', k), sprintf(['%s s.mode = ''roadCrossing''; s.interactionMatrix = speye(42); s.frontProbVector = []; ' ...
+        's.xSegment = %d; y = simulateOptimized(simulation(s,spec)); out = ''no error'';'], L, k));
+end
+% six inputs, as the weights of the lane change have length 6
+M = ['s.stateField = partition([0 4;1 3],[2;2]); s.initialStateSet = interval([0.5;1.2],[1.5;1.8]); ' ...
+    's.transitionMatrix.T = speye(30); s.transitionMatrix.OT = speye(30); s.GammaFull = speye(30); s.initialInputProb = ones(1,6)/6; ' ...
+    's.projMat = kron(speye(5),ones(1,6)); s.speedRes = ones(30,1); s.freeDrivingProb = ones(1,6)/6; s.runs = 3; s.tranFilter = []; ' ...
+    'spec.nrOfInputs = 6; spec.timeStep = 0.5; s.mode = ''laneChanging''; s.interactionMatrix = speye(30); ' ...
+    'for i = 1:3, Q.T{i} = ones(30,1)/30; end; s.frontProbVector = {Q,Q,Q}; '];
+R('simulateOptimized laneChanging', [M 'simulateOptimized(simulation(s,spec)); out = ''no error'';']);
+% the share that changes lanes, on copies of the private functions with the failing call repaired
+copyfile(fullfile(fileparts(which('simulation')),'private'), fullfile(tmp,'sim'));
+f = fullfile(tmp,'sim','priv_singleStepDrivingOptimized.m'); t = fileread(f);
+assert(contains(t,'priv_freeDriving(nonZeroIndTotal)'));
+fid = fopen(f,'w'); fwrite(fid, strrep(t,'priv_freeDriving(nonZeroIndTotal)','freeDriving(nonZeroIndTotal)')); fclose(fid);
+cd(fullfile(tmp,'sim'));
+R('lane change share', [M 's.initialProbability = [0;1;0;0;0]; [~,pT] = priv_laneChangingOptimized(s,spec); ' ...
+    'a = cellfun(@(v) full(sum(v)),pT.left.OT) + cellfun(@(v) full(sum(v)),pT.right.OT); out = sprintf(''both lanes %s'', mat2str(a,8));']);
+cd(tmp);
+
+% spectrahedral shadows
+R('isFullDim point', ['S = spectraShadow([1 0],2,0); e0 = representsa(spectraShadow([1 0],2,0),''emptySet''); f = isFullDim(S); ' ...
+    'out = sprintf(''point 2: fresh empty %d; isFullDim %d, then center %s, empty %d'', e0, f, mat2str(center(S)), representsa(S,''emptySet''));']);
+R('generateRandom degenerate unbounded', ['rng(1); r = zeros(1,3); for k = 1:3, S = spectraShadow.generateRandom(''Dimension'',2,''IsBounded'',false,''IsDegenerate'',true); ' ...
+    'r(k) = rank(full(S.G)); end; out = sprintf(''ranks of G in 2 dimensions %s'', mat2str(r));']);

@@ -72,7 +72,7 @@ contSet/probZonotope:reduce	confirmed	reduce(probZonotope([0 1;0 1],eye(2)),'alt
 contSet/probZonotope:sup	confirmed	sup(probZonotope([0 1],0)) = 0, the means reach norm 1
 contSet/spectraShadow:contains_	partly confirmed	contains(spectraShadow([1 0],[0;0],[1;1]),[1;0]) returns 0 here: the default solver sedumi is not installed. The same program with SDPT3 reports diagnostics.problem=1 (infeasible), the case the code turns into t=0 and true; not confirmed through contains itself
 contSet/spectraShadow:isBounded	confirmed	isBounded(spectraShadow([1 0],0,0)) (the point {0}) returns 0
-contSet/spectraShadow:isFullDim	confirmed	isFullDim(spectraShadow([1 0],0,1e-9)) returns 0 for the thin segment
+contSet/spectraShadow:isFullDim	confirmed	isFullDim(spectraShadow([1 0],0,1e-9)) returns 0 for the thin segment. Also: for the point spectraShadow([1 0],2,0), representsa(S,'emptySet') is 0 before isFullDim(S); afterwards center(S) returns [] and representsa(S,'emptySet') is 1
 contSet/spectraShadow:mtimes	confirmed	isFullDim([1;0]*spectraShadow.Inf(1)) returns 1
 contSet/spectraShadow:representsa_	confirmed	representsa(spectraShadow([1 0],[0;0],[1;1]),'fullspace') returns 1 for the line {(t,t)}
 contSet/spectraShadow:supportFunc_	confirmed	supportFunc(spectraShadow([1 0],0,0),1,'upper') returns Inf for the point {0}
@@ -234,8 +234,8 @@ contDynamics/linProbSys:simulate	confirmed	for x' = -x + 2u with u = 1 and no no
 contDynamics/linProbSys:plot	confirmed	plot(linProbSys(-eye(2),[1;1],eye(2))) errors: Unrecognized method, property, or field 'reachSet'
 others/markovchain:stretch	confirmed	stretch(mc,1) errors: Unable to perform assignment with 0 elements on the right-hand side
 others/markovchain:build4road_reach	confirmed	build4road_reach(mc,[S;S],1,1) errors: Undefined function 'volume' for input arguments of type 'cell'
-others/simulation:simulate	confirmed	priv_freeDriving on 4 cells, 2 inputs, 2 steps returns total probabilities 1, 1, 0 (private functions, run from copies)
-others/simulation:simulateOptimized	confirmed	for 4 cells with velocities in [1, 3], 2 inputs, 2 steps and nothing moving, the total probabilities are 1, 1, 0, and the average velocity of the first segment is 0.5, where it is 1.5
+others/simulation:simulate	confirmed	priv_freeDriving on 4 cells, 2 inputs, 2 steps returns total probabilities 1, 1, 0 (private functions, run from copies). Also: simulate(sim) errors: Undefined function 'lt' for input arguments of type 'cell'
+others/simulation:simulateOptimized	confirmed	for 4 cells with velocities in [1, 3], 2 inputs, 2 steps and nothing moving, the total probabilities are 1, 1, 0, and the average velocity of the first segment is 0.5, where it is 1.5. Also: in the mode 'laneChanging' it errors: Dot indexing is not supported for variables of this type. With that call repaired in a copy, the total probabilities of both lanes are 0.99999454, 0.99998909 and 0.99998365 after 1, 2 and 3 steps. In the mode 'roadCrossing', xSegment = 5 errors: Index in position 1 is invalid; xSegment = 6 runs
 others/simulation:plot	confirmed	plot(simulateOptimized(sim)) errors: Unrecognized field name "markovchain"
 contSet/spectraShadow:Inf	confirmed	spectraShadow.Inf(1) & spectraShadow(interval(0,1)) errors: Dot indexing is not supported for variables of this type
 contSet/spectraShadow:generateESumRep	confirmed	for spectraShadow([1 0 -1 0;0 1 0 1],1,1e-6), the set 1 ± 1e-6, the representation demands 1 - x ≥ 0 and x - 1 ≥ 0: at x = 1 + 1e-6 the diagonal entries are -1e-6 and 1e-6
@@ -258,3 +258,8 @@ contDynamics/nonlinearSys:falsify	confirmed	params.u = zeros(1,20) with nrConstI
 specification/stl:gradientRobustness	confirmed	for release(x(1) < 0, x(1) > 1, [0,0.2]) on x = [2 3 4] the gradient is [-1.136 -0.1013 0.05843], the central difference [1.136 0.1013 -0.05843]; (x(1) < 1) & (x(2) < 1) errors: Undefined function 'lenght'
 contSet/conPolyZono:contains_	confirmed	for cPZ = conPolyZono(0,[0 1],eye(2),[1 0],-1.5,eye(2)), which is empty (the constraint is a1 = -1.5), contains(cPZ,0.5,'approx') returns 1
 contSet/polyZonotope:contains_	confirmed	for pZ = polyZonotope([0;0],eye(2),[],eye(2)), [res,cert] = contains(pZ,[0.5;0.5],'approx') returns res 1 and cert 0, though the documentation says that res true implies cert true (@polyZonotope/contains_.m l. 88, 119-129: the point branch never sets cert)
+others/ProbOccupancyPrediction:carReach	confirmed	carReach with @initCar errors: Too many output arguments. With initCar's car on a small grid (experiments/cora-bugs/traffic/smallCar.m) the matrices of the inputs [-1, 0] and [0, 1] are equal
+others/ProbOccupancyPrediction:carReach_reach	confirmed	carReach_reach with @initCar errors: Unrecognized method, property, or field 'tFinal' for class 'partition'. With initCar's car on a small grid (experiments/cora-bugs/traffic/smallCar.m) the run from position 1, speed 14, with u = -1 ends at speed 10.5 after 0.5 s, and the column of the cell with speeds [12, 16] gives the speeds [8, 12] the probability 0 and [12, 16] the probability 1
+others/ProbOccupancyPrediction:initBicycle	confirmed	[HA,options,stateField,inputField] = initBicycle() errors: Operands to the logical AND (&&) and OR (||) operators must be convertible to logical scalar values
+others/markovchain:build4road	confirmed	on 2 x 2 cells, build4road of an outside point for cell 1 returns a 5 x 3 matrix with the column sums [1 1 0]: the column of the same speed one position ahead is zero
+contSet/spectraShadow:generateRandom	confirmed	after rng(1), three calls of spectraShadow.generateRandom('Dimension',2,'IsBounded',false,'IsDegenerate',true) return generator matrices of rank 2

@@ -766,6 +766,12 @@
       "kind": "unsound",
       "fix": null,
       "matlab": "confirmed"
+    },
+    "generateRandom": {
+      "description": "degenerate unbounded sets have full rank",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "contSet/taylm": {
@@ -1288,6 +1294,12 @@
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
+    },
+    "build4road": {
+      "description": "a column wholly outside the road is not copied",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "others/matZonotope": {
@@ -1419,13 +1431,13 @@
   },
   "others/simulation": {
     "simulate": {
-      "description": "probabilities at the last time point are all zero",
+      "description": "every call errors; private driving skips last time step",
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
     },
     "simulateOptimized": {
-      "description": "pruning loses probability; mean velocity ignores lower bound",
+      "description": "loses probability; lane change and early crossing fail",
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
@@ -1498,6 +1510,24 @@
     },
     "plotPositionDistribution": {
       "description": "calls a missing function and fails",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "carReach": {
+      "description": "ignores the sampled input; fails with initCar",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "carReach_reach": {
+      "description": "decelerating input starts at the speed limit: never brakes",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "initBicycle": {
+      "description": "matrix-valued guards: every call errors",
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
