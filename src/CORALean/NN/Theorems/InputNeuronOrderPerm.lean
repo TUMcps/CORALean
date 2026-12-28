@@ -71,7 +71,7 @@ theorem getInputNeuronOrder_perm {n m : ℕ} (c : Chain n m) (method : InputOrde
       (List.range (match sz with | none => n | some (h, w, _) => h * w)) := by -- --- PROOF ---
   -- one case per method and per shape of `inputSize`
   rcases sz with _ | ⟨h, w, ch⟩ <;> cases method <;>
-    simp only [getInputNeuronOrder] <;> try exact List.Perm.refl _
+    simp only [getInputNeuronOrder, inputOrderBy] <;> try exact List.Perm.refl _
   · exact List.mergeSort_perm _ _
   · simp at hs
   · exact List.mergeSort_perm _ _

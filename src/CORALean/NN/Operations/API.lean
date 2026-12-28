@@ -119,6 +119,7 @@ public import CORALean.NN.Operations.WeakDualBound
 public import CORALean.NN.Operations.WorstIndex
 public import CORALean.NN.Operations.SnakeOrder
 public import CORALean.NN.Operations.InputNeuronOrder
+public import CORALean.NN.Operations.InputOrderBy
 public import CORALean.NN.Operations.WeightLayerEval
 public import CORALean.NN.Operations.WeightAccLayer
 public import CORALean.NN.Operations.WeightNetworkNormalFormAux

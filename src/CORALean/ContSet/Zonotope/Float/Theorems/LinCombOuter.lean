@@ -1,30 +1,14 @@
 module
 
-public import CORALean.ContSet.InflatedContSet.Theorems.LinCombSubset
-public import CORALean.ContSet.Interval.Float.Theorems.LinCombOuter
-public import CORALean.ContSet.Interval.Float.Theorems.PlusOuter
-public import CORALean.ContSet.Interval.Float.Theorems.SubMemResidual
-public import CORALean.ContSet.Zonotope.Float.Operations.LinComb
-public import CORALean.ContSet.Zonotope.Float.Theorems.MemGeneratorError
-public import CORALean.ContSet.Zonotope.Float.Theorems.MemNominalSet
-public import CORALean.ContSet.Zonotope.Float.Theorems.MidpointMemResidual
-public import CORALean.ContSet.Zonotope.Float.Theorems.PairDiffBracket
-public import CORALean.ContSet.Zonotope.Float.Theorems.PairSumBracket
-public import CORALean.ContSet.Zonotope.Float.Theorems.SumPairMul
-public import CORALean.ContSet.Zonotope.Real.Theorems.LinCombOuter
+public import CORALean.ContSet.Zonotope.Float.Theorems.LinCombWitness
 
 @[expose] public section
 
 /-!
 # `Zonotope.linComb` contains every segment between the two zonotopes
 
-`InflatedContSet.linComb_subset` reduces this to two obligations: the nominal part spills only by
-what rounded, and the box absorbs that spill along with the segment between the two incoming boxes.
-The nominal obligation is the exact `linComb` argument at the same coefficients (`pairCoeffSum`,
-`pairCoeffDiff` and `2λ-1`) with every stored value displaced from the one ℝ would have. Nothing
-stored is unfolded: the center cancels against its own residual and the generators against
-`linCombGDiff`, leaving the identity the exact proof closes with, which `Zonotope.sum_pair`
-supplies. The count is still `h₁ + h₂ + 1`, every rounding having gone into the box.
+The point of a segment is found at the factors `linComb_witness` names: the exact `linComb`
+argument's, with every rounding in the box. The count is still `h₁ + h₂ + 1`.
 
 ## Inputs
 * `Z₁` – first zonotope
@@ -37,9 +21,9 @@ supplies. The count is still `h₁ + h₂ + 1`, every rounding having gone into 
 * every segment between the two sets lies in the combination
 -/
 
--- Authors:       Claude Opus 5
+-- Authors:       Claude Opus 5, Claude Sonnet 5.6
 -- Written:       19-August-2026
--- Last update:   03-September-2026
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -52,146 +36,18 @@ open Pointwise FloatOps SoundFloatArithmetic InflatedContSet
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n h₁ h₂ : ℕ}
 
 
--- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
-/-- The generator row `linComb` would store if nothing rounded: the exact
-pairing over the real values the stored floats denote. -/
-private noncomputable def Zonotope.aux_linCombGReal (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) (i : Fin n) :
-    Fin (Z₁.h + Z₂.h + 1) → ℝ :=
-  Fin.append
-    (Fin.append
-      (Real.Zonotope.pairSum (fun j => toReal (Z₁.G j i)) (fun j => toReal (Z₂.G j i)))
-      (Real.Zonotope.pairDiff (fun j => toReal (Z₁.G j i)) (fun j => toReal (Z₂.G j i))))
-    (fun _ : Fin 1 => (toReal (Z₁.c i) - toReal (Z₂.c i)) / 2)
-
-/-- Every stored generator sits at the low end of a bracket around its exact
-value: the two blocks pair, and the center generator is one directed
-difference. -/
-private theorem Zonotope.aux_linCombG_bracket (Z₁ Z₂ : Zonotope (Vec 𝕋 n))
-    (i : Fin n) : -- --- CONCL ---
-    ∀ j : Fin (Z₁.h + Z₂.h + 1),
-      toReal (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j)
-          ≤ Zonotope.aux_linCombGReal Z₁ Z₂ i j
-        ∧ Zonotope.aux_linCombGReal Z₁ Z₂ i j
-          ≤ toReal (Zonotope.linCombG halfUp addUp subUp Z₁ Z₂ i j) := by -- --- PROOF ---
-  simp only [Zonotope.linCombG, Zonotope.aux_linCombGReal]
-  refine Fin.addCases ?_ ?_
-  · refine Fin.addCases ?_ ?_
-    · intro k
-      simp only [Fin.append_left]
-      exact Zonotope.pairSum_bracket (fun j => Z₁.G j i) (fun j => Z₂.G j i) k
-    · intro k
-      simp only [Fin.append_left, Fin.append_right]
-      exact Zonotope.pairDiff_bracket (fun j => Z₁.G j i) (fun j => Z₂.G j i) k
-  · intro _
-    simp only [Fin.append_right]
-    exact ⟨by linarith [subDown_le_sub (Z₁.c i) (Z₂.c i), halfDown_le (subDown (Z₁.c i) (Z₂.c i))],
-      by linarith [sub_le_subUp (Z₁.c i) (Z₂.c i), le_halfUp (subUp (Z₁.c i) (Z₂.c i))]⟩
-
-/-- What the stored generators are wrong by, entrywise, which is what
-`linCombGDiff` records. -/
-private theorem Zonotope.aux_linCombG_error (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) (i : Fin n)
-    (j : Fin (Z₁.h + Z₂.h + 1)) : -- --- CONCL ---
-    |Zonotope.aux_linCombGReal Z₁ Z₂ i j
-        - toReal (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j)|
-      ≤ toReal (Zonotope.linCombGDiff Z₁ Z₂ i j) := by -- --- PROOF ---
-  obtain ⟨hlo, hhi⟩ := Zonotope.aux_linCombG_bracket Z₁ Z₂ i j
-  have hgap := sub_le_subUp (Zonotope.linCombG halfUp addUp subUp Z₁ Z₂ i j)
-    (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j)
-  simp only [Zonotope.linCombGDiff]
-  rw [abs_le]
-  constructor <;> linarith
-
-/-- One row of the exact generators against the coefficients the segment
-supplies: the paired blocks give back the two sets' own sums, and the center
-generator carries what is left. -/
-private theorem Zonotope.aux_linComb_row (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) (i : Fin n)
-    (β₁ : Fin Z₁.h → ℝ) (β₂ : Fin Z₂.h → ℝ) (lam : ℝ) : -- --- CONCL ---
-    (∑ j, Zonotope.aux_linCombGReal Z₁ Z₂ i j
-        * Fin.append (Fin.append (Real.Zonotope.pairCoeffSum β₁ β₂ lam)
-            (Real.Zonotope.pairCoeffDiff β₁ β₂ lam)) (fun _ : Fin 1 => 2 * lam - 1) j)
-      = lam * (∑ j, toReal (Z₁.G j i) * β₁ j)
-        + (1 - lam) * (∑ j, toReal (Z₂.G j i) * β₂ j)
-        + (2 * lam - 1) * ((toReal (Z₁.c i) - toReal (Z₂.c i)) / 2) := by -- --- PROOF ---
-  rw [Fin.sum_univ_add, Fin.sum_univ_add, Fin.sum_univ_one]
-  simp only [Zonotope.aux_linCombGReal, Fin.append_left, Fin.append_right]
-  rw [Zonotope.sum_pair_mul (fun j => toReal (Z₁.G j i)) (fun j => toReal (Z₂.G j i))
-    β₁ β₂ lam]
-  ring
-
-/-- The nominal part spills only by what the center and the generators
-rounded. -/
-private theorem Zonotope.aux_linComb_nominal (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) : -- --- CONCL ---
-    Set.linComb (nominalSet Z₁) (nominalSet Z₂) ⊆
-      nominalSet (Z₁.linComb Z₂)
-        + ((Zonotope.midpointResidual Z₁.c Z₂.c).toSet
-            + (Zonotope.generatorError
-              (Zonotope.linCombGDiff Z₁ Z₂)).toSet) := by -- --- PROOF ---
-  rintro _ ⟨y₁, hy₁', y₂, hy₂', lam, ⟨hl0, hl1⟩, rfl⟩
-  obtain ⟨β₁, hβ₁, hy₁⟩ := Zonotope.mem_nominalSet_iff.mp hy₁'
-  obtain ⟨β₂, hβ₂, hy₂⟩ := Zonotope.mem_nominalSet_iff.mp hy₂'
-  -- the coefficients of the sum and of the difference of the pair
-  set pc := Fin.append (Real.Zonotope.pairCoeffSum β₁ β₂ lam) (Real.Zonotope.pairCoeffDiff β₁ β₂
-    lam) with hpc
-  have hβ : ∀ j : Fin (Z₁.h + Z₂.h + 1),
-      |Fin.append pc (fun _ : Fin 1 => 2 * lam - 1) j| ≤ 1 := by
-    -- every appended coefficient is admissible, the fresh one because `2λ-1` is in `[-1,1]`
-    refine Fin.addCases ?_ ?_
-    · refine Fin.addCases ?_ ?_
-      · intro j
-        simpa [hpc] using Real.Zonotope.abs_pairCoeffSum_le_one hβ₁ hβ₂ hl0 hl1 j
-      · intro j
-        simpa [hpc] using Real.Zonotope.abs_pairCoeffDiff_le_one hβ₁ hβ₂ hl0 hl1 j
-    · intro _
-      simp only [Fin.append_right]
-      rw [abs_le]
-      constructor <;> linarith
-  -- the witness: the stored midpoint and generators at that coefficient
-  refine ⟨fun i => toReal (Zonotope.midpoint Z₁.c Z₂.c i)
-            + ∑ j : Fin (Z₁.h + Z₂.h + 1),
-                toReal (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j)
-                  * Fin.append pc
-                      (fun _ : Fin 1 => 2 * lam - 1) j,
-          Zonotope.mem_nominalSet_iff.mpr ⟨_, hβ, fun _ => rfl⟩,
-          _,
-          ⟨_, Zonotope.midpoint_mem_residual Z₁.c Z₂.c,
-           _, Zonotope.mem_generatorError
-                 (fun i j => Zonotope.aux_linCombG_error Z₁ Z₂ i j) hβ, rfl⟩, ?_⟩
-  funext i
-  -- the stored generators and their shortfalls recombine into the exact ones
-  have hsum : (∑ j : Fin (Z₁.h + Z₂.h + 1),
-        toReal (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j)
-          * Fin.append pc (fun _ : Fin 1 => 2 * lam - 1) j)
-      + (∑ j, (Zonotope.aux_linCombGReal Z₁ Z₂ i j
-            - toReal (Zonotope.linCombG halfDown addDown subDown Z₁ Z₂ i j))
-          * Fin.append pc (fun _ : Fin 1 => 2 * lam - 1) j)
-      = ∑ j, Zonotope.aux_linCombGReal Z₁ Z₂ i j
-          * Fin.append pc (fun _ : Fin 1 => 2 * lam - 1) j := by
-    rw [← Finset.sum_add_distrib]
-    exact Finset.sum_congr rfl fun j _ => by ring
-  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-  rw [hy₁ i, hy₂ i]
-  rw [Zonotope.aux_linComb_row Z₁ Z₂ i β₁ β₂ lam] at hsum
-  linarith [hsum]
-
-/-- The box absorbs the two incoming boxes, the center rounding and the
-generator roundings. -/
-private theorem Zonotope.aux_linComb_error (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) :
-    Set.linComb Z₁.I_error.toSet Z₂.I_error.toSet
-        + ((Zonotope.midpointResidual Z₁.c Z₂.c).toSet
-            + (Zonotope.generatorError (Zonotope.linCombGDiff Z₁ Z₂)).toSet)
-      ⊆ (Z₁.linComb Z₂).I_error.toSet :=
-  subset_trans
-    (Set.add_subset_add (Interval.linComb_outer Z₁.I_error Z₂.I_error) (Interval.plus_outer _ _))
-    (Interval.plus_outer _ _)
-
-
 -- =======================================  MAIN THEOREM  ======================================= --
 
-theorem Zonotope.linComb_outer (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) :
-    Set.linComb Z₁.toSet Z₂.toSet ⊆ (Z₁.linComb Z₂).toSet :=
-  InflatedContSet.linComb_subset (Zonotope.aux_linComb_nominal Z₁ Z₂)
-    (Zonotope.aux_linComb_error Z₁ Z₂)
+theorem Zonotope.linComb_outer (Z₁ Z₂ : Zonotope (Vec 𝕋 n)) : -- --- CONCL ---
+    Set.linComb Z₁.toSet Z₂.toSet ⊆ (Z₁.linComb Z₂).toSet := by -- --- PROOF ---
+  rintro _ ⟨_, ⟨z₁, hz₁, e₁, he₁, rfl⟩, _, ⟨z₂, hz₂, e₂, he₂, rfl⟩, lam, ⟨hl0, hl1⟩, rfl⟩
+  obtain ⟨β₁, hβ₁, h₁⟩ := Zonotope.mem_nominalSet_iff.mp hz₁
+  obtain ⟨β₂, hβ₂, h₂⟩ := Zonotope.mem_nominalSet_iff.mp hz₂
+  obtain ⟨hw, r, hr, h⟩ := Zonotope.linComb_witness Z₁ Z₂ β₁ β₂ hβ₁ hβ₂ hl0 hl1 he₁ he₂
+  refine ⟨_, Zonotope.mem_nominalSet_iff.mpr ⟨_, hw, fun _ => rfl⟩, r, hr, ?_⟩
+  funext i
+  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, h₁ i, h₂ i]
+  exact (h i).symm
 
 end CORALean.Float
 

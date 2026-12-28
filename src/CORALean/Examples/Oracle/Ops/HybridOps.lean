@@ -527,12 +527,27 @@ def handleLocationOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | _ => none
 
 /-- Every op of `transition.`. -/
-def transitionOpNames : List String := [ "jump" ]
+def transitionOpNames : List String := [ "build", "jump" ]
 
 /-- `op` of `transition.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleTransitionOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  -- the constructed transition (guard, linear reset, target) and a jump through its reset
+  | "build" => some (do
+      checkFields op req ["guard", "W", "w", "target", "Rg"]
+      let dR ← parseZonotope dops.readExact (← field req "Rg")
+      let guard ← parseHPolytopeFixed dops.readExact dR.n (← field req "guard")
+      let ⟨r, W⟩ ← parseMatColsFixed dops.readExact dR.n (← field req "W")
+      let w ← parseVecFixed dops.readExact r (← field req "w")
+      let target ← natField req "target"
+      if h : r = dR.n then
+        let e : Transition (fun k => HPolytope 𝕋 (Vec 𝕋 k)) Nat 𝕋 dR.n :=
+          ⟨guard, h ▸ W, h ▸ w, target⟩
+        pure [("guard", printHPolytope dops.showExact e.guard), ("W", printMat dops.showExact e.W),
+          ("w", printVec dops.showExact e.w), ("target", Lean.toJson e.target),
+          ("Z", printZonotope dops.showExact (e.jumpFloat dR.Z))]
+      else throw s!"build: `W` has {r} rows, expected {dR.n}")
   | "jump" => some (handleTransitionJump dops req)
   | _ => none
 

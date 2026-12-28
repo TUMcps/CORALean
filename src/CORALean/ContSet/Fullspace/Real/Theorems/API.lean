@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Fullspace.Real.Theorems.VerticesEqVertexIsTop
 public import CORALean.ContSet.Fullspace.Real.Theorems.Basic
 public import CORALean.ContSet.Fullspace.Real.Theorems.RadiusEq
 public import CORALean.ContSet.Fullspace.Real.Theorems.ToSetNeEmpty

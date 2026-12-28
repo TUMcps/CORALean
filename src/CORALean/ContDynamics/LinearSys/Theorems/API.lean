@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.LinearSys.Theorems.IsequalFloatIff
 public import CORALean.ContDynamics.LinearSys.Theorems.AdaptTimeStepBudget
 public import CORALean.ContDynamics.LinearSys.Theorems.AestronglyMeasurableInput
 public import CORALean.ContDynamics.LinearSys.Theorems.AestronglyMeasurableInputReflected

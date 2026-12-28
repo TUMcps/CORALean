@@ -102,6 +102,10 @@ private def aux_model (dops : DtypeOps 𝕋) {n : Nat} (T : Taylm 𝕋 n) : Json
       [("c", s a.1), ("e", Lean.toJson (Array.ofFn a.2))])),
     ("rem", I T.rem), ("Ierr", I T.I_error)]
 
+/-- One model per coordinate as a JSON array. -/
+private def aux_array (dops : DtypeOps 𝕋) {n : Nat} (T : Fin n → Taylm 𝕋 n) : Json :=
+  Json.arr ((List.finRange n).toArray.map fun i => aux_model dops (T i))
+
 /-- A model as the response. -/
 private def aux_print (dops : DtypeOps 𝕋) {n : Nat} (T : Taylm 𝕋 n) : List (String × Json) :=
   [("T", aux_model dops T)]
@@ -239,7 +243,8 @@ private def aux_ranges (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp 
 
 /-- Every op of `taylm.`, without the prefix. -/
 def taylmOpNames : List String :=
-  ["plus", "minus", "uminus", "uplus", "times", "power", "interval", "reexpand", "constant",
+  ["build", "plus", "minus", "uminus", "uplus", "times", "power", "interval", "reexpand",
+    "constant",
     "fromRange", "sin", "cos", "tan", "exp", "log", "asin", "acos", "atan", "sinh", "cosh",
     "tanh", "sqrt", "rdivide", "mrdivide", "sum", "prod", "trace", "det", "affine",
     "fromPolyZonotope", "fromZonotope", "fromInterval",
@@ -310,6 +315,15 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
     let B ← aux_bounds dops d req
     let I : Interval (Vec 𝕋 1) := ⟨fun _ => B.inf, fun _ => B.sup⟩
     pure [("I", printIntervalVec dops.showExact I)])
+  -- the models of a box as the constructor stores them, and the range of each
+  | "build" => some (do
+    checkFields op req ["I", "maxOrder"]
+    let ⟨n, I⟩ ← parseBox dops.readExact (← field req "I")
+    let T := I.taylm (← natField req "maxOrder")
+    let B := fun i => (T i).boundsMono
+    pure [("T", aux_array dops T),
+      ("R", printIntervalVec dops.showExact (⟨fun i => (B i).inf, fun i => (B i).sup⟩ :
+        Interval (Vec 𝕋 n)))])
   -- the model over a sub-box
   | "reexpand" => some (do
     checkFields op req ["T", "m", "r"]
@@ -396,9 +410,9 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
   -- a box, each coordinate its center plus its radius times its variable
   | "fromInterval" => some (do
     checkFields op req ["I", "maxOrder"]
-    let ⟨n, I⟩ ← parseBox dops.readExact (← field req "I")
+    let ⟨_, I⟩ ← parseBox dops.readExact (← field req "I")
     let T := I.taylm (← natField req "maxOrder")
-    pure [("T", Json.arr ((List.finRange n).toArray.map fun i => aux_model dops (T i)))])
+    pure [("T", aux_array dops T)])
   -- a tree of the dynamics at one model per variable
   | "evaluate" => some (do
     checkFields op req ["f", "x", "p"]
@@ -413,7 +427,7 @@ def handleTaylmOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Res
     let n ← natField req "n"
     if n = 0 then throw "empty: needs a coordinate"
     let T : Fin n → Taylm 𝕋 n := Taylm.empty n
-    pure [("T", Json.arr ((List.finRange n).toArray.map fun i => aux_model dops (T i)))])
+    pure [("T", aux_array dops T)])
   | "representsa" | "supportFunc" => some (aux_query dops op req)
   | "rangeTrig" | "rangePow" => some (aux_ranges dops op req)
   -- the elementary functions, CORA.cpp's expansion

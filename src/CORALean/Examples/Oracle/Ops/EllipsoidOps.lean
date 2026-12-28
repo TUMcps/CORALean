@@ -255,7 +255,8 @@ def handleEllipsoidVertices (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `ellipsoid.` prefix. -/
 def ellipsoidOpNames : List String :=
-  [ "and", "cartProd", "center", "conPolyZono", "construct", "contains", "dim", "ellipsoidNorm",
+  [ "and", "build", "cartProd", "center", "conPolyZono", "construct", "contains", "dim",
+    "ellipsoidNorm",
     "enclosePoints", "interval", "intersectStrip", "isBadDir", "isBigger", "isBounded", "isFullDim",
     "isequal", "isnan", "lift", "minkDiff", "mtimes", "mtimesCora", "norm", "origin",
     "plus", "polyZonotope", "project", "radius",
@@ -287,7 +288,11 @@ def handleEllipsoidOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option
       pure [("value", Lean.toJson d.n)])
   | "ellipsoidNorm" => some (aux_ellipsoidNorm dops req)
   | "enclosePoints" => some (aux_enclosePoints dops req)
-  -- the arms from `interval` on
+  -- from `interval` on; `build`: the constructed ellipsoid and its box
+  | "build" => some (do
+      let d ← parseEllipsoid dops.readExact (← field req "E")
+      let s ← aux_boxS dops req d.E
+      pure [aux_set dops d.E, ("I", printIntervalVec dops.showExact (Ellipsoid.interval d.E s))])
   | "interval" => some (aux_interval dops req)
   | "intersectStrip" => some (aux_strip dops req)
   | "isBadDir" => some (aux_isBadDir dops req)

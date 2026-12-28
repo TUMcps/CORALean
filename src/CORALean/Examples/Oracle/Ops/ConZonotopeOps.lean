@@ -1,3 +1,6 @@
+import CORALean.ContSet.ConZonotope.Float.Operations.CubMapMerged
+import CORALean.ContSet.ConZonotope.Float.Operations.QuadMapTri
+import CORALean.ContSet.ConZonotope.Float.Operations.EncloseShared
 import CORALean.ContSet.ConZonotope.Float.Instances
 import CORALean.ContSet.ConZonotope.Float.Operations.CartProd
 import CORALean.ContSet.ConZonotope.Float.Operations.Compact
@@ -147,12 +150,26 @@ def handleConZonoQuadMap (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let ⟨_, Q⟩ ← parseSquareList dops.readExact d.n (← field req "Q")
   pure [aux_set dops "cZ" (ConZonotope.quadMap Q d.cZ)]
 
+/-- `conZonotope.quadMapTri`: CORA's `quadMap` on the stored factors, `ConZonotope.quadMapTri`. -/
+def handleConZonoQuadMapTri (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "quadMapTri" req ["cZ", "Q"]
+  let d ← parseConZonotope dops.readExact (← field req "cZ")
+  let ⟨_, Q⟩ ← parseSquareList dops.readExact d.n (← field req "Q")
+  pure [aux_set dops "cZ" (ConZonotope.quadMapTri Q d.cZ)]
+
 /-- `conZonotope.cubMap`: `T` an array of arrays of `n × n` matrices. -/
 def handleConZonoCubMap (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "cubMap" req ["cZ", "T"]
   let d ← parseConZonotope dops.readExact (← field req "cZ")
   let ⟨_, T⟩ ← parseTensor dops.readExact d.n (← field req "T")
   pure [aux_set dops "cZ" (ConZonotope.cubMap T d.cZ)]
+
+/-- `conZonotope.cubMapMerged`: the cubic map with one generator per monomial. -/
+def handleConZonoCubMapMerged (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "cubMapMerged" req ["cZ", "T"]
+  let d ← parseConZonotope dops.readExact (← field req "cZ")
+  let ⟨_, T⟩ ← parseTensor dops.readExact d.n (← field req "T")
+  pure [aux_set dops "cZ" (ConZonotope.cubMapMerged T d.cZ)]
 
 /-- `conZonotope.intersectStrip`: the strips `|C x - y| ≤ phi` at the gain `Lambda`. -/
 def handleConZonoIntersectStrip (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -277,6 +294,21 @@ def handleConZonoEnclose (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     pure [aux_set dops "cZ" (ContSet.enclose (𝕋 := 𝕋) (S := fun k => ConZonotope 𝕋 (Vec 𝕋 k)) d.cZ
       (h ▸ M) c2)]
   else throw s!"enclose: `M` has {r} rows, expected {d.n}"
+
+/-- `conZonotope.encloseShared`: CORA's `enclose(cZ, cZ2)` of a set and its image,
+`ConZonotope.encloseShared`, the operand with the more generators first. -/
+def handleConZonoEncloseShared (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "encloseShared" req ["cZ", "cZ2"]
+  let d ← parseConZonotope dops.readExact (← field req "cZ")
+  let c2 ← parseConZonotopeFixed dops.readExact d.n (← field req "cZ2")
+  let out (L S : ConZonotope 𝕋 (Vec 𝕋 d.n)) : Resp := do
+    if hk : S.h ≤ L.h then
+      if hq : d.cZ.P.me = S.P.me then
+        pure [aux_set dops "cZ" (ConZonotope.encloseShared ⟨L.h, L.c, L.G, L.I_error⟩
+          ⟨S.h, S.c, S.G, S.I_error⟩ hk (fun r j => S.P.Ae r j) (hq ▸ d.cZ.P.be))]
+      else throw "encloseShared: the two sets differ in their constraints"
+    else throw "encloseShared: the second operand has the more generators"
+  if c2.h ≤ d.cZ.h then out d.cZ c2 else out c2 d.cZ
 
 /-- `conZonotope.vertices`: the corners of the bounding box, `ConZonotope.vPolytopeBox`. -/
 def handleConZonoVertices (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -409,12 +441,13 @@ def handleConZonoIntervalCert (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `conZonotope.` prefix. -/
 def conZonotopeOpNames : List String :=
-  [ "and", "cartProd", "compact", "conIntersect", "contains", "convHull", "cubMap", "dim",
-    "dualBound", "empty", "enclose", "fourierMotzkinBounds", "intersectHPolytope",
+  [ "and", "build", "cartProd", "compact", "conIntersect", "contains", "convHull", "cubMap",
+    "cubMapMerged", "dim", "dualBound", "empty", "enclose", "encloseShared",
+    "fourierMotzkinBounds", "intersectHPolytope",
     "intersectHPolytopeFactors", "intersectStrip", "isBounded",
     "isFullDim", "isIntersecting", "isequal", "ksiIterative", "lift", "minkDiffV", "mtimes",
     "origin", "plus", "project",
-    "quadMap", "reduce", "representsa", "rescale", "rescaleIter", "split",
+    "quadMap", "quadMapTri", "reduce", "representsa", "rescale", "rescaleIter", "split",
     "supportFunc", "vertices",
     "zonotope", "interval", "intervalCert", "intervalTight", "zonoBundle" ]
 
@@ -433,15 +466,18 @@ def handleConZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
   | "convHull" => some (aux_binary op dops req fun a b => ConZonotope.linComb a b)
   -- the arms from `cubMap` on
   | "cubMap" => some (handleConZonoCubMap dops req)
+  | "cubMapMerged" => some (handleConZonoCubMapMerged dops req)
   | "dim" => some (do
       checkFields op req ["cZ"]
       let d ← parseConZonotope dops.readExact (← field req "cZ")
       pure [("value", Lean.toJson d.n)])
   | "dualBound" => some (handleConZonoDualBound dops req)
+  -- the sets without an operand, then the enclosures
   | "empty" => some (do
       checkFields op req ["n"]
       pure [aux_set dops "cZ" (ConZonotope.empty (𝕋 := 𝕋) (← natField req "n"))])
   | "enclose" => some (handleConZonoEnclose dops req)
+  | "encloseShared" => some (handleConZonoEncloseShared dops req)
   | "fourierMotzkinBounds" => some (handleConZonoFourierMotzkin dops req)
   | "intersectHPolytope" => some (handleConZonoIntersectHPolytope dops req)
   | "intersectHPolytopeFactors" => some (handleConZonoIntersectHPolytopeFactors dops req)
@@ -469,6 +505,12 @@ def handleConZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       let d ← parseConZonotope dops.readExact (← field req "cZ")
       let e ← liftPerm req d.n
       pure [aux_set dops "cZ" (ConZonotope.reindex e.symm d.cZ)])
+  -- the constructed set and its image under `M`
+  | "build" => some (do
+      checkFields op req ["cZ", "M"]
+      let d ← parseConZonotope dops.readExact (← field req "cZ")
+      let ⟨_, M⟩ ← parseMatColsFixed dops.readExact d.n (← field req "M")
+      pure [aux_set dops "cZ" d.cZ, aux_set dops "image" (ConZonotope.mtimes M d.cZ)])
   | "mtimes" => some (handleConZonoMtimes dops req)
   | "origin" => some (do
       checkFields op req ["n"]
@@ -481,6 +523,8 @@ def handleConZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       let ⟨_, dims⟩ ← indexArrField req "dims" d.n
       pure [aux_set dops "cZ" (ConZonotope.project d.cZ dims)])
   | "quadMap" => some (handleConZonoQuadMap dops req)
+  -- CORA's generators, the constraints on the linear terms
+  | "quadMapTri" => some (handleConZonoQuadMapTri dops req)
   | "reduce" => some (handleConZonoReduce dops req)
   | "rescale" => some (handleConZonoRescale dops req)
   | "ksiIterative" => some (handleConZonoKsiIterative dops req)

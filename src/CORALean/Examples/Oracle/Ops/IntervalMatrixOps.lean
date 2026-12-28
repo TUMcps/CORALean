@@ -1,5 +1,11 @@
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.DependentTermsFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalEnclosureFloat
+import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalSumFloat
+import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalScalingFloat
+import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalTaylorSeriesFloat
+import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalMixedFloat
+import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalIndependentMixedFloat
+import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalDependentFloat
 import CORALean.ContDynamics.LinearSys.Operations.ExponentialRemainderFloat
 import CORALean.ContSet.Conversion.Float.Operations.Interval_to_MatPolytope
 import CORALean.ContSet.Interval.Float.Operations.Basic
@@ -102,9 +108,41 @@ def handleIntervalMatrixRepresentsa (dops : DtypeOps 𝕋) (req : Json) : Resp :
   | "origin" => valueBool (Interval.representsa_origin b.I.vec)
   | t => throw s!"representsa: `type` must be emptySet, point or origin, not `{t}`"
 
+/-- `intervalMatrix.expmIndMixedSum` and `expmMixedSum`: the series split at `order`, the two
+parts as `IM` and `IM2`. -/
+def handleIntervalMatExpmSplit (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp := do
+  checkFields op req ["IM", "order", "maxOrder"]
+  let ⟨_, A⟩ ← aux_square dops req "IM"
+  let k ← natField req "order"
+  let η ← natField req "maxOrder"
+  if ¬ (2 ≤ k ∧ k < η) then throw s!"{op}: the split must satisfy 2 <= order < maxOrder"
+  let E := if op = "expmMixedSum" then MatExp.expIntervalMixed A k η
+    else MatExp.expIntervalIndependentMixed A k η
+  let some E := E | throw s!"{op}: the remainder has no halvings"
+  pure [aux_set dops "IM" E.1, aux_set dops "IM2" E.2]
+
+/-- `intervalMatrix.expmSeries`: CORA.cpp's Taylor (`style` 0), Horner (1) and scaling and
+squaring (2) enclosures of the exponential. -/
+def handleIntervalMatExpmSeries (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "expmSeries" req ["IM", "maxOrder", "style", "scaling"]
+  let ⟨_, A⟩ ← aux_square dops req "IM"
+  let η ← natField req "maxOrder"
+  let s ← natField req "scaling"
+  if 20 < s then throw "expmSeries: the scaling exponent must be at most 20"
+  let E ← match ← natField req "style" with
+    | 0 => pure (MatExp.expIntervalTaylorSeries A η)
+    | 1 => pure (MatExp.expIntervalHorner A η)
+    | 2 => pure (MatExp.expIntervalScaling A η s)
+    | _ => throw "expmSeries: the style must be 0, 1 or 2"
+  match E with
+  | none => pure [("IM", Json.null)]
+  | some E => pure [aux_set dops "IM" E]
+
 /-- Every op of this file, without the `intervalMatrix.` prefix. -/
 def intervalMatrixOpNames : List String :=
-  [ "abs", "center", "contains", "dependentTerms", "exactSquare", "expmInd", "exponentialRemainder",
+  [ "abs", "center", "contains", "dependentTerms", "exactSquare", "expmInd", "expmSum",
+    "expmDependent", "expmIndMixedSum", "expmMixedSum", "expmSeries",
+    "exponentialRemainder",
     "infNorm", "infimum",
     "matZonotope", "mpower", "mtimes", "norm", "plus", "powers", "rad", "representsa", "supremum",
     "vertices", "volume" ]
@@ -147,6 +185,24 @@ def handleIntervalMatrixOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : O
       checkFields op req ["IM", "maxOrder"]
       let ⟨_, A⟩ ← aux_square dops req "IM"
       pure [aux_set dops "IM" (MatExp.expIntervalEnclosure A (← natField req "maxOrder"))])
+  -- CORA.cpp's series with the exponential remainder
+  | "expmSum" => some (do
+      checkFields op req ["IM", "maxOrder"]
+      let ⟨_, A⟩ ← aux_square dops req "IM"
+      let some E := MatExp.expIntervalSum A (← natField req "maxOrder")
+        | throw "expmSum: the remainder has no halvings"
+      pure [aux_set dops "IM" E])
+  -- CORA.cpp's series with dependent second-order terms, and the split series
+  | "expmDependent" => some (do
+      checkFields op req ["IM", "maxOrder"]
+      let ⟨_, A⟩ ← aux_square dops req "IM"
+      let η ← natField req "maxOrder"
+      if η < 2 then throw "expmDependent: the order must be at least 2"
+      let some E := MatExp.expIntervalDependent A η
+        | throw "expmDependent: the remainder has no halvings"
+      pure [aux_set dops "IM" E])
+  | "expmSeries" => some (handleIntervalMatExpmSeries dops req)
+  | "expmIndMixedSum" | "expmMixedSum" => some (handleIntervalMatExpmSplit dops op req)
   -- `exponentialRemainder`: `MatExp.exponentialRemainder`, `e^M` by scaling and squaring
   | "exponentialRemainder" => some (do
       checkFields op req ["IM", "maxOrder"]

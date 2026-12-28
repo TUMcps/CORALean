@@ -1,7 +1,7 @@
 module
 
 public import CORALean.NN.Definitions.Basic
-public import CORALean.NN.Operations.SnakeOrder
+public import CORALean.NN.Operations.InputOrderBy
 public import CORALean.NN.Operations.Sensitivity
 
 @[expose] public section
@@ -29,9 +29,9 @@ of the absolute entries of `calcSensitivity` and, given `inputSize = (h, w, c)`,
 * input neuron indices in ranked order
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       03-October-2026
--- Last update:   ---
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -46,22 +46,7 @@ open Classical
 
 noncomputable def getInputNeuronOrder {n m : ℕ} (c : Chain n m) (method : InputOrderMethod)
     (x : Vec ℝ n) (inputSize : Option (ℕ × ℕ × ℕ)) : List ℕ :=
-  match method with
-  | .inOrder => List.range (match inputSize with | none => n | some (h, w, _) => h * w)
-  | .snake =>
-    match inputSize with
-    | none => []
-    | some (h, w, _) => snakeOrder h w fun i j => (i : ℕ) + h * j
-  | .sensitivity =>
-    -- the sensitivity, and its mean over the output neurons of the absolute entries
-    let S := c.sensitivity x
-    let S₁ : ℕ → ℝ := fun j => if hj : j < n then (∑ i, |S i ⟨j, hj⟩|) / m else 0
-    match inputSize with
-    | none => (List.range n).mergeSort fun a b => decide (S₁ a ≤ S₁ b)
-    | some (h, w, ch) =>
-      -- the mean across channels
-      let S₂ : ℕ → ℝ := fun p => (∑ k ∈ Finset.range ch, S₁ (p + h * w * k)) / ch
-      (List.range (h * w)).mergeSort fun a b => decide (S₂ a ≤ S₂ b)
+  inputOrderBy (c.sensitivity x) method inputSize
 
 end CORALean
 

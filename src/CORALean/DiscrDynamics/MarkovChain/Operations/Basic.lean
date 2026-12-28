@@ -1,5 +1,6 @@
 module
 
+public import CORALean.DiscrDynamics.MarkovChain.Operations.NonzerosFloat
 public import CORALean.DiscrDynamics.MarkovChain.Definitions.Basic
 public import CORALean.DiscrDynamics.MarkovChain.Operations.Gamma
 public import CORALean.DiscrDynamics.GridPartition.Operations.IntersectingCells
@@ -21,6 +22,20 @@ sections each one uses (CONTRIBUTING, "Small declarations").
 namespace CORALean
 
 variable {n m : ℕ}
+
+
+-- ================================  `MarkovChain.columnsFloat`  ================================ --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       28-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The constructor of CORA.cpp's chain (`aux_columns`): every column of a transition matrix by
+its nonzero entries (`columnsFloat_dense`). -/
+def MarkovChain.columnsFloat {𝕋 : Type} [Float.FloatOps 𝕋] {N : ℕ}
+    (M : Fin N → Fin N → 𝕋) : Fin N → List (Fin N × 𝕋) :=
+  -- column by column
+  fun j => MarkovChain.nonzerosFloat fun i => M i j
 
 
 -- ==================================  `MarkovChain.convertT`  ================================== --

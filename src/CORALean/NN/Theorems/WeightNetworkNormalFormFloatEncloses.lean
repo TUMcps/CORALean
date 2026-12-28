@@ -13,6 +13,9 @@ fused layers, the same number of them, with the real fused weights `W₂ W₁`, 
 rounded boxes (and the real normal form computes the real network's function,
 `WeightNetwork.normalForm_eval`).
 
+The activations are carried along unread, so the relation `R` between them is kept as it is:
+CORA's normal form of a ReLU or sigmoid network is covered with any `R`.
+
 ## Inputs
 * `N` – float weight network
 * `N'` – real weight network
@@ -24,9 +27,9 @@ rounded boxes (and the real normal form computes the real network's function,
 * the float normal form encloses the real normal form
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Sonnet 5.6
 -- Written:       26-October-2026
--- Last update:   ---
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -37,13 +40,14 @@ namespace CORALean.Float
 open FloatOps SoundFloatArithmetic
 
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n k : ℕ}
+  {R : (Interval 𝕋 → Interval 𝕋) → (ℝ → ℝ) → Prop}
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem WeightNetwork.normalForm_encloses {N : WeightNetwork 𝕋 n k}
-    {N' : CORALean.WeightNetwork ℝ n k} (h : N.Encloses N') :
-    N.normalForm.Encloses N'.normalForm :=
+    {N' : CORALean.WeightNetwork ℝ n k} (h : N.Encloses R N') :
+    N.normalForm.Encloses R N'.normalForm :=
   WeightNetwork.normalFormAux_encloses (acc := .id) (acc' := .id)
     (by simp only [WeightAcc.Encloses]) h
 

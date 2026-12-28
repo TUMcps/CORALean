@@ -6174,6 +6174,8 @@ def main() -> int:
         if not resp.get("ok"):
             continue  # an expected error: nothing exact to compare
         op = req.get("op")
+        if op.endswith(".build"):
+            continue  # the stored object, compared by the diff and by CORA.cpp field by field
         if op == "ping":
             ping_ops = resp.get("ops", [])
             continue

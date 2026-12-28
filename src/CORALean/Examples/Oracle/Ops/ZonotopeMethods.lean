@@ -754,7 +754,7 @@ def handleZonoProjectOnHyperplane (dops : DtypeOps 𝕋) (req : Json) : Resp := 
 
 /-- Every op of this file, without the `zonotope.` prefix. -/
 def zonotopeOpNames : List String :=
-  [ "abs", "and", "box", "cartProd", "center", "compact", "constrSat", "contains",
+  [ "abs", "and", "build", "box", "cartProd", "center", "compact", "constrSat", "contains",
     "containsWitness", "containsBox", "containsFacets", "convHull",
     "cubMap", "dominantDirections", "enclose", "encloseCut", "encloseMany", "enlarge",
     "boundaryPoint", "minus",
@@ -807,6 +807,12 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "encloseMany" => some (handleZonoEncloseMany dops req)
   | "enclosePoints" => some (handleZonoEnclosePoints dops req)
   | "enlarge" => some (handleZonoEnlarge dops req)
+  -- the constructed zonotope and its box
+  | "build" => some (do
+      checkFields op req ["Z"]
+      let dz ← parseZonotope dops.readExact (← field req "Z")
+      pure [("Z", printZonotope dops.showExact dz.Z),
+        ("I", printIntervalVec dops.showExact (Zonotope.interval dz.Z))])
   | "boundaryPoint" => some (handleZonoBoundaryPoint dops req)
   | "minus" => some (handleZonoMinus dops req)
   | "projectOnHyperplane" => some (handleZonoProjectOnHyperplane dops req)

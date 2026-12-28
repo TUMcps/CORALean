@@ -1,3 +1,4 @@
+import CORALean.ContSet.Fullspace.Real.Operations.VertexIsTop
 import CORALean.ContSet.ContSet.Interfaces
 import CORALean.ContSet.EmptySet.Real.Instances
 import CORALean.ContSet.Fullspace.Real.Instances
@@ -205,7 +206,7 @@ def handleFullspaceOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option
       pure [("V", Json.mkObj [("rows", Lean.toJson n), ("cols", Lean.toJson (2 ^ n)),
         ("data", Json.arr ((List.finRange n).toArray.flatMap fun j =>
           (List.finRange (2 ^ n)).toArray.map fun l =>
-            Json.str (if signEquiv n l j then "inf" else "-inf")))])])
+            Json.str (if Real.Fullspace.vertexIsTop n l j then "inf" else "-inf")))])])
   -- `Fullspace.supportFunc`: `0` at the zero direction, `⊤ = inf` elsewhere, an `EReal`
   | "supportFunc" => some (do
       checkFields op req ["n", "dir", "type"]

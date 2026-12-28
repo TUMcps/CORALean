@@ -91,7 +91,7 @@ def handleCapsuleEnclose (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `capsule.` prefix. -/
 def capsuleOpNames : List String :=
-  [ "center", "conPolyZono", "contains", "convHull", "empty", "enclose", "enclosePoints",
+  [ "build", "center", "conPolyZono", "contains", "convHull", "empty", "enclose", "enclosePoints",
     "ellipsoid",
     "interval", "isBounded", "isFullDim", "isIntersecting", "isequal", "lift", "mtimes", "origin",
     "plus", "polytope", "project", "radius", "reduce", "representsa", "supportFunc", "vertices",
@@ -101,6 +101,11 @@ def capsuleOpNames : List String :=
 @[noinline, nospecialize]
 def handleCapsuleOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  -- the constructed capsule and its box
+  | "build" => some (do
+      checkFields op req ["C"]
+      let d ← parseCapsule dops.readExact (← field req "C")
+      pure [aux_set dops d.C, ("I", printIntervalVec dops.showExact (Capsule.interval d.C))])
   | "conPolyZono" => some (do
       checkFields op req ["C"]
       let d ← parseCapsule dops.readExact (← field req "C")

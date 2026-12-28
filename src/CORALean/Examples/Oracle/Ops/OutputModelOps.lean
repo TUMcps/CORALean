@@ -8,6 +8,7 @@ import CORALean.ContDynamics.LinearSysDT.Operations.SimulateFloat
 import CORALean.ContDynamics.NonlinearARX.Operations.GeneralOutputDynExpr
 import CORALean.ContDynamics.NonlinearSysDT.Operations.GeneralOutputDynExpr
 import CORALean.ContDynamics.NonlinearSysDT.Operations.SimulateDynExpr
+import CORALean.Examples.Oracle.Ops.LinearSysDTOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.SetCodec
@@ -208,6 +209,33 @@ private def aux_arxReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   pure [("Y", Json.arr (L.toArray.map (printZonotope dops.showExact)))]
 
 
+/-- The fields `names` of the request that are there, the operands of an evaluation. -/
+private def aux_only (req : Json) (names : List String) : Json :=
+  Json.mkObj (names.filterMap fun name => (fieldOpt req name).map fun j => (name, j))
+
+/-- `linearSysDT.build`: the constructed system with its time step, then `linearSysDT.reach` of
+its `A`. -/
+private def aux_linearBuild (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "build" req ["A", "B", "c", "C", "D", "k", "E", "F", "dt", "X0", "U", "order"]
+  let ⟨_, sys⟩ ← aux_linearSysDT dops req
+  let sys := { sys with dt := ← dops.readExact "dt" (← scalarField req "dt") }
+  let reach ← handleLinearSysDTReach dops (aux_only req ["A", "X0", "U", "order"])
+  pure ([("A", printMat dops.showExact sys.A), ("B", printMat dops.showExact sys.B),
+    ("c", printVec dops.showExact sys.c), ("C", printMat dops.showExact sys.C),
+    ("D", printMat dops.showExact sys.D), ("k", printVec dops.showExact sys.k),
+    ("E", printMat dops.showExact sys.E), ("F", printMat dops.showExact sys.F),
+    ("dt", Json.str (dops.showExact sys.dt))] ++ reach)
+
+/-- `linearARX.build`: the constructed model with its time step, then `linearARX.reach`. -/
+private def aux_arxBuild (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "build" req ["A", "B", "dt", "Y0", "U", "V", "u", "K"]
+  let ⟨_, _, _, sys⟩ ← aux_linearARX dops req
+  let sys := { sys with dt := ← dops.readExact "dt" (← scalarField req "dt") }
+  let reach ← aux_arxReach dops (aux_only req ["A", "B", "Y0", "U", "V", "u", "K"])
+  pure ([("A", Json.arr (Array.ofFn fun i => printMat dops.showExact (sys.Abar i))),
+    ("B", Json.arr (Array.ofFn fun i => printMat dops.showExact (sys.Bbar i))),
+    ("dt", Json.str (dops.showExact sys.dt))] ++ reach)
+
 /-- `nonlinearSysDT.simulate`: `NonlinearSysDT.simulateDynExpr`, the state as output without `g`. -/
 private def aux_nonlinearSimulate (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "simulate" req ["n", "m", "f", "g", "x0", "u", "K", "k"]
@@ -319,6 +347,8 @@ private def aux_linearSysNonlinear (dops : DtypeOps 𝕋) (req : Json) : Resp :=
 @[noinline, nospecialize]
 def handleOutputModelOp (dops : DtypeOps 𝕋) (cls op : String) (req : Json) : Option Resp :=
   match cls, op with
+  | "linearSysDT", "build" => some (aux_linearBuild dops req)
+  | "linearARX", "build" => some (aux_arxBuild dops req)
   | "linearSysDT", "simulate" => some (aux_linearSimulate dops req)
   | "linearSysDT", "computeGO" => some (aux_linearModel dops req)
   | "linearARX", "simulate" => some (aux_arxSimulate dops req)
@@ -335,7 +365,8 @@ def handleOutputModelOp (dops : DtypeOps 𝕋) (cls op : String) (req : Json) : 
 
 /-- Every op of this file. -/
 def outputModelOpNames : List String :=
-  [ "linearSysDT.simulate", "linearSysDT.computeGO", "linearARX.simulate", "linearARX.computeGO",
+  [ "linearSysDT.build", "linearARX.build", "linearSysDT.simulate", "linearSysDT.computeGO",
+    "linearARX.simulate", "linearARX.computeGO",
     "linearARX.reach",
     "nonlinearSysDT.simulate", "nonlinearSysDT.computeGO", "nonlinearARX.simulate",
     "nonlinearARX.computeGO", "nonlinearARX.nonlinearSysDT", "linearSys.nonlinearSys" ]
