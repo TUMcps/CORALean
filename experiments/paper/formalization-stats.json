@@ -7358,7 +7358,7 @@
           "matlab-runtime": 4,
           "deprecated": 0
         },
-        "cora_issues": 5,
+        "cora_issues": 6,
         "findings": {
           "correct": 47,
           "underspecified": 23,
@@ -7532,7 +7532,7 @@
           "matlab-runtime": 5,
           "deprecated": 0
         },
-        "cora_issues": 4,
+        "cora_issues": 5,
         "findings": {
           "correct": 14,
           "underspecified": 11,
@@ -8286,7 +8286,7 @@
           "matlab-runtime": 2,
           "deprecated": 0
         },
-        "cora_issues": 5,
+        "cora_issues": 6,
         "findings": {
           "correct": 24,
           "underspecified": 10,
@@ -8431,7 +8431,7 @@
           "matlab-runtime": 0,
           "deprecated": 0
         },
-        "cora_issues": 0,
+        "cora_issues": 6,
         "findings": {
           "correct": 0,
           "underspecified": 0,
@@ -8460,7 +8460,7 @@
           "matlab-runtime": 0,
           "deprecated": 0
         },
-        "cora_issues": 0,
+        "cora_issues": 1,
         "findings": {
           "correct": 0,
           "underspecified": 0,
@@ -8489,7 +8489,7 @@
           "matlab-runtime": 0,
           "deprecated": 0
         },
-        "cora_issues": 0,
+        "cora_issues": 1,
         "findings": {
           "correct": 0,
           "underspecified": 0,
@@ -8779,7 +8779,7 @@
           "matlab-runtime": 0,
           "deprecated": 0
         },
-        "cora_issues": 0,
+        "cora_issues": 3,
         "findings": {
           "correct": 0,
           "underspecified": 0,
@@ -8885,7 +8885,7 @@
         "not_yet": 4,
         "out_of_scope": 60,
         "needs_float": 20,
-        "cora_issues": 31,
+        "cora_issues": 33,
         "out_of_scope_by_reason": {
           "plotting/display": 25,
           "random/sampling": 6,
@@ -8966,7 +8966,7 @@
         "not_yet": 21,
         "out_of_scope": 35,
         "needs_float": 3,
-        "cora_issues": 13,
+        "cora_issues": 14,
         "out_of_scope_by_reason": {
           "plotting/display": 16,
           "random/sampling": 1,
@@ -8993,7 +8993,7 @@
         "not_yet": 44,
         "out_of_scope": 97,
         "needs_float": 17,
-        "cora_issues": 37,
+        "cora_issues": 48,
         "out_of_scope_by_reason": {
           "plotting/display": 27,
           "random/sampling": 3,
@@ -9021,7 +9021,7 @@
       "not_yet": 81,
       "out_of_scope": 527,
       "needs_float": 70,
-      "cora_issues": 235,
+      "cora_issues": 249,
       "out_of_scope_by_reason": {
         "plotting/display": 129,
         "random/sampling": 51,
