@@ -25,7 +25,7 @@ on the nominal shadow alone.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       04-October-2026
--- Last update:   ---
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -41,6 +41,11 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def SpectraShadow.absorbRounding (S : SpectraShadow 𝕋 (Vec 𝕋 n)) : SpectraShadow 𝕋 (Vec 𝕋 n) :=
+  -- a box that is the origin needs no variables: the shadow stays as it is
+  if (List.finRange n).all fun i =>
+      le (S.I_error.inf i) zero && le zero (S.I_error.inf i)
+        && le (S.I_error.sup i) zero && le zero (S.I_error.sup i)
+  then { S with I_error := Interval.origin n } else
   -- the `i`-th unit vector
   let unit : Fin n → Vec 𝕋 n := fun i r => if r = i then one else zero
   -- the box constraints `e - inf ≥ 0`, `sup - e ≥ 0`: their constants and their `e` coefficients

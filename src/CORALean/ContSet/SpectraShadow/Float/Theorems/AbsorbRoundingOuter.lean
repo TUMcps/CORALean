@@ -24,7 +24,7 @@ is the origin, so it lies in the whole.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       15-October-2026
--- Last update:   ---
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -40,13 +40,16 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 -- =======================================  MAIN THEOREM  ======================================= --
 
 /-- `absorbRounding` contains the set. -/
-theorem SpectraShadow.absorbRounding_outer (S : SpectraShadow 𝕋 (Vec 𝕋 n)) :
-    S.toSet ⊆ S.absorbRounding.toSet :=
-  (S.absorbRounding_nominal).trans (nominalSet_subset_toSet
-    (by
-      show (0 : Vec ℝ n) ∈ (Interval.origin n : Interval (Vec 𝕋 n)).toSet
-      rw [Interval.origin_exact]
-      exact Set.mem_singleton _))
+theorem SpectraShadow.absorbRounding_outer (S : SpectraShadow 𝕋 (Vec 𝕋 n)) : -- --- CONCL ---
+    S.toSet ⊆ S.absorbRounding.toSet := by -- --- PROOF ---
+  -- either way the box left over is the origin
+  have h : S.absorbRounding.I_error = Interval.origin n := by
+    unfold SpectraShadow.absorbRounding
+    split_ifs <;> rfl
+  refine (S.absorbRounding_nominal).trans (nominalSet_subset_toSet ?_)
+  show (0 : Vec ℝ n) ∈ (S.absorbRounding.I_error : Interval (Vec 𝕋 n)).toSet
+  rw [h, Interval.origin_exact]
+  exact Set.mem_singleton _
 
 end CORALean.Float
 
