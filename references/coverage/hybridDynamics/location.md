@@ -145,7 +145,7 @@ loop, an assignment where the other two terms use `err2 = err2 + ...`, so only t
 survives. `aux_taylorSeriesParam` fills the generator slices of the quadratic map `Q{i}` with
 `g_Q(:,:,i) = ...` and `g_Q_rad(:,:,i) = ...` inside `for iGen = 1:gens`, indexing by the output row
 `i` instead of `iGen`, so the generators overwrite one slice and the others stay zero (read from the
-source, not run). Formalized as the code means: `GuardMap.abstractionError` keeps every summand of
+source). Formalized as the code means: `GuardMap.abstractionError` keeps every summand of
 `err1`, `GuardMap.hitHessianMatZono` gives each generator its slice, and
 `Location.guardIntersectHyperplaneMap_outer` is proved for that.
 
@@ -196,7 +196,7 @@ and `d/‖n‖` are boxes projected onto by `ContSet.projectOnHyperplaneInterval
 theorem, `none` also where a float test (`‖tmax A‖ ≤ (η + 2)/2`, `Λ²` and `‖n‖` certified positive)
 fails.
 
-**`guardIntersect_hyperplaneMap` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): not run: witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup).
+**`guardIntersect_hyperplaneMap` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): for `x' = [-1 -4;4 -1] x` from `zonotope([2;1], 0.15 [1 0.5;0 1])` to the guard x1 = -1 with timeStep 0.02 and `guardIntersect = 'hyperplaneMap'`, sampled runs cross at x2 in [0.5357, 1.2639] and CORA's set in the next location is [0.5878, 1.3108], so it misses the runs below 0.5878. With both slips repaired (`g_Q(:,:,iGen)`, `err1 = err1 + ...`) the set is [0.2548, 1.6495]; with the slice index alone it stays at [0.5851, 1.3134] (confirmed).
 
 **`guardIntersect_levelSet` — steps 2-3 and the outer statement.** Steps 2-3 as CORA: the reach
 sets' boxes, each tightened by a contractor (`tightenDomain`; its `'linear'` one is
