@@ -1,3 +1,4 @@
+import CORALean.ContSet.Interval.Float.Operations.GridPoints
 import CORALean.ContSet.Conversion.Float.Operations.Interval_to_Zonotope
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytope
 import CORALean.ContSet.HPolytope.Real.Operations.RowLin
@@ -14,6 +15,7 @@ import CORALean.ContSet.Interval.Float.Operations.BoundDotCora
 import CORALean.ContSet.Interval.Float.Operations.BoundaryPoint
 import CORALean.ContSet.Interval.Float.Operations.Center
 import CORALean.ContSet.Interval.Float.Operations.Cos
+import CORALean.ContSet.Interval.Float.Operations.SinExtrema
 import CORALean.ContSet.Interval.Float.Operations.Ctranspose
 import CORALean.ContSet.Interval.Float.Operations.Dirac
 import CORALean.ContSet.Interval.Float.Operations.Enlarge
@@ -528,6 +530,18 @@ def handleIntervalReduce (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let b ← parseBox dops.readExact (← field req "I")
   pure [aux_boxField dops "I" (Reduce.reduce b.I (← natField req "order"))]
 
+/-- `interval.cosExtrema` and `sinExtrema`: CORA.cpp's cosine and sine with the machine's cosine
+and `π` rounded to nearest, served where the format has a cosine of its own. -/
+def handleIntervalTrig (dops : DtypeOps 𝕋) (op : String) (req : Json)
+    (f : (𝕋 → 𝕋) → (𝕋 → 𝕋) → 𝕋 → (n : ℕ) → Interval (Vec 𝕋 n) → Interval (Vec 𝕋 n)) : Resp := do
+  checkFields op req ["I"]
+  let b ← parseBox dops.readExact (← field req "I")
+  let some e := (FloatOps.elemOverride : Option (ElemOverride 𝕋))
+    | throw s!"{op}: needs the machine's cosine, dtype nearest"
+  let pi ← dops.readExact "pi" (.dy ⟨884279719003555, -48⟩)
+  let ceil : 𝕋 → 𝕋 := fun x => intUp ⌈ToRat.toRat x⌉
+  pure [aux_boxField dops "I" (f e.cos ceil pi _ b.I)]
+
 /-- Every op of this file, without the `interval.` prefix. -/
 def intervalOpNames : List String :=
   [ "abs", "uminus", "uplus", "sign", "signCora", "round", "sqrt", "sqrtCora", "exp", "log", "sin",
@@ -540,12 +554,23 @@ def intervalOpNames : List String :=
     "split", "partition", "boundaryPoint", "cartProd", "projectOnHyperplane", "enclosePoints",
     "quadMap", "quadMapCora", "mtimes", "transpose", "ctranspose", "sum", "prod", "diag", "mpower",
     "tril", "triu", "kron", "horzcat", "vertcat", "cat", "empty", "origin", "Inf", "dirac",
-    "intervalMatrix", "zonotope", "vertices", "reduce" ]
+    "intervalMatrix", "zonotope", "vertices", "reduce", "build", "cosExtrema", "sinExtrema",
+    "gridPoints" ]
 
 /-- `op` of `interval.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleIntervalOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  -- the grid of the box, `segments` values per dimension
+  | "gridPoints" => some (do
+      checkFields op req ["I", "segments"]
+      let b ← parseBox dops.readExact (← field req "I")
+      let counts ← (← arrField req "segments").toList.mapM fun j => j.getNat?
+      let dims := (List.finRange b.n).map fun i =>
+        (b.I.inf i, b.I.sup i, counts.getD i.val (counts.headD 1))
+      let points := Float.Interval.gridPoints dims
+      pure [("points", Json.arr (points.map fun x =>
+        Json.arr (x.map fun v => Json.str (dops.showExact v)).toArray).toArray)])
   | "abs" => some (aux_unary op dops req [] fun I => Interval.abs I)
   | "uminus" => some (aux_unary op dops req [] fun I => Interval.uminus I)
   | "uplus" => some (aux_unary op dops req [] fun I => Interval.uplus I)
@@ -558,6 +583,10 @@ def handleIntervalOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "exp" => some (aux_unaryP op dops req fun p I => Interval.exp p I)
   | "sin" => some (aux_unaryP op dops req fun p I => Interval.sin p I)
   | "cos" => some (aux_unaryP op dops req fun p I => Interval.cos p I)
+  | "cosExtrema" => some (handleIntervalTrig dops op req fun c k pi _ I =>
+      Interval.cosExtrema c k pi I)
+  | "sinExtrema" => some (handleIntervalTrig dops op req fun c k pi _ I =>
+      Interval.sinExtrema c k pi I)
   | "tan" => some (do
       let p ← natField req "p"
       checkFields op req ["I", "p"]
@@ -617,7 +646,13 @@ def handleIntervalOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
       aux_bool true)
   | "representsa" => some (handleIntervalRepresentsa dops req)
   | "contains" | "isIntersecting" => some (handleIntervalSetTest op dops req)
-  -- scalars and vectors read off the box
+  -- scalars and vectors read off the box; `build`: the constructed box and its center
+  | "build" => some (do
+      checkFields op req ["I"]
+      let b ← parseBox dops.readExact (← field req "I")
+      pure [("I", printIntervalVec dops.showExact b.I),
+        ("value", printVec dops.showExact (Interval.center b.I))])
+  -- the vectors of the box
   | "center" => some (aux_vecOut op dops req fun I => Interval.center I)
   | "rad" => some (aux_vecOut op dops req fun I => Interval.radius I)
   | "infimum" => some (aux_vecOut op dops req fun I => Interval.infimum I)

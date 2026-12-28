@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Theorems.IntervalChainRealFwdDegenerate
 public import CORALean.NN.Operations.FgsmAttackFloat
 public import CORALean.NN.Operations.FgsmAttack
 public import CORALean.NN.Theorems.IntervalChainBackpropAtFloatOuter
@@ -64,29 +65,6 @@ open Matrix FloatOps SoundFloatArithmetic
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
 
 
--- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
-/-- The interval forward pass at a point is the evaluation: the radius of every linear layer is
-zero and an activation applies `σ` to both bounds. -/
-private theorem aux_fwd_degenerate : -- --- CONCL ---
-    ∀ {n k : ℕ} (c : Real.IntervalChain n k) (x : Vec ℝ n),
-    c.fwd (x, x) = (c.toChain.eval x, c.toChain.eval x) := by -- --- PROOF ---
-  intro n k c
-  induction c with
-  | nil => intro x; rfl
-  | linear W b rest ih =>
-    intro x
-    have hx : (1 / 2 : ℝ) • (x + x) = x := by
-      rw [← two_smul ℝ x, smul_smul]; norm_num
-    simp only [Real.IntervalChain.fwd, Real.IntervalChain.toChain, Chain.eval, hx, sub_self,
-      smul_zero, Matrix.mulVec_zero, sub_zero, add_zero]
-    exact ih _
-  | act σ σ' rest ih =>
-    intro x
-    simp only [Real.IntervalChain.fwd, Real.IntervalChain.toChain, Chain.eval]
-    exact ih _
-
-
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem IntervalChain.fgsmAttack_outer {n m : ℕ} {c : IntervalChain 𝕋 n m}
@@ -101,7 +79,7 @@ theorem IntervalChain.fgsmAttack_outer {n m : ℕ} {c : IntervalChain 𝕋 n m}
       ∈ (c.fgsmAttack X t E lossDerF).toSet := by -- --- PROOF ---
   -- the output of the network lies in the forward box
   have hy := (IntervalChain.fwd_outer hc (X, X) (x, x) hx hx).1
-  rw [aux_fwd_degenerate] at hy
+  rw [IntervalChain.real_fwd_degenerate] at hy
   -- so does the gradient of the loss in the box of the backpropagation
   have hg := IntervalChain.backpropAt_outer hc hs X hx _
     (hl (Interval.point t) _ (toRealVec t) _ (Interval.mem_point t) hy)

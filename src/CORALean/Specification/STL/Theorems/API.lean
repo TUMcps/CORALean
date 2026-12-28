@@ -122,10 +122,12 @@ public import CORALean.Specification.STL.Theorems.TendstoDepReachAtCZero
 public import CORALean.Specification.STL.Theorems.TendstoDepReachLinCombHausdorffZero
 public import CORALean.Specification.STL.Theorems.TendstoSSupNormOfEventuallySubsetClosedBall
 public import CORALean.Specification.STL.Theorems.TracesSubsetTraceSet
+public import CORALean.Specification.STL.Theorems.TreeAssignIdentifiersDetermine
 public import CORALean.Specification.STL.Theorems.TreeAssignIdentifiersToReal
 public import CORALean.Specification.STL.Theorems.TreeCombineNextFloatToReal
 public import CORALean.Specification.STL.Theorems.TreeCompareMap
 public import CORALean.Specification.STL.Theorems.TreeConjunctiveNormalFormToReal
+public import CORALean.Specification.STL.Theorems.TreeConvert2setFloatReal
 public import CORALean.Specification.STL.Theorems.TreeDesugarToReal
 public import CORALean.Specification.STL.Theorems.TreeDisjunctiveNormalFormToReal
 public import CORALean.Specification.STL.Theorems.TreeEliminateTrueFalseToReal
@@ -134,6 +136,7 @@ public import CORALean.Specification.STL.Theorems.TreeGeToReal
 public import CORALean.Specification.STL.Theorems.TreeGetClausesToReal
 public import CORALean.Specification.STL.Theorems.TreeGetVariablesToReal
 public import CORALean.Specification.STL.Theorems.TreeGtToReal
+public import CORALean.Specification.STL.Theorems.TreeInFloatSat
 public import CORALean.Specification.STL.Theorems.TreeIsClauseOfMemGetClausesCnf
 public import CORALean.Specification.STL.Theorems.TreeIsCnfConjunctiveNormalForm
 public import CORALean.Specification.STL.Theorems.TreeIsCubeOfMemGetClausesDnf
@@ -154,6 +157,7 @@ public import CORALean.Specification.STL.Theorems.TreeMinimumTimeFromAdd
 public import CORALean.Specification.STL.Theorems.TreeMinimumTimeFromOfNotTemporal
 public import CORALean.Specification.STL.Theorems.TreeNegationNormalFormMap
 public import CORALean.Specification.STL.Theorems.TreeNegationNormalFormToReal
+public import CORALean.Specification.STL.Theorems.TreePolytope2stlFloatSat
 public import CORALean.Specification.STL.Theorems.TreeSatCombineNext
 public import CORALean.Specification.STL.Theorems.TreeSatCompare
 public import CORALean.Specification.STL.Theorems.TreeSatCongrGetVariables

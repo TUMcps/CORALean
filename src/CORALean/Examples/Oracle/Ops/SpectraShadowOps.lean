@@ -177,6 +177,12 @@ def handleSpectraShadowOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
     let a ← aux_parse dops req "S"
     let ⟨_, M⟩ ← parseMatColsFixed dops.readExact a.n (← field req "M")
     pure [aux_set dops (a.S.mtimes M)])
+  -- the stored shadow of the raw fields, and its projection
+  | "build" => some (do
+    checkFields op req ["S", "dims"]
+    let a ← aux_parse dops req "S"
+    let ⟨_, dims⟩ ← indexArrField req "dims" a.n
+    pure [aux_set dops a.S, ("P", (aux_set dops (a.S.project dims)).2)])
   | "project" => some (do
     checkFields op req ["S", "dims"]
     let a ← aux_parse dops req "S"
@@ -201,7 +207,7 @@ def handleSpectraShadowOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
 
 /-- Every op of this file, without the `spectraShadow.` prefix. -/
 def spectraShadowOpNames : List String :=
-  [ "and", "cartProd", "convHull", "empty", "enclose", "generateESumRep", "inf", "mtimes",
+  [ "and", "build", "cartProd", "convHull", "empty", "enclose", "generateESumRep", "inf", "mtimes",
     "ofCapsule", "ofConZonotope", "ofEllipsoid", "ofInterval", "ofPolytope", "ofZonoBundle",
     "ofZonotope", "or", "plus", "project" ]
 

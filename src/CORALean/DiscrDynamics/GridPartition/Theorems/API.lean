@@ -10,6 +10,7 @@ public import CORALean.DiscrDynamics.GridPartition.Theorems.CellZonotopesExact
 public import CORALean.DiscrDynamics.GridPartition.Theorems.ExactIntersectingCellsExact
 public import CORALean.DiscrDynamics.GridPartition.Theorems.ExactIntersectingCellsOfVolumeLe
 public import CORALean.DiscrDynamics.GridPartition.Theorems.ExactIntersectingCellsSum
+public import CORALean.DiscrDynamics.GridPartition.Theorems.IntersectingCellsEqFloat
 public import CORALean.DiscrDynamics.GridPartition.Theorems.ExactIntersectingCellsSupport
 public import CORALean.DiscrDynamics.GridPartition.Theorems.ExistsMemCell
 public import CORALean.DiscrDynamics.GridPartition.Theorems.FilterIntersectingCells

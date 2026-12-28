@@ -1,3 +1,6 @@
+import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoSumFloat
+import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoIndependentMixedFloat
+import CORALean.ContDynamics.LinearSys.MatExp.Operations.DependentTermsMatZonoFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoEnclosureFloat
 import CORALean.Examples.Oracle.Ops.ExpmOneParamOps
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
@@ -117,7 +120,9 @@ def handleMatZonotopeContains (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `matZonotope.` prefix. -/
 def matZonotopeOpNames : List String :=
-  [ "center", "contains", "expm", "expmInd", "expmOneParamSeries", "intervalMatrix", "mpower",
+  [ "build", "center", "contains", "dependentTerms", "expm", "expmInd", "expmOneParamSeries",
+    "expmSum", "expmIndMixedSum", "intervalMatrix",
+    "mpower",
     "mtimes", "norm", "plus", "powers", "reduce", "representsa",
     "transpose", "vertices", "zonotope" ]
 
@@ -135,6 +140,38 @@ def handleMatZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       checkFields op req ["mZ", "maxOrder"]
       let ⟨_, Z⟩ ← aux_square dops req "mZ"
       pure [aux_set dops (MatExp.expMatZonoEnclosure Z (← natField req "maxOrder"))])
+  -- CORA.cpp's split series: the matrix zonotope part and the interval tail
+  | "expmIndMixedSum" => some (do
+      checkFields op req ["mZ", "order", "maxOrder"]
+      let ⟨_, Z⟩ ← aux_square dops req "mZ"
+      let k ← natField req "order"
+      let η ← natField req "maxOrder"
+      if ¬ (1 ≤ k ∧ k < η) then throw "expmIndMixedSum: needs 1 <= order < maxOrder"
+      let some E := MatExp.expMatZonoIndependentMixed Z k η
+        | throw "expmIndMixedSum: the remainder has no halvings"
+      pure [aux_set dops E.1, ("IM", printIntervalMat dops.showExact E.2)])
+  -- CORA.cpp's series, the remainder at the end
+  | "expmSum" => some (do
+      checkFields op req ["mZ", "maxOrder"]
+      let ⟨_, Z⟩ ← aux_square dops req "mZ"
+      let some E := MatExp.expMatZonoSum Z (← natField req "maxOrder")
+        | throw "expmSum: the remainder has no halvings"
+      pure [aux_set dops E])
+  -- `r² M²` and `I + M r + ½ M² r²`
+  | "dependentTerms" => some (do
+      checkFields op req ["mZ", "r"]
+      let ⟨_, Z⟩ ← aux_square dops req "mZ"
+      let r ← dops.readExact "r" (← scalarField req "r")
+      let out := MatExp.dependentTermsMatZonoFloat Z.c Z.G r
+      let print := fun {l : ℕ} (c : Mat 𝕋 _ _) (G : Fin l → Mat 𝕋 _ _) =>
+        Json.mkObj [("c", printMat dops.showExact c),
+          ("G", Json.arr (Array.ofFn fun i => printMat dops.showExact (G i)))]
+      pure [("zSq", print out.1.1 out.1.2), ("zH", print out.2.1 out.2.2)])
+  -- the constructed matrix zonotope and its interval matrix
+  | "build" => some (do
+      checkFields op req ["mZ"]
+      let d ← parseMatZonotope dops.readExact (← field req "mZ")
+      pure [aux_set dops d.Z, ("IM", printIntervalMat dops.showExact (Zonotope.matInterval d.Z))])
   | "intervalMatrix" => some (do
       checkFields op req ["mZ"]
       let d ← parseMatZonotope dops.readExact (← field req "mZ")

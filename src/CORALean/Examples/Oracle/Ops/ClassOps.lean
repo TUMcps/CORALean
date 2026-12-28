@@ -30,6 +30,10 @@ import CORALean.Examples.Oracle.Ops.OnlineAnalyzerOps
 import CORALean.Examples.Oracle.Ops.OutputModelOps
 import CORALean.Examples.Oracle.Ops.NonlinearReachDTOps
 import CORALean.Examples.Oracle.Ops.PartitionOps
+import CORALean.Examples.Oracle.Ops.MarkovChainOps
+import CORALean.Examples.Oracle.Ops.IsequalOps
+import CORALean.Examples.Oracle.Ops.ObjectBuildOps
+import CORALean.Examples.Oracle.Ops.SystemBuildOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps2
 import CORALean.Examples.Oracle.Ops.PolygonOps
@@ -132,6 +136,9 @@ def classOpNames : List String :=
   neuralNetworkOpNames.map ("neuralNetwork." ++ ·) ++ nnSystemOpNames.map ("neuralNetwork." ++ ·) ++
   neurNetContrSysOpNames.map ("neurNetContrSys." ++ ·) ++ globalOpNames.map ("global." ++ ·) ++
   sparseMatrixOpNames.map ("sparseMatrix." ++ ·) ++ partitionOpNames.map ("partition." ++ ·)
+  -- the discrete dynamics
+  ++ markovChainOpNames.map ("markovChain." ++ ·) ++ systemBuildOpNames ++ objectBuildOpNames ++
+    isequalOpNames
 
 /-- `"<cls>.<name>"` at the scalar `dops` names; `none` if the class does not serve it. -/
 @[noinline, nospecialize]
@@ -164,8 +171,10 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "global" => handleGlobalOp dops name req
   | "sparseMatrix" => handleSparseMatrixOp dops name req
   | "partition" => handlePartitionOp dops name req
+  | "markovChain" => handleMarkovChainOp dops name req
   -- the dynamics, flat and hybrid
-  | "linearSys" => (handleLinearSysOp dops name req).orElse fun _ =>
+  | "linearSys" => (handleIsequalOp dops cls name req).orElse fun _ =>
+    (handleLinearSysOp dops name req).orElse fun _ =>
     (handleVerifySearchOp dops name req).orElse fun _ =>
     handleOutputModelOp dops cls name req
   | "linearSysDT" => (handleLinearSysDTOp dops name req).orElse fun _ =>
@@ -173,20 +182,30 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   -- the discrete-time and ARX systems
   | "linearARX" | "nonlinearARX" | "nonlinearSysDT" =>
     (handleOutputModelOp dops cls name req).orElse fun _ =>
-    handleNonlinearReachDTOp dops cls name req
+    (handleNonlinearReachDTOp dops cls name req).orElse fun _ =>
+    handleSystemBuildOp dops cls name req
   | "krylov" => handleKrylovOp dops name req
-  | "location" => handleLocationOp dops name req
-  | "linearReset" => (handleLinearResetOp dops name req).orElse fun _ =>
+  | "location" => (handleLocationOp dops name req).orElse fun _ =>
+    handleObjectBuildOp dops cls name req
+  | "linearReset" => (handleIsequalOp dops cls name req).orElse fun _ =>
+    (handleLinearResetOp dops name req).orElse fun _ =>
     handleLinearResetSoundOp dops name req
   | "nonlinearReset" => (handleNonlinearResetOp dops name req).orElse fun _ =>
-    handleNonlinearResetBoxOp dops name req
+    (handleNonlinearResetBoxOp dops name req).orElse fun _ =>
+    handleSystemBuildOp dops cls name req
   | "parallelHybridAutomaton" => handleParallelHybridAutomatonOp dops name req
-  | "linParamSys" => handleLinParamSysOp dops name req
+  | "linParamSys" => (handleLinParamSysOp dops name req).orElse fun _ =>
+    handleObjectBuildOp dops cls name req
+  | "linProbSys" => handleObjectBuildOp dops cls name req
   | "nonlinearSys" => handleNonlinearSysOp dops name req
-  | "nonlinDASys" => handleNonlinDASysOp dops name req
+  | "nonlinDASys" => (handleNonlinDASysOp dops name req).orElse fun _ =>
+    handleSystemBuildOp dops cls name req
+  -- the systems that are only built
+  | "nonlinParamSys" => handleSystemBuildOp dops cls name req
   | "transition" => (handleTransitionOp dops name req).orElse fun _ =>
     handleTransitionSoundOp dops name req
-  | "hybridAutomaton" => handleHybridAutomatonOp dops name req
+  | "hybridAutomaton" => (handleHybridAutomatonOp dops name req).orElse fun _ =>
+    handleObjectBuildOp dops cls name req
   | "specification" => handleSpecificationOp dops name req
   | "stl" => handleStlOp dops name req
   | "stlInterval" => handleStlIntervalOp dops name req

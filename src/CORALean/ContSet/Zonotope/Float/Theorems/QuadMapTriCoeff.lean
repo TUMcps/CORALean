@@ -21,11 +21,9 @@ generator's gap, which a coefficient in `[-1, 1]` spreads either way.
 ## Inputs
 * `Q` – quadratic form per output coordinate
 * `Z` – operand with a zero box
-* `C` – the stored result
 * `β` – factor vector of the operand
 
 ## Hypotheses
-* `hC` – `C` is the result of `step_quadMapTriCore`
 * `hβ` – factors in the unit box
 
 ## Conclusion
@@ -49,15 +47,20 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m : ℕ}
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-/-- The coefficients of the quadratic image of the point `c + Σ βⱼ gⱼ` in `quadMapTri`'s result. -/
+/-- The coefficients of the quadratic image of the point `c + Σ βⱼ gⱼ` in `quadMapTri`'s result:
+`2 βₛ² - 1` for the squares, then the products of `(1, β)` down the lower triangle. -/
 theorem Zonotope.quadMapTri_coeff (Q : Fin m → Mat 𝕋 n n) (Z : Zonotope (Vec 𝕋 n))
-    (C : Zonotope (Vec 𝕋 m)) (hC : C = Zonotope.step_quadMapTriCore Q Z) (β : Fin Z.h → ℝ)
-    (hβ : ∀ j, |β j| ≤ 1) : -- --- CONCL ---
-    ∃ γ : Fin C.h → ℝ, (∀ l, |γ l| ≤ 1) ∧ ∃ e ∈ C.I_error.toSet,
+    (β : Fin Z.h → ℝ) (hβ : ∀ j, |β j| ≤ 1) : -- --- CONCL ---
+    let q : Fin (Z.h + 1) → ℝ := Fin.cons 1 β
+    let γ : Fin (Z.h + Zonotope.step_quadMapTriPairs Z.h) → ℝ :=
+      Fin.append (fun s : Fin Z.h => 2 * β s ^ 2 - 1)
+        (fun u => q (Zonotope.step_quadMapTriRow Z.h u) * q (Zonotope.step_quadMapTriCol Z.h u))
+    (∀ l, |γ l| ≤ 1) ∧ ∃ e ∈ (Zonotope.step_quadMapTriCore Q Z).I_error.toSet,
       Real.PolyZonotope.quadEval (fun k => toRealMat (Q k))
           (toRealVec Z.c + ∑ j, β j • toRealVec (Z.G j))
-        = fun i => toReal (C.c i) + ∑ l, toReal (C.G l i) * γ l + e i := by -- --- PROOF ---
-  subst hC
+        = fun i => toReal (Zonotope.step_quadMapTriCDown Q Z i)
+            + ∑ l, toReal (Zonotope.step_quadMapTriGDown Q Z i l) * γ l + e i := by -- --- PROOF ---
+  intro qq γγ
   -- the operand with its center in front, the entries `z_aᵀ Q z_b`, the exact center and generators
   set Zext : Fin (Z.h + 1) → Vec 𝕋 n := Fin.cons Z.c Z.G with hZext
   set z : Fin (Z.h + 1) → Vec ℝ n := fun a => toRealVec (Zext a) with hz
@@ -121,24 +124,25 @@ theorem Zonotope.quadMapTri_coeff (Q : Fin m → Mat 𝕋 n n) (Z : Zonotope (Ve
       have h2 := hent i (Zonotope.step_quadMapTriCol Z.h u) (Zonotope.step_quadMapTriRow Z.h u)
       constructor <;> linarith [h1.1, h1.2, h2.1, h2.2]
   -- the coefficients: `2βₛ² - 1` for the squares, `p'_r p'_j` for the pairs, each in `[-1, 1]`
-  set q : Fin (Z.h + 1) → ℝ := Fin.cons 1 β with hq
+  set q : Fin (Z.h + 1) → ℝ := qq with hq
+  have hq' : q = Fin.cons 1 β := rfl
   have hq1 : ∀ a, |q a| ≤ 1 := fun a => by
     refine Fin.cases ?_ (fun j => ?_) a
-    · simp [hq]
-    · simpa [hq] using hβ j
-  set γ : Fin (Z.h + Zonotope.step_quadMapTriPairs Z.h) → ℝ :=
-    Fin.append (fun s : Fin Z.h => 2 * β s ^ 2 - 1)
-      (fun u => q (Zonotope.step_quadMapTriRow Z.h u) * q (Zonotope.step_quadMapTriCol Z.h u))
-    with hγ
+    · simp [hq']
+    · simpa [hq'] using hβ j
+  set γ : Fin (Z.h + Zonotope.step_quadMapTriPairs Z.h) → ℝ := γγ with hγ
+  have hγ' : γ = Fin.append (fun s : Fin Z.h => 2 * β s ^ 2 - 1)
+      (fun u => q (Zonotope.step_quadMapTriRow Z.h u) * q (Zonotope.step_quadMapTriCol Z.h u)) :=
+    rfl
   have hγ1 : ∀ l, |γ l| ≤ 1 := by
     intro l
     refine Fin.addCases (fun s => ?_) (fun u => ?_) l
-    · simp only [hγ, Fin.append_left]
+    · simp only [hγ', Fin.append_left]
       have h1 := abs_le.mp (hβ s)
       rw [abs_le]; constructor <;> nlinarith [h1.1, h1.2]
-    · simp only [hγ, Fin.append_right, abs_mul]
+    · simp only [hγ', Fin.append_right, abs_mul]
       exact mul_le_one₀ (hq1 _) (abs_nonneg _) (hq1 _)
-  refine ⟨γ, hγ1, ?_⟩
+  refine ⟨hγ1, ?_⟩
   -- the box holds the shortfall of the center and, per coefficient, of the generators
   have hd₁ : (fun i => cex i - toReal (Zonotope.step_quadMapTriCDown Q Z i))
       ∈ (Interval.residual (Zonotope.step_quadMapTriCDown Q Z)
@@ -165,7 +169,7 @@ theorem Zonotope.quadMapTri_coeff (Q : Fin m → Mat 𝕋 n n) (Z : Zonotope (Ve
               (B i (Zonotope.step_quadMapTriRow Z.h u) (Zonotope.step_quadMapTriCol Z.h u)
                 + B i (Zonotope.step_quadMapTriCol Z.h u) (Zonotope.step_quadMapTriRow Z.h u)) := by
     rw [Fin.sum_univ_add]
-    simp only [hγ, hgex, Fin.append_left, Fin.append_right]
+    simp only [hγ', hgex, Fin.append_left, Fin.append_right]
   show Real.PolyZonotope.quadEval (fun k => toRealMat (Q k)) _ i = _
   simp only [Real.PolyZonotope.quadEval, hx]
   rw [hexp]
@@ -181,7 +185,7 @@ theorem Zonotope.quadMapTri_coeff (Q : Fin m → Mat 𝕋 n n) (Z : Zonotope (Ve
         + ∑ l, (gex i l - toReal (Zonotope.step_quadMapTriGDown Q Z i l)) * γ l)
   have hB' : ∀ a b, z a ⬝ᵥ (toRealMat (Q i) *ᵥ z b) = B i a b := fun a b => rfl
   simp only [hB'] at hexp ⊢
-  rw [← hq] at hexp
+  rw [← hq'] at hexp
   have hcex' : cex i = B i 0 0 + 1 / 2 * ∑ s : Fin Z.h, B i s.succ s.succ := rfl
   linarith [hsum, hsplit, hexp, hcex']
 

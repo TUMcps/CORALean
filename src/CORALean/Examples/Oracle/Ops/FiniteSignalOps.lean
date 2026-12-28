@@ -268,6 +268,15 @@ def handleAtomicPropositionOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmeti
     let ⟨n, x⟩ ← parseVecDyn dops.readExact (← field req "x")
     let ap ← aux_proposition dops n req
     valueBool (ap.evaluatePoint x (← natField req "loc")))
+  -- the stored proposition of the raw fields, and its value at a point
+  | "build" => some (do
+    checkFields op req ["set", "dims", "locs", "loc", "x"]
+    let ⟨n, x⟩ ← parseVecDyn dops.readExact (← field req "x")
+    let ap ← aux_proposition dops n req
+    pure [("set", printIntervalVec dops.showExact ap.set),
+      ("dims", Lean.toJson (Array.ofFn fun k => (ap.dims k).val)),
+      ("locs", Lean.toJson ap.locs.toArray),
+      ("value", Json.bool (ap.evaluatePoint x (← natField req "loc")))])
   | "canBeTrue" | "canBeFalse" => some (do
     checkFields op req ["set", "dims", "locs", "loc", "S"]
     let n ← natField (← field (← field req "S") "inf") "rows"
@@ -289,7 +298,7 @@ def finiteKleeneSignalBuilderOpNames : List String :=
 
 /-- Every op of `atomicProposition.`, without the prefix. -/
 def atomicPropositionOpNames : List String :=
-  [ "containsLoc", "evaluatePoint", "canBeTrue", "canBeFalse" ]
+  [ "build", "containsLoc", "evaluatePoint", "canBeTrue", "canBeFalse" ]
 
 end CORALean.Oracle
 

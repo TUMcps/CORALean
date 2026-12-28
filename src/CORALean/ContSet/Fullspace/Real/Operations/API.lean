@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Fullspace.Real.Operations.VertexIsTop
 public import CORALean.ContSet.Fullspace.Real.Operations.Box
 public import CORALean.ContSet.Fullspace.Real.Operations.Isequal
 public import CORALean.ContSet.Fullspace.Real.Operations.Basic

@@ -1,6 +1,14 @@
 module
 
+public import CORALean.DiscrDynamics.MarkovChain.Theorems.InputChangeFloatEq
+public import CORALean.DiscrDynamics.MarkovChain.Theorems.MarginalFloatSum
+public import CORALean.DiscrDynamics.MarkovChain.Theorems.DriveStepFloatKeeps
 public import CORALean.DiscrDynamics.MarkovChain.Theorems.BuildColumn
+public import CORALean.DiscrDynamics.MarkovChain.Theorems.NonzerosFloatDense
+public import CORALean.DiscrDynamics.MarkovChain.Theorems.ColumnsFloatDense
+public import CORALean.DiscrDynamics.MarkovChain.Theorems.StretchFloatEq
+public import CORALean.DiscrDynamics.MarkovChain.Theorems.BuildFloatEq
+public import CORALean.DiscrDynamics.MarkovChain.Theorems.ConvertFloatEq
 public import CORALean.DiscrDynamics.MarkovChain.Theorems.BuildReachColumn
 public import CORALean.DiscrDynamics.MarkovChain.Theorems.ConvertTMem
 public import CORALean.DiscrDynamics.MarkovChain.Theorems.ConvertTransitionMatrixStochastic

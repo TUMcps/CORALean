@@ -76,6 +76,11 @@ private def aux_set (dops : DtypeOps 𝕋) {r c : Nat} (P : VPolytope (Mat 𝕋 
 @[noinline, nospecialize]
 def handleMatPolytopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  -- the constructed matrix polytope and its vertices as vectors
+  | "build" => some (do
+    checkFields op req ["mP"]
+    let a ← aux_parse dops req "mP"
+    pure [aux_set dops a.P, ("P", printVPolytope dops.showExact (VPolytope.vec a.P))])
   | "mtimes" => some (do
     checkFields op req ["mP", "mP2"]
     let a ← aux_parse dops req "mP"
@@ -101,7 +106,7 @@ def handleMatPolytopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
   | _ => none
 
 /-- Every op of this file, without the `matPolytope.` prefix. -/
-def matPolytopeOpNames : List String := [ "mpower", "mtimes", "ofPolytope", "polytope" ]
+def matPolytopeOpNames : List String := [ "build", "mpower", "mtimes", "ofPolytope", "polytope" ]
 
 end CORALean.Oracle
 

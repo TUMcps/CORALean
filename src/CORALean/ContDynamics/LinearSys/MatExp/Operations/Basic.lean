@@ -3,14 +3,16 @@ module
 public import Mathlib.Analysis.Matrix.Normed
 public import CORALean.Global.Float.FloatOps
 public import CORALean.Global.Tensor
+public import CORALean.ContSet.Interval.Float.Operations.MatMul
+public import CORALean.ContSet.Interval.Float.Operations.MaterialiseMat
 
 @[expose] public section
 
 /-!
 # `ContDynamics/LinearSys/MatExp/Operations`: small declarations
 
-The diagonal similarity `S⁻¹ M S` that a balanced norm reads a matrix through, and that norm in
-floats.
+The powers of an interval matrix from the right, the diagonal similarity `S⁻¹ M S` that a
+balanced norm reads a matrix through, and that norm in floats.
 
 One section per declaration, at most five code lines each; alphabetical, after the
 sections each one uses (CONTRIBUTING, "Small declarations").
@@ -18,6 +20,25 @@ sections each one uses (CONTRIBUTING, "Small declarations").
 
 
 -- ----------------------------------------  BEGIN CODE  ---------------------------------------- --
+
+namespace CORALean.Float
+
+variable {𝕋 : Type} [FloatOps 𝕋] {n : ℕ}
+
+
+-- ================================  `MatExp.powerFromInterval`  ================================ --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       28-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- `P A^j`, multiplied from the right. -/
+def MatExp.powerFromInterval (A P : Interval (Mat 𝕋 n n)) : ℕ → Interval (Mat 𝕋 n n)
+  | 0 => P
+  | j + 1 => (Interval.matMul (MatExp.powerFromInterval A P j) A).materialiseMat
+
+end CORALean.Float
+
 
 namespace CORALean.Real
 

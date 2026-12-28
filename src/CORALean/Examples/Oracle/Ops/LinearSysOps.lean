@@ -1109,7 +1109,7 @@ end
 
 /-- Every op of this file, without the `linearSys.` prefix. -/
 def linearSysOpNames : List String :=
-  [ "reach", "canonicalForm", "isCanonicalForm", "outputSet", "taylorMatrices", "oneStep",
+  [ "build", "reach", "canonicalForm", "isCanonicalForm", "outputSet", "taylorMatrices", "oneStep",
     "oneStepClosedForm", "verifyCorrection", "expBall", "energyGrowth", "verifySupportFunc",
     "verifyZonotopePass", "verifyZonotopeRun", "verifyKrylovPass", "linErrorBound", "reachAdaptive",
     "reachAdaptiveSound", "reachStandardSound",
@@ -1125,6 +1125,11 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
     (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "reach" => some (handleLinearSysReachOp dops req)
+  -- the constructed system, then its canonical form
+  | "build" => some (do
+      let d ← parseLinearSys dops req
+      let canonical ← handleLinearSysCanonicalForm dops req
+      pure (("built", printLinearSys dops.showExact d.sys) :: canonical))
   | "canonicalForm" => some (handleLinearSysCanonicalForm dops req)
   | "isCanonicalForm" => some (do
       checkFields op req ["A", "B", "c", "C", "D", "k", "E", "F"]

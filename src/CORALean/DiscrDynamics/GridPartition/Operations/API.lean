@@ -5,6 +5,7 @@ public import CORALean.DiscrDynamics.GridPartition.Operations.CellCenter
 public import CORALean.DiscrDynamics.GridPartition.Operations.ExactIntersectingCells
 public import CORALean.DiscrDynamics.GridPartition.Operations.IntersectingCells
 public import CORALean.DiscrDynamics.GridPartition.Operations.IntersectingCellsOf
+public import CORALean.DiscrDynamics.GridPartition.Operations.IntersectingCellsFloat
 public import CORALean.DiscrDynamics.GridPartition.Operations.OfInterval
 public import CORALean.DiscrDynamics.GridPartition.Operations.NrOfCellsFloat
 public import CORALean.DiscrDynamics.GridPartition.Operations.CellSegmentsFloat

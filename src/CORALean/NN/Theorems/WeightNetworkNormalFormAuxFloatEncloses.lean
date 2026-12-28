@@ -36,9 +36,9 @@ other before the loops restart from nothing fused.
 * the float loop's network encloses the real loop's
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Sonnet 5.6
 -- Written:       26-October-2026
--- Last update:   ---
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -49,6 +49,7 @@ namespace CORALean.Float
 open Matrix FloatOps SoundFloatArithmetic
 
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n m d k : ℕ}
+  {R : (Interval 𝕋 → Interval 𝕋) → (ℝ → ℝ) → Prop}
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
@@ -82,7 +83,7 @@ private theorem aux_pushAffine_encloses {acc : WeightAcc 𝕋 n d} {acc' : CORAL
 
 /-- Enclosing accumulators emit enclosing layers. -/
 private theorem aux_layer_encloses {acc : WeightAcc 𝕋 n d} {acc' : CORALean.WeightAcc ℝ n d}
-    (h : acc.Encloses acc') : acc.layer.Encloses acc'.layer := by
+    (h : acc.Encloses acc') : acc.layer.Encloses R acc'.layer := by
   cases acc <;> cases acc' <;> simp only [WeightAcc.Encloses] at h
   · trivial
   · exact h
@@ -92,8 +93,8 @@ private theorem aux_layer_encloses {acc : WeightAcc 𝕋 n d} {acc' : CORALean.W
 
 theorem WeightNetwork.normalFormAux_encloses {acc : WeightAcc 𝕋 n d}
     {acc' : CORALean.WeightAcc ℝ n d} (hacc : acc.Encloses acc') {N : WeightNetwork 𝕋 d k}
-    {N' : CORALean.WeightNetwork ℝ d k} (hN : N.Encloses N') : -- --- CONCL ---
-    (N.normalFormAux acc).Encloses (N'.normalFormAux acc') := by -- --- PROOF ---
+    {N' : CORALean.WeightNetwork ℝ d k} (hN : N.Encloses R N') : -- --- CONCL ---
+    (N.normalFormAux acc).Encloses R (N'.normalFormAux acc') := by -- --- PROOF ---
   induction hN generalizing n with
   | nil =>
     -- nothing left: the accumulated map is emitted as it stands

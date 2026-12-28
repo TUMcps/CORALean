@@ -4,7 +4,9 @@ import CORALean.DiscrDynamics.GridPartition.Operations.CellIntervalsFloat
 import CORALean.DiscrDynamics.GridPartition.Operations.CellPolytopesFloat
 import CORALean.DiscrDynamics.GridPartition.Operations.CellSegmentsFloat
 import CORALean.DiscrDynamics.GridPartition.Operations.CellZonotopesFloat
+import CORALean.DiscrDynamics.GridPartition.Operations.IntersectingCellsFloat
 import CORALean.DiscrDynamics.GridPartition.Operations.NrOfCellsFloat
+import CORALean.Examples.Oracle.Ops.PartitionCodec
 import CORALean.Examples.Oracle.Ops.SetCodec
 
 /-!
@@ -42,20 +44,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- The partition cut at the request's `dividers`. -/
-private def aux_partition (dops : DtypeOps 𝕋) (req : Json) :
-    Except String (Σ n : Nat, Float.GridPartition 𝕋 n) := do
-  let ds ← (← arrField req "dividers").mapM fun j => do
-    let ⟨k, v⟩ ← parseVecDyn dops.readExact j
-    let d := Array.ofFn v
-    if k < 2 then throw "partition: every dimension needs at least two dividers"
-    -- a decreasing pair would cut an empty cell
-    if (List.range (k - 1)).any fun i =>
-        !(FloatOps.le (d.getD i FloatOps.zero) (d.getD (i + 1) FloatOps.zero)) then
-      throw "partition: the dividers must increase"
-    pure d
-  pure ⟨ds.size, fun j => ds[j].size - 1, fun j k => ds[j].getD k FloatOps.zero⟩
-
 /-- The request's `cells`, all without it. -/
 private def aux_cells {n : Nat} (P : Float.GridPartition 𝕋 n) (req : Json) :
     Except String (List Nat) :=
@@ -76,17 +64,17 @@ def handlePartitionOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option
   match op with
   | "nrOfCells" => some (do
     checkFields op req ["dividers"]
-    let ⟨_, P⟩ ← aux_partition dops req
+    let ⟨_, P⟩ ← parsePartition dops req
     pure [("value", Lean.toJson (Float.GridPartition.nrOfCells P))])
   -- a cell's segments and the cell of segments
   | "cellSegments" => some (do
     checkFields op req ["dividers", "cells"]
-    let ⟨_, P⟩ ← aux_partition dops req
+    let ⟨_, P⟩ ← parsePartition dops req
     let rows := Float.GridPartition.cellSegments P (← aux_cells P req)
     pure [("segments", aux_sets (fun s => Lean.toJson (Array.ofFn s)) rows)])
   | "cellIndices" => some (do
     checkFields op req ["dividers", "segments"]
-    let ⟨n, P⟩ ← aux_partition dops req
+    let ⟨n, P⟩ ← parsePartition dops req
     let rows ← (← arrField req "segments").toList.mapM fun j => do
       let a ← natArrField (Json.mkObj [("segments", j)]) "segments"
       if h : a.size = n then pure (fun i : Fin n => a[i])
@@ -95,31 +83,50 @@ def handlePartitionOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option
   -- the centers and the boxes of the cells
   | "cellCenter" => some (do
     checkFields op req ["dividers", "cells"]
-    let ⟨_, P⟩ ← aux_partition dops req
+    let ⟨_, P⟩ ← parsePartition dops req
     let boxes := Float.GridPartition.cellCenter P (← aux_cells P req)
     pure [("Is", aux_sets (printIntervalVec dops.showExact) boxes)])
+  -- the constructed partition, its dividers, and the boxes of its cells
+  | "build" => some (do
+    checkFields op req ["dividers", "cells"]
+    let ⟨_, P⟩ ← parsePartition dops req
+    let boxes := Float.GridPartition.cellIntervals P (← aux_cells P req)
+    let dividers := Array.ofFn fun j =>
+      printVec dops.showExact fun k : Fin (P.nrOfSegments j + 1) => P.dividers j k
+    pure [("dividers", Json.arr dividers),
+      ("Is", aux_sets (printIntervalVec dops.showExact) boxes)])
+  -- the cells that meet the box [lo, hi], `0` for the outside, and their segments
+  | "intersectingCells" => some (do
+    checkFields op req ["dividers", "I", "tol"]
+    let ⟨n, P⟩ ← parsePartition dops req
+    let I ← parseIntervalVecFixed dops.readExact n (← field req "I")
+    let tol ← dops.readExact "tol" (← scalarField req "tol")
+    let cells := Float.GridPartition.intersectingCells P tol I.inf I.sup
+    pure [("cells", Lean.toJson cells.toArray),
+      ("segments", aux_sets (fun s => Lean.toJson (Array.ofFn s))
+        (Float.GridPartition.cellSegments P (cells.filter (· ≠ 0))))])
   | "cellIntervals" => some (do
     checkFields op req ["dividers", "cells"]
-    let ⟨_, P⟩ ← aux_partition dops req
+    let ⟨_, P⟩ ← parsePartition dops req
     let boxes := Float.GridPartition.cellIntervals P (← aux_cells P req)
     pure [("Is", aux_sets (printIntervalVec dops.showExact) boxes)])
   -- the same boxes as polytopes and as zonotopes
   | "cellPolytopes" => some (do
     checkFields op req ["dividers", "cells"]
-    let ⟨_, P⟩ ← aux_partition dops req
+    let ⟨_, P⟩ ← parsePartition dops req
     let sets := Float.GridPartition.cellPolytopes P (← aux_cells P req)
     pure [("Ps", aux_sets (printHPolytope dops.showExact) sets)])
   | "cellZonotopes" => some (do
     checkFields op req ["dividers", "cells"]
-    let ⟨_, P⟩ ← aux_partition dops req
+    let ⟨_, P⟩ ← parsePartition dops req
     let sets := Float.GridPartition.cellZonotopes P (← aux_cells P req)
     pure [("Zs", aux_sets (printZonotope dops.showExact) sets)])
   | _ => none
 
 /-- Every op of this file, without the `partition.` prefix. -/
 def partitionOpNames : List String :=
-  [ "cellCenter", "cellIndices", "cellIntervals", "cellPolytopes", "cellSegments",
-    "cellZonotopes", "nrOfCells" ]
+  [ "build", "cellCenter", "cellIndices", "cellIntervals", "cellPolytopes", "cellSegments",
+    "cellZonotopes", "intersectingCells", "nrOfCells" ]
 
 end CORALean.Oracle
 

@@ -2064,6 +2064,17 @@ Rows of the further classes not served, by reason:
   `linParamSys`: `initReach` and `post` of CORA (mapping matrices), a matrix-zonotope `A` after the first window. They take witnesses or tuning records, or return a real-valued
   field (`LinParamSysDT.c`).
 
+## `<class>.build`: the constructed object
+
+CORA.cpp compares its constructors field by field against these ops. The request carries the raw
+fields of one object. The reply is the object CORALean builds from them, by its structure or smart
+constructor, together with one proven evaluation of it (a point, a support value, a reach step), so
+that a swapped or lost field shows. Served for `capsule`, `ellipsoid`, `interval`, `zonotope`,
+`conZonotope`, `zonoBundle`, `matZonotope`, `matPolytope`, `linearSys`, `linearSysDT`,
+`linearARX`, `transition`, `partition`, `spectraShadow`, `taylm` and `atomicProposition`; the fields
+of each are in its handler under
+`src/CORALean/Examples/Oracle/Ops/`.
+
 ## `floatPrimitives.calls`
 
 The rounded scalars and boxes of the float layer, one call at a time, for CORA.cpp's copies of them
@@ -2750,6 +2761,15 @@ system, computed only when asked: `timeStep`, `nrSteps`, `outcome` (`notConverge
 `betaG`, `betaU` and one matrix per quantity, a column per halfspace. `E` and `up` have a row per
 time, from `t_0`; `curv`, `inputG`, `cw`, `cwd`, `cov`, `cin`, `low` a row per step; `flag` is an
 array of booleans per step. A falsified pass lists the steps up to the falsification.
+
+## Operations of algorithms run generic in the scalar
+
+`partition.intersectingCells`, `markovChain.*`, `linearSys.isequal`, `linearReset.isequal`,
+`interval.gridPoints` and `matZonotope.dependentTerms` run one algorithm in the scalar of the
+request and are proven at the reals. `<class>.build` of the systems given by functions, of locations,
+hybrid automata and parametric and noisy linear systems replies what CORALean constructs of the raw
+fields.
+Fixtures 29201-29220 of both request files hold one request of each.
 
 ## Self-test
 

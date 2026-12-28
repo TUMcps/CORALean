@@ -229,7 +229,7 @@ Rulings on borderline cases:
 | [reachSetAnalyzer](specification/reachSetAnalyzer.md) | specification | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 1 |
 | [rtl](specification/rtl.md) | specification | 5 | 0 | 4 | 0 | 0 | 0 | 1 | 0 |
 | [specification](specification/specification.md) | specification | 14 | 0 | 2 | 0 | 0 | 6 | 6 | 3 |
-| [stl](specification/stl.md) | specification | 52 | 2 | 30 | 0 | 0 | 15 | 5 | 6 |
+| [stl](specification/stl.md) | specification | 52 | 1 | 32 | 0 | 0 | 14 | 5 | 6 |
 | [stlInterval](specification/stlInterval.md) | specification | 19 | 1 | 16 | 0 | 0 | 0 | 2 | 1 |
 | [syntaxTree](specification/syntaxTree.md) | specification | 27 | 0 | 27 | 0 | 0 | 0 | 0 | 3 |
 | [tentativeKleeneSignal](specification/tentativeKleeneSignal.md) | specification | 6 | 0 | 5 | 0 | 0 | 0 | 1 | 0 |
@@ -238,10 +238,10 @@ Rulings on borderline cases:
 | [commonocean2cora](others/commonocean2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | [commonroad2cora](others/commonroad2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | [cora2spaceex](others/cora2spaceex.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| [intervalMatrix](others/intervalMatrix.md) | others | 39 | 2 | 21 | 0 | 1 | 5 | 10 | 5 |
+| [intervalMatrix](others/intervalMatrix.md) | others | 39 | 0 | 27 | 0 | 0 | 2 | 10 | 5 |
 | [markovchain](others/markovchain.md) | others | 12 | 5 | 0 | 0 | 0 | 2 | 5 | 4 |
 | [matPolytope](others/matPolytope.md) | others | 20 | 4 | 7 | 0 | 0 | 1 | 8 | 6 |
-| [matZonotope](others/matZonotope.md) | others | 33 | 3 | 15 | 0 | 3 | 2 | 10 | 4 |
+| [matZonotope](others/matZonotope.md) | others | 33 | 3 | 18 | 0 | 1 | 1 | 10 | 4 |
 | [matrixSet](others/matrixSet.md) | others | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | [neuralnetwork2cora](others/neuralnetwork2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | [partition](others/partition.md) | others | 12 | 3 | 7 | 0 | 0 | 0 | 2 | 2 |

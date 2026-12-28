@@ -1,3 +1,4 @@
+import CORALean.Global.Float.WithinTolQuot
 import CORALean.ContSet.PolyZonotope.Float.Operations.DrawIds
 import CORALean.Examples.Oracle.Ops.SteeringOps
 import CORALean.Examples.Oracle.Ops.ExactTimeOps
@@ -90,6 +91,18 @@ private def aux_scalarInterval (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   pure [("sum", shown (scalarPlusFloat a b)), ("product", shown (scalarTimesFloat a b))]
 
 
+/-- `global.withinTol`: CORA.cpp's tolerance comparison of two lists of numbers, entry by entry
+(`withinTolQuot`). -/
+private def aux_withinTol (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "withinTol" req ["a", "b", "tol"]
+  let a ← readFloatScalars dops req "a"
+  let b ← readFloatScalars dops req "b"
+  let #[tol] := ← readFloatScalars dops req "tol"
+    | throw "withinTol: `tol` is a list of one number"
+  if a.size ≠ b.size then throw "withinTol: `a` and `b` differ in length"
+  pure [("value", Lean.toJson (Array.zipWith (fun x y => withinTolQuot tol x y) a b))]
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `"global.<name>"`; `none` if not served. -/
@@ -106,13 +119,15 @@ def handleGlobalOp (dops : DtypeOps 𝕋) (name : String) (req : Json) : Option 
   | "trajectory" => some (handleTrajectory dops req)
   | "drawIds" => some (aux_drawIds req)
   | "scalarInterval" => some (aux_scalarInterval dops req)
+  | "withinTol" => some (aux_withinTol dops req)
   | _ => none
 
 /-- The ops of the class `global`. -/
 def globalOpNames : List String :=
   ["linprog", "exactTime", "expr", "exprSubstitute", "timeSetdiff", "trajectory",
     "linprogScale", "vertexTensor", "horizonStep", "drawIds",
-    "scalarInterval"]
+    "scalarInterval",
+    "withinTol"]
 
 end CORALean.Oracle
 

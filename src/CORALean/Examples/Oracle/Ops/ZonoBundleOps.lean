@@ -144,7 +144,8 @@ def handleBundleSplit (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `zonoBundle.` prefix. -/
 def zonoBundleOpNames : List String :=
-  [ "and", "cartProd", "conPolyZono", "conZonotope", "empty", "enclose", "enlarge", "interval",
+  [ "and", "build", "cartProd", "conPolyZono", "conZonotope", "empty", "enclose", "enlarge",
+    "interval",
     "isBounded",
     "isIntersecting", "isIntersectingExact", "isequal", "lift", "mtimes", "origin", "plus",
     "project", "quadMap",
@@ -194,7 +195,13 @@ def handleZonoBundleOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Optio
       let d ← parseZonoBundle dops.readExact (← field req "zB")
       let f ← parseVecFixed dops.readExact d.n (← field req "factor")
       pure [aux_set dops "zB" (ZonoBundle.enlarge d.zB f)])
-  -- the arms from `interval` on
+  -- from `interval` on; `build`: the constructed bundle and its box
+  | "build" => some (do
+      checkFields op req ["zB"]
+      let d ← parseZonoBundle dops.readExact (← field req "zB")
+      let ⟨hk⟩ ← aux_nonempty op d.zB
+      pure [aux_set dops "zB" d.zB,
+        ("I", printIntervalVec dops.showExact (ZonoBundle.intervalAll d.zB hk))])
   | "interval" => some (do
       checkFields op req ["zB"]
       let d ← parseZonoBundle dops.readExact (← field req "zB")
