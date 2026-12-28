@@ -240,6 +240,11 @@ src/CORALean/ContSet/Conversion/Float/Operations/Ellipsoid_to_PolyZonotopeCora.l
 src/CORALean/ContDynamics/LinearSys/Operations/SupportCounterexample.lean | the corrected counterexample of [1, Sec. 4.2], which the verification search extracts a run from; a repair, not a refutation
 src/CORALean/ContDynamics/LinearSys/Theorems/HeldSimSupportCounterexample.lean | the corrected counterexample reaches the lower bound exactly; a repair that other theorems use
 src/CORALean/ContDynamics/LinearSys/Theorems/HeldSimLeSupportCounterexample.lean | the corrected counterexample is a support vector; a repair that other theorems use
+src/CORALean/HybridDynamics/Theorems/LinearResetSynchronizeCoraApply.lean | what LinearResetSynchronizeCora computes, not a refutation
+src/CORALean/HybridDynamics/Theorems/LinearResetResolveCoraApply.lean | what LinearResetResolveCora computes, not a refutation
+src/CORALean/HybridDynamics/Theorems/NonlinearResetResolveCoraApply.lean | what NonlinearResetResolveCora computes, not a refutation
+src/CORALean/HybridDynamics/Parallel/Theorems/MergeFlowsLinearCoraBind.lean | what MergeFlowsLinearCora computes, not a refutation
+src/CORALean/HybridDynamics/Parallel/Theorems/MergeTransitionSetsCoraBind.lean | what MergeTransitionSetsCora computes, not a refutation
 "
 
 status=0

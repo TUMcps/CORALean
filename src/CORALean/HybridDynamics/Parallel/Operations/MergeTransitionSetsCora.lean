@@ -31,7 +31,7 @@ resolves the inputs (`resolveCora`) and numbers the target tuple, the first comp
 
 -- Authors:       Claude Opus 5.5
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -66,6 +66,18 @@ def ParallelHybridAutomaton.step_liftCora (M first : ℕ)
 def ParallelHybridAutomaton.step_indexCora (tuple counts : List ℕ) : ℕ :=
   (tuple.zip counts).foldr (fun (t, L) acc => t + L * acc) 0
 
+/-- The transition of participant `(component, transition)`, lifted with the slots from the
+component's offset on. -/
+@[step_of ParallelHybridAutomaton.mergeTransitionSetsCora]
+def ParallelHybridAutomaton.step_participantCora
+    (comps : List (ParallelHybridAutomaton.ComponentCora 𝕋 N)) (M : ℕ) (offsets : List ℕ)
+    (part : ℕ × ℕ) :
+    Except String (HPolytope 𝕋 (Vec 𝕋 N) × Mat 𝕋 N N × Mat 𝕋 N M × Vec 𝕋 N) := do
+  let (i, j) := part
+  let some comp := comps[i]? | throw s!"merge_transition_sets: no component {i}"
+  let some t := comp.trans[j]? | throw s!"merge_transition_sets: no transition {j} of {i}"
+  ParallelHybridAutomaton.step_liftCora M (offsets.getD i 0) comp t
+
 /-- The joint transition of the participants `(component, transition)`. -/
 @[step_of ParallelHybridAutomaton.mergeTransitionSetsCora]
 def ParallelHybridAutomaton.step_jointCora
@@ -78,10 +90,7 @@ def ParallelHybridAutomaton.step_jointCora
   let G := binds.foldl (fun g b => if b.1.isNone then max g (b.2 + 1) else g) 0
   let outputs := ParallelHybridAutomaton.outputsCora comps
   -- the lifted transitions and the target tuple
-  let lifted ← parts.mapM fun (i, j) => do
-    let some comp := comps[i]? | throw s!"merge_transition_sets: no component {i}"
-    let some t := comp.trans[j]? | throw s!"merge_transition_sets: no transition {j} of {i}"
-    ParallelHybridAutomaton.step_liftCora M (offsets.getD i 0) comp t
+  let lifted ← parts.mapM (ParallelHybridAutomaton.step_participantCora comps M offsets)
   let tuple := comps.zipIdx.map fun (comp, i) => match parts.find? (·.1 = i) with
     | some (_, j) => (comp.trans[j]?.map (·.target)).getD comp.location
     | none => comp.location

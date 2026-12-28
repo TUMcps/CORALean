@@ -31,7 +31,7 @@ logarithm because the target lies inside the node's interval.
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       25-October-2026
--- Last update:   ---
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -64,6 +64,11 @@ theorem SyntaxTree.funHanTanhFloat_sound (p k : ℕ) (prev v : Float.SyntaxTree.
   unfold SyntaxTree.funHanTanhFloat
   dsimp only
   refine ⟨_, rfl, SyntaxTree.meet_containsFloat hs (show _ ∧ _ from ⟨?_, ?_⟩)⟩
+  -- the hull of the two ends holds what lies between them
+  all_goals dsimp only
+  all_goals first
+    | rw [toReal_minimum]; refine le_trans (min_le_left _ _) ?_
+    | rw [toReal_maximum]; refine le_trans ?_ (le_max_right _ _)
   · by_cases hc : ltStrict zero (subDown one (neg (maximum (int.inf 0) (neg one)))) = true
     · rw [if_pos hc]
       have h2 := toReal_lt_of_ltStrict hc

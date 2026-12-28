@@ -13,8 +13,9 @@ public import CORALean.Specification.SyntaxTree.Operations.IntervalFloat
 `aux_tanh_(int,intPrev)` of `syntaxTree.m` with the bounds held in `𝕋`: `atanh` of `int` cut to
 `[-1,1]`, met with `intPrev`, where `atanh(±1) = ±Inf`. The inverse hyperbolic tangent rounds
 outward (`atanhDown`, `atanhUp`): a bound of the cut `int` is mapped only where it is certified
-strictly inside `(-1,1)`, and otherwise the bound of `intPrev` stays. Soundness is
-`SyntaxTree.funHanTanhFloat_sound`.
+strictly inside `(-1,1)`, and otherwise the bound of `intPrev` stays. The hull of the two ends is
+taken: below `0` they are mirrored formulas, which at `nearest` may cross by one unit in the last
+place. Soundness is `SyntaxTree.funHanTanhFloat_sound`.
 
 ## Inputs
 * `p` – precision of the logarithm
@@ -26,9 +27,9 @@ strictly inside `(-1,1)`, and otherwise the bound of `intPrev` stays. Soundness 
 * the interval of operands whose hyperbolic tangent lies in the target
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Sonnet 5.6
 -- Written:       25-October-2026
--- Last update:   ---
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -53,7 +54,9 @@ def SyntaxTree.funHanTanhFloat (p k : ℕ) (int prev : Float.SyntaxTree.Dom 𝕋
   let preInf := if ltStrict zero (subDown one (neg lo)) = true then atanhDown p k lo
     else prev.inf 0
   let preSup := if ltStrict zero (subDown one hi) = true then atanhUp p k hi else prev.sup 0
-  .ok (Float.Interval.intersection prev ⟨fun _ => preInf, fun _ => preSup⟩)
+  -- the hull: below 0 the two ends are mirrored formulas, which at `nearest` may cross by an ulp
+  .ok (Float.Interval.intersection prev
+    ⟨fun _ => minimum preInf preSup, fun _ => maximum preInf preSup⟩)
 
 end CORALean
 

@@ -1,5 +1,6 @@
 module
 
+public import CORALean.HybridDynamics.Parallel.Operations.SlotValue
 public import CORALean.HybridDynamics.Parallel.Operations.BoxLifting
 public import CORALean.HybridDynamics.Parallel.Operations.BoxSyncLifting
 public import CORALean.HybridDynamics.Parallel.Operations.ConZonoLifting
