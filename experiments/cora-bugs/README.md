@@ -6,7 +6,7 @@ the scripts that produced it and the record.
 
 * `R.m` — the harness: `R(id, code)` evaluates the MATLAB statements `code` (which set `out`), catches
   an error and prints `RES|id|output`.
-* `runs/run01.m` … `runs/run31.m` — the batches, in the order they were run, errors of the invocation
+* `runs/run01.m` … `runs/run32.m` — the batches, in the order they were run, errors of the invocation
   included (a batch that failed because of a wrong call was repeated in a later one). Run one with
   `matlab -batch "run('experiments/cora-bugs/runs/run01.m')" | grep '^RES'`; CORA must be on the path
   (`installCORA`). `em/encloseMany.m` and `em/filterOut.m` are copies of the zonotope methods, which MATLAB cannot dispatch
@@ -43,6 +43,8 @@ the scripts that produced it and the record.
   converter. Run it on a copy of CORA, which writes generated files into its models folder.
 * `runs/run31.m` — the road and traffic-prediction code, the CommonRoad and CommonOcean converters, `falsify`, the
   gradient of the STL robustness, two containment checks. Run it on a copy of CORA.
+* `runs/run32.m` — the car models, the traffic modes and two functions of spectrahedral shadows. `traffic/smallCar.m`
+  is CORA's `initCar` on a small grid. Run it on a copy of CORA.
 * `results.tsv` — the record: coverage row, status (`confirmed`, `partly confirmed`, `not reproduced`,
   `not run`) and the observed output, as written into the notes. The status is also the `matlab` field
   of `cora-bugs.json`.
