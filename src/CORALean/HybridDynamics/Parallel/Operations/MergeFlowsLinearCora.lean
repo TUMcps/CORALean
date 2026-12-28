@@ -27,7 +27,7 @@ feedthrough, disturbances and noise), whose flow law is `mergeFlowsLinearSys_isF
 
 -- Authors:       Claude Opus 5.5
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -42,6 +42,24 @@ variable {𝕋 : Type} [FloatOps 𝕋] {N : ℕ}
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
 
+/-- The additions of input `j` of a component to row `r`: a global input into `B`, an output of a
+component into `A`. -/
+@[step_of ParallelHybridAutomaton.mergeFlowsLinearCora]
+def ParallelHybridAutomaton.step_inputCora (outputs : List (Σ p, Mat 𝕋 p N))
+    (comp : ParallelHybridAutomaton.ComponentCora 𝕋 N) (r : Fin comp.n) (j : Fin comp.m) :
+    List ((ℕ × ℕ) × 𝕋) × List ((ℕ × ℕ) × 𝕋) :=
+  let R := (comp.stateBind r).val
+  let w := comp.B r j
+  match comp.binds[j.val]? with
+  | some (none, a) => ([], [((R, a), w)])
+  | some (some c, l) => match outputs[c]? with
+    | some ⟨p, C⟩ => if h : l < p then
+        ((List.range N).filterMap fun s => if hs : s < N then
+          some ((R, s), mulUp w (C ⟨l, h⟩ ⟨s, hs⟩)) else none, [])
+      else ([], [])
+    | none => ([], [])
+  | none => ([], [])
+
 /-- The additions of one component in CORA.cpp's order: to `A` at `(R, s)`, to `B` at `(R, a)`
 and to `c` at `R`. -/
 @[step_of ParallelHybridAutomaton.mergeFlowsLinearCora]
@@ -52,18 +70,8 @@ def ParallelHybridAutomaton.step_addsCora (outputs : List (Σ p, Mat 𝕋 p N))
     let R := (comp.stateBind r).val
     -- the flow in its block
     let ownA := (List.finRange comp.n).map fun j => ((R, (comp.stateBind j).val), comp.A r j)
-    -- each input: a global one into B, an output of a component into A
-    let inputs := (List.finRange comp.m).map fun j =>
-      let w := comp.B r j
-      match comp.binds[j.val]? with
-      | some (none, a) => ([], [((R, a), w)])
-      | some (some c, l) => match outputs[c]? with
-        | some ⟨p, C⟩ => if h : l < p then
-            ((List.range N).filterMap fun s => if hs : s < N then
-              some ((R, s), mulUp w (C ⟨l, h⟩ ⟨s, hs⟩)) else none, [])
-          else ([], [])
-        | none => ([], [])
-      | none => ([], [])
+    let inputs := (List.finRange comp.m).map
+      (ParallelHybridAutomaton.step_inputCora outputs comp r)
     (accA ++ ownA ++ inputs.flatMap (·.1), accB ++ inputs.flatMap (·.2), accC ++ [(R, comp.c r)]))
     ([], [], [])
 

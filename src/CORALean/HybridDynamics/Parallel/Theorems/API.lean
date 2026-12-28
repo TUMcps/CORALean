@@ -36,6 +36,8 @@ public import CORALean.HybridDynamics.Parallel.Theorems.MergeFlowsLinearSysFlowL
 public import CORALean.HybridDynamics.Parallel.Theorems.SelectGlobalMulVec
 public import CORALean.HybridDynamics.Parallel.Theorems.SelectGlobalMulVecStack
 public import CORALean.HybridDynamics.Parallel.Theorems.SelectGlobalMulVecOfDistinct
+public import CORALean.HybridDynamics.Parallel.Theorems.MergeFlowsLinearCoraBind
+public import CORALean.HybridDynamics.Parallel.Theorems.MergeTransitionSetsCoraBind
 
 /-!
 # What a parallel hybrid automaton guarantees, collected
@@ -54,4 +56,6 @@ synchronized transitions need. `IsRun.ofProduct` is the converse of `IsRun.toPro
 `reachSetExact_product_eq` the equality of reachable sets they give, under `Lifting.IsExact`,
 `GlobalsDistinct` and nonempty input sets. `SyncRunToProduct` is `IsRun.toProduct` with
 synchronization labels; `ReachFloatOuter` the float reach's soundness.
+`MergeFlowsLinearCoraBind` and `MergeTransitionSetsCoraBind` read the merges in CORA.cpp's order,
+at the reals, as the components' flows, guards and resets at their bound states.
 -/

@@ -167,6 +167,9 @@ public import CORALean.HybridDynamics.Theorems.LevelSetFunHanFloatMem
 public import CORALean.HybridDynamics.Theorems.LevelSetContainsBoxFloatSound
 public import CORALean.HybridDynamics.Theorems.LevelSetIsIntersectingBoxFloatOuter
 public import CORALean.HybridDynamics.Theorems.NonlinearResetFloatModelOfDynExprEncloses
+public import CORALean.HybridDynamics.Theorems.LinearResetResolveCoraApply
+public import CORALean.HybridDynamics.Theorems.LinearResetSynchronizeCoraApply
+public import CORALean.HybridDynamics.Theorems.NonlinearResetResolveCoraApply
 
 /-!
 # What a hybrid run guarantees, collected
@@ -187,9 +190,9 @@ a duration bound; `ReachFloatOuter`/`ReachSetExactSubsetReachFloat` enclose such
 
 `FlowOuterInputSolution` computes `FlowOuter`'s input contribution rather than
 naming it, `FlowOuterSplit` without asking `0 ∈ ℓ.inputSet`, `…Float` the same in floats, and
-`InvariantOfEnclosureCut` is the criterion those buy, cut to `ℓ.inv` and with a
-model: uncut, `InvariantOfEnclosure`'s `hflow` has none under a nonzero drift.
+`InvariantOfEnclosureCut` is the criterion those buy, cut to `ℓ.inv` (uncut, it has no model).
 
 `JumpOfPointOuter`/`JumpIntersectionOfPointOuter` read the same two guarantees at
 `OfPoint`, which `ConPolyZono` has and `OfInterval` it does not (#38).
+`LinearReset.liftInput_bind` and the `...Apply` theorems read CORA.cpp's resets at the bound states.
 -/
