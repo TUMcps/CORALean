@@ -188,14 +188,14 @@ Rulings on borderline cases:
 | [polygon](contSet/polygon.md) | contSet | 46 | 0 | 33 | 0 | 0 | 2 | 11 | 11 |
 | [polytope](contSet/polytope.md) | contSet | 58 | 3 | 40 | 0 | 2 | 1 | 12 | 13 |
 | [probZonotope](contSet/probZonotope.md) | contSet | 28 | 2 | 15 | 0 | 2 | 0 | 9 | 6 |
-| [spectraShadow](contSet/spectraShadow.md) | contSet | 33 | 0 | 24 | 0 | 0 | 0 | 9 | 6 |
+| [spectraShadow](contSet/spectraShadow.md) | contSet | 33 | 0 | 24 | 0 | 0 | 0 | 9 | 8 |
 | [taylm](contSet/taylm.md) | contSet | 51 | 1 | 36 | 0 | 2 | 0 | 12 | 1 |
 | [zonoBundle](contSet/zonoBundle.md) | contSet | 44 | 3 | 31 | 0 | 3 | 0 | 7 | 6 |
 | [zonotope](contSet/zonotope.md) | contSet | 80 | 3 | 58 | 0 | 5 | 0 | 14 | 19 |
-| [zoo](contSet/zoo.md) | contSet | 12 | 0 | 10 | 0 | 0 | 0 | 2 | 2 |
+| [zoo](contSet/zoo.md) | contSet | 12 | 0 | 10 | 0 | 0 | 0 | 2 | 3 |
 | [contDynamics](contDynamics/contDynamics.md) | contDynamics | 19 | 1 | 6 | 1 | 1 | 0 | 11 | 4 |
-| [linParamSys](contDynamics/linParamSys.md) | contDynamics | 11 | 1 | 6 | 0 | 0 | 0 | 4 | 3 |
-| [linProbSys](contDynamics/linProbSys.md) | contDynamics | 8 | 3 | 0 | 0 | 0 | 0 | 5 | 1 |
+| [linParamSys](contDynamics/linParamSys.md) | contDynamics | 11 | 1 | 6 | 0 | 0 | 0 | 4 | 4 |
+| [linProbSys](contDynamics/linProbSys.md) | contDynamics | 8 | 3 | 0 | 0 | 0 | 0 | 5 | 3 |
 | [linearARX](contDynamics/linearARX.md) | contDynamics | 7 | 1 | 4 | 0 | 0 | 0 | 2 | 0 |
 | [linearSys](contDynamics/linearSys.md) | contDynamics | 33 | 1 | 21 | 0 | 0 | 1 | 10 | 5 |
 | [linearSysDT](contDynamics/linearSysDT.md) | contDynamics | 17 | 4 | 7 | 0 | 0 | 0 | 6 | 2 |
@@ -203,7 +203,7 @@ Rulings on borderline cases:
 | [nonlinDASys](contDynamics/nonlinDASys.md) | contDynamics | 13 | 4 | 5 | 5 | 0 | 1 | 3 | 5 |
 | [nonlinParamSys](contDynamics/nonlinParamSys.md) | contDynamics | 9 | 1 | 3 | 3 | 0 | 1 | 4 | 1 |
 | [nonlinearARX](contDynamics/nonlinearARX.md) | contDynamics | 8 | 0 | 5 | 4 | 0 | 0 | 3 | 1 |
-| [nonlinearSys](contDynamics/nonlinearSys.md) | contDynamics | 18 | 3 | 6 | 6 | 0 | 1 | 8 | 2 |
+| [nonlinearSys](contDynamics/nonlinearSys.md) | contDynamics | 18 | 3 | 6 | 6 | 0 | 1 | 8 | 4 |
 | [nonlinearSysDT](contDynamics/nonlinearSysDT.md) | contDynamics | 11 | 1 | 7 | 6 | 0 | 0 | 3 | 2 |
 | [abstractReset](hybridDynamics/abstractReset.md) | hybridDynamics | 4 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
 | [hybridAutomaton](hybridDynamics/hybridAutomaton.md) | hybridDynamics | 15 | 0 | 2 | 0 | 0 | 2 | 11 | 1 |
@@ -239,15 +239,15 @@ Rulings on borderline cases:
 | [commonroad2cora](others/commonroad2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | [cora2spaceex](others/cora2spaceex.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | [intervalMatrix](others/intervalMatrix.md) | others | 39 | 2 | 21 | 0 | 1 | 5 | 10 | 5 |
-| [markovchain](others/markovchain.md) | others | 12 | 5 | 0 | 0 | 0 | 2 | 5 | 1 |
+| [markovchain](others/markovchain.md) | others | 12 | 5 | 0 | 0 | 0 | 2 | 5 | 3 |
 | [matPolytope](others/matPolytope.md) | others | 20 | 4 | 7 | 0 | 0 | 1 | 8 | 6 |
 | [matZonotope](others/matZonotope.md) | others | 33 | 3 | 15 | 0 | 3 | 2 | 10 | 4 |
 | [matrixSet](others/matrixSet.md) | others | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | [neuralnetwork2cora](others/neuralnetwork2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | [partition](others/partition.md) | others | 12 | 3 | 7 | 0 | 0 | 0 | 2 | 2 |
-| [powerSystem2cora](others/powerSystem2cora.md) | others | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
+| [powerSystem2cora](others/powerSystem2cora.md) | others | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 1 |
 | [road](others/road.md) | others | 15 | 0 | 0 | 0 | 0 | 9 | 6 | 0 |
-| [simulation](others/simulation.md) | others | 7 | 0 | 0 | 0 | 0 | 4 | 3 | 0 |
+| [simulation](others/simulation.md) | others | 7 | 0 | 0 | 0 | 0 | 4 | 3 | 3 |
 | [spaceex2cora](others/spaceex2cora.md) | others | 40 | 0 | 0 | 0 | 0 | 0 | 40 | 12 |
 <!-- /coverage-counts -->
 

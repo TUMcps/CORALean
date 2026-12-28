@@ -106,9 +106,9 @@ contDynamics/contDynamics:linReachInner	not run	witness not constructed in this 
 contDynamics/contDynamics:observe	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
 contDynamics/contDynamics:outputSet	confirmed	reach(nonlinearSys(@(x,u) 0*x(1)+0*u(1),@(x,u) x(1)+u(1)),...) with R0={0}, U={1} has output time-point set 1 = [0,0] and time-interval set 1 = [0,0], the output is 1
 contDynamics/linParamSys:initReach	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
-contDynamics/linParamSys:initReach_inputDependence	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
+contDynamics/linParamSys:initReach_inputDependence	confirmed	a nonlinParamSys x' = p(x+1), p in [-1, 1], from 0, one step of 0.5, gives [-0.503, 0.503], while p = 1 ends at e^0.5 - 1 = 0.6487. With taylorTerms = 8 and intermediateTerms = 4 it errors: Brace indexing is not supported for variables of this type (priv_highOrderMappingMatrix, l. 54)
 contDynamics/linParamSys:simulate	confirmed	simulate(linParamSys(intervalMatrix(-1,0.1),1),params) with tStart=0, tFinal=1 and u=[1 1] returns last time 2
-contDynamics/linProbSys:initReach	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
+contDynamics/linProbSys:initReach	confirmed	for x' = x + w, one step of 1 from 0, the time-point set is [-1.315, 1.315], two standard deviations of CORA's variance, while two exact ones are 3.5746. For A = 0, reach errors: Wrong value for the first input argument (numeric, finite)
 contDynamics/linearSys:isCanonicalForm	confirmed	canonicalForm(linearSys(-1,1,[],2),...) returns a system with C=2 and isCanonicalForm = 0
 contDynamics/linearSys:post	confirmed	initReach and post of linearSys('s',1,1) from {0} with uTrans=1, timeStep=0.125, taylorTerms=2, linAlg='wrapping-free': the time-point set of step 27 is [28.219898,28.224247], the state 28.224284, the first step that misses it; with 'standard' none of 60 steps does
 contDynamics/linearSys:reach	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
@@ -118,9 +118,9 @@ contDynamics/linearSysDT:reach	confirmed	reach(linearSysDT({1,1,1},{0,1,1},[],{1
 contDynamics/nonlinDASys:initReach	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
 contDynamics/nonlinDASys:linReach	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
 contDynamics/nonlinDASys:linReach_adaptive	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
-contDynamics/nonlinDASys:outputSet	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
+contDynamics/nonlinDASys:outputSet	confirmed	with the output y and y in [0.5, 1.5] the output set is the point 1. With the output y2³, y2 in [-1, 1], one state, two algebraic variables and one input, tensorOrderOutput = 2 gives [-3, 3] and tensorOrderOutput = 3 gives [0, 0]
 contDynamics/nonlinDASys:reach_adaptive	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
-contDynamics/nonlinParamSys:linearize	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
+contDynamics/nonlinParamSys:linearize	confirmed	for x' = p², p in [1, 2], from zonotope(0, 0.001), one step of 0.1, the time-point set is [0.099, 0.201], while the runs at p = 2 end in [0.399, 0.401]. For x1' = x1², x2' = -x1² from zonotope([0;0],[1;0]) with alg = 'linRem' the set does not contain the end (1.111, -0.111) of the run from (1, 0); the set of alg = 'lin' does
 contDynamics/nonlinearARX:reach	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
 contDynamics/nonlinearSys:linReach_adaptive	confirmed	reach(nonlinearSys(f,1,1),...) for f(x)=1-(59049/39400)x+(468559/236400)x^6-(40951/27580)x^7, R0={0}, tFinal=200, alg 'lin-adaptive' takes the first step on [0,2] with Rti=[-0.0029067,4.28235e-09], and ode45 gives x(1/4)=0.208511, outside it
 contDynamics/nonlinearSys:reachInner	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
@@ -128,7 +128,7 @@ contDynamics/nonlinearSysDT:executeObserver	not run	witness not constructed in t
 contDynamics/nonlinearSysDT:reach	confirmed	reach(nonlinearSysDT(@(x,u) x(1)+1+0*u(1),1,1,1),params,options,unsafe set [-0.5,0.5]) with R0={0} returns res = 1
 hybridDynamics/hybridAutomaton:reach	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
 hybridDynamics/location:checkFlow	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
-hybridDynamics/location:guardIntersect_hyperplaneMap	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
+hybridDynamics/location:guardIntersect_hyperplaneMap	confirmed	for x' = [-1 -4;4 -1] x from zonotope([2;1], 0.15 [1 0.5;0 1]) to the guard x1 = -1 with timeStep 0.02 and guardIntersect = 'hyperplaneMap', sampled runs cross at x2 in [0.5357, 1.2639] and CORA's set in the next location is [0.5878, 1.3108], so it misses the runs below 0.5878. With both slips repaired (g_Q(:,:,iGen), err1 = err1 + ...) the set is [0.2548, 1.6495]; with the slice index alone it stays at [0.5851, 1.3134]
 hybridDynamics/location:guardIntersect_levelSet	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
 hybridDynamics/location:guardIntersect_pancake	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
 hybridDynamics/location:guardIntersect_zonoGirard	not run	witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup)
@@ -171,7 +171,7 @@ others/intervalMatrix:expmDifferentAlgorithms	not run	not run: expmDifferentAlgo
 others/intervalMatrix:expmTaylorHornerScaling	not run	not run: same invocation problem as the expmDifferentAlgorithms row
 others/intervalMatrix:plus	confirmed	for M = intervalMatrix(zeros(2),zeros(2)), the supremum of M+interval(-1,1), of M+ones(2)*interval(-1,1) and of M+interval(-Inf,Inf) is the zero matrix, while that of M+intervalMatrix(zeros(2),ones(2)) is ones(2)
 others/intervalMatrix:randPoint	confirmed	randPoint(intervalMatrix(0,1),1000): 'standard' samples lie in [-0.9995,-0.0005] (the lower half), 'extreme' returns only +-0.5
-others/markovchain:build_reach	not run	no run: the markov chain build_reach was not constructed
+others/markovchain:build_reach	confirmed	for a chain of 4 cells and a reachable set that is a point in one of them, the column of T is [1 1 1 1 1], which sums to 5
 others/matPolytope:expm	confirmed	matPolytope(cat(3,[0 1;1 0],[0 1;0 1]))+matPolytope(zeros(2,2)) has 4 vertices, the sum has 2
 others/matPolytope:expmInd	confirmed	same plus as the expm row: the sum has 4 vertices instead of 2 (expm itself not run)
 others/matPolytope:expmIndMixed	confirmed	expmIndMixed(matPolytope(V),1,3) errors: Unrecognized function or variable 'Z1' (simplePlus line 32)
@@ -228,3 +228,17 @@ contSet/ellipsoid:or	confirmed	or(ellipsoid(eye(2)),[3;0]) errors with CORA:solv
 contSet/ellipsoid:and_	confirmed	and(ellipsoid(eye(2),[1;0]),ellipsoid(eye(2),[9;0]),'inner') errors with CORA:solverIssue (sdpt3)
 contSet/ellipsoid:zonotope	confirmed	zonotope(ellipsoid([4 1;1 2]),'outer:norm_bnd') errors: Output argument "Z" (and possibly others) not assigned a value
 contSet/ellipsoid:plus	confirmed	with v = (1,2,3), w = (1,0,-1), plus(ellipsoid(v*v'+w*w'),ellipsoid(4*v*v'+w*w'),'outer') errors: Undefined function 'mtimes' for input arguments of type 'cell'
+contSet/zoo:subsasgn	confirmed	z = zoo(interval([0;0],[1;1]),{'interval'}); z(1) = z(2) errors: Wrong value for the first input argument
+contDynamics/linParamSys:preReach	confirmed	preReach(sys,options) errors: Not enough input arguments
+contDynamics/linProbSys:simulate	confirmed	for x' = -x + 2u with u = 1 and no noise, x(10) = 1, exact 2; for x' = u (A = 0), x(1) = NaN, exact 1
+contDynamics/linProbSys:plot	confirmed	plot(linProbSys(-eye(2),[1;1],eye(2))) errors: Unrecognized method, property, or field 'reachSet'
+others/markovchain:stretch	confirmed	stretch(mc,1) errors: Unable to perform assignment with 0 elements on the right-hand side
+others/markovchain:build4road_reach	confirmed	build4road_reach(mc,[S;S],1,1) errors: Undefined function 'volume' for input arguments of type 'cell'
+others/simulation:simulate	confirmed	priv_freeDriving on 4 cells, 2 inputs, 2 steps returns total probabilities 1, 1, 0 (private functions, run from copies)
+others/simulation:simulateOptimized	confirmed	for 4 cells with velocities in [1, 3], 2 inputs, 2 steps and nothing moving, the total probabilities are 1, 1, 0, and the average velocity of the first segment is 0.5, where it is 1.5
+others/simulation:plot	confirmed	plot(simulateOptimized(sim)) errors: Unrecognized field name "markovchain"
+contSet/spectraShadow:Inf	confirmed	spectraShadow.Inf(1) & spectraShadow(interval(0,1)) errors: Dot indexing is not supported for variables of this type
+contSet/spectraShadow:generateESumRep	confirmed	for spectraShadow([1 0 -1 0;0 1 0 1],1,1e-6), the set 1 ± 1e-6, the representation demands 1 - x ≥ 0 and x - 1 ≥ 0: at x = 1 + 1e-6 the diagonal entries are -1e-6 and 1e-6
+others/powerSystem2cora:powerSystem2cora	confirmed	for a 4-bus grid with generators at buses 1 and 2 and bus.fault = 2, the 8 constraint equations depend on y(1) but not on y(2)
+contDynamics/nonlinearSys:taylor	confirmed	taylor(nonlinearSys(@(x,u) [x(2); -x(1)+u(1)],2,1)) errors: Unable to resolve the name 'sys.nrOfDims'
+contDynamics/nonlinearSys:linearize	confirmed	for x1' = x1², x2' = -x1² from zonotope([0;0],[1;0]), one step of 0.1, the time-point set with alg = 'linRem' leaves out the end (1.111, -0.111) of the run from (1, 0) by 0.157; with alg = 'lin' it holds it
