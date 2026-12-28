@@ -593,6 +593,20 @@ error box `E`, result `mP`; fixtures 19300-19308, at `nearest` 19330-19336):
 | `polytope` | | `VPolytope.vec` (`vec_exact`), the columns of every vertex stacked; `P` with `V` |
 | `ofPolytope` | `P` (with `V`) for `mP` | `VPolytope.matPolytope` (`matPolytope_exact`), every vertex as a column: CORA's `polytope/matPolytope` |
 
+`spectraShadow.` (`Ops/SpectraShadowOps.lean`; a shadow is `{"A0", "A": [matrix, ...], "c", "G"}`, one
+matrix and one column of `G` per variable, result `S`; fixtures 29001-29019, both oracles):
+
+| op | fields | float definition |
+|---|---|---|
+| `plus`, `cartProd` | `S`, `S2` | `SpectraShadow.plus` (`plus_outer`), `SpectraShadow.cartProd` (`cartProd_outer`) |
+| `and` | `S`, `S2` | `SpectraShadow.inter` (`inter_outer`) |
+| `convHull`, `or` | `S`, `S2` | `SpectraShadow.convHull_` (`convHull_outer`), `SpectraShadow.or` |
+| `enclose` | `S`, `M`, `S2` | `ContSet.enclose` (`enclose_outer`) |
+| `mtimes`, `project` | `S`, `M` or `dims` | `SpectraShadow.mtimes` (`mtimes_outer`), `SpectraShadow.project` (`project_outer`) |
+| `empty`, `inf` | `n` | `SpectraShadow.empty` (`empty_exact`), `SpectraShadow.Inf` (`Inf_exact`) |
+| `generateESumRep` | `S` | `SpectraShadow.generateESumRep`; reply `B0`, `B`, `C` |
+| `ofZonotope`, `ofInterval`, `ofConZonotope`, `ofPolytope`, `ofEllipsoid`, `ofCapsule`, `ofZonoBundle` | `Z`, `I`, `cZ`, `P`, `E`, `C`, `zB` | CORA's `spectraShadow(set)`: the conversions of `ContSet/Conversion/Float` |
+
 `partition.` (`Ops/PartitionOps.lean`; fixtures 19310-19320, at `nearest` 19340-19347). The operand
 `dividers` holds one column of at least two increasing numbers per dimension. Cells and segments
 count from 1, as in CORA:

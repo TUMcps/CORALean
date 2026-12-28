@@ -41,6 +41,7 @@ import CORALean.Examples.Oracle.Ops.ResetSoundOps
 import CORALean.Examples.Oracle.Ops.RtlOps
 import CORALean.Examples.Oracle.Ops.SignalOps
 import CORALean.Examples.Oracle.Ops.SparseMatrixOps
+import CORALean.Examples.Oracle.Ops.SpectraShadowOps
 import CORALean.Examples.Oracle.Ops.SpecificationOps
 import CORALean.Examples.Oracle.Ops.StlIntervalOps
 import CORALean.Examples.Oracle.Ops.StlOps
@@ -92,6 +93,7 @@ def classOpNames : List String :=
   capsuleOpNames.map ("capsule." ++ ·) ++ emptySetOpNames.map ("emptySet." ++ ·) ++
   fullspaceOpNames.map ("fullspace." ++ ·) ++ intervalMatrixOpNames.map ("intervalMatrix." ++ ·) ++
   matZonotopeOpNames.map ("matZonotope." ++ ·) ++ matPolytopeOpNames.map ("matPolytope." ++ ·) ++
+  spectraShadowOpNames.map ("spectraShadow." ++ ·) ++
   specificationOpNames.map ("specification." ++ ·) ++ stlOpNames.map ("stl." ++ ·) ++
   stlIntervalOpNames.map ("stlInterval." ++ ·) ++
   -- the truth values and the logic signals
@@ -151,6 +153,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "polygon" => handlePolygonOp dops name req
   | "ellipsoid" => handleEllipsoidOp dops name req
   | "capsule" => handleCapsuleOp dops name req
+  | "spectraShadow" => handleSpectraShadowOp dops name req
   | "emptySet" => handleEmptySetOp dops name req
   | "fullspace" => handleFullspaceOp dops name req
   -- the matrices

@@ -27,7 +27,7 @@ absorbed set.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       04-October-2026
--- Last update:   ---
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -45,6 +45,24 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 theorem SpectraShadow.absorbRounding_nominal (S : SpectraShadow 𝕋 (Vec 𝕋 n)) : -- --- CONCL ---
     S.toSet ⊆ nominalSet S.absorbRounding := by -- --- PROOF ---
   rintro _ ⟨y, hy, e, he, rfl⟩
+  unfold SpectraShadow.absorbRounding
+  split_ifs with hz
+  · -- a box that is the origin: the error is zero, and the nominal part is that of `S`
+    have he0 : e = 0 := by
+      funext i
+      have h := List.all_eq_true.mp hz i (List.mem_finRange i)
+      simp only [Bool.and_eq_true] at h
+      obtain ⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩ := h
+      have hb : toReal (S.I_error.inf i) ≤ e i ∧ e i ≤ toReal (S.I_error.sup i) := he i
+      have a₁ := SoundFloatArithmetic.toReal_le_of_le h₂
+      have a₂ := SoundFloatArithmetic.toReal_le_of_le h₃
+      rw [toReal_zero] at a₁ a₂
+      show e i = 0
+      linarith [hb.1, hb.2]
+    show y + e ∈ nominalSet S
+    rw [he0, add_zero]
+    exact hy
+  -- otherwise the error `e` is the value of the new variables
   obtain ⟨β, hP, hyβ⟩ := SpectraShadow.mem_nominalSet_iff.mp hy
   have hd : ∀ {b : ℕ} (w : Vec 𝕋 b),
       toRealMat (diagonalBlock w) = Matrix.diagonal (toRealVec w) := by
