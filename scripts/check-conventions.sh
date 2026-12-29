@@ -172,6 +172,7 @@ src/CORALean/ContSet/PolyZonotope/Float/Operations/QuadMapCora.lean | CORA's qua
 src/CORALean/ContSet/PolyZonotope/Float/Theorems/QuadMapCoraOuter.lean | the enclosure theorem of QuadMapCora, not a refutation
 src/CORALean/ContSet/Zonotope/Float/Theorems/ReduceCombastelCoraOuter.lean | the enclosure theorem of ReduceCombastelCora, not a refutation
 src/CORALean/ContSet/Zonotope/Float/Theorems/ReduceUnderApproxSumCoraReal.lean | the under-approximation theorem of ReduceUnderApproxSumCora, a satellite of its file, not a refutation
+src/CORALean/ContDynamics/LinearSys/Theorems/ReachInnerStatesCoraInner.lean | the under-approximation theorem of ReachInnerStatesCora, a satellite of its file, not a refutation
 src/CORALean/ContSet/PolyZonotope/Float/Theorems/QuadMapCoraP.lean | the factor count of QuadMapCora, not a refutation
 src/CORALean/ContSet/PolyZonotope/Float/Theorems/QuadMapCoraFiber.lean | the factor-preserving enclosure theorem of QuadMapCora, not a refutation
 src/CORALean/ContSet/ConPolyZono/Float/Theorems/QuadMapCoraOuter.lean | the enclosure theorem of QuadMapCora, not a refutation

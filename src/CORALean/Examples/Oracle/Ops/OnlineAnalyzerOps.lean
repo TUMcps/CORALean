@@ -1,4 +1,8 @@
 import CORALean.Examples.Oracle.Ops.AnalyzerOps
+import CORALean.Examples.Oracle.Ops.SignalCodec
+import CORALean.Specification.OnlineAnalyzerNode.Operations.Mk
+import CORALean.Specification.OnlineAnalyzerNode.Operations.ObserveSetFloat
+import CORALean.Specification.OnlineAnalyzerNode.Operations.SetPropagatedFloat
 import CORALean.Specification.OnlineReachSetAnalyzer.Operations.ForcePropagationFloat
 import CORALean.Specification.OnlineReachSetAnalyzer.Operations.GetVerdict
 import CORALean.Specification.OnlineReachSetAnalyzer.Operations.Mk
@@ -10,7 +14,8 @@ import CORALean.Specification.OnlineReachSetAnalyzer.Operations.ObserveSetFloat
 `onlineReachSetAnalyzer.<name>` runs CORALean's float definitions
 (Specification/OnlineReachSetAnalyzer/Operations/) on boxes: `mk?` of the desugared formula
 `phi`, `observeSetFloat` of each observation in `obs`, `forcePropagationFloat` if `force`, then
-`getVerdict`. The four names serve the same run. Times are compared exactly, which
+`getVerdict`. The four names serve the same run; `node` runs a single node of the syntax tree
+(`mk?`, `observeSetFloat`, `setPropagatedFloat`). Times are compared exactly, which
 `observeSetFloat_sound` needs; `eps` other than `0`, CORA's tolerance for a tie, is served at
 `nearest` only. The wire format is in experiments/oracle/README.md.
 
@@ -104,6 +109,69 @@ private def aux_run (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp := 
   pure [("verdict", printTruth v), ("numObservations", Lean.toJson obj.numObservations)]
 
 
+/-- The kind of a node. -/
+private def aux_kind (k : String) : Except String OnlineAnalyzerNode.Kind :=
+  match k with
+  | "true" => pure .true
+  | "false" => pure .false
+  | "ap" => pure .ap
+  | "not" => pure .not
+  | "or" => pure .or
+  | "and" => pure .and
+  | "until" => pure .until
+  | _ => throw s!"node: unknown kind `{k}`"
+
+/-- A list of naturals of the request. -/
+private def aux_naturals (j : Json) (name : String) : Except String (List ℕ) := do
+  (← arrField j name).toList.mapM fun v => match v.getNat? with
+    | .ok k => pure k
+    | .error _ => throw s!"node: `{name}` lists naturals"
+
+/-- The fields of a node that change: signal, propagated intervals and tentative observations. -/
+private def aux_printNode (dops : DtypeOps 𝕋) {A : Type} (n : OnlineAnalyzerNode 𝕋 A) : Json :=
+  let flat := fun (s : PointSegmentSignal 𝕋) => printFlat dops (flatOfBool s)
+  Json.mkObj ([("signal", printFlat dops (flatOfFourValued n.signal)),
+      ("prop", printStlIntervals dops n.prop)] ++
+    (n.tentative.map fun t => [("canBeTrue", flat t.canBeTrue),
+      ("canBeFalse", flat t.canBeFalse)]).getD [])
+
+/-- `onlineReachSetAnalyzer.node`: a node of the syntax tree (`mk?`), then `observeSetFloat` and
+`setPropagatedFloat` of the steps in turn (`observeSetFloat_toRealNode`,
+`setPropagatedFloat_toRealNode`); the node after its construction and after every step. -/
+private def aux_node (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "node" req ["n", "kind", "idx", "parents", "drop", "ap", "interval", "steps"]
+  let n ← natField req "n"
+  let ap ← match fieldOpt req "ap" with
+    | none => pure none
+    | some j => do pure (some (← parseBoxAp dops n j).2)
+  let interval ← match fieldOpt req "interval" with
+    | none => pure none
+    | some j => some <$> parseStlInterval dops j
+  let some node := OnlineAnalyzerNode.mk? (← aux_kind (← strField req "kind"))
+      (← natField req "idx") (← aux_naturals req "parents") (← boolFieldOr req "drop" true)
+      interval ap
+    | throw "node: an `ap` node takes a proposition and an `until` node an interval"
+  let mut node := node
+  let mut states := #[aux_printNode dops node]
+  -- the steps in turn; a refused one leaves the node as it was
+  for step in ← arrField req "steps" do
+    let I ← parseStlInterval dops (← field step "I")
+    let next ← match ← strField step "do" with
+      | "observeSet" => do
+        let set ← parseIntervalVecFixed dops.readExact n (← field step "set")
+        pure (node.observeSetFloat (S := ℐ𝒱[𝕋]) (d := n) zero set I (← natField step "loc")
+          (← boolFieldOr step "tentative" false))
+      | "setPropagated" => do
+        pure (node.setPropagatedFloat zero (← natField step "parent") I)
+      | d => throw s!"node: unknown step `{d}`"
+    match next with
+    | some m =>
+      node := m
+      states := states.push (aux_printNode dops m)
+    | none => states := states.push Json.null
+  pure [("states", Json.arr states)]
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `op` of `onlineReachSetAnalyzer.`, run; `none` for a name this file does not serve. -/
@@ -113,11 +181,12 @@ def handleOnlineReachSetAnalyzerOp (dops : DtypeOps 𝕋) (op : String) (req : J
   match op with
   | "onlineReachSetAnalyzer" | "observeSet" | "forcePropagation" | "getVerdict" =>
     some (aux_run dops op req)
+  | "node" => some (aux_node dops req)
   | _ => none
 
 /-- Every op of `onlineReachSetAnalyzer.`, without the prefix. -/
 def onlineReachSetAnalyzerOpNames : List String :=
-  [ "onlineReachSetAnalyzer", "observeSet", "forcePropagation", "getVerdict" ]
+  [ "onlineReachSetAnalyzer", "observeSet", "forcePropagation", "getVerdict", "node" ]
 
 end CORALean.Oracle
 

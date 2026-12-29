@@ -11,6 +11,8 @@ public import CORALean.Global.ScalarIntervalFloatMem
 public import CORALean.Global.Tensor
 public import CORALean.Global.SparseMatrixData
 public import CORALean.Global.SparseMatrixFloat
+public import CORALean.Global.ExprAffineFloat
+public import CORALean.Global.ExprAffineFloatEval
 public import CORALean.Global.ExprData
 public import CORALean.Global.ExprDiffFloatHasDerivAt
 public import CORALean.Global.ExprFnIsRegularAt
@@ -279,6 +281,12 @@ public import CORALean.Global.RepBlockDiag
 public import CORALean.Global.VertexTensor
 public import CORALean.Global.VertexTensorExact
 public import CORALean.Global.ExprFnIsRegularAtOfBox
+public import CORALean.Global.ExprSame
+public import CORALean.Global.SpaceExConditionFloat
+public import CORALean.Global.SpaceExData
+public import CORALean.Global.SpaceExProduct
+public import CORALean.Global.SpaceExSemantics
+public import CORALean.Global.ExprSameEval
 
 /-!
 # Global definitions, collected
