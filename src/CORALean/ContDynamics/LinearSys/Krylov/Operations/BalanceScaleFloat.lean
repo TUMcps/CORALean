@@ -4,6 +4,7 @@ public import Mathlib.Data.Int.Log
 public import CORALean.Global.SparseMatrixFloat
 public import CORALean.Global.Float.Sqrt
 public import CORALean.Global.StepOf
+public import CORALean.ContDynamics.LinearSys.Krylov.Operations.PowerOfTwoFloat
 
 @[expose] public section
 
@@ -29,7 +30,7 @@ sound (`LinearSys.IsTrajectory.diagScaling`, `LinearSys.inputReach_diagScaling`)
 
 -- Authors:       Claude Sonnet 5.6
 -- Written:       24-December-2026
--- Last update:   ---
+-- Last update:   28-December-2026
 -- Reviewed:      ---
 
 
@@ -45,11 +46,6 @@ namespace Krylov
 
 
 -- ------------------------------------------  STEPS  ------------------------------------------- --
-
-/-- `2^k`, exactly within the range of the scalar. -/
-@[step_of balanceScaleFloat]
-def step_powerOfTwo (k : ℤ) : 𝕋 :=
-  if 0 ≤ k then (fun x => addUp x x)^[k.toNat] one else half^[(-k).toNat] one
 
 /-- Whether `x` is finite. -/
 @[step_of balanceScaleFloat]
@@ -81,8 +77,8 @@ def step_offDiagonalSum (row : Array 𝕋) (s : Array 𝕋) (i : ℕ) : 𝕋 :=
 @[step_of balanceScaleFloat]
 def step_sweep (A At : Array (Array 𝕋)) (e : Array ℤ) : Array ℤ × Bool :=
   (List.range A.size).foldl (fun (e, moved) i =>
-    let s : Array 𝕋 := e.map step_powerOfTwo
-    let inverse : Array 𝕋 := e.map fun k => step_powerOfTwo (-k)
+    let s : Array 𝕋 := e.map powerOfTwoFloat
+    let inverse : Array 𝕋 := e.map fun k => powerOfTwoFloat (-k)
     let row := mulUp (step_offDiagonalSum (A.getD i #[]) s i) (inverse.getD i one)
     let column := mulUp (step_offDiagonalSum (At.getD i #[]) inverse i) (s.getD i one)
     let ratio := divUp row column
@@ -110,7 +106,7 @@ def step_commonFactor (C : Array (Array 𝕋)) (e : Array ℤ) : Array ℤ :=
   let longest : 𝕋 := C.foldl (fun longest row =>
     let (before, after) := (List.range row.size).foldl (fun (before, after) j =>
       let x := row.getD j zero
-      let y := mulUp x (step_powerOfTwo (e.getD j 0))
+      let y := mulUp x (powerOfTwoFloat (e.getD j 0))
       (addUp before (mulUp x x), addUp after (mulUp y y))) (zero, zero)
     let length := sqrtUp 0 (divUp after before)
     -- a NaN, a row of zeros or an overflow, is no length
@@ -122,8 +118,8 @@ def step_commonFactor (C : Array (Array 𝕋)) (e : Array ℤ) : Array ℤ :=
 /-- Whether `x 2^k` is exact: finite, and scaled back it is `x` again. -/
 @[step_of balanceScaleFloat]
 def step_exactScale (x : 𝕋) (k : ℤ) : Bool :=
-  let y := mulUp x (step_powerOfTwo k)
-  let back := mulUp y (step_powerOfTwo (-k))
+  let y := mulUp x (powerOfTwoFloat k)
+  let back := mulUp y (powerOfTwoFloat (-k))
   step_finiteScalar y && le back x && le x back
 
 
@@ -142,7 +138,7 @@ def balanceScaleFloat (A : Array (Array 𝕋)) (vectors C : Array (Array 𝕋)) 
   let e := step_commonFactor C e
   -- the scaled matrix, outputs and vectors must be exact, and the growth rate fall by `4`
   let B : Array (Array 𝕋) := (List.range n).toArray.map fun i => (List.range n).toArray.map fun j =>
-    mulUp ((A.getD i #[]).getD j zero) (step_powerOfTwo (e.getD j 0 - e.getD i 0))
+    mulUp ((A.getD i #[]).getD j zero) (powerOfTwoFloat (e.getD j 0 - e.getD i 0))
   let exactA := (List.range n).all fun i => (List.range n).all fun j =>
     step_exactScale ((A.getD i #[]).getD j zero) (e.getD j 0 - e.getD i 0)
   let exactC := C.all fun row => (List.range row.size).all fun j =>

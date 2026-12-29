@@ -185,6 +185,7 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelThirdFloatEncl
 public import CORALean.ContDynamics.NonlinearSys.Theorems.FlowUpFloatSound
 public import CORALean.ContDynamics.NonlinearSys.Theorems.IsFlowNotInward
 public import CORALean.ContDynamics.NonlinearSys.Theorems.ExprDataIsRegularAtOfCheck
+public import CORALean.ContDynamics.NonlinearSys.Theorems.SimulateRk4FloatLinear
 
 /-!
 # What `NonlinearSys` guarantees

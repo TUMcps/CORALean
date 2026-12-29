@@ -20,6 +20,7 @@ import CORALean.HybridDynamics.Operations.GuardIntersectPolytopeFloat
 import CORALean.HybridDynamics.Operations.GuardIntersectPolytopeHFloat
 import CORALean.HybridDynamics.Operations.GuardIntersectZonoGirardFloat
 import CORALean.HybridDynamics.Operations.InputSetFloat
+import CORALean.HybridDynamics.Operations.InstantJumps
 import CORALean.HybridDynamics.Operations.JumpFloat
 import CORALean.HybridDynamics.Operations.LocationGuardOrientFloat
 import CORALean.HybridDynamics.Operations.LocationPotInt
@@ -784,9 +785,24 @@ def handleHybridAutomatonReachSoundPoly (dops : DtypeOps 𝕋) (req : Json) : Re
         ("times", Json.arr (b.windows.toArray.map fun w =>
           Json.arr #[time w.tlo, time w.thi]))]))]
 
+/-- `hybridAutomaton.instantJumps`: `HybridAutomaton.instantJumps`; `targets` holds per location
+the target of its instant transition, `null` without one. -/
+def handleHybridAutomatonInstantJumps (req : Json) : Resp := do
+  checkFields "instantJumps" req ["targets", "startLoc"]
+  let targets ← (← (← field req "targets").getArr?).mapM fun v =>
+    match v with
+    | .null => pure none
+    | _ => some <$> v.getNat?
+  let L := targets.size
+  if targets.any (·.any (L ≤ ·)) then throw "instantJumps: a target is no location"
+  let start ← natField req "startLoc"
+  if L ≤ start then throw "instantJumps: `startLoc` is no location"
+  let r := HybridAutomaton.instantJumps (targets.getD · none) (L + 1) [] start
+  pure [("locations", Lean.toJson r.1), ("livelock", Json.bool r.2)]
+
 /-- Every op of `hybridAutomaton.`. -/
 def hybridAutomatonOpNames : List String :=
-  [ "reach", "reachSound", "reachSoundNonlinear", "reachSoundPoly" ]
+  [ "reach", "reachSound", "reachSoundNonlinear", "reachSoundPoly", "instantJumps" ]
 
 /-- `op` of `hybridAutomaton.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -796,6 +812,7 @@ def handleHybridAutomatonOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
   | "reachSound" => some (handleHybridAutomatonReachSound dops req)
   | "reachSoundNonlinear" => some (handleHybridAutomatonReachSoundNonlinear dops req)
   | "reachSoundPoly" => some (handleHybridAutomatonReachSoundPoly dops req)
+  | "instantJumps" => some (handleHybridAutomatonInstantJumps req)
   | _ => none
 
 end CORALean.Oracle

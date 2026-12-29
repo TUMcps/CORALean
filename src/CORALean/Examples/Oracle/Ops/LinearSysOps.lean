@@ -1117,7 +1117,8 @@ def linearSysOpNames : List String :=
     "blockStep", "reachInner",
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
     "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov",
-    "reachKrylovSound", "initReachPost", "stepSolutions", "balanceScale", "suggestExpm" ]
+    "reachKrylovSound", "initReachPost", "stepSolutions", "balanceScale", "scaledSystem",
+    "suggestExpm" ]
 
 /-- `op` of `linearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -1146,6 +1147,7 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
   | "verifyKrylovPass" => some (handleLinearSysVerifyKrylovPass dops req)
   | "linErrorBound" => some (handleLinErrorBound dops req)
   | "balanceScale" => some (handleBalanceScale dops req)
+  | "scaledSystem" => some (handleScaledSystem dops req)
   | "suggestExpm" => some (handleSuggestExpm dops req)
   | "reachAdaptive" => some (handleReachAdaptive dops req)
   | "reachAdaptiveSound" => some (handleLinearSysReachAdaptiveSound dops req)

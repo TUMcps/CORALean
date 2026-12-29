@@ -170,6 +170,7 @@ public import CORALean.HybridDynamics.Theorems.NonlinearResetFloatModelOfDynExpr
 public import CORALean.HybridDynamics.Theorems.LinearResetResolveCoraApply
 public import CORALean.HybridDynamics.Theorems.LinearResetSynchronizeCoraApply
 public import CORALean.HybridDynamics.Theorems.NonlinearResetResolveCoraApply
+public import CORALean.HybridDynamics.Theorems.InstantJumpsSpec
 
 /-!
 # What a hybrid run guarantees, collected

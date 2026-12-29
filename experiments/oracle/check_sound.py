@@ -6190,6 +6190,12 @@ def main() -> int:
                 check_calc_basis(req, resp, fails)
             elif op == "polyZonotope.origin":
                 check_pz_origin(req, resp, fails)
+            elif op == "polyZonotope.isItsZonotope":
+                # one row per generator: distinct unit vectors
+                rows = [tuple(int(v) for v in row) for row in req["exponents"]]
+                units = all(sorted(r) == [0] * (len(r) - 1) + [1] for r in rows)
+                if resp["value"] != (units and len(set(rows)) == len(rows)):
+                    fails.append(f"id {req.get('id')}: {op}: not distinct unit exponents")
             elif op.startswith("polyZonotope.") or op in ("interval.polyZonotope",
                                                           "zonotope.polyZonotope"):
                 check_polyzono_op(op, req, resp, fails)

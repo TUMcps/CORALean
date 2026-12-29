@@ -3,6 +3,7 @@ import CORALean.ContDynamics.NeurNetContrSys.Operations.ReachTreesFloat
 import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachPolyTreesFloatOuter
 import CORALean.ContDynamics.NeurNetContrSys.Theorems.ReachTreesFloatOuter
 import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifyFloat
+import CORALean.ContDynamics.NeurNetContrSys.Operations.SimulateRk4Float
 import CORALean.ContDynamics.NeurNetContrSys.Theorems.FalsifyTreesFloatSound
 import CORALean.ContDynamics.NeurNetContrSys.Theorems.CheckReachFloatSound
 import CORALean.ContDynamics.NeurNetContrSysDT.Operations.SwitchedReachPolyFloat
@@ -413,10 +414,40 @@ def handleNeurNetContrSysFalsifyReach (dops : DtypeOps 𝕋) (req : Json) : Resp
     | none => pure [("falsified", Json.bool false)]
   else throw s!"`f` has {fs.size} components, expected n = {n}"
 
+/-- `neurNetContrSys.simulateRk4`: `NeurNetContrSys.simulateRk4Float` of the plant's trees `f` from
+`x0`, the controller given by one tree per input over the states (`ctrl`). Period `k`
+consists of the next `lengths[k]` inner steps of `h` and `substeps`. -/
+def handleNeurNetContrSysSimulateRk4 (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "simulateRk4" req ["n", "m", "f", "ctrl", "p", "x0", "lengths", "h", "substeps"]
+  let n ← natField req "n"
+  let m ← natField req "m"
+  let p ← natField req "p"
+  let fs ← (← arrField req "f").mapM (parseDynExpr dops n m)
+  let gs ← (← arrField req "ctrl").mapM (parseDynExpr dops n 0)
+  if fs.size ≠ n ∨ gs.size ≠ m then throw "simulateRk4: one tree per state and per input"
+  let x0 ← parseVecFixed dops.readExact n (← field req "x0")
+  let lengths ← natArrField req "lengths"
+  let substeps ← natArrField req "substeps"
+  let h ← parseVecFixed dops.readExact substeps.size (← field req "h")
+  let steps := List.ofFn fun i : Fin substeps.size => (h i, substeps[i])
+  let periods := (lengths.toList.foldl (fun (acc : List (List (𝕋 × ℕ)) × List (𝕋 × ℕ)) len =>
+    (acc.2.take len :: acc.1, acc.2.drop len)) ([], steps)).1.reverse
+  -- the value of a tree at a point, the lower end of its range (the value itself at `nearest`)
+  let value := fun (t : DynExpr 𝕋) {k : ℕ} (x : Vec 𝕋 n) (u : Vec 𝕋 k) =>
+    (DynExpr.encloseFloat p (Interval.point x) (Interval.point u) t).inf 0
+  let ctrl := fun x : Vector 𝕋 n => some <| Vector.ofFn fun i : Fin m =>
+    value (gs.getD i.val .zero) (fun j => x[j]) (fun j : Fin 0 => j.elim0)
+  let plant := fun (u : Vector 𝕋 m) (x : Vector 𝕋 n) => some <| Vector.ofFn fun i : Fin n =>
+    value (fs.getD i.val .zero) (fun j => x[j]) (fun j : Fin m => u[j])
+  match NeurNetContrSys.simulateRk4Float ctrl plant periods (Vector.ofFn x0) with
+  | some xs => pure [("x", Json.arr (xs.toArray.map fun x =>
+      printVec dops.showExact fun i : Fin n => x[i]))]
+  | none => throw "simulateRk4: a value is missing"
+
 /-- Every op of `neurNetContrSys.`, without the prefix. -/
 def neurNetContrSysOpNames : List String :=
   [ "reach", "reachPoly", "reachSwitched", "verify", "verifyReach", "verifyReachPoly",
-    "checkReach", "falsifyReach" ]
+    "checkReach", "falsifyReach", "simulateRk4" ]
 
 /-- `op` of `neurNetContrSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -430,6 +461,7 @@ def handleNeurNetContrSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
   | "verifyReachPoly" => some (handleNeurNetContrSysVerifyReachPoly dops req)
   | "checkReach" => some (handleNeurNetContrSysCheckReach dops req)
   | "falsifyReach" => some (handleNeurNetContrSysFalsifyReach dops req)
+  | "simulateRk4" => some (handleNeurNetContrSysSimulateRk4 dops req)
   | _ => none
 
 end CORALean.Oracle

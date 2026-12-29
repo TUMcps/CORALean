@@ -201,6 +201,7 @@ public import CORALean.ContSet.PolyZonotope.Real.Theorems.FiberSumEqZeroOfNotMem
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.EvalPowersListRel
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.EvalPowersListValue
 public import CORALean.ContSet.PolyZonotope.Real.Theorems.SubsetRmIdOfZero
+public import CORALean.ContSet.PolyZonotope.Real.Theorems.ToSetOfIsZonotopeExponents
 
 /-!
 # What `PolyZonotope` guarantees

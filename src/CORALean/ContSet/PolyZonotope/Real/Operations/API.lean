@@ -5,6 +5,7 @@ public import CORALean.ContSet.PolyZonotope.Real.Operations.ConvHullSelf
 public import CORALean.ContSet.PolyZonotope.Real.Operations.EvalPolyReal
 public import CORALean.ContSet.PolyZonotope.Real.Operations.Isequal
 public import CORALean.ContSet.PolyZonotope.Real.Operations.IdentE
+public import CORALean.ContSet.PolyZonotope.Real.Operations.IsZonotopeExponents
 public import CORALean.ContSet.PolyZonotope.Real.Operations.Map
 public import CORALean.ContSet.PolyZonotope.Real.Operations.Project
 public import CORALean.ContSet.PolyZonotope.Real.Operations.Mtimes

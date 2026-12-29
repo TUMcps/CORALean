@@ -218,7 +218,8 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "tentativeKleeneSignal" => handleTentativeKleeneSignalOp dops name req
   | "finiteSignal" => handleFiniteSignalOp dops name req
   | "floatPrimitives" => handleFloatPrimitivesOp dops name req
-  | "levelSet" => handleLevelSetOp dops name req
+  | "levelSet" => (handleLevelSetOp dops name req).orElse fun _ =>
+    handleSystemBuildOp dops cls name req
   | "syntaxTree" => handleSyntaxTreeOp dops name req
   | "finiteKleeneSignalBuilder" => handleFiniteKleeneSignalBuilderOp dops name req
   | "atomicProposition" => handleAtomicPropositionOp dops name req
@@ -231,7 +232,8 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "nnLayer" => handleNnLayerOp dops name req
   | "neuralNetwork" => (handleNeuralNetworkOp dops name req).orElse fun _ =>
     handleNnSystemOp dops name req
-  | "neurNetContrSys" => handleNeurNetContrSysOp dops name req
+  | "neurNetContrSys" => (handleNeurNetContrSysOp dops name req).orElse fun _ =>
+    handleSystemBuildOp dops cls name req
   | _ => none
 
 end CORALean.Oracle

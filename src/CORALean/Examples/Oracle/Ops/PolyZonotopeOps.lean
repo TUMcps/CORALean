@@ -9,6 +9,7 @@ import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_PolyZonotope
 import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeZonotopeFoldContains
 import CORALean.ContSet.PolyZonotope.Float.Instances
+import CORALean.ContSet.PolyZonotope.Real.Operations.IsZonotopeExponents
 import CORALean.ContSet.PolyZonotope.Float.Operations.CartProd
 import CORALean.ContSet.PolyZonotope.Float.Operations.Construct
 import CORALean.ContSet.PolyZonotope.Float.Operations.CompactCora
@@ -287,6 +288,17 @@ private def aux_subs (dops : DtypeOps 𝕋) (d e : DynPolyZonotope 𝕋) (idu : 
   else throw s!"subs: {idu.size} factors for the {e.n} coordinates of the inner set"
 
 
+/-- `isItsZonotope`: `Real.PolyZonotope.isZonotopeExponents` of the exponents, a list per dependent
+generator with one entry per factor. -/
+private def aux_isItsZonotope (req : Json) : Resp := do
+  checkFields "isItsZonotope" req ["factors", "exponents"]
+  let p ← natField req "factors"
+  let columns ← (← arrField req "exponents").mapM fun c => do (← c.getArr?).mapM (·.getNat?)
+  if columns.any (·.size ≠ p) then throw "isItsZonotope: one exponent per factor"
+  let E : Fin p → Fin columns.size → ℕ := fun k i => (columns.getD i #[]).getD k 0
+  pure [("value", Json.bool (Real.PolyZonotope.isZonotopeExponents E))]
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- Every op of `polyZonotope.`, without the prefix. -/
@@ -294,7 +306,7 @@ def polyZonotopeOpNames : List String :=
   [ "constructor", "plus", "mtimes", "zonotope", "interval", "reduce", "enclose", "dim",
     "evalPowers", "center", "cartProd", "exactPlus",
     "isIntersecting", "splitDepFactor", "splitLongestGen", "quadMap", "project", "compact",
-    "stack", "subs", "contains", "innerApprox" ]
+    "stack", "subs", "contains", "innerApprox", "isItsZonotope" ]
 
 /-- `op` of `polyZonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -302,6 +314,7 @@ def handlePolyZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
   match op with
   | "contains" => some (aux_contains dops req)
   | "innerApprox" => some (aux_innerApprox dops req)
+  | "isItsZonotope" => some (aux_isItsZonotope req)
   -- CORA's `polyZonotope(c, G, GI, E, id)`
   | "constructor" => some (do
     checkFields op req ["P"]

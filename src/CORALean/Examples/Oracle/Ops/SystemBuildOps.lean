@@ -7,7 +7,9 @@ import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 `<class>.build` of a system that CORA.cpp builds from functions: the functions as trees, `n` states
 (for a window or an algebraic system all the variables that are states) and `m` inputs, and one
 point
-`x`, `u`. The reply holds the sizes and the values of the trees at the point
+`x`, `u`, and for a neural-network controlled system its sampling period `dt`, for a level set the
+comparison operators `ops` of its functions, which the reply repeats.
+The reply holds the sizes and the values of the trees at the point
 (`NonlinearSysDT.simulateDynExpr` over one time point), `y` for `f` and `z` for `g`.
 
 ## Inputs
@@ -50,13 +52,15 @@ private def aux_values (dops : DtypeOps 𝕋) (n m : Nat) (req : Json) (name : S
 
 /-- The sizes and the values of the trees of `f`, and of `g` if given, at the point. -/
 private def aux_build (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "build" req ["n", "m", "f", "g", "x", "u"]
+  checkFields "build" req ["n", "m", "f", "g", "x", "u", "dt", "ops"]
   let (n, m) := (← natField req "n", ← natField req "m")
   let x ← parseVecFixed dops.readExact n (← field req "x")
   let u ← parseVecFixed dops.readExact m (← field req "u")
   let y ← aux_values dops n m req "f" x u
   let z ← if (fieldOpt req "g").isSome then aux_values dops n m req "g" x u else pure []
-  pure ([("n", Lean.toJson n), ("m", Lean.toJson m)] ++ y ++ z)
+  -- the stored data beside the functions, as given
+  let stored := ["dt", "ops"].filterMap fun k => (fieldOpt req k).map (k, ·)
+  pure ([("n", Lean.toJson n), ("m", Lean.toJson m)] ++ y ++ z ++ stored)
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -70,12 +74,14 @@ def handleSystemBuildOp (dops : DtypeOps 𝕋) (cls name : String) (req : Json) 
   | "nonlinDASys", "build" => some (aux_build dops req)
   | "nonlinParamSys", "build" => some (aux_build dops req)
   | "nonlinearReset", "build" => some (aux_build dops req)
+  | "neurNetContrSys", "build" => some (aux_build dops req)
+  | "levelSet", "build" => some (aux_build dops req)
   | _, _ => none
 
 /-- Every op of this file, with its class. -/
 def systemBuildOpNames : List String :=
-  [ "nonlinDASys.build", "nonlinParamSys.build", "nonlinearARX.build", "nonlinearReset.build",
-    "nonlinearSysDT.build" ]
+  [ "levelSet.build", "neurNetContrSys.build", "nonlinDASys.build", "nonlinParamSys.build",
+    "nonlinearARX.build", "nonlinearReset.build", "nonlinearSysDT.build" ]
 
 end CORALean.Oracle
 

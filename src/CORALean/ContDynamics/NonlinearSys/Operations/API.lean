@@ -119,6 +119,8 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprIsTotal
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprSubst
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelThirdFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.ExprDataToDynExpr
+public import CORALean.ContDynamics.NonlinearSys.Operations.Rk4StepFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.SimulateRk4Float
 
 /-!
 # What a linearization computes

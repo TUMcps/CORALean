@@ -11,6 +11,7 @@ public import CORALean.Specification.Theorems.HoldsCustomIff
 public import CORALean.Specification.Theorems.HoldsIUnion
 public import CORALean.Specification.Theorems.HoldsOfOuter
 public import CORALean.Specification.Theorems.Intersection
+public import CORALean.Specification.Theorems.ListsSpec
 public import CORALean.Specification.Theorems.InvariantOfBounds
 public import CORALean.Specification.Theorems.Separation
 public import CORALean.Specification.Theorems.SubsetHPolytope
