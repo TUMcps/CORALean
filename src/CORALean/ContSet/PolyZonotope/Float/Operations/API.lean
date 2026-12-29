@@ -169,7 +169,10 @@ public import CORALean.ContSet.PolyZonotope.Float.Operations.MergeColumns
 public import CORALean.ContSet.PolyZonotope.Float.Operations.AppendImage
 public import CORALean.ContSet.PolyZonotope.Float.Operations.DropZeroIndepFrom
 public import CORALean.ContSet.PolyZonotope.Float.Operations.IsIntersectingHPolytope
+public import CORALean.ContSet.PolyZonotope.Float.Operations.IsPolytope
+public import CORALean.ContSet.PolyZonotope.Float.Operations.NewtonTestTerms
 public import CORALean.ContSet.PolyZonotope.Float.Operations.RmUnused
+public import CORALean.ContSet.PolyZonotope.Float.Operations.ZeroCertified
 
 /-!
 # What `PolyZonotope` computes

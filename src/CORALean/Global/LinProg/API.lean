@@ -13,6 +13,8 @@ public import CORALean.Global.LinProg.HalfspaceCompact
 public import CORALean.Global.LinProg.HostConZonotope
 public import CORALean.Global.LinProg.FactorPrograms
 public import CORALean.Global.LinProg.Certify.API
+public import CORALean.Global.LinProg.ExactConZonotope
+public import CORALean.Global.LinProg.ExactOfHost
 
 /-!
 # Linear programming, collected

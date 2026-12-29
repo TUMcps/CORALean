@@ -93,3 +93,8 @@ compares the first level set with itself and never fires.
 
 
 **`isequal` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): isequal(levelSet(x1,`[x1;x2]`,'<='),levelSet(x2,`[x1;x2]`,'<=')) returns 1 (confirmed).
+
+**`isequal`, `compact_` — CORA.cpp's level sets at tolerance 0.** A redundant constraint is dropped, and two sets are equal, only by functions proved to be the same or opposite:
+[`LevelSet.compactTrees_exact`](../../../src/CORALean/HybridDynamics/Theorems/LevelSetCompactTreesExact.lean),
+[`LevelSet.isequalTrees_exact`](../../../src/CORALean/HybridDynamics/Theorems/LevelSetIsequalTreesExact.lean),
+[`DynExpr.oppositeFunction_eval`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprOppositeFunctionEval.lean).

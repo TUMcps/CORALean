@@ -163,13 +163,16 @@ public import CORALean.ContSet.PolyZonotope.Float.Theorems.ContainsAtPlusOfIndep
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.DropZeroIndepFromTracks
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.EncloseSharedFiber
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.IsIntersectingHPolytopeSound
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.IsPolytopeSound
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MemToSetIffContainsAt
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.MtimesIntervalMatE
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.NewtonTestTermsZero
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.PlusOfIndepE
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.ReduceCoraOuter
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.TracksMtimesPlus
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.TracksTrans
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.RmUnusedOuter
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.ZeroCertifiedSound
 
 /-!
 # What `PolyZonotope` guarantees

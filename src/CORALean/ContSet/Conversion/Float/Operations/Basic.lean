@@ -4,6 +4,7 @@ public import CORALean.ContSet.Capsule.Float.Capsule
 public import CORALean.ContSet.HPolytope.Float.Operations.Intersection
 public import CORALean.ContSet.HPolytope.Float.Operations.Fullspace
 public import CORALean.ContSet.Capsule.Real.Instances
+public import CORALean.ContSet.ConPolyZono.Float.Operations.ContainsCertified
 public import CORALean.ContSet.ConZonotope.Float.ConZonotope
 public import CORALean.ContSet.ConZonotope.Float.Theorems.MemNominalSet
 public import CORALean.ContSet.Conversion.Float.Operations.ConPolyZono_to_PolyZonotope
@@ -462,6 +463,28 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ} {P 
 def HPolytope.vPolytopeBox (up : ∀ j, FloatBound 𝕋 P.toSet (LinearMap.proj j))
     (lo : ∀ j, FloatBound 𝕋 P.toSet (-LinearMap.proj j)) : VPolytope (Vec 𝕋 n) :=
   Interval.vPolytope (HPolytope.interval up lo)
+
+end
+
+
+section
+
+open FloatOps SoundFloatArithmetic
+
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] {n : ℕ}
+
+
+-- =============================  `PolyZonotope.containsCertified`  ============================= --
+-- Authors:       Claude Opus 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether factors of a hint prove the point `y`: `ConPolyZono.containsCertified` of the set
+without a constraint. -/
+def PolyZonotope.containsCertified (pZ : PolyZonotope (Vec 𝕋 n)) (y : Vec 𝕋 n)
+    (hints : List (Array ℚ × Array ℕ × Array (Array ℚ))) : Bool :=
+  pZ.conPolyZono.containsCertified y hints
 
 end
 

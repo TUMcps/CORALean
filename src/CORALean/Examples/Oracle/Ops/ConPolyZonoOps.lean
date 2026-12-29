@@ -34,9 +34,11 @@ import CORALean.ContSet.Conversion.Float.Operations.ConPolyZono_to_PolyZonotope
 import CORALean.ContSet.Conversion.Float.Operations.ConZonotope_to_ConPolyZono
 import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ConPolyZono
 import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
+import CORALean.ContSet.ConPolyZono.Float.Operations.ContainsCertified
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
+import CORALean.Examples.Oracle.Ops.WireScalars
 import CORALean.Specification.Instances
 
 /-!
@@ -352,16 +354,22 @@ private def aux_minkDiff (op : String) (dops : DtypeOps 𝕋) (req : Json) : Res
 /-- Every op of this file, without the `conPolyZono.` prefix. -/
 def conPolyZonoOpNames : List String :=
   [ "and", "cartProd", "center", "compact", "convHull", "dim", "empty", "enclose", "exactPlus",
-    "getSubset", "interval", "isBounded", "isequal", "lift", "linComb", "mtimes", "ofConZonotope",
-    "ofPolyZonotope",
+    "getSubset", "interval", "isBounded", "isFullDim", "isequal", "lift", "linComb", "mtimes",
+    "ofConZonotope", "ofPolyZonotope",
     "ofZonotope", "origin", "plus", "polyZonotope", "project", "quadMap", "reduce", "representsa",
     "rescale", "split", "splitDepFactor", "splitLongestGen", "zonotope", "isIntersecting",
-    "minkDiff", "minkDiffV" ]
+    "minkDiff", "minkDiffV", "containsExact" ]
 
 /-- `op` of `conPolyZono.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleConPolyZonoOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  -- a point with factors that prove it
+  | "containsExact" => some (do
+      checkFields op req ["cPZ", "y", "hints"]
+      let d ← aux_parse dops (← field req "cPZ")
+      valueBool (d.cPZ.containsCertified (← parseVecFixed dops.readExact d.n (← field req "y"))
+        (← readZeroHints dops req)))
   -- the test against rows and boxes, and the two differences
   | "isIntersecting" => some (aux_isIntersecting dops req)
   | "minkDiff" | "minkDiffV" => some (aux_minkDiff op dops req)
@@ -399,6 +407,10 @@ def handleConPolyZonoOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       checkFields op req ["cPZ"]
       let _ ← aux_parse dops (← field req "cPZ")
       valueBool true)
+  -- only `true` is certain
+  | "isFullDim" => some (do
+      checkFields op req ["cPZ"]
+      valueBool (← aux_parse dops (← field req "cPZ")).cPZ.isFullDim)
   | "lift" => some (do
       checkFields op req ["cPZ", "N", "dims"]
       let d ← aux_parse dops (← field req "cPZ")

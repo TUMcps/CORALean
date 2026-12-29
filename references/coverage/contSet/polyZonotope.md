@@ -329,3 +329,11 @@ cube.
 **`enclose` — oracle form.** One new factor stands for the position on the segment, and the independent part is the zonotope enclosure about the origin. With equal numbers of independent generators the layout is CORA's (the center column in the middle, `Zonotope.pick`); for unequal numbers it is `Zonotope.linComb`'s, not CORA's. Other identifiers are padded to the union; a set with a constant dependent generator is then refused.
 
 **`contains_` — MATLAB run, a further witness.** MATLAB R2024b, CORA v2026.1.0 (904a444): for pZ = polyZonotope(`[0;0]`,`eye(2)`,[],`eye(2)`), [res,cert] = contains(pZ,`[0.5;0.5]`,'approx') returns res 1 and cert 0, though the documentation says that res true implies cert true (`@polyZonotope/contains_.m` l. 88, 119-129: the point branch never sets `cert`) (confirmed).
+
+**`contains_` — CORA.cpp's checked verdict for a point.** `true` only where factors near a candidate are proved to give the point, by Krawczyk's test over the rationals:
+[`newtonTestTerms_zero`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/NewtonTestTermsZero.lean),
+[`zeroCertified_sound`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/ZeroCertifiedSound.lean),
+[`PolyZonotope.containsCertified_sound`](../../../src/CORALean/ContSet/Conversion/Float/Theorems/PolyZonotopeContainsCertifiedSound.lean).
+
+**`isPolytope` — CORA.cpp's sufficient test.** `true` in one dimension and where no factor stands in two dependent generators; the set is then a zonotope:
+[`PolyZonotope.isPolytope_sound`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/IsPolytopeSound.lean).

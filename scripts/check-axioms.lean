@@ -403,8 +403,13 @@ run_cmd do
   let refuse : Name := `CORALean.Oracle.DtypeOps.requireNearestSolver
   let certify : Name := `CORALean.LinProg.certify
   let exact : Name := `CORALean.LinProg.certifyExact
+  -- the checks of the solver's factors in exact arithmetic, each with its theorem
+  let factors : List (Name × Name) := [
+    (`CORALean.ExactConZonotope.memberCertified, `CORALean.ExactConZonotope.memberCertified_sound),
+    (`CORALean.ExactConZonotope.interiorCertified,
+      `CORALean.ExactConZonotope.interiorCertified_sound)]
   for t in [solver, refuse, certify, `CORALean.LinProg.certify_sound, exact,
-      `CORALean.LinProg.certifyExact_sound] do
+      `CORALean.LinProg.certifyExact_sound] ++ factors.flatMap fun f => [f.1, f.2] do
     unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"
   let mut found : Array Name := #[]
   for (n, _) in env.constants.map₁.toList do
@@ -418,6 +423,8 @@ run_cmd do
       else if r then logInfo m!"ok      {n} runs the solver and keeps to `nearest`"
       else if c then
         logInfo m!"ok      {n} runs the solver and checks its answers by `LinProg.certify(Exact)`"
+      else if let some (check, checkThm) := factors.find? fun f => cl.contains f.1 then
+        logInfo m!"ok      {n} runs the solver and checks its factors by `{check}`: {checkThm}"
       else logError m!"{n} runs `linprogFloat` (untrusted) and neither calls \
         `DtypeOps.requireNearestSolver` nor checks the answers by `LinProg.certify(Exact)`"
   if found.isEmpty then

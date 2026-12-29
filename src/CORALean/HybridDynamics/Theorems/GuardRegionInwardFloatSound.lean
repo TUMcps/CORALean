@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEvalEqOfSame
 public import CORALean.ContSet.Zonotope.Float.Theorems.AllPiecesSound
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprSame
 public import CORALean.ContDynamics.NonlinearSys.Theorems.FlowUpFloatSound
@@ -66,28 +67,6 @@ variable {n m : ℕ} {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
-omit [ToRat 𝕋] in
-/-- Trees of the same shape have the same value. -/
-private theorem aux_eval_eq_of_same {a b : DynExpr 𝕋} (h : a.same b = true) (x : Vec ℝ n)
-    (u : Vec ℝ m) : -- --- CONCL ---
-    a.eval x u = b.eval x u := by -- --- PROOF ---
-  induction a generalizing b with
-  | zero | one => cases b <;> simp_all [DynExpr.same]
-  | const c =>
-    cases b <;> simp only [DynExpr.same, Bool.and_eq_true, Bool.false_eq_true] at h
-    exact le_antisymm (toReal_le_of_le h.1) (toReal_le_of_le h.2)
-  | x i | u i => cases b <;> simp_all [DynExpr.same]
-  | add a c iha ihc | sub a c iha ihc | mul a c iha ihc | div a c iha ihc =>
-    cases b <;> simp only [DynExpr.same, Bool.and_eq_true, Bool.false_eq_true] at h
-    simp only [DynExpr.eval, iha h.1, ihc h.2]
-  | neg a iha | sin a iha | cos a iha | exp a iha | sqrt a iha | log a iha | tan a iha
-  | atan a iha =>
-    cases b <;> simp only [DynExpr.same, Bool.false_eq_true] at h
-    simp only [DynExpr.eval, iha h]
-  | pow a k iha =>
-    cases b <;> simp only [DynExpr.same, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h
-    simp only [DynExpr.eval, iha h.1, h.2]
 
 omit [ToRat 𝕋] in
 /-- Every halfspace of a polytope's rows holds it. -/
@@ -186,10 +165,10 @@ private theorem aux_outward {inv G : GuardRegion 𝕋 n} {h : DynExpr 𝕋}
       refine ⟨fun x hx => aux_signed hh hx, fun x hx => ?_⟩
       have h1 := aux_signed hg hx
       rcases (Bool.or_eq_true _ _).mp hgh with hs | hs
-      · have h2 := aux_eval_eq_of_same hs x (Fin.elim0 : Vec ℝ 0)
+      · have h2 := DynExpr.eval_eq_of_same hs x (Fin.elim0 : Vec ℝ 0)
         rw [DynExpr.eval] at h2
         linarith
-      · have h2 := aux_eval_eq_of_same hs x (Fin.elim0 : Vec ℝ 0)
+      · have h2 := DynExpr.eval_eq_of_same hs x (Fin.elim0 : Vec ℝ 0)
         rw [DynExpr.eval] at h2
         linarith
 

@@ -21,14 +21,22 @@ public import CORALean.ContSet.SpectraShadow.Float.Operations.RepresentsaEmptySe
 public import CORALean.ContSet.SpectraShadow.Float.Operations.RepresentsaOrigin
 public import CORALean.ContSet.SpectraShadow.Float.Operations.RepresentsaPoint
 public import CORALean.ContSet.SpectraShadow.Float.Operations.ArrowMat
+public import CORALean.ContSet.SpectraShadow.Float.Operations.BoundedCertified
 public import CORALean.ContSet.SpectraShadow.Float.Operations.Cone
+public import CORALean.ContSet.SpectraShadow.Float.Operations.ContainsCertified
 public import CORALean.ContSet.SpectraShadow.Float.Operations.SingletonOne
 public import CORALean.ContSet.SpectraShadow.Float.Operations.HyperplaneOne
 public import CORALean.ContSet.SpectraShadow.Float.Operations.ConvHull
+public import CORALean.ContSet.SpectraShadow.Float.Operations.ImpliedRows
+public import CORALean.ContSet.SpectraShadow.Float.Operations.InteriorCertified
 public import CORALean.ContSet.SpectraShadow.Float.Operations.Or
 public import CORALean.ContSet.SpectraShadow.Float.Operations.PolytopeOuter
 public import CORALean.ContSet.SpectraShadow.Float.Operations.Materialise
 public import CORALean.ContSet.SpectraShadow.Float.Operations.IsFullDim
+public import CORALean.ContSet.SpectraShadow.Float.Operations.LmiHolds
+public import CORALean.ContSet.SpectraShadow.Float.Operations.PointCertified
+public import CORALean.ContSet.SpectraShadow.Float.Operations.SupportCertified
+public import CORALean.ContSet.SpectraShadow.Float.Operations.ZonotopeCertified
 
 /-!
 # What a float spectrahedral shadow computes, collected

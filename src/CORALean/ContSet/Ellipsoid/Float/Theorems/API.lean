@@ -11,22 +11,28 @@ public import CORALean.ContSet.Ellipsoid.Float.Theorems.BoundDotLe
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.CartProdOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.CartProdVecExact
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.CenterMemToSet
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.ContainsExactSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.ContainsPointSound
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.ContainsWeightedSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.EllipsoidNormLeEllipsoidNormUb
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.Enclose2Outer
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.EncloseOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.EnclosePointsCovMem
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.ExcludesPointSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.ExistsBallOfStrip
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.HoldsOffsetSound
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.HoldsShiftedSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.InflateSubPosSemidef
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.IntersectStripGollamudiOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.IntersectStripLiuOuter
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.IsBadDirExactSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.IsBiggerSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.IsFullDimSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.IsGoodDirSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.IsOuterFactorSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.IsPsdSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.IsequalSound
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.MeetsShiftedApart
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.MemNominalSet
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.MinkDiffPointOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.MtimesCoraOuter
@@ -51,6 +57,7 @@ public import CORALean.ContSet.Ellipsoid.Float.Theorems.SupportFuncUpLe
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.SymmOfIsSymm
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.RepresentsaOriginSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.RepresentsaPointSound
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.ShapeQZero
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.VerticesOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.VolumeLe
 

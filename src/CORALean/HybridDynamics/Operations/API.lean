@@ -106,6 +106,7 @@ public import CORALean.HybridDynamics.Operations.GuardIntersectHyperplaneMapFloa
 public import CORALean.HybridDynamics.Operations.GuardRegionCutFloat
 public import CORALean.HybridDynamics.Operations.GuardRegionInwardFloat
 public import CORALean.HybridDynamics.Operations.GuardRegionMissFloat
+public import CORALean.HybridDynamics.Operations.LevelSetCompactTrees
 public import CORALean.HybridDynamics.Operations.LinearTubeFloat
 public import CORALean.HybridDynamics.Operations.LocationSoundVisitFloat
 public import CORALean.HybridDynamics.Operations.TrajectoryErrorFloat
@@ -125,8 +126,13 @@ public import CORALean.HybridDynamics.Operations.StepTimeFloat
 public import CORALean.HybridDynamics.Operations.LevelSetFunHanFloat
 public import CORALean.HybridDynamics.Operations.LevelSetContainsBoxFloat
 public import CORALean.HybridDynamics.Operations.LevelSetIsIntersectingBoxFloat
+public import CORALean.HybridDynamics.Operations.LevelSetIsequalTrees
 public import CORALean.HybridDynamics.Operations.NonlinearResetFloatModelOfDynExpr
 public import CORALean.HybridDynamics.Operations.InstantJumps
+public import CORALean.HybridDynamics.Operations.StoredFieldsIsequalFloat
+public import CORALean.HybridDynamics.Operations.StoredLocationIsequalFloat
+public import CORALean.HybridDynamics.Operations.StoredParallelIsequalFloat
+public import CORALean.HybridDynamics.Operations.StoredTransitionIsequalFloat
 
 /-!
 # What a hybrid automaton computes, collected

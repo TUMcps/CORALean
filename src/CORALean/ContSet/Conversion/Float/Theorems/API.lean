@@ -60,6 +60,7 @@ public import CORALean.ContSet.Conversion.Float.Theorems.NegIdentityMatMulVec
 public import CORALean.ContSet.Conversion.Float.Theorems.PlusOfVecOuter
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeConPolyZonoContains
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeConZonotopeContains
+public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeContainsCertifiedSound
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeEllipsoidContains
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeIntervalContains
 public import CORALean.ContSet.Conversion.Float.Theorems.PolyZonotopeTaylmCoraContains

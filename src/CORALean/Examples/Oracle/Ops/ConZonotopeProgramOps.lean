@@ -1,8 +1,11 @@
 import CORALean.Global.LinProg.Certify.Operations.Certify
 import CORALean.Global.LinProg.Certify.Operations.CertifyAffine
+import CORALean.Global.LinProg.Certify.Operations.HostContainsCertified
+import CORALean.Global.LinProg.Certify.Operations.HostIsFullDimCertified
 import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
 import CORALean.Global.LinProg.FactorPrograms
 import CORALean.ContSet.ConZonotope.Float.Operations.CutFloat
+import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.WireScalars
 
 /-!
@@ -40,19 +43,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
-/-- The constrained zonotope in field `Z`. -/
-private def aux_zonotope (dops : DtypeOps 𝕋) (req : Json) : Except String (HostConZonotope 𝕋) := do
-  let j ← field req "Z"
-  let n ← natField j "n"
-  let m ← natField j "m"
-  let c ← readFloatScalars dops j "c"
-  let G ← readFloatRows dops j "G" m
-  let A ← readFloatRows dops j "A" m
-  let b ← readFloatScalars dops j "b"
-  if c.size ≠ n || G.size ≠ n || A.size ≠ b.size then
-    throw "factorPrograms: `c` and `G` need `n` entries, `A` and `b` as many rows as offsets"
-  pure { n, m, c, G, A, b }
 
 /-- A result that is none as `null`. -/
 private def aux_option {α : Type} (f : α → Json) : Option α → Json
@@ -121,7 +111,7 @@ private def aux_programsCertified (dops : DtypeOps 𝕋) (Z : HostConZonotope �
 def handleConZonotopePrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "factorPrograms" req ["Z", "directions", "certify"]
   dops.requireNearestSolver "factorPrograms"
-  let Z ← aux_zonotope dops req
+  let Z ← readHostConZonotope dops (← field req "Z")
   -- per direction the range of dᵀ(c + G x) and its support
   let directions ← readFloatRows dops req "directions" Z.n
   if ← certifyField req then
@@ -147,7 +137,7 @@ def handleConZonotopeCut (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   if dops.guaranteed then
     throw s!"cut: not served at the guaranteed dtype `{dops.label}`: CORA.cpp rounds to nearest; \
       use dtype `nearest`"
-  let Z ← aux_zonotope dops req
+  let Z ← readHostConZonotope dops (← field req "Z")
   let P := ← field req "P"
   let n := Z.n
   let A ← readFloatRows dops P "A" n
@@ -159,8 +149,26 @@ def handleConZonotopeCut (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let (C, d) := cutFloat Z.c Z.G Z.m A b Ae be
   pure [("C", Json.arr (C.map (showFloatScalars dops))), ("d", showFloatScalars dops d)]
 
+/-- `conZonotope.containsExact`: whether the point `p` is proved in `Z`, up to `tol`
+(`HostConZonotope.containsCertified`). -/
+def handleConZonotopeContainsExact (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "containsExact" req ["Z", "p", "tol"]
+  let Z ← readHostConZonotope dops (← field req "Z")
+  let p ← readFloatScalars dops req "p"
+  if p.size ≠ Z.n then throw s!"containsExact: `p` has {p.size} entries, expected {Z.n}"
+  valueBool (Z.containsCertified (← readFloatScalar dops "tol" (← field req "tol")) p)
+
+/-- `conZonotope.isFullDimExact`: whether `Z` is proved to have an interior point
+(`HostConZonotope.isFullDimCertified`). -/
+def handleConZonotopeIsFullDimExact (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "isFullDimExact" req ["Z", "tol"]
+  let Z ← readHostConZonotope dops (← field req "Z")
+  let tol ← readFloatScalar dops "tol" (← field req "tol")
+  valueBool (HostConZonotope.isFullDimCertified tol Z.exact Z)
+
 /-- The ops of this file, without the `conZonotope.` prefix. -/
-def conZonotopeProgramOpNames : List String := ["factorPrograms", "cut"]
+def conZonotopeProgramOpNames : List String :=
+  ["factorPrograms", "cut", "containsExact", "isFullDimExact"]
 
 /-- `op` of `conZonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -168,6 +176,8 @@ def handleConZonotopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json)
   match op with
   | "factorPrograms" => some (handleConZonotopePrograms dops req)
   | "cut" => some (handleConZonotopeCut dops req)
+  | "containsExact" => some (handleConZonotopeContainsExact dops req)
+  | "isFullDimExact" => some (handleConZonotopeIsFullDimExact dops req)
   | _ => none
 
 end CORALean.Oracle

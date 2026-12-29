@@ -11,6 +11,7 @@ public import CORALean.ContSet.ConPolyZono.Float.Operations.CompactFactors
 public import CORALean.ContSet.ConPolyZono.Float.Operations.CompactFactorsSpec
 public import CORALean.ContSet.ConPolyZono.Float.Operations.CompactGens
 public import CORALean.ContSet.ConPolyZono.Float.Operations.CompactGensSpec
+public import CORALean.ContSet.ConPolyZono.Float.Operations.ContainsCertified
 public import CORALean.ContSet.ConPolyZono.Float.Operations.ConvHull
 public import CORALean.ContSet.ConPolyZono.Float.Operations.ConvHullG
 public import CORALean.ContSet.ConPolyZono.Float.Operations.ConvHullSingle

@@ -54,15 +54,13 @@ open Lean (Json)
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 
--- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
 /-- A shadow whose dimension is a runtime value. -/
-private structure aux_Dyn (𝕋 : Type) where
+structure DynSpectraShadow (𝕋 : Type) where
   n : Nat
   S : SpectraShadow 𝕋 (Vec 𝕋 n)
 
 /-- A square matrix of size `k`. -/
-private def aux_square (dops : DtypeOps 𝕋) (k : Nat) (j : Json) : Except String (Mat 𝕋 k k) := do
+def parseSquare (dops : DtypeOps 𝕋) (k : Nat) (j : Json) : Except String (Mat 𝕋 k k) := do
   let d ← parseMatDyn dops.readExact j
   if h : d.r = k ∧ d.c = k then
     let M : Mat 𝕋 d.r d.r := (h.2.trans h.1.symm) ▸ d.M
@@ -70,14 +68,14 @@ private def aux_square (dops : DtypeOps 𝕋) (k : Nat) (j : Json) : Except Stri
   else throw s!"a matrix is {d.r}×{d.c}, expected {k}×{k}"
 
 /-- The shadow in field `name`. -/
-private def aux_parse (dops : DtypeOps 𝕋) (req : Json) (name : String) :
-    Except String (aux_Dyn 𝕋) := do
+def parseSpectraShadow (dops : DtypeOps 𝕋) (req : Json) (name : String) :
+    Except String (DynSpectraShadow 𝕋) := do
   let j ← field req name
   let ⟨n, c⟩ ← parseVecDyn dops.readExact (← field j "c")
   let a0 ← parseMatDyn dops.readExact (← field j "A0")
   if h : a0.c = a0.r then
     let A₀ : Mat 𝕋 a0.r a0.r := h ▸ a0.M
-    let As ← (← arrField j "A").mapM (aux_square dops a0.r)
+    let As ← (← arrField j "A").mapM (parseSquare dops a0.r)
     let ⟨m, G⟩ ← parseMatRowsFixed dops.readExact n (← field j "G")
     if hm : As.size = m then
       pure ⟨n, { k := a0.r, m := m, A₀ := A₀, A := fun l => As[l]'(hm ▸ l.isLt), c := c,
@@ -85,11 +83,14 @@ private def aux_parse (dops : DtypeOps 𝕋) (req : Json) (name : String) :
     else throw s!"`{name}`: {As.size} matrices in `A` and {m} columns in `G`"
   else throw s!"`{name}`: `A0` must be square"
 
+
+-- ----------------------------------------  AUXILIARY  ----------------------------------------- --
+
 /-- Two shadows of one dimension in the fields `S` and `S2`. -/
 private def aux_pair (dops : DtypeOps 𝕋) (req : Json) :
     Except String (Σ n : Nat, SpectraShadow 𝕋 (Vec 𝕋 n) × SpectraShadow 𝕋 (Vec 𝕋 n)) := do
-  let a ← aux_parse dops req "S"
-  let b ← aux_parse dops req "S2"
+  let a ← parseSpectraShadow dops req "S"
+  let b ← parseSpectraShadow dops req "S2"
   if h : b.n = a.n then pure ⟨a.n, a.S, h ▸ b.S⟩
   else throw s!"the sets have the dimensions {a.n} and {b.n}"
 
@@ -163,29 +164,29 @@ def handleSpectraShadowOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
   | "enclose" => some (do
     checkFields op req ["S", "M", "S2"]
     let ⟨n, a, b⟩ ← aux_pair dops req
-    let M ← aux_square dops n (← field req "M")
+    let M ← parseSquare dops n (← field req "M")
     pure [aux_set dops
       (ContSet.enclose (S := fun k => SpectraShadow 𝕋 (Vec 𝕋 k)) a M b)])
   | "cartProd" => some (do
     checkFields op req ["S", "S2"]
-    let a ← aux_parse dops req "S"
-    let b ← aux_parse dops req "S2"
+    let a ← parseSpectraShadow dops req "S"
+    let b ← parseSpectraShadow dops req "S2"
     pure [aux_set dops (a.S.cartProd b.S)])
   -- the operations on one shadow
   | "mtimes" => some (do
     checkFields op req ["S", "M"]
-    let a ← aux_parse dops req "S"
+    let a ← parseSpectraShadow dops req "S"
     let ⟨_, M⟩ ← parseMatColsFixed dops.readExact a.n (← field req "M")
     pure [aux_set dops (a.S.mtimes M)])
   -- the stored shadow of the raw fields, and its projection
   | "build" => some (do
     checkFields op req ["S", "dims"]
-    let a ← aux_parse dops req "S"
+    let a ← parseSpectraShadow dops req "S"
     let ⟨_, dims⟩ ← indexArrField req "dims" a.n
     pure [aux_set dops a.S, ("P", (aux_set dops (a.S.project dims)).2)])
   | "project" => some (do
     checkFields op req ["S", "dims"]
-    let a ← aux_parse dops req "S"
+    let a ← parseSpectraShadow dops req "S"
     let ⟨_, dims⟩ ← indexArrField req "dims" a.n
     pure [aux_set dops (a.S.project dims)])
   -- the sets of a dimension alone
@@ -198,7 +199,7 @@ def handleSpectraShadowOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
   -- the matrices of the existential representation
   | "generateESumRep" => some (do
     checkFields op req ["S"]
-    let a ← aux_parse dops req "S"
+    let a ← parseSpectraShadow dops req "S"
     let r := a.S.generateESumRep
     pure [ ("B0", printMat dops.showExact r.B₀),
            ("B", Json.arr (Array.ofFn fun i : Fin a.n => printMat dops.showExact (r.B i))),

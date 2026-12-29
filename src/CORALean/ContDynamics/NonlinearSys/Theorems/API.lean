@@ -39,6 +39,7 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatReachPoly
 public import CORALean.ContDynamics.NonlinearSys.Theorems.ReachPolyStepsFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.StatesToInputsFloatEncloses
 public import CORALean.ContDynamics.NonlinearSys.Theorems.AffinePullbackFloatEncloses
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEvalEqOfSame
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatLinReachAdaptiveFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatLinReachAdaptivePassFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatLinReachFloatOuter
@@ -179,6 +180,9 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.VarInputsOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.ZonotopeRadiusAttained
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularAtEventually
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIteratedFDerivThree
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprOppositeFunctionEval
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprSameFunctionEval
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprTermsEval
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatDerivMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatDom
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelThirdFloatEncloses

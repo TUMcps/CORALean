@@ -142,3 +142,11 @@ holds for every point (weak duality). No equality claimed.
 **`generateESumRep` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): for `spectraShadow([1 0 -1 0;0 1 0 1],1,1e-6)`, the set 1 ± 1e-6, the representation demands 1 - x ≥ 0 and x - 1 ≥ 0: at x = 1 + 1e-6 the diagonal entries are -1e-6 and 1e-6 (confirmed).
 
 **`generateRandom` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): after rng(1), three calls of spectraShadow.generateRandom('Dimension',2,'IsBounded',false,'IsDegenerate',true) return generator matrices of rank 2 (confirmed).
+
+**`contains_`, `isFullDim`, `isBounded`, `representsa_`, `supportFunc_`, `interval`, `zonotope` — CORA.cpp's checked programs.** CORA.cpp splits the inequality into linear rows where it can. By rows alone the bounds are proved by linear programs:
+[`SpectraShadow.supportCertified_outer`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/SupportCertifiedOuter.lean),
+[`SpectraShadow.boundedCertified_sound`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/BoundedCertifiedSound.lean),
+[`SpectraShadow.pointCertified_sound`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/PointCertifiedSound.lean) and
+[`SpectraShadow.zonotopeCertified_outer`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/ZonotopeCertifiedOuter.lean). With semidefinite blocks too, `true` is proved by variables checked over the rationals:
+[`SpectraShadow.containsCertified_near`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/ContainsCertifiedNear.lean) and
+[`SpectraShadow.interiorCertified_sound`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/InteriorCertifiedSound.lean).

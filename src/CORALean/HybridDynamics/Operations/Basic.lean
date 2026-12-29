@@ -3,6 +3,7 @@ module
 public import CORALean.HybridDynamics.Definitions.NonlinearReset
 public import CORALean.HybridDynamics.Definitions.ResolveSource
 public import CORALean.HybridDynamics.Definitions.Transition
+public import CORALean.HybridDynamics.Operations.StoredLocationIsequalFloat
 public import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
 public import CORALean.ContSet.Interval.Float.Operations.Basic
 public import Mathlib.Algebra.BigOperators.Fin
@@ -90,6 +91,25 @@ def NonlinearReset.globalColumns (inputBinds : ∀ i, Fin (m i) → ResolveSourc
 `x(σ) = v` on a zero vector. `resolve` of a reset writes a block `B(stateBinds{i}, ...)`. -/
 def scatter {n N : ℕ} (σ : Fin n → Fin N) (v : Fin n → ℝ) : Fin N → ℝ :=
   fun a => ∑ r, if σ r = a then v r else 0
+
+end
+
+section
+open CORALean.Float
+
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
+
+
+-- ============================  `StoredLocation.isequalListFloat`  ============================= --
+-- Authors:       Claude Opus 5.6
+-- Written:       28-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- CORA.cpp's `HybridAutomaton::isequal`: as many locations, equal one by one in their order. -/
+def StoredLocation.isequalListFloat (tol : 𝕋) (a b : List (StoredLocation 𝕋)) : Bool :=
+  a.length == b.length && (a.zip b).all fun p => p.1.isequalFloat tol p.2
+
 
 end
 
