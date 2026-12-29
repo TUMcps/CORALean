@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.PolyZonotope.Float.Operations.RandPointFloat
 public import CORALean.ContSet.PolyZonotope.Float.Operations.Combinations
 public import CORALean.ContSet.PolyZonotope.Float.Operations.ConvHullSelf
 public import CORALean.ContSet.PolyZonotope.Float.Operations.DrawIds

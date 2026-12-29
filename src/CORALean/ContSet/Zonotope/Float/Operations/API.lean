@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Operations.RandPointFloat
 public import CORALean.ContSet.Zonotope.Float.Operations.AllPieces
 public import CORALean.ContSet.Zonotope.Float.Operations.BoxInBasis
 public import CORALean.ContSet.Zonotope.Float.Operations.ContainsBoxSolved

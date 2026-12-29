@@ -1,5 +1,7 @@
 module
 
+public import CORALean.ContSet.Capsule.Float.Theorems.RandPointFloatMem
+public import CORALean.ContSet.Capsule.Float.Operations.RandPointFloat
 public import CORALean.ContSet.Capsule.Float.Operations.PiStep
 public import CORALean.ContSet.Capsule.Float.Operations.ArcBox
 public import CORALean.ContSet.Capsule.Float.Operations.Vertices

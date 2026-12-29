@@ -74,6 +74,18 @@ CORA's `@emptySet/radius`: `0`. -/
 def EmptySet.radius (_ : EmptySet n) : ENNReal := 0
 
 
+-- ===================================  `EmptySet.randPoint`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- `emptySet/randPoint_`: no points.
+
+CORA's `@emptySet/randPoint_`: an empty list of points. -/
+def EmptySet.randPoint (_ : EmptySet n) : List (Vec ℝ n) := []
+
+
 -- ====================================  `EmptySet.volume`  ===================================== --
 -- Authors:       Claude Opus 5.5
 -- Written:       01-October-2026

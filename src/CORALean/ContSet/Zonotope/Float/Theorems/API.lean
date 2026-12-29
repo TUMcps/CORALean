@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Theorems.RandPointFloatMem
 public import CORALean.ContSet.Zonotope.Float.Theorems.AbsCornerMem
 public import CORALean.ContSet.Zonotope.Float.Theorems.AbsCornerMemNominalSet
 public import CORALean.ContSet.Zonotope.Float.Theorems.AbsDotLeDirReach

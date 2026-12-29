@@ -6207,6 +6207,10 @@ def main() -> int:
                 check_calc_basis(req, resp, fails)
             elif op == "polyZonotope.origin":
                 check_pz_origin(req, resp, fails)
+            elif op == "polyZonotope.randPoint":
+                # one point per column of the drawn factors
+                if resp["P"]["cols"] != req["A"]["cols"]:
+                    fails.append(f"id {req.get('id')}: {op}: not one point per draw")
             elif op == "polyZonotope.isItsZonotope":
                 # one row per generator: distinct unit vectors
                 rows = [tuple(int(v) for v in row) for row in req["exponents"]]

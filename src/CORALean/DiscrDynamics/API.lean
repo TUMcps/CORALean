@@ -1,5 +1,6 @@
 module
 
+public import CORALean.DiscrDynamics.Road.API
 public import CORALean.DiscrDynamics.GridPartition.API
 public import CORALean.DiscrDynamics.MarkovChain.API
 

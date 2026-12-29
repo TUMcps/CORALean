@@ -1,5 +1,7 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Theorems.RandCornerFloatMem
+public import CORALean.ContSet.Interval.Float.Theorems.RandPointFloatMem
 public import CORALean.ContSet.Interval.Float.Theorems.GridPointsMem
 public import CORALean.ContSet.Interval.Float.Theorems.AbsExact
 public import CORALean.ContSet.Interval.Float.Theorems.AbsLeMagnitude

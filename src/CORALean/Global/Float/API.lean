@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.Float.SumUpReal
 public import CORALean.Global.Float.Atanh
 public import CORALean.Global.Float.AtanhDownCapped
 public import CORALean.Global.Float.BilinUp
