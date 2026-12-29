@@ -58,6 +58,7 @@ import CORALean.Examples.Oracle.Ops.StlIntervalOps
 import CORALean.Examples.Oracle.Ops.StlOps
 import CORALean.Examples.Oracle.Ops.SyntaxTreeOps
 import CORALean.Examples.Oracle.Ops.TaylmOps
+import CORALean.Examples.Oracle.Ops.VnnLibOps
 import CORALean.Examples.Oracle.Ops.ZonoBundleOps
 
 /-!
@@ -148,7 +149,8 @@ def classOpNames : List String :=
   -- the discrete dynamics
   ++ markovChainOpNames.map ("markovChain." ++ ·) ++ systemBuildOpNames ++ objectBuildOpNames ++
     isequalOpNames ++ sameFunctionOpNames ++ falsifyRunOpNames ++ randPointOpNames ++
-      roadOpNames.map ("road." ++ ·) ++ queryOpNames.map ("query." ++ ·)
+      roadOpNames.map ("road." ++ ·) ++ queryOpNames.map ("query." ++ ·) ++
+        vnnLibOpNames.map ("vnnlib." ++ ·)
 
 /-- `"<cls>.<name>"` at the scalar `dops` names; `none` if the class does not serve it. -/
 @[noinline, nospecialize]
@@ -260,6 +262,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "nnLayer" => handleNnLayerOp dops name req
   | "neuralNetwork" => (handleNeuralNetworkOp dops name req).orElse fun _ =>
     handleNnSystemOp dops name req
+  | "vnnlib" => handleVnnLibOp dops name req
   | "neurNetContrSys" => (handleNeurNetContrSysOp dops name req).orElse fun _ =>
     handleSystemBuildOp dops cls name req
   | _ => none

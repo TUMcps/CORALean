@@ -266,6 +266,7 @@ public import CORALean.NN.Theorems.WeightNetworkNormalFormEval
 public import CORALean.NN.Theorems.WeightNetworkNormalFormFloatEncloses
 public import CORALean.NN.Theorems.ZonotopeContainsAtOfRadii
 public import CORALean.NN.Theorems.ZonotopeContainsAtPlusExtend
+public import CORALean.NN.Theorems.VnnLibParseIff
 
 /-!
 # What a network's enclosure guarantees, collected
