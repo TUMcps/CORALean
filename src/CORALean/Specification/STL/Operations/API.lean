@@ -74,6 +74,7 @@ public import CORALean.Specification.STL.Operations.TreeMaximumTimeFrom
 public import CORALean.Specification.STL.Operations.TreeMaximumTimeFromFloat
 public import CORALean.Specification.STL.Operations.TreeMinimumTimeFrom
 public import CORALean.Specification.STL.Operations.TreeMinimumTimeFromFloat
+public import CORALean.Specification.STL.Operations.TreeModelCheckTraceFloat
 public import CORALean.Specification.STL.Operations.TreeNnfWith
 public import CORALean.Specification.STL.Operations.TreePolytope2stl
 public import CORALean.Specification.STL.Operations.TreePolytope2stlFloat

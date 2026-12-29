@@ -59,3 +59,10 @@ Formalizing the proofs found two hypotheses the statements need and the paper ne
 
 * `Tsupp.lean` — `STL.Formula.tsupp` as printed, and `IsDecidedOn`
 * `TsuppSubsetOfDecided.lean`: any set that decides `ϕ` contains `tsupp(ϕ)`
+
+## Cited without a result
+
+These name the paper as a whole. A locator would put each in a row above.
+
+* [`TreeModelCheckTraceFloat.lean`](../../src/CORALean/Specification/STL/Operations/TreeModelCheckTraceFloat.lean)
+* [`TreeModelCheckTraceFloatIff.lean`](../../src/CORALean/Specification/STL/Theorems/TreeModelCheckTraceFloatIff.lean)

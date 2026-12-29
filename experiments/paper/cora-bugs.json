@@ -1153,6 +1153,18 @@
     }
   },
   "specification/stl": {
+    "consistentTimeStep": {
+      "description": "shrinks windows under negation: violating traces accepted",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "evalPredicates": {
+      "description": "window of length 0 decided without its time point",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
     "eliminateTrueFalse": {
       "description": "until with true right operand rewritten to true",
       "kind": "other",
@@ -1160,9 +1172,9 @@
       "matlab": "partly confirmed"
     },
     "modelCheckTrace": {
-      "description": "power node evaluated as syntax-error eval; formula crashes",
+      "description": "release accepts violating traces under negation; windows shifted",
       "fix": null,
-      "kind": "other",
+      "kind": "unsound",
       "matlab": "confirmed"
     },
     "negationNormalForm": {

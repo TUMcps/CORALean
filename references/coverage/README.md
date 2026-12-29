@@ -210,7 +210,7 @@ Rulings on borderline cases:
 | [hybridDynamics](hybridDynamics/hybridDynamics.md) | hybridDynamics | 2 | 0 | 1 | 0 | 0 | 0 | 1 | 0 |
 | [linearReset](hybridDynamics/linearReset.md) | hybridDynamics | 10 | 0 | 7 | 0 | 0 | 0 | 3 | 0 |
 | [location](hybridDynamics/location.md) | hybridDynamics | 24 | 0 | 13 | 0 | 2 | 1 | 8 | 8 |
-| [nonlinearReset](hybridDynamics/nonlinearReset.md) | hybridDynamics | 9 | 0 | 5 | 4 | 0 | 0 | 4 | 2 |
+| [nonlinearReset](hybridDynamics/nonlinearReset.md) | hybridDynamics | 9 | 0 | 6 | 4 | 0 | 0 | 3 | 2 |
 | [parallelHybridAutomaton](hybridDynamics/parallelHybridAutomaton.md) | hybridDynamics | 13 | 0 | 6 | 0 | 0 | 1 | 6 | 3 |
 | [transition](hybridDynamics/transition.md) | hybridDynamics | 12 | 0 | 5 | 0 | 0 | 0 | 7 | 1 |
 | [layers](nn/layers.md) | nn | 43 | 0 | 39 | 0 | 0 | 0 | 4 | 11 |
@@ -229,7 +229,7 @@ Rulings on borderline cases:
 | [reachSetAnalyzer](specification/reachSetAnalyzer.md) | specification | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 1 |
 | [rtl](specification/rtl.md) | specification | 5 | 0 | 4 | 0 | 0 | 0 | 1 | 0 |
 | [specification](specification/specification.md) | specification | 14 | 0 | 2 | 0 | 0 | 6 | 6 | 3 |
-| [stl](specification/stl.md) | specification | 52 | 1 | 32 | 0 | 0 | 14 | 5 | 7 |
+| [stl](specification/stl.md) | specification | 52 | 1 | 34 | 0 | 0 | 12 | 5 | 9 |
 | [stlInterval](specification/stlInterval.md) | specification | 19 | 1 | 16 | 0 | 0 | 0 | 2 | 1 |
 | [syntaxTree](specification/syntaxTree.md) | specification | 27 | 0 | 27 | 0 | 0 | 0 | 0 | 3 |
 | [tentativeKleeneSignal](specification/tentativeKleeneSignal.md) | specification | 6 | 0 | 5 | 0 | 0 | 0 | 1 | 0 |

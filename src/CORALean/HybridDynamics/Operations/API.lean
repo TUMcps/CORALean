@@ -129,6 +129,7 @@ public import CORALean.HybridDynamics.Operations.LevelSetIsIntersectingBoxFloat
 public import CORALean.HybridDynamics.Operations.LevelSetIsequalTrees
 public import CORALean.HybridDynamics.Operations.NonlinearResetFloatModelOfDynExpr
 public import CORALean.HybridDynamics.Operations.InstantJumps
+public import CORALean.HybridDynamics.Operations.NonlinearResetJacobianFloat
 public import CORALean.HybridDynamics.Operations.StoredFieldsIsequalFloat
 public import CORALean.HybridDynamics.Operations.StoredLocationIsequalFloat
 public import CORALean.HybridDynamics.Operations.StoredParallelIsequalFloat

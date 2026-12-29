@@ -14,6 +14,7 @@ import CORALean.Specification.STL.Operations.TreeDisjunctiveNormalForm
 import CORALean.Specification.STL.Operations.TreeGetVariables
 import CORALean.Specification.STL.Operations.TreeInFloat
 import CORALean.Specification.STL.Operations.TreeIsLinearPredicate
+import CORALean.Specification.STL.Operations.TreeModelCheckTraceFloat
 import CORALean.Specification.STL.Operations.TreeStl2rtlFloat
 import CORALean.Specification.STL.Operations.TreeTemporal
 import CORALean.Specification.STLInterval.Operations.Plus
@@ -23,12 +24,12 @@ import CORALean.Specification.STLInterval.Operations.PlusNum
 # The STL ops: CORA's stl formulas, their normal forms, their times and trace checking
 
 `stl.<name>` runs CORALean's definition of CORA's `@stl/<name>.m` on `STL.Tree 𝕋 𝕋 n`
-(Specification/STL/Operations/), the formulas in `StlCodec`'s format with `n` variables. Every
-reply but `modelCheckTrace` is a structure, served at every dtype; `maximumTime`, `minimumTime` and
+(Specification/STL/Operations/), the formulas in `StlCodec`'s format with `n` variables. Every reply
+but `modelCheckTrace` is a structure, served at every dtype; `maximumTime`, `minimumTime` and
 `getTimes` round their sums outward, `combineNext` merges two `next` only where the sum is exact.
-`isequal`, `getTimes` and `modelCheckTrace` follow CORA.cpp's code in its order, with no definition
-in Specification/STL/; `modelCheckTrace` is served at `nearest` only. `polytope2stl` and `in` are
-`STL.Tree.polytope2stlFloat` and `STL.Tree.inFloat` (CORA.cpp's row order), the set converted as
+`isequal` and `getTimes` follow CORA.cpp's code, without a definition in Specification/STL/;
+`modelCheckTrace` is `STL.Tree.modelCheckTraceFloat`, served at `nearest` only. `polytope2stl` and
+`in` are `STL.Tree.polytope2stlFloat` and `STL.Tree.inFloat`, the set converted as
 `interval.polytope`, `zonotope.polytope` and `zonoBundle.polytope` convert.
 
 ## Inputs
@@ -137,82 +138,8 @@ private def aux_times {n : Nat} : STL.Tree 𝕋 𝕋 n → aux_Time 𝕋 →
 
 -- (the trace check, modelCheckTrace)
 
-/-- The value of an expression at a state, in CORA.cpp's `priv_eval` order; an integer power is
-the repeated product from `1` (and its reciprocal for a negative exponent). -/
-private def aux_eval {n : Nat} (x : Fin n → 𝕋) : STL.Expr 𝕋 n → 𝕋
-  | .var i => x i
-  | .num c => c
-  | .add a b => addUp (aux_eval x a) (aux_eval x b)
-  | .sub a b => addUp (aux_eval x a) (neg (aux_eval x b))
-  | .mul a b => mulUp (aux_eval x a) (aux_eval x b)
-  | .pow a k =>
-    let base := aux_eval x a
-    let prod := (List.replicate k.natAbs base).foldl mulUp one
-    if k < 0 then divUp one prod else prod
-
-/-- `std::abs`, and CORA.cpp's `within_tol(a, b, tol)` in floats. -/
+/-- `std::abs`. -/
 private def aux_abs (a : 𝕋) : 𝕋 := if le zero a then a else neg a
-private def aux_withinTol (tol a b : 𝕋) : Bool :=
-  let d := aux_abs (addUp a (neg b))
-  let small := if aux_lt (aux_abs b) (aux_abs a) then aux_abs b else aux_abs a
-  aux_eq a b || le d tol || le d (mulUp tol small)
-
-/-- CORA's `aux_until` in CORA.cpp's order: the samples from which a witness of `rhs` within the
-window comes before `lhs` fails; the window slides one sample per start sample. -/
-private def aux_until (lhs rhs : Array Bool) (t : Array 𝕋) (a b : 𝕋) : Array Bool := Id.run do
-  let m := t.size
-  let mut ind : Array Nat :=
-    (Array.range m).filter fun i => le a (t.getD i zero) && le (t.getD i zero) b
-  let mut res := Array.replicate m false
-  for cnt in [0:m] do
-    if ind.isEmpty || m ≤ ind[0]! then break
-    ind := ind.filter (· < m)
-    -- the first failure of lhs from cnt on, the first witness of rhs in the window
-    let a1 := (List.range' cnt (ind.back! + 1 - cnt)).find? fun k => !lhs[k]!
-    let a2 := ((List.range ind.size).find? fun j => rhs[ind[j]!]!).map (ind[0]! + ·)
-    match a2 with
-    | some w =>
-      if a1.all fun f => w < f && ind[0]! ≤ f + 1 then res := res.set! cnt true
-    | none => pure ()
-    ind := ind.map (· + 1)
-  return res
-
-/-- CORA's `aux_recursive` of `modelCheckTrace`: the values of the formula at every sample. -/
-private def aux_check {n : Nat} (tol : 𝕋) (X : Array (Fin n → 𝕋)) (t : Array 𝕋) :
-    STL.Tree 𝕋 𝕋 n → Array Bool
-  | .tt => Array.replicate X.size true
-  | .ff => Array.replicate X.size false
-  | .cmp c e₁ e₂ => X.map fun x =>
-    let a := aux_eval x e₁
-    let b := aux_eval x e₂
-    match c with
-    | .lt => aux_lt a b
-    | .le => le a b
-    | .gt => aux_lt b a
-    | .ge => le b a
-  | .not φ => (aux_check tol X t φ).map (!·)
-  | .and φ ψ => (aux_check tol X t φ).zipWith (· && ·) (aux_check tol X t ψ)
-  | .or φ ψ => (aux_check tol X t φ).zipWith (· || ·) (aux_check tol X t ψ)
-  -- next: the values from the first sample at the shift on, within tolerance
-  | .next a φ =>
-    let lhs := aux_check tol X t φ
-    let at? (i : Nat) := le a (t.getD i zero) || aux_withinTol tol (t.getD i zero) a
-    let first := ((List.range t.size).find? at?).getD t.size
-    (Array.range t.size).map fun i => i + first < t.size && lhs[i + first]!
-  -- finally and globally are until with true on the left
-  | .finally a b φ => aux_until (Array.replicate X.size true) (aux_check tol X t φ) t a b
-  | .globally a b φ =>
-    (aux_until (Array.replicate X.size true) ((aux_check tol X t φ).map (!·)) t a b).map (!·)
-  | .until a b φ ψ => aux_until (aux_check tol X t φ) (aux_check tol X t ψ) t a b
-  -- release: the dual of until, false from the first sample at the end of the window on
-  | .release a b φ ψ =>
-    let res := (aux_until ((aux_check tol X t φ).map (!·)) ((aux_check tol X t ψ).map (!·)) t a
-      b).map (!·)
-    let m := t.size
-    let idx := ((List.range m).find? fun i => le b (t.getD i zero)).getD m
-    let count := if idx < m then min m (idx + 1) else m
-    res.mapIdx fun i v => v && i < m - count
-
 
 /-- `modelCheckTrace` of the trace: only a uniformly sampled one (CORA.cpp's check, the steps
 within `eps` of each other), then the value of the formula at the first sample. -/
@@ -226,7 +153,9 @@ private def aux_traceCheck {n : Nat} (op : String) (tol : 𝕋) (rows : Array (F
   let eps := (List.replicate 52 ()).foldl (fun e _ => half e) (one : 𝕋)
   if !(le (aux_abs (addUp lo (neg hi))) eps) then
     throw s!"{op}: only uniformly sampled traces are supported (CORA:notSupported)"
-  valueBool ((aux_check tol rows t φ).getD 0 false)
+  if 1 < t.size && !(aux_lt zero lo) then
+    throw s!"{op}: the times must increase (CORA:wrongValue)"
+  valueBool (φ.modelCheckTraceFloat tol rows t)
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --

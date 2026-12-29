@@ -15,7 +15,7 @@ public import CORALean.Specification.FiniteSignal.Theorems.MkEqSomeIff
 /-!
 # What `until` computes
 
-For valid signals of the same duration `dur`, `until` returns a valid signal of that duration
+For signals of the same nonnegative duration `dur`, `until` returns a valid signal of that duration
 which is true at `t ∈ [0, dur]` exactly if `t` is in the piece `[lo, hi)` (closed at `dur` if `hi
 ≥ dur`) that some pair of a run of the left signal and a run of the right signal gives: `((lint(i)
 & rint(j)) - int) & lint(i)`, if that is not empty and has positive volume. The runs are the
@@ -30,7 +30,7 @@ that closes a run, and `&` has the tolerance `eps` of `and_`.
 * `q` – interval upper bound
 
 ## Hypotheses
-* `hl` – the left signal is valid
+* `h0` – the duration of the left signal is nonnegative
 * `hd` – both signals have equal duration
 
 ## Conclusion
@@ -148,7 +148,7 @@ private theorem aux_until_fold (eps p : ℝ) (q : EReal) (dur : ℝ) (h0 : 0 ≤
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem FiniteSignal.until?_spec (eps : ℝ) (lsig rsig : FiniteSignal ℝ Bool) (p : ℝ) (q : EReal)
-    (hl : lsig.IsValid) (hd : lsig.duration = rsig.duration) : -- --- CONCL ---
+    (h0 : 0 ≤ lsig.duration) (hd : lsig.duration = rsig.duration) : -- --- CONCL ---
     ∃ r, FiniteSignal.until? eps lsig p q rsig = some r ∧ r.IsValid ∧
       r.duration = lsig.duration ∧ ∀ t : ℝ, 0 ≤ t → t ≤ lsig.duration →
         (r.at? t = some true ↔ ∃ L ∈ lsig.findIntervals (fun v => decide (true ≤ v)),
@@ -156,9 +156,7 @@ theorem FiniteSignal.until?_spec (eps : ℝ) (lsig rsig : FiniteSignal ℝ Bool)
             FiniteSignal.untilPiece eps p q L R = some ⟨lo, hi⟩ ∧ lo < hi ∧
               (0 < hi ∧ lo < lsig.duration ∧ lo ≤ t ∧
                 (t < hi ∨ lsig.duration ≤ hi))) := by -- --- PROOF ---
-  -- the duration is nonnegative, and the signals have the same one
-  obtain ⟨hmem, -⟩ := FiniteSignal.time_le_duration lsig hl
-  have h0 : 0 ≤ lsig.duration := hl.2.2.2.2 _ hmem
+  -- the signals have the same duration
   unfold FiniteSignal.until?
   rw [if_neg (not_not.mpr hd)]
   -- the signal starts as the constant false signal

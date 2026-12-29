@@ -7720,19 +7720,19 @@
         "class": "nonlinearReset",
         "methods": 9,
         "proved": 0,
-        "float": 5,
+        "float": 6,
         "conditional": 4,
         "bound": 0,
         "not_yet": 0,
-        "out_of_scope": 4,
-        "float_unconditional": 1,
+        "out_of_scope": 3,
+        "float_unconditional": 2,
         "needs_float": 0,
         "out_of_scope_by_reason": {
           "plotting/display": 0,
           "random/sampling": 0,
           "solver-dependent": 0,
           "io/conversion-to-matlab-objects": 0,
-          "matlab-runtime": 4,
+          "matlab-runtime": 3,
           "deprecated": 0
         },
         "cora_issues": 2,
@@ -8271,12 +8271,12 @@
         "class": "stl",
         "methods": 52,
         "proved": 1,
-        "float": 32,
+        "float": 34,
         "conditional": 0,
         "bound": 0,
-        "not_yet": 14,
+        "not_yet": 12,
         "out_of_scope": 5,
-        "float_unconditional": 32,
+        "float_unconditional": 34,
         "needs_float": 1,
         "out_of_scope_by_reason": {
           "plotting/display": 1,
@@ -8286,7 +8286,7 @@
           "matlab-runtime": 2,
           "deprecated": 0
         },
-        "cora_issues": 7,
+        "cora_issues": 9,
         "findings": {
           "correct": 24,
           "underspecified": 10,
@@ -8905,12 +8905,12 @@
       "hybrid": {
         "methods": 89,
         "proved": 0,
-        "float": 39,
+        "float": 40,
         "conditional": 4,
-        "float_unconditional": 35,
+        "float_unconditional": 36,
         "bound": 2,
         "not_yet": 4,
-        "out_of_scope": 44,
+        "out_of_scope": 43,
         "needs_float": 0,
         "cora_issues": 16,
         "out_of_scope_by_reason": {
@@ -8918,7 +8918,7 @@
           "random/sampling": 2,
           "solver-dependent": 3,
           "io/conversion-to-matlab-objects": 0,
-          "matlab-runtime": 34,
+          "matlab-runtime": 33,
           "deprecated": 0
         },
         "findings": {
@@ -8959,14 +8959,14 @@
       "specification": {
         "methods": 224,
         "proved": 2,
-        "float": 167,
+        "float": 169,
         "conditional": 0,
-        "float_unconditional": 167,
+        "float_unconditional": 169,
         "bound": 0,
-        "not_yet": 20,
+        "not_yet": 18,
         "out_of_scope": 35,
         "needs_float": 2,
-        "cora_issues": 15,
+        "cora_issues": 17,
         "out_of_scope_by_reason": {
           "plotting/display": 16,
           "random/sampling": 1,
@@ -9014,20 +9014,20 @@
     "totals": {
       "methods": 1696,
       "proved": 67,
-      "float": 989,
+      "float": 992,
       "conditional": 30,
-      "float_unconditional": 959,
+      "float_unconditional": 962,
       "bound": 38,
-      "not_yet": 75,
-      "out_of_scope": 527,
+      "not_yet": 73,
+      "out_of_scope": 526,
       "needs_float": 67,
-      "cora_issues": 257,
+      "cora_issues": 259,
       "out_of_scope_by_reason": {
         "plotting/display": 129,
         "random/sampling": 51,
         "solver-dependent": 23,
         "io/conversion-to-matlab-objects": 76,
-        "matlab-runtime": 234,
+        "matlab-runtime": 233,
         "deprecated": 14
       },
       "findings": {
@@ -9063,11 +9063,11 @@
     },
     "theorems": {
       "paper": 1892,
-      "float": 3978,
+      "float": 3997,
       "float_conditional": 95,
-      "helper": 2853,
-      "lemma": 3805,
-      "total": 12623,
+      "helper": 2860,
+      "lemma": 3807,
+      "total": 12651,
       "examples": 150
     }
   }

@@ -216,6 +216,7 @@ src/CORALean/ContSet/Interval/Float/Operations/HalveCora.lean | the halving of C
 src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveStripBasedCoraFloat.lean | CORA.cpp's strip-based observers in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/NonlinearSysDT/Operations/ObserveStripBasedCoraFloat.lean | CORA.cpp's nonlinear strip-based observers in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/NonlinearSysDT/Theorems/ObserveStripBasedCoraFloatOuter.lean | the enclosure theorem of ObserveStripBasedCoraFloat, not a refutation
+src/CORALean/Specification/FiniteSignal/Theorems/UntilCoraSound.lean | the soundness of CORA.cpp's until, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSysDT/Operations/ObservePropagationCoraFloat.lean | CORA.cpp's intersection-free observers in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveIntervalCoraFloat.lean | CORA.cpp's interval observer in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContSet/HPolytope/Float/Operations/NormalizeConstraintsCora.lean | CORA.cpp's normalizeConstraints by division, not a refutation: the name says whose algorithm it is

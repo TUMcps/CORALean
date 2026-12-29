@@ -1,16 +1,17 @@
 import CORALean.ContDynamics.NonlinearSysDT.Operations.SimulateDynExpr
+import CORALean.HybridDynamics.Operations.NonlinearResetJacobianFloat
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 
 /-!
 # The systems whose fields are functions, as constructed
 
 `<class>.build` of a system that CORA.cpp builds from functions: the functions as trees, `n` states
-(for a window or an algebraic system all the variables that are states) and `m` inputs, and one
-point
-`x`, `u`, and for a neural-network controlled system its sampling period `dt`, for a level set the
-comparison operators `ops` of its functions, which the reply repeats.
-The reply holds the sizes and the values of the trees at the point
-(`NonlinearSysDT.simulateDynExpr` over one time point), `y` for `f` and `z` for `g`.
+(for a window or an algebraic system all the variables that are states), `m` inputs and one point
+`x`, `u`, a neural-network controlled system also its sampling period `dt`, a level set the
+comparison operators `ops`. The reply holds the sizes and the values of the trees at the point
+(`NonlinearSysDT.simulateDynExpr`), `y` for `f` and `z` for `g`. `nonlinearReset.jacobian` replies
+with `NonlinearReset.jacobianFloat` at the point (`NonlinearReset.jacobianFloat_mem`), `J` row by
+row, the states before the inputs.
 
 ## Inputs
 * `dops` – dtype operations
@@ -62,6 +63,18 @@ private def aux_build (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let stored := ["dt", "ops"].filterMap fun k => (fieldOpt req k).map (k, ·)
   pure ([("n", Lean.toJson n), ("m", Lean.toJson m)] ++ y ++ z ++ stored)
 
+/-- The Jacobian of the trees of `f` at the point, row by row. -/
+private def aux_jacobian (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "jacobian" req ["n", "m", "f", "x", "u"]
+  let (n, m) := (← natField req "n", ← natField req "m")
+  let x ← parseVecFixed dops.readExact n (← field req "x")
+  let u ← parseVecFixed dops.readExact m (← field req "u")
+  let trees ← (← arrField req "f").mapM (parseDynExpr dops n m)
+  let J := NonlinearReset.jacobianFloat 20 (fun i : Fin trees.size => trees.getD i .zero)
+    (Interval.point x) (Interval.point u)
+  let box := fun k : Fin (trees.size * (n + m)) => J k.divNat k.modNat
+  pure [("J", printIntervalVec dops.showExact ⟨fun k => (box k).inf 0, fun k => (box k).sup 0⟩)]
+
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
@@ -74,6 +87,7 @@ def handleSystemBuildOp (dops : DtypeOps 𝕋) (cls name : String) (req : Json) 
   | "nonlinDASys", "build" => some (aux_build dops req)
   | "nonlinParamSys", "build" => some (aux_build dops req)
   | "nonlinearReset", "build" => some (aux_build dops req)
+  | "nonlinearReset", "jacobian" => some (aux_jacobian dops req)
   | "neurNetContrSys", "build" => some (aux_build dops req)
   | "levelSet", "build" => some (aux_build dops req)
   | _, _ => none
@@ -81,7 +95,8 @@ def handleSystemBuildOp (dops : DtypeOps 𝕋) (cls name : String) (req : Json) 
 /-- Every op of this file, with its class. -/
 def systemBuildOpNames : List String :=
   [ "levelSet.build", "neurNetContrSys.build", "nonlinDASys.build", "nonlinParamSys.build",
-    "nonlinearARX.build", "nonlinearReset.build", "nonlinearSysDT.build" ]
+    "nonlinearARX.build", "nonlinearReset.build", "nonlinearReset.jacobian",
+    "nonlinearSysDT.build" ]
 
 end CORALean.Oracle
 

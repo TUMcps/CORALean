@@ -64,6 +64,7 @@ These name the paper as a whole. A locator would put each in a row above.
 * [`API.lean`](../../src/CORALean/Specification/STL/Theorems/API.lean)
 * [`EvaluatePredicateUnionCora.lean`](../../src/CORALean/Specification/STL/Counterexamples/EvaluatePredicateUnionCora.lean)
 * [`EvaluatePredicateUnionCora.lean`](../../src/CORALean/Specification/STL/Counterexamples/EvaluatePredicateUnionCora.lean)
+* [`UntilCoraSound.lean`](../../src/CORALean/Specification/FiniteSignal/Theorems/UntilCoraSound.lean)
 * [`VerifySTLKochdumperGloballyCora.lean`](../../src/CORALean/Specification/STL/Counterexamples/VerifySTLKochdumperGloballyCora.lean)
 * [`VerifySTLKochdumperGloballyCora.lean`](../../src/CORALean/Specification/STL/Counterexamples/VerifySTLKochdumperGloballyCora.lean)
 * [`VerifySTLKochdumperGloballyCora.lean`](../../src/CORALean/Specification/STL/Counterexamples/VerifySTLKochdumperGloballyCora.lean)
