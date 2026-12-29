@@ -206,10 +206,10 @@ Rulings on borderline cases:
 | [nonlinearSys](contDynamics/nonlinearSys.md) | contDynamics | 18 | 3 | 6 | 6 | 0 | 1 | 8 | 5 |
 | [nonlinearSysDT](contDynamics/nonlinearSysDT.md) | contDynamics | 11 | 1 | 7 | 6 | 0 | 0 | 3 | 2 |
 | [abstractReset](hybridDynamics/abstractReset.md) | hybridDynamics | 4 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
-| [hybridAutomaton](hybridDynamics/hybridAutomaton.md) | hybridDynamics | 15 | 0 | 2 | 0 | 0 | 2 | 11 | 1 |
+| [hybridAutomaton](hybridDynamics/hybridAutomaton.md) | hybridDynamics | 15 | 0 | 2 | 0 | 0 | 2 | 11 | 2 |
 | [hybridDynamics](hybridDynamics/hybridDynamics.md) | hybridDynamics | 2 | 0 | 1 | 0 | 0 | 0 | 1 | 0 |
 | [linearReset](hybridDynamics/linearReset.md) | hybridDynamics | 10 | 0 | 7 | 0 | 0 | 0 | 3 | 0 |
-| [location](hybridDynamics/location.md) | hybridDynamics | 24 | 0 | 13 | 0 | 2 | 1 | 8 | 7 |
+| [location](hybridDynamics/location.md) | hybridDynamics | 24 | 0 | 13 | 0 | 2 | 1 | 8 | 8 |
 | [nonlinearReset](hybridDynamics/nonlinearReset.md) | hybridDynamics | 9 | 0 | 5 | 4 | 0 | 0 | 4 | 2 |
 | [parallelHybridAutomaton](hybridDynamics/parallelHybridAutomaton.md) | hybridDynamics | 13 | 0 | 6 | 0 | 0 | 1 | 6 | 3 |
 | [transition](hybridDynamics/transition.md) | hybridDynamics | 12 | 0 | 5 | 0 | 0 | 0 | 7 | 1 |
@@ -229,7 +229,7 @@ Rulings on borderline cases:
 | [reachSetAnalyzer](specification/reachSetAnalyzer.md) | specification | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 1 |
 | [rtl](specification/rtl.md) | specification | 5 | 0 | 4 | 0 | 0 | 0 | 1 | 0 |
 | [specification](specification/specification.md) | specification | 14 | 0 | 2 | 0 | 0 | 6 | 6 | 3 |
-| [stl](specification/stl.md) | specification | 52 | 1 | 32 | 0 | 0 | 14 | 5 | 6 |
+| [stl](specification/stl.md) | specification | 52 | 1 | 32 | 0 | 0 | 14 | 5 | 7 |
 | [stlInterval](specification/stlInterval.md) | specification | 19 | 1 | 16 | 0 | 0 | 0 | 2 | 1 |
 | [syntaxTree](specification/syntaxTree.md) | specification | 27 | 0 | 27 | 0 | 0 | 0 | 0 | 3 |
 | [tentativeKleeneSignal](specification/tentativeKleeneSignal.md) | specification | 6 | 0 | 5 | 0 | 0 | 0 | 1 | 0 |
