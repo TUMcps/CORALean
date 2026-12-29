@@ -11,6 +11,7 @@ public import CORALean.Specification.STL.Definitions.DepReachStateFloat
 public import CORALean.Specification.STL.Definitions.DiscreteFormula
 public import CORALean.Specification.STL.Definitions.Expr
 public import CORALean.Specification.STL.Definitions.Halfspace
+public import CORALean.Specification.STL.Definitions.HasExactSteps
 public import CORALean.Specification.STL.Definitions.IsDependencyPreservedBy
 public import CORALean.Specification.STL.Definitions.IsMilpCorrected
 public import CORALean.Specification.STL.Definitions.IsMilpPrinted
@@ -23,6 +24,7 @@ public import CORALean.Specification.STL.Definitions.RTL
 public import CORALean.Specification.STL.Definitions.ReachSequence
 public import CORALean.Specification.STL.Definitions.Samp
 public import CORALean.Specification.STL.Definitions.SampledTime
+public import CORALean.Specification.STL.Definitions.SatisfiesSamples
 public import CORALean.Specification.STL.Definitions.Shift
 public import CORALean.Specification.STL.Definitions.Transformation
 public import CORALean.Specification.STL.Definitions.Tree

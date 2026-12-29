@@ -11,6 +11,7 @@ public import CORALean.Specification.FiniteSignal.Theorems.CombineSpec
 public import CORALean.Specification.FiniteSignal.Theorems.CutoffMapTime
 public import CORALean.Specification.FiniteSignal.Theorems.CutoffSpec
 public import CORALean.Specification.FiniteSignal.Theorems.FindIntervalsMapTime
+public import CORALean.Specification.FiniteSignal.Theorems.FindIntervalsMapValue
 public import CORALean.Specification.FiniteSignal.Theorems.FindIntervalsSpec
 public import CORALean.Specification.FiniteSignal.Theorems.IndicatorMapTime
 public import CORALean.Specification.FiniteSignal.Theorems.IndicatorSpec
@@ -24,6 +25,7 @@ public import CORALean.Specification.FiniteSignal.Theorems.SetMapTime
 public import CORALean.Specification.FiniteSignal.Theorems.SetSpec
 public import CORALean.Specification.FiniteSignal.Theorems.TakeWhileGetElem
 public import CORALean.Specification.FiniteSignal.Theorems.TimeLeDuration
+public import CORALean.Specification.FiniteSignal.Theorems.UntilCoraSound
 public import CORALean.Specification.FiniteSignal.Theorems.UntilFloatInner
 public import CORALean.Specification.FiniteSignal.Theorems.UntilSpec
 public import CORALean.Specification.FiniteSignal.Theorems.ValueAtConsOfGe

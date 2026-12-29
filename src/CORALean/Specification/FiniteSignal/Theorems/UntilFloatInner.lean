@@ -286,7 +286,8 @@ theorem FiniteSignal.untilFloat?_inner (eps : 𝕋) (lsig rsig : FiniteSignal �
   have hd' : (lsig.mapTime toReal).duration = (rsig.mapTime toReal).duration := by
     rw [hdl, hdr]; exact hd
   obtain ⟨e, he, -, -, hE⟩ := FiniteSignal.until?_spec (toReal eps) _ _ (toReal p)
-    (STLInterval.toEReal q) hl hd'
+    (STLInterval.toEReal q)
+    (by obtain ⟨hmem, -⟩ := FiniteSignal.time_le_duration _ hl; exact hl.2.2.2.2 _ hmem) hd'
   refine ⟨e, he, fun t ht0 ht1 htrue => ?_⟩
   -- the duration is nonnegative
   obtain ⟨hmem, -⟩ := FiniteSignal.time_le_duration _ hl

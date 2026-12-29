@@ -174,6 +174,7 @@ public import CORALean.HybridDynamics.Theorems.LinearResetResolveCoraApply
 public import CORALean.HybridDynamics.Theorems.LinearResetSynchronizeCoraApply
 public import CORALean.HybridDynamics.Theorems.NonlinearResetResolveCoraApply
 public import CORALean.HybridDynamics.Theorems.InstantJumpsSpec
+public import CORALean.HybridDynamics.Theorems.NonlinearResetJacobianFloatMem
 public import CORALean.HybridDynamics.Theorems.StoredAutomatonIsequalFloatExact
 public import CORALean.HybridDynamics.Theorems.StoredAutomatonIsequalFloatWithin
 public import CORALean.HybridDynamics.Theorems.StoredFieldsIsequalFloatExact
