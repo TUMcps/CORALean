@@ -231,6 +231,7 @@ public import CORALean.NN.Operations.SetBasedNetOuterCenter
 public import CORALean.NN.Operations.CrownNetSameForm
 public import CORALean.NN.Operations.SetBasedNetConfirm
 public import CORALean.NN.Operations.SetBasedNetCloseEmpty
+public import CORALean.NN.Operations.VnnLibParse
 
 /-!
 # What a network does, collected

@@ -85,6 +85,9 @@ public import CORALean.NN.Definitions.SetBasedNetSplit
 public import CORALean.NN.Definitions.NamedNetFloat
 public import CORALean.NN.Definitions.SetBasedNetHoldsOnBoxes
 public import CORALean.NN.Definitions.SetBasedNetRound32
+public import CORALean.NN.Definitions.VnnLib
+public import CORALean.NN.Definitions.VnnLibCase
+public import CORALean.NN.Definitions.VnnLibProperty
 
 /-!
 # What a network means, collected
