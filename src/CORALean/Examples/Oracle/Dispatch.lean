@@ -94,11 +94,12 @@ def handleOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat �
   -- the class prefixes, then the bare names
   match op.splitOn "." with
   | ["interval", name] =>
-    (handleIntervalOp dops name req).getD
-      ((handleConversionOp dops "interval" name req).getD unknown)
+    (handleRandPointOp dops "interval" name req).getD ((handleIntervalOp dops name req).getD
+      ((handleConversionOp dops "interval" name req).getD unknown))
   | ["zonotope", name] =>
-    (handleZonotopeOp dops name req).getD ((handleLegacyZonotope dops name req).getD
-      ((handleConversionOp dops "zonotope" name req).getD unknown))
+    (handleRandPointOp dops "zonotope" name req).getD ((handleZonotopeOp dops name req).getD
+      ((handleLegacyZonotope dops name req).getD
+        ((handleConversionOp dops "zonotope" name req).getD unknown)))
   | [cls, name] =>
     match handleClassOp dops cls name req with
     | some r => r

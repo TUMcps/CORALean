@@ -33,6 +33,8 @@ import CORALean.Examples.Oracle.Ops.NonlinearReachDTOps
 import CORALean.Examples.Oracle.Ops.PartitionOps
 import CORALean.Examples.Oracle.Ops.MarkovChainOps
 import CORALean.Examples.Oracle.Ops.IsequalOps
+import CORALean.Examples.Oracle.Ops.RandPointOps
+import CORALean.Examples.Oracle.Ops.RoadOps
 import CORALean.Examples.Oracle.Ops.ObjectBuildOps
 import CORALean.Examples.Oracle.Ops.SystemBuildOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps
@@ -143,7 +145,7 @@ def classOpNames : List String :=
   sparseMatrixOpNames.map ("sparseMatrix." ++ ·) ++ partitionOpNames.map ("partition." ++ ·)
   -- the discrete dynamics
   ++ markovChainOpNames.map ("markovChain." ++ ·) ++ systemBuildOpNames ++ objectBuildOpNames ++
-    isequalOpNames ++ sameFunctionOpNames
+    isequalOpNames ++ sameFunctionOpNames ++ randPointOpNames ++ roadOpNames.map ("road." ++ ·)
 
 /-- `"<cls>.<name>"` at the scalar `dops` names; `none` if the class does not serve it. -/
 @[noinline, nospecialize]
@@ -155,7 +157,8 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "conZonotope" => (handleConZonotopeOp dops name req).orElse fun _ =>
     handleConZonotopeProgramOp dops name req
   | "conPolyZono" => handleConPolyZonoOp dops name req
-  | "polyZonotope" => (handlePolyZonotopeOp dops name req).orElse fun _ =>
+  | "polyZonotope" => (handleRandPointOp dops cls name req).orElse fun _ =>
+    (handlePolyZonotopeOp dops name req).orElse fun _ =>
     handlePolyZonotopeOp2 dops name req
   | "zonoBundle" => handleZonoBundleOp dops name req
   | "probZonotope" => handleProbZonotopeOp dops name req
@@ -163,12 +166,15 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "polytope" => (handlePolytopeOp dops name req).orElse fun _ =>
     handlePolytopeProgramOp dops name req
   | "polygon" => handlePolygonOp dops name req
+  -- the convex sets with a verdict of their own, and those that draw points
   | "ellipsoid" => (handleEllipsoidOp dops name req).orElse fun _ =>
     handleEllipsoidVerdictOp dops name req
-  | "capsule" => handleCapsuleOp dops name req
+  | "capsule" => (handleRandPointOp dops cls name req).orElse fun _ =>
+    handleCapsuleOp dops name req
   | "spectraShadow" => (handleSpectraShadowOp dops name req).orElse fun _ =>
     handleSpectraShadowVerdictOp dops name req
-  | "emptySet" => handleEmptySetOp dops name req
+  | "emptySet" => (handleRandPointOp dops cls name req).orElse fun _ =>
+    handleEmptySetOp dops name req
   | "fullspace" => handleFullspaceOp dops name req
   -- the matrices
   | "intervalMatrix" => handleIntervalMatrixOp dops name req
@@ -179,6 +185,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "sparseMatrix" => handleSparseMatrixOp dops name req
   | "partition" => handlePartitionOp dops name req
   | "markovChain" => handleMarkovChainOp dops name req
+  | "road" => handleRoadOp dops name req
   -- the dynamics, flat and hybrid
   | "linearSys" => (handleIsequalOp dops cls name req).orElse fun _ =>
     (handleLinearSysOp dops name req).orElse fun _ =>

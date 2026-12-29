@@ -1,5 +1,7 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Operations.RandCornerFloat
+public import CORALean.ContSet.Interval.Float.Operations.RandPointFloat
 public import CORALean.ContSet.Interval.Float.Operations.Acos
 public import CORALean.ContSet.Interval.Float.Operations.Acosh
 public import CORALean.ContSet.Interval.Float.Operations.Asin

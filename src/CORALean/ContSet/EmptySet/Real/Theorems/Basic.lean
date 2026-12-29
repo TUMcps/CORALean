@@ -94,6 +94,19 @@ theorem EmptySet.not_isFullDim (E : EmptySet n) : ¬ ContSet.IsFullDim E := by
   exact Set.not_nonempty_empty
 
 
+-- ================================  `EmptySet.randPoint_exact`  ================================ --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The random points of the empty set are exactly its points: none. -/
+theorem EmptySet.randPoint_exact (E : EmptySet n) :
+    {x | x ∈ E.randPoint} = toSet E := by
+  ext x
+  simp [EmptySet.randPoint, toSet, EmptySet.toSet]
+
+
 -- ==================================  `EmptySet.toSet_empty`  ================================== --
 -- Authors:       Claude Opus 5.5
 -- Written:       01-October-2026
