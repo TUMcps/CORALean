@@ -1,5 +1,7 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Operations.Unvec
+public import CORALean.ContSet.Zonotope.Float.Operations.Vec
 public import CORALean.ContSet.Interval.Float.Operations.Basic
 public import CORALean.ContSet.Interval.Float.Operations.Point
 public import CORALean.ContSet.Zonotope.Float.Operations.Point
@@ -19,6 +21,8 @@ sections each one uses (CONTRIBUTING, "Small declarations").
 
 
 namespace CORALean.Float
+
+section
 
 open FloatOps
 
@@ -193,6 +197,27 @@ def Zonotope.stUsed (Z₂ Z₁ : Zonotope (Vec 𝕋 n)) (H : Mat 𝕋 Z₂.h n) 
 `1 - max ₖ stUsed`, the size of coefficient the rounding residuals may still use. -/
 def Zonotope.stDelta (Z₂ Z₁ : Zonotope (Vec 𝕋 n)) (H : Mat 𝕋 Z₂.h n) : 𝕋 :=
   half (subDown one (maximumOver (Z₂.stUsed Z₁ H)))
+
+end
+
+section
+
+variable {𝕋 : Type} {m n q p : ℕ}
+
+
+-- ====================================  `Zonotope.reshape`  ==================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- CORA's `reshape(matZ, q, p)`: the matrix zonotope in another shape, read and written column by
+column as MATLAB does. Stored floats are moved, nothing is computed. -/
+def Zonotope.reshape (h : n * m = p * q) (Z : Zonotope (Mat 𝕋 m n)) : Zonotope (Mat 𝕋 q p) :=
+  (h ▸ Z.vec : Zonotope (Vec 𝕋 (p * q))).unvec
+
+
+end
 
 end CORALean.Float
 

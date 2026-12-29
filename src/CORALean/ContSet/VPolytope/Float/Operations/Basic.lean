@@ -75,6 +75,24 @@ def VPolytope.boundProj (P : VPolytope (Vec 𝕋 n)) (j : Fin n) :
 
 end
 
+section
+
+variable {α : Type}
+
+
+-- =================================  `VPolytope.hasNoVertex`  ================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether the vertex list is empty, the test for the empty set of vectors or matrices. -/
+def VPolytope.hasNoVertex (P : VPolytope α) : Bool :=
+  P.k == 0
+
+
+end
+
 end CORALean.Float
 
 

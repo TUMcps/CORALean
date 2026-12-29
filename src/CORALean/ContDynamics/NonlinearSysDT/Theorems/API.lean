@@ -20,6 +20,7 @@ public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ComputeGOFloatOuter
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.IdentifyCandidateFit
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.IdentifyLeCandidate
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ObserveStepFloatOuter
+public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ObserveStripBasedCoraFloatOuter
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ObserveStripBasedFloatOuter
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ConsistentSetInterSubsetStrip
 public import CORALean.ContDynamics.NonlinearSysDT.Theorems.ConsistentSetSubsetIInter

@@ -75,6 +75,8 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.HessCenterTableEq
 public import CORALean.ContDynamics.NonlinearSys.Theorems.HessRemainderAbstractionError
 public import CORALean.ContDynamics.NonlinearSys.Theorems.HessRemainderMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.HessShiftRemainderMem
+public import CORALean.ContDynamics.NonlinearSys.Theorems.LinearizeDistanceFloatSound
+public import CORALean.ContDynamics.NonlinearSys.Theorems.OutputSetFloatOuter
 public import CORALean.ContDynamics.NonlinearSys.Theorems.IdentifyCandidateFit
 public import CORALean.ContDynamics.NonlinearSys.Theorems.IdentifyLeCandidate
 public import CORALean.ContDynamics.NonlinearSys.Theorems.InnerAbstrErrShear

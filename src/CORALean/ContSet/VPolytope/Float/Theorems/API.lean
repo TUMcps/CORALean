@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.VPolytope.Float.Theorems.HasNoVertexIff
 public import CORALean.ContSet.VPolytope.Float.Theorems.Basic
 public import CORALean.ContSet.VPolytope.Float.Theorems.BoundDotLe
 public import CORALean.ContSet.VPolytope.Float.Theorems.CenterBoxMeets

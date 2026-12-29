@@ -40,6 +40,7 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.PolyReachReach
 public import CORALean.ContDynamics.NonlinearSys.Operations.ReachUnion
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinInputFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinPointFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.LinearizeDistanceFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinearizeFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.ReachFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.RegionFloat
@@ -55,6 +56,7 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachLoopFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachLoopAtFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachPolyLoopFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.LinReachPolyFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.OutputSetFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.OneStepFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.ReachAlgFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.ReachAlgFloatChecked

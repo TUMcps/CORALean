@@ -298,6 +298,64 @@ theorem Interval.uplus_exact {α β ι : Type} [RealImage α β] [AddCommGroup �
 
 end
 
+section
+
+variable {α 𝕋 : Type} {r c n m : ℕ}
+
+
+-- =================================  `Interval.flatten_apply`  ================================= --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Entry `(i, j)` of the matrix is the entry of the vector at its position, `j + c * i`. -/
+theorem Interval.flatten_apply (I : Interval (Mat 𝕋 r c)) (i : Fin r) (j : Fin c) :
+    I.flatten.inf (finProdFinEquiv (i, j)) = I.inf i j ∧
+      I.flatten.sup (finProdFinEquiv (i, j)) = I.sup i j := by
+  simp only [Interval.flatten, Equiv.symm_apply_apply, and_self]
+
+
+-- ==================================  `Interval.take_apply`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Entry `i` of the result is entry `idx i` of the argument. -/
+theorem Interval.take_apply (idx : Fin m → Fin n) (I : Interval (Fin n → α)) (i : Fin m) :
+    (I.take idx).inf i = I.inf (idx i) ∧ (I.take idx).sup i = I.sup (idx i) :=
+  ⟨rfl, rfl⟩
+
+
+-- ================================  `Interval.takeCols_apply`  ================================= --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Column `j` of the result is column `idx j` of the argument. -/
+theorem Interval.takeCols_apply (idx : Fin m → Fin n) (I : Interval (Mat 𝕋 r n)) (i : Fin r)
+    (j : Fin m) :
+    (I.takeCols idx).inf i j = I.inf i (idx j) ∧ (I.takeCols idx).sup i j = I.sup i (idx j) :=
+  ⟨rfl, rfl⟩
+
+
+-- ================================  `Interval.unflatten_apply`  ================================ --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Entry `(i, j)` of the matrix cut from a vector is the vector's entry at `j + c * i`. -/
+theorem Interval.unflatten_apply (I : Interval (Vec 𝕋 (r * c))) (i : Fin r) (j : Fin c) :
+    I.unflatten.inf i j = I.inf (finProdFinEquiv (i, j)) ∧
+      I.unflatten.sup i j = I.sup (finProdFinEquiv (i, j)) :=
+  ⟨rfl, rfl⟩
+
+
+end
+
 
 section
 

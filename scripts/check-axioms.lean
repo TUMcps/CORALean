@@ -361,7 +361,14 @@ run_cmd do
     (`CORALean.RegionAutomaton.reachFloat, `CORALean.RegionAutomaton.reachFloat_outer),
     (`CORALean.NonlinDASys.reachLoopFloat,
       `CORALean.NonlinDASys.dynModelFloat_reachLoopFloat_outer),
-    (`CORALean.NonlinDASys.newtonTestTrees, `CORALean.NonlinDASys.newtonTestTrees_root)]
+    (`CORALean.NonlinDASys.newtonTestTrees, `CORALean.NonlinDASys.newtonTestTrees_root),
+    -- the output set and the distance of a linearization evaluate the trees themselves; the
+    -- observer takes the model of the trees (`dynModelThirdFloat_encloses`)
+    (`CORALean.NonlinearSys.outputSetFloat, `CORALean.NonlinearSys.outputSetFloat_outer),
+    (`CORALean.NonlinearSys.linearizeDistanceFloat,
+      `CORALean.NonlinearSys.linearizeDistanceFloat_sound),
+    (`CORALean.NonlinearSysDT.observeStripBasedCoraFloat,
+      `CORALean.NonlinearSysDT.observeStripBasedCoraFloat_outer)]
   for t in [model, `CORALean.NonlinearSys.dynModelFloat_encloses] ++
       loops.flatMap fun l => [l.1, l.2] do
     unless env.contains t do logError m!"{t}: not found — renamed? update scripts/check-axioms.lean"

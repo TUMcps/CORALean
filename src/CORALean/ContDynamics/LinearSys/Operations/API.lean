@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContDynamics.LinearSys.Operations.IsequalFloat
+public import CORALean.ContDynamics.LinearSys.Operations.SampledDistanceFloat
 public import CORALean.ContDynamics.LinearSys.Operations.AdaptTimeStep
 public import CORALean.ContDynamics.LinearSys.Operations.AdaptTimeStepOrder
 public import CORALean.ContDynamics.LinearSys.Operations.AdaptTimeStepSearch

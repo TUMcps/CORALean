@@ -12,6 +12,7 @@ public import CORALean.ContDynamics.NonlinearSysDT.Operations.RefState
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.Identify
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.IdentifyCandidate
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.ObserveStepFloat
+public import CORALean.ContDynamics.NonlinearSysDT.Operations.ObserveStripBasedCoraFloat
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.ObserveStripBasedFloat
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.FloatJacModelOfDynExpr
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.IsRegularOn

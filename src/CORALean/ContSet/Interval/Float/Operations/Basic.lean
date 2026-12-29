@@ -1,5 +1,7 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Operations.Assign
+public import CORALean.Global.Float.NoNaN
 public import CORALean.ContSet.Interval.Float.Interval
 public import CORALean.ContSet.Interval.Float.Operations.CoshHi
 public import CORALean.ContSet.Interval.Float.Operations.Mask
@@ -533,7 +535,6 @@ def prodUp {k : ℕ} (f : Fin k → 𝕋) : 𝕋 := Fin.foldr k (fun i acc => mu
 
 end
 
-
 section
 
 variable {𝕋 : Type} {m₁ m₂ n n₁ n₂ : ℕ}
@@ -616,6 +617,86 @@ def Interval.vertcat (I : Interval (Mat 𝕋 m₁ n)) (J : Interval (Mat 𝕋 m�
     Interval (Mat 𝕋 (m₁ + m₂) n) where
   inf := Fin.append I.inf J.inf
   sup := Fin.append I.sup J.sup
+
+end
+
+section
+
+variable {α 𝕋 : Type} {r c n m : ℕ}
+
+
+-- ==================================  `Interval.assignCols`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- CORA's `I(:, indices) = values`: `assign` in every row of an interval matrix. -/
+def Interval.assignCols (idx : Fin m → Fin n) (I : Interval (Mat 𝕋 r n))
+    (V : Interval (Mat 𝕋 r m)) : Interval (Mat 𝕋 r n) where
+  inf := fun i => (Interval.assign idx ⟨I.inf i, I.sup i⟩ ⟨V.inf i, V.sup i⟩).inf
+  sup := fun i => (Interval.assign idx ⟨I.inf i, I.sup i⟩ ⟨V.inf i, V.sup i⟩).sup
+
+
+-- ====================================  `Interval.flatten`  ==================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- An interval matrix read row by row, entry `(i, j)` at `j + c * i`; MATLAB reads columns. -/
+def Interval.flatten (I : Interval (Mat 𝕋 r c)) : Interval (Vec 𝕋 (r * c)) where
+  inf := fun k => I.inf (finProdFinEquiv.symm k).1 (finProdFinEquiv.symm k).2
+  sup := fun k => I.sup (finProdFinEquiv.symm k).1 (finProdFinEquiv.symm k).2
+
+
+-- =====================================  `Interval.isnan`  ===================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether a stored bound is a NaN; CORA answers `false` without looking. -/
+def Interval.isnan [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] [Floats 𝕋 α] (I : Interval α) :
+    Bool :=
+  !noNaN (𝕋 := 𝕋) I.inf || !noNaN (𝕋 := 𝕋) I.sup
+
+
+-- =====================================  `Interval.take`  ====================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- CORA's `I(indices)`: entry `i` of the result is entry `idx i`, the rows of a matrix. -/
+def Interval.take (idx : Fin m → Fin n) (I : Interval (Fin n → α)) : Interval (Fin m → α) where
+  inf := fun i => I.inf (idx i)
+  sup := fun i => I.sup (idx i)
+
+
+-- ===================================  `Interval.takeCols`  ==================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The columns of an interval matrix at the indices `idx`. -/
+def Interval.takeCols (idx : Fin m → Fin n) (I : Interval (Mat 𝕋 r n)) : Interval (Mat 𝕋 r m) where
+  inf := fun i j => I.inf i (idx j)
+  sup := fun i j => I.sup i (idx j)
+
+
+-- ===================================  `Interval.unflatten`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The `r * c` entries of an interval cut into the rows of a matrix. -/
+def Interval.unflatten (I : Interval (Vec 𝕋 (r * c))) : Interval (Mat 𝕋 r c) where
+  inf := fun i j => I.inf (finProdFinEquiv (i, j))
+  sup := fun i j => I.sup (finProdFinEquiv (i, j))
+
 
 end
 

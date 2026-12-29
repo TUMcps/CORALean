@@ -36,6 +36,7 @@ import CORALean.Examples.Oracle.Ops.IsequalOps
 import CORALean.Examples.Oracle.Ops.RandPointOps
 import CORALean.Examples.Oracle.Ops.RoadOps
 import CORALean.Examples.Oracle.Ops.ObjectBuildOps
+import CORALean.Examples.Oracle.Ops.QueryOps
 import CORALean.Examples.Oracle.Ops.SystemBuildOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeOps2
@@ -145,7 +146,8 @@ def classOpNames : List String :=
   sparseMatrixOpNames.map ("sparseMatrix." ++ ·) ++ partitionOpNames.map ("partition." ++ ·)
   -- the discrete dynamics
   ++ markovChainOpNames.map ("markovChain." ++ ·) ++ systemBuildOpNames ++ objectBuildOpNames ++
-    isequalOpNames ++ sameFunctionOpNames ++ randPointOpNames ++ roadOpNames.map ("road." ++ ·)
+    isequalOpNames ++ sameFunctionOpNames ++ randPointOpNames ++ roadOpNames.map ("road." ++ ·) ++
+    queryOpNames.map ("query." ++ ·)
 
 /-- `"<cls>.<name>"` at the scalar `dops` names; `none` if the class does not serve it. -/
 @[noinline, nospecialize]
@@ -182,6 +184,8 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "matPolytope" => handleMatPolytopeOp dops name req
   -- the solvers
   | "global" => handleGlobalOp dops name req
+  -- the queries of every class
+  | "query" => handleQueryOp dops name req
   | "sparseMatrix" => handleSparseMatrixOp dops name req
   | "partition" => handlePartitionOp dops name req
   | "markovChain" => handleMarkovChainOp dops name req
