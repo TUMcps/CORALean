@@ -1,4 +1,5 @@
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.DependentTermsFloat
+import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpmNormInfFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalEnclosureFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalSumFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalScalingFloat
@@ -142,7 +143,7 @@ def handleIntervalMatExpmSeries (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 def intervalMatrixOpNames : List String :=
   [ "abs", "center", "contains", "dependentTerms", "exactSquare", "expmInd", "expmSum",
     "expmDependent", "expmIndMixedSum", "expmMixedSum", "expmSeries",
-    "exponentialRemainder",
+    "exponentialRemainder", "expmNormInf",
     "infNorm", "infimum",
     "matZonotope", "mpower", "mtimes", "norm", "plus", "powers", "rad", "representsa", "supremum",
     "vertices", "volume" ]
@@ -210,6 +211,18 @@ def handleIntervalMatrixOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : O
       match MatExp.exponentialRemainder A (← natField req "maxOrder") with
       | none => pure [("IM", Json.null)]
       | some E => pure [aux_set dops "IM" E])
+  -- the bound of `‖e^{Mt} - e^{Ct}‖_∞`, refused where `1 - rAS t / 2` is not positive
+  | "expmNormInf" => some (do
+      checkFields op req ["IM", "t"]
+      let b ← parseBoxMat dops.readExact (← field req "IM")
+      if h : b.c = b.r then
+        let t ← dops.readExact "t" (← scalarField req "t")
+        let I : Interval (Mat 𝕋 b.r b.r) := h ▸ b.I
+        let out := MatExp.expmNormInfBound I.inf I.sup t
+        if ¬ (FloatOps.ltStrict FloatOps.zero out.2) then
+          throw "expmNormInf: the formula needs ||A|| t < 2"
+        valueScalar dops.showExact out.1
+      else throw s!"expmNormInf: `IM` must be square, not {b.r}×{b.c}")
   | "infNorm" => some (do
       checkFields op req ["IM"]
       let b ← parseBoxMat dops.readExact (← field req "IM")

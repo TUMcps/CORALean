@@ -238,7 +238,7 @@ Rulings on borderline cases:
 | [commonocean2cora](others/commonocean2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | [commonroad2cora](others/commonroad2cora.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | [cora2spaceex](others/cora2spaceex.md) | others | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
-| [intervalMatrix](others/intervalMatrix.md) | others | 39 | 0 | 27 | 0 | 0 | 2 | 10 | 5 |
+| [intervalMatrix](others/intervalMatrix.md) | others | 39 | 0 | 28 | 0 | 0 | 1 | 10 | 5 |
 | [markovchain](others/markovchain.md) | others | 12 | 5 | 0 | 0 | 0 | 2 | 5 | 4 |
 | [matPolytope](others/matPolytope.md) | others | 20 | 4 | 7 | 0 | 0 | 1 | 8 | 6 |
 | [matZonotope](others/matZonotope.md) | others | 33 | 3 | 18 | 0 | 1 | 1 | 10 | 4 |

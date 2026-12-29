@@ -1,5 +1,6 @@
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoSumFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoIndependentMixedFloat
+import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoMixedFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.DependentTermsMatZonoFloat
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoEnclosureFloat
 import CORALean.Examples.Oracle.Ops.ExpmOneParamOps
@@ -121,7 +122,7 @@ def handleMatZonotopeContains (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 /-- Every op of this file, without the `matZonotope.` prefix. -/
 def matZonotopeOpNames : List String :=
   [ "build", "center", "contains", "dependentTerms", "expm", "expmInd", "expmOneParamSeries",
-    "expmSum", "expmIndMixedSum", "intervalMatrix",
+    "expmSum", "expmIndMixedSum", "expmMixedSum", "intervalMatrix",
     "mpower",
     "mtimes", "norm", "plus", "powers", "reduce", "representsa",
     "transpose", "vertices", "zonotope" ]
@@ -149,6 +150,17 @@ def handleMatZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       if ¬ (1 ≤ k ∧ k < η) then throw "expmIndMixedSum: needs 1 <= order < maxOrder"
       let some E := MatExp.expMatZonoIndependentMixed Z k η
         | throw "expmIndMixedSum: the remainder has no halvings"
+      pure [aux_set dops E.1, ("IM", printIntervalMat dops.showExact E.2)])
+  -- the dependent terms first, then the powers of the set, the rest as an interval matrix
+  | "expmMixedSum" => some (do
+      checkFields op req ["mZ", "r", "order", "maxOrder"]
+      let ⟨_, Z⟩ ← aux_square dops req "mZ"
+      let r ← dops.readExact "r" (← scalarField req "r")
+      let k ← natField req "order"
+      let η ← natField req "maxOrder"
+      if ¬ (2 ≤ k ∧ k < η) then throw "expmMixedSum: needs 2 <= order < maxOrder"
+      let some E := MatExp.expMatZonoMixed Z.c Z.G r k η
+        | throw "expmMixedSum: the remainder has no halvings"
       pure [aux_set dops E.1, ("IM", printIntervalMat dops.showExact E.2)])
   -- CORA.cpp's series, the remainder at the end
   | "expmSum" => some (do

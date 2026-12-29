@@ -56,6 +56,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpIntervalWFloa
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoEnclosure
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoEnclosureFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoIndependentMixedFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoMixedFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoPartialSumFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoRemainder
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpMatZonoRemainderFloat
@@ -80,6 +81,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpmFrom
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpmIndPolytope
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpmMixed
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpmMixedMatZono
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpmNormInfFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpmOneParam
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpmOneParamFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.ExpmTerms

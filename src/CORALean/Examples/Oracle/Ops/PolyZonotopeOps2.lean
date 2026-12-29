@@ -31,6 +31,9 @@ import CORALean.ContSet.PolyZonotope.Float.Operations.MergeColumns
 import CORALean.ContSet.PolyZonotope.Float.Operations.Basic
 import CORALean.ContSet.Conversion.Float.Operations.Basic
 import CORALean.ContSet.PolyZonotope.Float.Operations.IsPolytope
+import CORALean.ContSet.PolyZonotope.Float.Operations.PolyExprs
+import CORALean.ContSet.PolyZonotope.Float.Operations.PolyWeightedExpr
+import CORALean.Global.ExprEvalFloat
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
@@ -39,8 +42,8 @@ import CORALean.Examples.Oracle.Ops.WireScalars
 /-!
 # The polynomial-zonotope ops, second batch: identifiers, structure and predicates
 
-Adapters over the float definitions `polyZonotope.md` links, for CORA.cpp's methods of the same
-names; a set as in `PolyZonotopeOps.lean`, its factors the positions of CORA's identifiers.
+Adapters over the definitions of `polyZonotope.md`, factors as in `PolyZonotopeOps.lean`, and the
+handles `jacobianHandle`, `hessianHandle`, `addedTermsHessian` at `nearest`.
 Served: `replaceId` (`P`, `idOld`, `idNew`; without `idOld` every identifier is renamed),
 `restoreId` (`P`, `ids`), `rmId` (`P`, `ids`, then CORA's constructor), `onlyId` (`P`, `ids`; the
 parts `P1`, `P2`), `noIndep`, `lift` (`N`, `dims`), `isBounded`, `isFullDim`, `isequal` (`Q`),
@@ -64,7 +67,7 @@ parts `P1`, `P2`), `noIndep`, `lift` (`N`, `dims`), `isBounded`, `isFullDim`, `i
 
 namespace CORALean.Oracle
 
-open CORALean CORALean.Float
+open CORALean CORALean.Float FloatOps
 open Lean (Json)
 
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
@@ -187,12 +190,52 @@ def polyZonotopeOpNames2 : List String :=
     "isFullDim",
     "isequal", "representsa", "sum", "restructure", "jacobian", "linComb", "convHull", "getSubset",
     "resolve", "matMap", "cubMap", "partZonotope", "outerApprox", "split", "mul", "compactGens",
-    "containsExact", "isPolytope" ]
+    "containsExact", "isPolytope", "jacobianHandle", "hessianHandle", "addedTermsHessian" ]
+
+/-- The derivatives of `f` along the variables `0, …, d - 1`. -/
+private def aux_gradient (d : ℕ) (f : ExprData 𝕋) : Except String (List (ExprData 𝕋)) :=
+  (List.range d).mapM fun k => f.diffFloat k
+
+/-- The second derivatives of `f`: the lower triangle from the first derivatives, mirrored. -/
+private def aux_hessian (d : ℕ) (f : ExprData 𝕋) : Except String (List (List (ExprData 𝕋))) :=
+  (List.range d).mapM fun j => (List.range d).mapM fun k => do
+    (← f.diffFloat (max j k)).diffFloat (min j k)
+
+/-- CORA.cpp's handle `op` of the set, evaluated at the points: one matrix per point. -/
+private def aux_handles (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp := do
+  checkFields op req ["P", "var", "d", "tol", "points", "first"]
+  if dops.guaranteed || (elemOverride (𝕋 := 𝕋)).isNone then
+    throw s!"{op}: not served at `{dops.label}`: CORA.cpp evaluates with the machine's \
+      functions; use dtype `nearest`"
+  let dyn ← aux_parse dops (← field req "P")
+  let var ← natArrField req "var"
+  let d ← natField req "d"
+  let tol ← dops.readExact "tol" (← scalarField req "tol")
+  let V : Fin dyn.pZ.p → ℕ := fun k => var.getD k.val 0
+  let coordinate := PolyZonotope.coordinateExpr dyn.pZ.c dyn.pZ.G dyn.pZ.E V tol
+  -- the matrix of expressions that the handle holds
+  let M : List (List (ExprData 𝕋)) ← match op with
+    | "jacobianHandle" => (List.finRange dyn.n).mapM (fun i => aux_gradient d (coordinate i))
+    | "hessianHandle" =>
+      if h : dyn.n = 1 then aux_hessian d (coordinate ⟨0, by omega⟩)
+      else throw s!"{op}: the set must be one-dimensional"
+    | _ =>
+      let first ← natField req "first"
+      aux_hessian d (PolyZonotope.weightedExpr first coordinate)
+  let points ← (← arrField req "points").mapM fun p =>
+    readFloatScalars dops (Json.mkObj [("p", p)]) "p"
+  let values ← points.mapM fun x => do
+    let rows ← M.mapM fun row => do
+      pure (showFloatScalars dops (← row.toArray.mapM (ExprData.evalFloat x)))
+    pure (Json.arr rows.toArray)
+  pure [("m", Json.arr values)]
 
 /-- `op` of `polyZonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handlePolyZonotopeOp2 (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  -- the derivatives of the polynomial of the set, as expressions, at points
+  | "jacobianHandle" | "hessianHandle" | "addedTermsHessian" => some (aux_handles dops op req)
   -- a point with factors that prove it
   | "containsExact" => some (do
     checkFields op req ["P", "y", "hints"]
