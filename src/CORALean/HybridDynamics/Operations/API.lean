@@ -126,6 +126,7 @@ public import CORALean.HybridDynamics.Operations.LevelSetFunHanFloat
 public import CORALean.HybridDynamics.Operations.LevelSetContainsBoxFloat
 public import CORALean.HybridDynamics.Operations.LevelSetIsIntersectingBoxFloat
 public import CORALean.HybridDynamics.Operations.NonlinearResetFloatModelOfDynExpr
+public import CORALean.HybridDynamics.Operations.InstantJumps
 
 /-!
 # What a hybrid automaton computes, collected

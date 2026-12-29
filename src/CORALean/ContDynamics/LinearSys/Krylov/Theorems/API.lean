@@ -58,6 +58,7 @@ public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.NormExpSmulMulVecL
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.ErrorEqIntegralDefect
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.ErrorLeIntegralDelta
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.NormExpApplyLastLe
+public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.ScaledSystemFloatExact
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.ErrorLeErrA
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.ExpSmulMulVecTaylorIsBigO
 public import CORALean.ContDynamics.LinearSys.Krylov.Theorems.ErrorSubLeadingIsBigO

@@ -1,3 +1,4 @@
+import CORALean.Specification.Operations.Basic
 import CORALean.Examples.Oracle.Ops.ConPolyZonoOps
 import CORALean.Examples.Oracle.Ops.IntervalOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
@@ -135,14 +136,30 @@ def handleSpecificationDockingPolytope (dops : DtypeOps 𝕋) (req : Json) : Res
   let k ← natField req "k"
   pure [("P", printHPolytope dops.showExact (dockingPolytopeFloat p k N n))]
 
+/-- The labels of the field `name`. -/
+private def aux_labels (req : Json) (name : String) : Except String (List String) := do
+  (← arrField req name).toList.mapM (·.getStr?)
+
+/-- `specification.lists`: `add`, `isempty` and `splitLogic` of lists of labelled specifications,
+those of logic with a label that begins with `logic`. -/
+def handleSpecificationLists (req : Json) : Resp := do
+  checkFields "lists" req ["first", "second"]
+  let first ← aux_labels req "first"
+  let second ← aux_labels req "second"
+  let parts := Specification.splitLogic (fun label : String => label.startsWith "logic") first
+  pure [("added", Lean.toJson (Specification.addList first second)),
+    ("isempty", Json.bool (Specification.isemptyList first)),
+    ("nonLogic", Lean.toJson parts.1), ("logic", Lean.toJson parts.2)]
+
 /-- Every op of this file, without the `specification.` prefix. -/
-def specificationOpNames : List String := [ "check", "dockingPolytope" ]
+def specificationOpNames : List String := [ "check", "dockingPolytope", "lists" ]
 
 /-- `op` of `specification.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleSpecificationOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "check" => some (handleSpecificationCheck dops req)
+  | "lists" => some (handleSpecificationLists req)
   | "dockingPolytope" => some (handleSpecificationDockingPolytope dops req)
   | _ => none
 

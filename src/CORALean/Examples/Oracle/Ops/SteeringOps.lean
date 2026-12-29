@@ -1,4 +1,5 @@
 import CORALean.ContDynamics.LinearSys.Krylov.Operations.BalanceScaleFloat
+import CORALean.ContDynamics.LinearSys.Krylov.Theorems.ScaledSystemFloatExact
 import CORALean.ContDynamics.LinearSys.MatExp.Operations.SuggestExpmFloat
 import CORALean.ContDynamics.Reach.Theorems.HorizonStepCovers
 import CORALean.Examples.Oracle.Ops.OpCommon
@@ -8,8 +9,10 @@ import CORALean.Examples.Oracle.Ops.WireScalars
 # The ops whose values only steer: CORA.cpp's choices before a proven computation
 
 `linearSys.balanceScale` (`Krylov.balanceScaleFloat`: any diagonal scaling is sound,
-`LinearSys.IsTrajectory.diagScaling`), `linearSys.suggestExpm` (`MatExp.suggestExpmFloat`: a
-proposal for the zonotope verification, sound for any, `verifyZonotopeRunFloat_sound`) and
+`LinearSys.IsTrajectory.diagScaling`), `linearSys.scaledSystem` (`Krylov.scaledSystemFloat`: the
+data in the scaled states, exact, `Krylov.scaledSystemFloat_exact`), `linearSys.suggestExpm`
+(`MatExp.suggestExpmFloat`: a proposal for the zonotope verification, sound for any,
+`verifyZonotopeRunFloat_sound`) and
 `global.horizonStep` (`Reach.horizonStep`, `Reach.horizonStep_covers`).
 
 ## Inputs
@@ -66,6 +69,26 @@ def handleBalanceScale (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let horizon ← dops.readExact "horizon" (← scalarField req "horizon")
   let e := Krylov.balanceScaleFloat A vectors C horizon
   pure [("exponents", Json.arr (e.map fun k => Json.num (Lean.JsonNumber.fromInt k)))]
+
+/-- `linearSys.scaledSystem`: `Krylov.scaledSystemFloat` at the exponents of the request: `exact`,
+and if so the matrix, the start vectors and the rows in the states `S⁻¹ x`. -/
+def handleScaledSystem (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "scaledSystem" req ["A", "vectors", "C", "exponents"]
+  let A ← aux_rows dops req "A" none
+  let n := A.size
+  if A.any (·.size ≠ n) then throw "scaledSystem: `A` must be square"
+  let V ← aux_rows dops req "vectors" (some n)
+  let C ← aux_rows dops req "C" (some n)
+  let e ← (← (← field req "exponents").getArr?).mapM (·.getInt?)
+  if e.size ≠ n then throw "scaledSystem: one exponent per state"
+  if e.any (·.natAbs > 1000) then throw "scaledSystem: an exponent is out of range"
+  let entry := fun (M : Array (Array 𝕋)) (i j : ℕ) => (M.getD i #[]).getD j FloatOps.zero
+  match Krylov.scaledSystemFloat (n := n) (k := V.size) (q := C.size) (fun i j => entry A i j)
+      (fun i j => entry V i j) (fun i j => entry C i j) (fun i => e.getD i 0) with
+  | none => pure [("exact", Json.bool false)]
+  | some (A', V', C', _) =>
+    pure [("exact", Json.bool true), ("A", printMat dops.showExact A'),
+      ("vectors", printMat dops.showExact V'), ("C", printMat dops.showExact C')]
 
 /-- `linearSys.suggestExpm`: `MatExp.suggestExpmFloat` of the square matrix `M`. -/
 def handleSuggestExpm (dops : DtypeOps 𝕋) (req : Json) : Resp := do

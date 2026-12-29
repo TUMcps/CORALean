@@ -16,7 +16,9 @@ public import CORALean.ContDynamics.LinearSys.Krylov.Operations.StartErrorFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.StartNormFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.ErrorBoundFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.OrderOkFloat
+public import CORALean.ContDynamics.LinearSys.Krylov.Operations.PowerOfTwoFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.SubspaceFloat
+public import CORALean.ContDynamics.LinearSys.Krylov.Operations.ScaledSystemFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.WindowsFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.LyapunovCertificateFloat
 public import CORALean.ContDynamics.LinearSys.Krylov.Operations.RestartedBetaFloat
@@ -39,7 +41,8 @@ vector whose squares underflow, `QuadBoundUp` Gershgorin's bound of
 the quadratic form, `ErrorBoundFloat` the computable error bound for every matrix built from
 them,
 `OrderOkFloat` its test and `SubspaceFloat` the order search that uses it; `WindowsFloat` the
-time-interval sets of the subspace.
+time-interval sets of the subspace. `BalanceScaleFloat` chooses a diagonal scaling of the states by
+powers of two (`PowerOfTwoFloat`), `ScaledSystemFloat` moves the data there, exactly or not at all.
 `LyapunovCertificateFloat` checks a weight `P` for which `e^{tA}` decays in the weighted norm and
 `RestartedErrorBoundFloat` accumulates the windows' errors in it (`RestartedErrorOkFloat` tests it),
 for a stable non-normal `A` whose Gershgorin bound `QuadBoundUp` is large; `WindowErrorBoundFloat`

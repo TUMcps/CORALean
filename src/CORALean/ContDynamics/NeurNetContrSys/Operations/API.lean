@@ -30,6 +30,7 @@ public import CORALean.ContDynamics.NeurNetContrSys.Operations.CheckReachFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifySplitFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifyTreesFloat
 public import CORALean.ContDynamics.NeurNetContrSys.Operations.VerifyPolyTreesFloat
+public import CORALean.ContDynamics.NeurNetContrSys.Operations.SimulateRk4Float
 
 /-!
 # What `NeurNetContrSys` computes

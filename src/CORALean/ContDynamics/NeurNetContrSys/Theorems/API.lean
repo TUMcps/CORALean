@@ -40,6 +40,7 @@ public import CORALean.ContDynamics.NeurNetContrSys.Theorems.CheckReachFloatSoun
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.VerifyPolyTreesFloatSound
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.VerifySplitFloatSound
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.VerifyTreesFloatSound
+public import CORALean.ContDynamics.NeurNetContrSys.Theorems.SimulateRk4FloatLinear
 
 /-!
 # What a sampled network in the loop guarantees

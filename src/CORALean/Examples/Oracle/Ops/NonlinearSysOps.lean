@@ -1,4 +1,5 @@
 import CORALean.ContDynamics.NonlinearSys.Operations.DynExprThirdEncloseFloat
+import CORALean.ContDynamics.NonlinearSys.Operations.SimulateRk4Float
 import CORALean.ContDynamics.Reach.Operations.Horizon
 import CORALean.ContDynamics.NonlinearSys.Operations.LinReachFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.ReachAlgFloat
@@ -844,6 +845,28 @@ def handleNonlinearThirdOrder (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     | none => Json.null
     | some I => printIntervalVec dops.showExact I)))]
 
+/-- `nonlinearSys.simulateRk4`: `NonlinearSys.simulateRk4Float` of the trees `f` from `x0` under the
+constant input `u`, a slope being the lower end of `DynExpr.encloseFloat` at the point (the value
+itself at `nearest`). -/
+def handleNonlinearSimulateRk4 (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "simulateRk4" req ["n", "m", "f", "p", "x0", "u", "h", "substeps", "steps"]
+  let n ← natField req "n"
+  let m ← natField req "m"
+  let p ← natField req "p"
+  let fs ← (← arrField req "f").mapM (aux_parse dops n m)
+  if fs.size ≠ n then throw "simulateRk4: one tree per state"
+  let x0 ← parseVecFixed dops.readExact n (← field req "x0")
+  let u ← parseVecFixed dops.readExact m (← field req "u")
+  let h ← dops.readExact "h" (← scalarField req "h")
+  let slope := fun x : Vector 𝕋 n => some <| Vector.ofFn fun i : Fin n =>
+    (DynExpr.encloseFloat p (Interval.point fun j : Fin n => x[j]) (Interval.point u)
+      (fs.getD i.val .zero)).inf 0
+  match NonlinearSys.simulateRk4Float slope h (← natField req "substeps")
+      (← natField req "steps") (Vector.ofFn x0) with
+  | some xs => pure [("x", Json.arr (xs.toArray.map fun x =>
+      printVec dops.showExact fun i : Fin n => x[i]))]
+  | none => throw "simulateRk4: a slope is missing"
+
 /-- A tree from its JSON: the states `x_i`, `i < n`, and the inputs `u_j`, `j < m`. -/
 def parseDynExpr (dops : DtypeOps 𝕋) (n m : Nat) (j : Json) : Except String (DynExpr 𝕋) :=
   aux_parse dops n m j
@@ -872,13 +895,14 @@ def nonlinearSysOpNames : List String := [ "linReach", "linReachPoly", "reach", 
   "reachPolyAdaptive", "linReachPolyAdaptive", "linReachPolyAdaptivePass",
   "linReachAdaptive", "linReachAdaptivePass", "abstrErrAdaptive", "optimalDeltatAdaptive",
   "varphiTotalAdaptive", "varphiEstAdaptive", "ordersAdaptive", "polyOps", "polyWindow",
-  "thirdOrder" ]
+  "thirdOrder", "simulateRk4" ]
 
 /-- `op` of `nonlinearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleNonlinearSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "linReach" => some (handleNonlinearLinReach dops req)
+  | "simulateRk4" => some (handleNonlinearSimulateRk4 dops req)
   | "linReachPoly" => some (handleNonlinearLinReachPoly dops req)
   | "reachPoly" => some (handleNonlinearReachPoly dops req)
   | "reach" => some (handleNonlinearReach dops req)
