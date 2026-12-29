@@ -1,15 +1,17 @@
 import CORALean.NN.Layers.Operations.ActivationNameDerivRange
+import CORALean.NN.Layers.Operations.ActivationNameImage
 import CORALean.NN.Layers.Operations.ProductLineBackward
 import CORALean.NN.Layers.Operations.ProductSetPlaneBackward
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 
 /-!
-# The ops `nnLayer.derivative` and `nnLayer.productBackward`
+# The ops `nnLayer.derivative`, `activationImage` and `productBackward`
 
 `derivative` is the range of the derivative of an activation over boxes, neuron by neuron
 (`ActivationName.derivRange_mem`, `ActivationName.fn_hasDerivAt`), or a product's
-partial derivatives (`productDerivative_hasDerivAt`). `productBackward` takes rows on a product
+partial derivatives (`productDerivative_hasDerivAt`). `activationImage` is the image of a box under
+an activation (`ActivationName.image_mem`). `productBackward` takes rows on a product
 layer's outputs to rows on its operands (`productLineBackward_le`), with `mix` and `side`
 at planes of each row's own (`productSetPlaneBackward_le`).
 
@@ -23,7 +25,7 @@ at planes of each row's own (`productSetPlaneBackward_le`).
 
 -- Authors:       Claude Opus 5.6
 -- Written:       24-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -85,6 +87,23 @@ def layerDerivativeOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
         productDerivative fun i => u (Fin.cast h i)⟩
       pure [("slope", printIntervalVec dops.showExact D)]
     else throw s!"{op}: a product needs an even width, not {m}"
+
+/-- The images of the boxes `[l, u]` under `activation` (`ActivationName.image_mem`). -/
+def layerImageOp (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  let op := "activationImage"
+  checkFields op req ["activation", "l", "u", "k"]
+  let ⟨m, l⟩ ← parseVecDyn dops.readExact (← field req "l")
+  let u ← parseVecFixed dops.readExact m (← field req "u")
+  if !(List.finRange m).all fun i => FloatOps.le (l i) (u i) then
+    throw s!"{op}: `l` must not be above `u`"
+  let k ← if (fieldOpt req "k").isSome then natField req "k" else pure 12
+  let some f ← aux_name op req | throw s!"{op}: a product has no image"
+  let D ← (List.finRange m).mapM fun i => match f.image k 24 (l i) (u i) with
+    | some I => pure I
+    | none => throw s!"{op}: an exponential's argument is above `2 ^ k / 2`"
+  pure [("image", printIntervalVec dops.showExact
+    ⟨fun i : Fin m => (D.getD i ⟨FloatOps.zero, FloatOps.zero⟩).inf,
+      fun i => (D.getD i ⟨FloatOps.zero, FloatOps.zero⟩).sup⟩)]
 
 /-- The rows `Lambda` on a product's outputs, their constants `c`, before the layer, at a
 positive least scale `τ` and the margins `w₁`, `w₂` of the line. -/

@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Layers.Theorems.ActivationNameImageMem
 public import CORALean.NN.Layers.Theorems.LineJacobianIsDerivativeOfDoubled
 public import CORALean.NN.Layers.Theorems.SquareChordTangentRelaxationLineJacobian
 public import CORALean.NN.Layers.Theorems.GuardedNameRangeMem

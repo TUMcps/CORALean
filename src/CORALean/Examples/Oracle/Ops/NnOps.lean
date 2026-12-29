@@ -683,8 +683,8 @@ def parseControlNet (dops : DtypeOps 𝕋) (name : String) (req : Json) (n : ℕ
 /-- Every op of `nnLayer.`, without the prefix. -/
 def nnLayerOpNames : List String :=
   [ "evaluateZonotope", "evaluatePolyZonotope", "relaxation", "productLine",
-    "productPlanes", "productBackward", "derivative", "lineJacobian", "softmaxSumBounds",
-    "softmaxUpperLine" ] ++
+    "productPlanes", "productBackward", "derivative", "activationImage", "lineJacobian",
+    "softmaxSumBounds", "softmaxUpperLine" ] ++
     nnFormLayerOpNames ++ [ "backpropZonotopeBatch", "polyError" ] ++ nnRegionOpNames
 
 /-- Every op of `neuralNetwork.`, without the prefix. -/
@@ -704,6 +704,7 @@ def handleNnLayerOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option R
   | "relaxation" => some (aux_relaxation dops req)
   | "productPlanes" => some (aux_productPlanes dops req)
   | "derivative" => some (layerDerivativeOp dops req)
+  | "activationImage" => some (layerImageOp dops req)
   | "lineJacobian" => some (lineJacobianOp dops req)
   | "productBackward" => some (do
     productBackwardOp dops req (← tinyOf dops req)

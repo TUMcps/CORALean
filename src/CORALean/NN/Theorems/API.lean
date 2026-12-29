@@ -6,6 +6,7 @@ public import CORALean.NN.Theorems.ActNetEnclosuresEncloses
 public import CORALean.NN.Theorems.ActNetLayerNetContainsAt
 public import CORALean.NN.Theorems.ActivationKindMergeValuesIff
 public import CORALean.NN.Theorems.ActivationLipschitz
+public import CORALean.NN.Theorems.AffineReluNetComputedSubMarginLe
 public import CORALean.NN.Theorems.AtScheduleEval
 public import CORALean.NN.Theorems.BackpropEqFDerivTranspose
 public import CORALean.NN.Theorems.BackpropEqTranspose
