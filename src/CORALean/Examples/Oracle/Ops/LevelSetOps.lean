@@ -146,7 +146,7 @@ def handleLevelSetIntersectSound (dops : DtypeOps 𝕋) (req : Json) : Resp := d
       ("Z", printPolyZonotope dops.showExact P)]
 
 /-- The comparison `le`, `lt` or `eq` of a constraint. -/
-private def aux_compOp (j : Json) : Except String CORALean.Real.CompOp := do
+def parseCompOp (j : Json) : Except String CORALean.Real.CompOp := do
   match (← field j "op").getStr? with
   | .ok "le" => pure .le
   | .ok "lt" => pure .lt
@@ -159,7 +159,7 @@ def handleLevelSetDecideBox (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "decideBox" req ["n", "constraints", "lo", "hi", "tol", "p"]
   let n ← natField req "n"
   let cs ← (← arrField req "constraints").toList.mapM fun j => do
-    pure (← parseDynExpr dops n 0 (← field j "f"), ← aux_compOp j)
+    pure (← parseDynExpr dops n 0 (← field j "f"), ← parseCompOp j)
   let B : Interval (Vec 𝕋 n) := ⟨← parseVecFixed dops.readExact n (← field req "lo"),
     ← parseVecFixed dops.readExact n (← field req "hi")⟩
   let tol ← aux_scalar dops req "tol"
@@ -188,7 +188,7 @@ private def aux_exprSet (dops : DtypeOps 𝕋) (req : Json) : Except String (Exp
     let e ← match j.getNat? with
       | .ok k => program.getD k (.error s!"levelSet: no step {k}")
       | .error _ => throw "levelSet: `f` lists steps"
-    pure (e, ← aux_compOp (Json.mkObj [("op", op)]))
+    pure (e, ← parseCompOp (Json.mkObj [("op", op)]))
   pure ⟨cs.toList⟩
 
 /-- A set as its `trees` and `ops`; `null` without constraints, CORA.cpp's `nullopt`. -/

@@ -41,6 +41,9 @@ public import CORALean.HybridDynamics.Definitions.RegionOptions
 public import CORALean.HybridDynamics.Definitions.SoundQueue
 public import CORALean.HybridDynamics.Definitions.LevelSetOfTrees
 public import CORALean.HybridDynamics.Definitions.NonlinearResetOfDynExpr
+public import CORALean.HybridDynamics.Definitions.StoredAutomaton
+public import CORALean.HybridDynamics.Definitions.StoredSame
+public import CORALean.HybridDynamics.Definitions.StoredWellFormed
 
 /-!
 # What a hybrid automaton means

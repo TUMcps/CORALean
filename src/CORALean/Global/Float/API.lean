@@ -58,6 +58,7 @@ public import CORALean.Global.Float.ToExact
 public import CORALean.Global.Float.ToRealMatMulVec
 public import CORALean.Global.Float.TrigRange
 public import CORALean.Global.Float.TwoSumExact
+public import CORALean.Global.Float.WithinTolMul
 public import CORALean.Global.Float.WithinTolQuot
 public import CORALean.Global.Float.WithinTolQuotReal
 

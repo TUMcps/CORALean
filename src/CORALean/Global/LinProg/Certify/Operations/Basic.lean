@@ -29,6 +29,18 @@ open CORALean.Float FloatOps
 variable {𝕋 : Type} [FloatOps 𝕋]
 
 
+-- =======================================  `boxProgram`  ======================================= --
+-- Authors:       Claude Opus 5.6
+-- Written:       28-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The program without a cost of `m` variables in the unit box on the rows `A x = b`. -/
+def boxProgram (m : ℕ) (A : Array (Array 𝕋)) (b : Array 𝕋) : LinProg 𝕋 :=
+  { n := m, f := #[], Aineq := #[], bineq := #[], Aeq := A.foldl (· ++ ·) #[], beq := b
+    lb := Array.replicate m (neg one), ub := Array.replicate m one }
+
+
 -- ==========================================  `eqAt`  ========================================== --
 -- Authors:       Claude Opus 5.5, Claude Sonnet 5.6
 -- Written:       21-December-2026

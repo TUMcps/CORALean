@@ -8,15 +8,20 @@ public import CORALean.ContSet.Ellipsoid.Float.Operations.CartProd
 public import CORALean.ContSet.Ellipsoid.Float.Operations.CartProdVec
 public import CORALean.ContSet.Ellipsoid.Float.Operations.CenterResidual
 public import CORALean.ContSet.Ellipsoid.Float.Operations.CholFactor
+public import CORALean.ContSet.Ellipsoid.Float.Operations.ContainsExact
 public import CORALean.ContSet.Ellipsoid.Float.Operations.GeneratorColumnsCora
 public import CORALean.ContSet.Ellipsoid.Float.Operations.ContainsPoint
+public import CORALean.ContSet.Ellipsoid.Float.Operations.ContainsWeighted
 public import CORALean.ContSet.Ellipsoid.Float.Operations.EllipsoidNormUb
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Enclose
 public import CORALean.ContSet.Ellipsoid.Float.Operations.EnclosePointsCov
 public import CORALean.ContSet.Ellipsoid.Float.Operations.ExcludesPoint
+public import CORALean.ContSet.Ellipsoid.Float.Operations.HoldsOffset
+public import CORALean.ContSet.Ellipsoid.Float.Operations.HoldsShifted
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Inflate
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IntersectStripGollamudi
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IntersectStripLiu
+public import CORALean.ContSet.Ellipsoid.Float.Operations.IsBadDirExact
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IsBigger
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IsFullDim
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IsGoodDir
@@ -25,6 +30,7 @@ public import CORALean.ContSet.Ellipsoid.Float.Operations.IsPsd
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IsSymm
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Isequal
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Materialise
+public import CORALean.ContSet.Ellipsoid.Float.Operations.MeetsShifted
 public import CORALean.ContSet.Ellipsoid.Float.Operations.MinkDiffPoint
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Mtimes
 public import CORALean.ContSet.Ellipsoid.Float.Operations.MtimesCora
@@ -45,6 +51,7 @@ public import CORALean.ContSet.Ellipsoid.Float.Operations.Radius
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Reindex
 public import CORALean.ContSet.Ellipsoid.Float.Operations.RepresentsaOrigin
 public import CORALean.ContSet.Ellipsoid.Float.Operations.RepresentsaPoint
+public import CORALean.ContSet.Ellipsoid.Float.Operations.ShapeQ
 public import CORALean.ContSet.Ellipsoid.Float.Operations.SupportBound
 public import CORALean.ContSet.Ellipsoid.Float.Operations.SupportFuncUp
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Vertices

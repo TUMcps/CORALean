@@ -81,3 +81,6 @@ the product reset and of the outputs.
 
 
 **`resolve` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): not run: witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup).
+
+**`isequal`, `eq`, `ne` — CORA.cpp's verdict at tolerance 0.** The components are compared as the functions of a nonlinear system:
+[`DynExpr.sameFunction_eval`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprSameFunctionEval.lean).

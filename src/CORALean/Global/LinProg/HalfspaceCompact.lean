@@ -3,6 +3,7 @@ module
 public import CORALean.Global.LinProg.HalfspaceRows
 public import CORALean.Global.Float.FloatOps
 public import CORALean.Global.Float.RatUp
+public import CORALean.Global.Float.WithinTolMul
 public import CORALean.Global.StepOf
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
@@ -49,25 +50,13 @@ namespace HalfspaceCompact
 @[step_of HalfspaceRows.normalizeOffsetsFloat]
 def step_abs (x : 𝕋) : 𝕋 := if le zero x then x else FloatOps.neg x
 
-/-- `within_tol(a, b, tol)`: equal, else not infinite and `|a - b| ≤ tol` or
-`|a - b| ≤ tol · fmin(|a|, |b|)`. -/
-@[step_of HalfspaceRows.normalizeOffsetsFloat]
-def step_withinTol (a b tol : 𝕋) : Bool :=
-  let inf : 𝕋 := divUp one zero
-  if le a b && le b a then true
-  else if le inf (step_abs a) || le inf (step_abs b) then false
-  else
-    let d := step_abs (addUp a (FloatOps.neg b))
-    let m := if ltStrict (step_abs b) (step_abs a) then step_abs b else step_abs a
-    le d tol || le d (mulUp tol m)
-
 /-- `eps`, `2^-52`. -/
 @[step_of HalfspaceRows.normalizeOffsetsFloat]
 def step_eps : 𝕋 := ratUp ((1 : ℚ) / 2 ^ 52)
 
 /-- Zero up to eps. -/
 @[step_of HalfspaceRows.normalizeOffsetsFloat]
-def step_isZero (x : 𝕋) : Bool := step_withinTol x zero step_eps
+def step_isZero (x : 𝕋) : Bool := withinTolMul step_eps x zero
 
 /-- The row divided entry by entry. -/
 @[step_of HalfspaceRows.normalizeOffsetsFloat]
@@ -212,11 +201,11 @@ def HalfspaceRows.compactZerosFloat (H : HalfspaceRows 𝕋) (tol : 𝕋) : Half
   -- 1. a zero row without a solution: the set is empty
   let badIneq := (List.range H.A.size).any fun i =>
     let c := H.b.getD i zero
-    step_exactZeroRow (H.A.getD i #[]) && ltStrict c zero && !step_withinTol c zero tol
+    step_exactZeroRow (H.A.getD i #[]) && ltStrict c zero && !withinTolMul tol c zero
   let badEq := (List.range H.Ae.size).any fun i =>
     let c := H.be.getD i zero
     step_exactZeroRow (H.Ae.getD i #[]) && (ltStrict c zero || ltStrict zero c) &&
-      !step_withinTol c zero tol
+      !withinTolMul tol c zero
   if badIneq || badEq then ({ H with A := #[], b := #[], Ae := #[], be := #[] }, true)
   else
     -- 2. the zero rows go

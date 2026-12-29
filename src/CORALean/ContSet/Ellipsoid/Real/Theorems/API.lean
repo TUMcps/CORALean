@@ -116,6 +116,7 @@ public import CORALean.ContSet.Ellipsoid.Real.Theorems.GoffinSpec
 public import CORALean.ContSet.Ellipsoid.Real.Theorems.CenterOfMinVolume
 public import CORALean.ContSet.Ellipsoid.Real.Theorems.SumNotToSet
 public import CORALean.ContSet.Ellipsoid.Real.Theorems.ApplyMulVec
+public import CORALean.ContSet.Ellipsoid.Real.Theorems.MemToSetIffDot
 
 /-!
 # What an ellipsoid guarantees, collected

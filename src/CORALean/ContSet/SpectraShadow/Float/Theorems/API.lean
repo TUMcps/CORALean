@@ -4,14 +4,18 @@ public import CORALean.ContSet.SpectraShadow.Float.Theorems.Basic
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.CartProdOuter
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.AbsorbRoundingNominal
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.AbsorbRoundingOuter
+public import CORALean.ContSet.SpectraShadow.Float.Theorems.BoundedCertifiedSound
+public import CORALean.ContSet.SpectraShadow.Float.Theorems.ContainsCertifiedNear
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.ContainsPointSound
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.ConvHullOuter
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.Convex
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.DualBoundLe
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.EmptyExact
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.GenerateESumRepExact
+public import CORALean.ContSet.SpectraShadow.Float.Theorems.ImpliedRowsSound
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.InfExact
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.InterOuter
+public import CORALean.ContSet.SpectraShadow.Float.Theorems.InteriorCertifiedSound
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.IsBoundedSound
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.LinCombOuter
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.LmiBlockDiagDiagonal
@@ -29,6 +33,10 @@ public import CORALean.ContSet.SpectraShadow.Float.Theorems.RepresentsaPointSoun
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.ToRealMatBlockDiag
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.ToRealMatConstZero
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.IsFullDimSound
+public import CORALean.ContSet.SpectraShadow.Float.Theorems.LmiHoldsSound
+public import CORALean.ContSet.SpectraShadow.Float.Theorems.PointCertifiedSound
+public import CORALean.ContSet.SpectraShadow.Float.Theorems.SupportCertifiedOuter
+public import CORALean.ContSet.SpectraShadow.Float.Theorems.ZonotopeCertifiedOuter
 
 /-!
 # What a float spectrahedral shadow guarantees, collected

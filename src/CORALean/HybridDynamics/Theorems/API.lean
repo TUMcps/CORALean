@@ -153,6 +153,7 @@ public import CORALean.HybridDynamics.Theorems.GuardRegionMissFloatSound
 public import CORALean.HybridDynamics.Theorems.IsRunUntilDwellIsRunAt
 public import CORALean.HybridDynamics.Theorems.TrajectoryErrorFloatOuter
 public import CORALean.HybridDynamics.Theorems.IsTrajectoryOfHasDerivWithinAt
+public import CORALean.HybridDynamics.Theorems.LevelSetCompactTreesExact
 public import CORALean.HybridDynamics.Theorems.LinearTubeFloatOuter
 public import CORALean.HybridDynamics.Theorems.LocationSoundVisitFloatEnclosesStays
 public import CORALean.HybridDynamics.Theorems.PinCrossingFloatOuter
@@ -166,11 +167,18 @@ public import CORALean.HybridDynamics.Theorems.StepTimeFloatMem
 public import CORALean.HybridDynamics.Theorems.LevelSetFunHanFloatMem
 public import CORALean.HybridDynamics.Theorems.LevelSetContainsBoxFloatSound
 public import CORALean.HybridDynamics.Theorems.LevelSetIsIntersectingBoxFloatOuter
+public import CORALean.HybridDynamics.Theorems.LevelSetIsequalTreesExact
+public import CORALean.HybridDynamics.Theorems.LevelSetMemOfTreesIff
 public import CORALean.HybridDynamics.Theorems.NonlinearResetFloatModelOfDynExprEncloses
 public import CORALean.HybridDynamics.Theorems.LinearResetResolveCoraApply
 public import CORALean.HybridDynamics.Theorems.LinearResetSynchronizeCoraApply
 public import CORALean.HybridDynamics.Theorems.NonlinearResetResolveCoraApply
 public import CORALean.HybridDynamics.Theorems.InstantJumpsSpec
+public import CORALean.HybridDynamics.Theorems.StoredAutomatonIsequalFloatExact
+public import CORALean.HybridDynamics.Theorems.StoredFieldsIsequalFloatExact
+public import CORALean.HybridDynamics.Theorems.StoredLocationIsequalFloatExact
+public import CORALean.HybridDynamics.Theorems.StoredParallelIsequalFloatExact
+public import CORALean.HybridDynamics.Theorems.StoredTransitionIsequalFloatExact
 
 /-!
 # What a hybrid run guarantees, collected

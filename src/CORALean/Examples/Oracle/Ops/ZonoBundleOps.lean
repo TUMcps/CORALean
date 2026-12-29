@@ -28,6 +28,8 @@ import CORALean.ContSet.ZonoBundle.Float.Operations.Shrink
 import CORALean.ContSet.ZonoBundle.Float.Operations.Split
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.SetCodec
+import CORALean.Examples.Oracle.Ops.WireScalars
+import CORALean.Global.LinProg.Certify.Operations.HostIsFullDimCertified
 import CORALean.Specification.Instances
 import CORALean.ContSet.ZonoBundle.Float.Operations.BoundDotDual
 
@@ -151,7 +153,7 @@ def zonoBundleOpNames : List String :=
     "project", "quadMap",
     "quadMapCora", "encloseCora", "reduce", "reduceCombined", "replace", "representsa", "shrink",
     "supportFunc", "zonotope",
-    "convHull", "polytope", "split" ]
+    "convHull", "polytope", "split", "isFullDimExact" ]
 
 /-- `op` of `zonoBundle.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -195,6 +197,15 @@ def handleZonoBundleOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Optio
       let d ← parseZonoBundle dops.readExact (← field req "zB")
       let f ← parseVecFixed dops.readExact d.n (← field req "factor")
       pure [aux_set dops "zB" (ZonoBundle.enlarge d.zB f)])
+  -- the members and their intersection `Z` as the solver sees it
+  | "isFullDimExact" => some (do
+      checkFields op req ["members", "Z", "tol"]
+      let Z ← readHostConZonotope dops (← field req "Z")
+      let Zs ← (← arrField req "members").mapM (readHostConZonotope dops)
+      if Zs.any fun M => M.n ≠ Z.n || !M.b.isEmpty then
+        throw "isFullDimExact: the members are zonotopes of the dimension of `Z`"
+      let tol ← readFloatScalar dops "tol" (← field req "tol")
+      valueBool (HostConZonotope.isFullDimCertified tol (HostConZonotope.exactBundle Z.n Zs) Z))
   -- from `interval` on; `build`: the constructed bundle and its box
   | "build" => some (do
       checkFields op req ["zB"]

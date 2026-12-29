@@ -240,3 +240,11 @@ box `q ± sqrt(diag(Q))` in the error box.
 **`zonotope` — cora-issue, `'outer:norm_bnd'`.** The mode passes the check of the inputs, but the `switch` of `@ellipsoid/zonotope.m` has the case `'outer:norm:bnd'`, so no case matches and `Z` is not assigned. MATLAB R2024b, CORA v2026.1.0 (904a444): zonotope(ellipsoid(`[4 1;1 2]`),'outer:norm_bnd') errors: Output argument "Z" (and possibly others) not assigned a value (confirmed).
 
 **`plus` — cora-issue, flat summands.** `private/priv_plusEllipsoid.m` rotates the cell array itself (`T'*E_cell`) when the sum of the shapes is singular. Behind that line the result is mapped back with `T'` instead of `T` (read from the source). MATLAB R2024b, CORA v2026.1.0 (904a444): with v = (1,2,3), w = (1,0,-1), plus(ellipsoid(v*v'+w*w'),ellipsoid(4*v*v'+w*w'),'outer') errors: Undefined function 'mtimes' for input arguments of type 'cell' (confirmed).
+
+**`contains_`, `isIntersecting_`, `isBadDir` — CORA.cpp's checked verdicts.** Decided over the rationals from the stored values, by a test of positive semi-definiteness
+([`negativeDirection_eq_none`](../../../src/CORALean/Global/LinProg/Certify/Theorems/NegativeDirectionEqNone.lean)). A point is held by
+[`Ellipsoid.holdsOffset_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/HoldsOffsetSound.lean), an ellipsoid by [`Ellipsoid.holdsShifted_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/HoldsShiftedSound.lean),
+all of them and zonotopes by [`Ellipsoid.containsExact_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/ContainsExactSound.lean), or by weights
+[`Ellipsoid.containsWeighted_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/ContainsWeightedSound.lean); at tolerance zero by [`Ellipsoid.shapeQ_zero`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/ShapeQZero.lean) in the ellipsoid itself.
+Two ellipsoids are apart by [`Ellipsoid.meetsShifted_apart`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/MeetsShiftedApart.lean), a direction is bad by
+[`Ellipsoid.isBadDirExact_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/IsBadDirExactSound.lean).

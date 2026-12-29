@@ -136,3 +136,8 @@ named factor vector.
 **`representsa_` — cora-issue, the empty set.** `representsa` passes `splits = 0`, which `contractPoly.m` does not read as no splits (it tests `isempty`), so its loop contracts nothing and an empty set is not found empty. MATLAB R2024b, CORA v2026.1.0 (904a444): representsa(conPolyZono(0,1,1,1,2,1),'emptySet'), whose constraint is a1 = 2, returns 0 (confirmed).
 
 **`contains_` — MATLAB run, a further witness.** MATLAB R2024b, CORA v2026.1.0 (904a444): for cPZ = conPolyZono(0,`[0 1]`,`eye(2)`,`[1 0]`,-1.5,`eye(2)`), which is empty (the constraint is a1 = -1.5), contains(cPZ,0.5,'approx') returns 1 (confirmed).
+
+**`contains_` — CORA.cpp's checked verdict for a point.** The constraints are further polynomials with the target zero:
+[`ConPolyZono.containsCertified_sound`](../../../src/CORALean/ContSet/ConPolyZono/Float/Theorems/ContainsCertifiedSound.lean),
+[`newtonTestTerms_zero`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/NewtonTestTermsZero.lean),
+[`zeroCertified_sound`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/ZeroCertifiedSound.lean).

@@ -1,4 +1,5 @@
 import CORALean.ContDynamics.LinearSysDT.Operations.CanonicalFloat
+import CORALean.ContDynamics.LinearSysDT.Operations.ConformCertified
 import CORALean.ContDynamics.LinearSysDT.Operations.ObserveDataCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObserveIntervalCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObservePropagationCoraFloat
@@ -7,6 +8,7 @@ import CORALean.ContDynamics.LinearSysDT.Operations.Reach
 import CORALean.ContSet.Zonotope.Float.Instances
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.SetCodec
+import CORALean.Examples.Oracle.Ops.WireScalars
 
 /-!
 # `linearSysDT.*`: the reachable sets, and CORA.cpp's set-based observers
@@ -211,7 +213,66 @@ def handleObserveInterval (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of `linearSysDT.`. -/
 def linearSysDTOpNames : List String :=
-  ["observeStripBased", "observePropagation", "observeInterval", "reach"]
+  ["observeStripBased", "observePropagation", "observeInterval", "reach", "conformExact"]
+
+/-- The matrix `name` of the request, zero if it has none. -/
+private def aux_matOr (dops : DtypeOps 𝕋) (r c : Nat) (name : String) (req : Json) :
+    Except String (Mat 𝕋 r c) := do
+  pure ((← aux_optMat dops r c name req).getD fun _ _ => zero)
+
+/-- The set `name` of the request, the origin if it has none. -/
+private def aux_setOr (dops : DtypeOps 𝕋) (d : Nat) (name : String) (req : Json) :
+    Except String (Zonotope (Vec 𝕋 d)) :=
+  match fieldOpt req name with
+  | none => pure { h := 0, c := fun _ => zero, G := Fin.elim0, I_error := ⟨0, 0⟩ }
+  | some j => parseZonotopeFixed dops.readExact d j
+
+/-- One measurement `{"k", "y", "a"}`: the step, the outputs (`null` where not measured) and the
+solver's factors (`null` without any). -/
+private def aux_sample (dops : DtypeOps 𝕋) (q : Nat) (j : Json) :
+    Except String (Nat × (Fin q → Option 𝕋) × Option (Array ℚ)) := do
+  let y ← (← arrField j "y").mapM fun v =>
+    match v with
+    | .null => pure none
+    | v => do some <$> readFloatScalar dops "y" v
+  if y.size ≠ q then throw s!"`y` has {y.size} entries, expected {q}"
+  let a ← match fieldOpt j "a" with
+    | none | some .null => pure none
+    | some _ => do
+      if !finiteFields j ["a"] then throw "`a`: factors are finite"
+      pure (some ((← readFloatScalars dops j "a").map ToRat.toRat))
+  pure (← natField j "k", fun i => y.getD i none, a)
+
+/-- `linearSysDT.conformExact`: for one test case (`x0`, the rows of `u`) and its `samples`, whether
+the factors of each prove its outputs. The matrices are `A`, `B`, `c`, `C`, `D`, `k`, `E` and `F`
+as in `linearSysDT.reach`, the sets `X0`, `U`, `W` and `V`; what is left out is zero. -/
+def handleConformExact (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  let n ← natField (← field req "A") "cols"
+  let q ← natField (← field req "C") "rows"
+  -- a dimension by the columns of the matrix, else by the center of the set
+  let cols := fun (M S : String) => ((aux_cols req M).orElse fun _ =>
+    (fieldOpt req S).bind fun j =>
+      (fieldOpt j "c").bind fun c => (natField c "rows").toOption).getD 0
+  let (m, r, s) := (cols "B" "U", cols "E" "W", cols "F" "V")
+  let sys : LinearSysDT 𝕋 n :=
+    { m, q, r, s, dt := one
+      A := ← aux_matOr dops n n "A" req, B := ← aux_matOr dops n m "B" req
+      C := ← aux_matOr dops q n "C" req, D := ← aux_matOr dops q m "D" req
+      E := ← aux_matOr dops n r "E" req, F := ← aux_matOr dops q s "F" req
+      c := (← aux_optVec dops n "c" req).getD fun _ => zero
+      k := (← aux_optVec dops q "k" req).getD fun _ => zero }
+  -- the sets, the test case and the measurements
+  let (X₀, U) := (← aux_setOr dops n "X0" req, ← aux_setOr dops m "U" req)
+  let (W, V) := (← aux_setOr dops r "W" req, ← aux_setOr dops s "V" req)
+  let x0 ← parseVecFixed dops.readExact n (← field req "x0")
+  let rows := (← match fieldOpt req "u" with
+    | some j => aux_rows dops m j
+    | none => pure []).toArray
+  let u := fun j => rows.getD j fun _ => zero
+  let tol ← dops.readExact "tol" (← scalarField req "tol")
+  let samples ← (← arrField req "samples").mapM (aux_sample dops q)
+  pure [("value", .arr (samples.map fun (k, y, a) =>
+    .bool (sys.conformCertified X₀ U W V tol x0 u k y a)))]
 
 /-- `op` of `linearSysDT.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -221,6 +282,7 @@ def handleLinearSysDTOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
   | "observePropagation" => some (handleObservePropagation dops req)
   | "observeInterval" => some (handleObserveInterval dops req)
   | "reach" => some (handleLinearSysDTReach dops req)
+  | "conformExact" => some (handleConformExact dops req)
   | _ => none
 
 end CORALean.Oracle

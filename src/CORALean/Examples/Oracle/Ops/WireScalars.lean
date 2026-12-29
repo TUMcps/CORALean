@@ -1,3 +1,5 @@
+import CORALean.Global.LinProg.HalfspaceRows
+import CORALean.Global.LinProg.HostConZonotope
 import CORALean.Examples.Oracle.Ops.OpCommon
 
 /-!
@@ -129,6 +131,17 @@ def finiteFields (j : Json) (names : List String) : Bool :=
     | none | some Json.null => true
     | some v => isFiniteWire v
 
+/-- The candidates for a common zero in the field `hints`, each `{"a", "ind", "C"}`: the point, the
+free variables and the approximate inverse, row by row. -/
+def readZeroHints (dops : DtypeOps 𝕋) (req : Json) :
+    Except String (List (Array ℚ × Array ℕ × Array (Array ℚ))) := do
+  (← arrField req "hints").toList.mapM fun j => do
+    if !finiteFields j ["a", "C"] then throw "`hints`: a certificate needs finite values"
+    let a ← readFloatScalars dops j "a"
+    let ind ← natArrField j "ind"
+    let C ← readFloatRows dops j "C" ind.size
+    pure (a.map ToRat.toRat, ind, C.map (·.map ToRat.toRat))
+
 /-- `j` without the rows whose offset in the list `b` is `"inf"`, which bound nothing: those of `b`
 and of `A`, a list of rows, or with `flat` a row-major list of that many columns. -/
 def dropVacuousRows (j : Json) (A b : String) (flat : Option ℕ := none) : Json :=
@@ -142,6 +155,39 @@ def dropVacuousRows (j : Json) (A b : String) (flat : Option ℕ := none) : Json
     (j.setObjVal! A (.arr kept.toArray)).setObjVal! b
       (.arr (keep.map (offsets.getD · .null)).toArray)
   | _, _ => j
+
+/-- The polytope in field `name`, `{"n", "A", "b", "Ae", "be"}`, by its rows. -/
+def readHalfspaceRows (dops : DtypeOps 𝕋) (req : Json) (name : String) :
+    Except String (HalfspaceRows 𝕋) := do
+  let j ← field req name
+  let n ← natField j "n"
+  let A ← readFloatRows dops j "A" n
+  let b ← readFloatScalars dops j "b"
+  let Ae ← readFloatRows dops j "Ae" n
+  let be ← readFloatScalars dops j "be"
+  if A.size ≠ b.size || Ae.size ≠ be.size then
+    throw "polytope programs: `A` and `b`, `Ae` and `be` need as many rows as offsets"
+  pure { n, A, b, Ae, be }
+
+/-- The same for a certificate: without its rows of offset `"inf"`, the rest finite. -/
+def readFiniteRows (dops : DtypeOps 𝕋) (req : Json) (name : String) :
+    Except String (HalfspaceRows 𝕋) := do
+  let P := dropVacuousRows (← field req name) "A" "b"
+  if !finiteFields P ["A", "b", "Ae", "be"] then
+    throw s!"`{name}`: a certificate needs finite rows"
+  readHalfspaceRows dops (Json.mkObj [(name, P)]) name
+
+/-- A constrained zonotope by its rows, `{"n", "m", "c", "G", "A", "b"}`; without `A` a zonotope. -/
+def readHostConZonotope (dops : DtypeOps 𝕋) (j : Json) : Except String (HostConZonotope 𝕋) := do
+  let n ← natField j "n"
+  let m ← natField j "m"
+  let c ← readFloatScalars dops j "c"
+  let G ← readFloatRows dops j "G" m
+  let A ← readFloatRows dops j "A" m
+  let b ← readFloatScalars dops j "b"
+  if c.size ≠ n || G.size ≠ n || A.size ≠ b.size then
+    throw "a constrained zonotope needs `n` entries of `c` and `G`, and a row of `A` per offset"
+  pure { n, m, c, G, A, b }
 
 /-- A certified scalar for the wire, `null` if there is none. -/
 def showCertified (dops : DtypeOps 𝕋) : Option 𝕋 → Json

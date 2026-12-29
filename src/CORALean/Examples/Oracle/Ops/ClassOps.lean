@@ -5,6 +5,7 @@ import CORALean.Examples.Oracle.Ops.ConZonotopeOps
 import CORALean.Examples.Oracle.Ops.ConZonotopeProgramOps
 import CORALean.Examples.Oracle.Ops.ConversionOps
 import CORALean.Examples.Oracle.Ops.EllipsoidOps
+import CORALean.Examples.Oracle.Ops.EllipsoidVerdictOps
 import CORALean.Examples.Oracle.Ops.EmptySetOps
 import CORALean.Examples.Oracle.Ops.FiniteSignalOps
 import CORALean.Examples.Oracle.Ops.FloatPrimitivesOps
@@ -45,7 +46,9 @@ import CORALean.Examples.Oracle.Ops.ResetSoundOps
 import CORALean.Examples.Oracle.Ops.RtlOps
 import CORALean.Examples.Oracle.Ops.SignalOps
 import CORALean.Examples.Oracle.Ops.SparseMatrixOps
+import CORALean.Examples.Oracle.Ops.SameFunctionOps
 import CORALean.Examples.Oracle.Ops.SpectraShadowOps
+import CORALean.Examples.Oracle.Ops.SpectraShadowVerdictOps
 import CORALean.Examples.Oracle.Ops.SpecificationOps
 import CORALean.Examples.Oracle.Ops.StlIntervalOps
 import CORALean.Examples.Oracle.Ops.StlOps
@@ -94,10 +97,12 @@ def classOpNames : List String :=
   polytopeOpNames.map ("polytope." ++ ·) ++ polytopeProgramOpNames.map ("polytope." ++ ·) ++
   polygonOpNames.map ("polygon." ++ ·) ++
   ellipsoidOpNames.map ("ellipsoid." ++ ·) ++
+  ellipsoidVerdictOpNames.map ("ellipsoid." ++ ·) ++
   capsuleOpNames.map ("capsule." ++ ·) ++ emptySetOpNames.map ("emptySet." ++ ·) ++
   fullspaceOpNames.map ("fullspace." ++ ·) ++ intervalMatrixOpNames.map ("intervalMatrix." ++ ·) ++
   matZonotopeOpNames.map ("matZonotope." ++ ·) ++ matPolytopeOpNames.map ("matPolytope." ++ ·) ++
   spectraShadowOpNames.map ("spectraShadow." ++ ·) ++
+  spectraShadowVerdictOpNames.map ("spectraShadow." ++ ·) ++
   specificationOpNames.map ("specification." ++ ·) ++ stlOpNames.map ("stl." ++ ·) ++
   stlIntervalOpNames.map ("stlInterval." ++ ·) ++
   -- the truth values and the logic signals
@@ -138,7 +143,7 @@ def classOpNames : List String :=
   sparseMatrixOpNames.map ("sparseMatrix." ++ ·) ++ partitionOpNames.map ("partition." ++ ·)
   -- the discrete dynamics
   ++ markovChainOpNames.map ("markovChain." ++ ·) ++ systemBuildOpNames ++ objectBuildOpNames ++
-    isequalOpNames
+    isequalOpNames ++ sameFunctionOpNames
 
 /-- `"<cls>.<name>"` at the scalar `dops` names; `none` if the class does not serve it. -/
 @[noinline, nospecialize]
@@ -158,9 +163,11 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "polytope" => (handlePolytopeOp dops name req).orElse fun _ =>
     handlePolytopeProgramOp dops name req
   | "polygon" => handlePolygonOp dops name req
-  | "ellipsoid" => handleEllipsoidOp dops name req
+  | "ellipsoid" => (handleEllipsoidOp dops name req).orElse fun _ =>
+    handleEllipsoidVerdictOp dops name req
   | "capsule" => handleCapsuleOp dops name req
-  | "spectraShadow" => handleSpectraShadowOp dops name req
+  | "spectraShadow" => (handleSpectraShadowOp dops name req).orElse fun _ =>
+    handleSpectraShadowVerdictOp dops name req
   | "emptySet" => handleEmptySetOp dops name req
   | "fullspace" => handleFullspaceOp dops name req
   -- the matrices
@@ -185,26 +192,33 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
     (handleNonlinearReachDTOp dops cls name req).orElse fun _ =>
     handleSystemBuildOp dops cls name req
   | "krylov" => handleKrylovOp dops name req
-  | "location" => (handleLocationOp dops name req).orElse fun _ =>
+  | "location" => (handleIsequalOp dops cls name req).orElse fun _ =>
+    (handleLocationOp dops name req).orElse fun _ =>
     handleObjectBuildOp dops cls name req
+  -- the resets and the components of a hybrid automaton
   | "linearReset" => (handleIsequalOp dops cls name req).orElse fun _ =>
     (handleLinearResetOp dops name req).orElse fun _ =>
     handleLinearResetSoundOp dops name req
-  | "nonlinearReset" => (handleNonlinearResetOp dops name req).orElse fun _ =>
+  | "nonlinearReset" => (handleSameFunctionOp dops cls name req).orElse fun _ =>
+    (handleNonlinearResetOp dops name req).orElse fun _ =>
     (handleNonlinearResetBoxOp dops name req).orElse fun _ =>
     handleSystemBuildOp dops cls name req
-  | "parallelHybridAutomaton" => handleParallelHybridAutomatonOp dops name req
+  | "parallelHybridAutomaton" => (handleIsequalOp dops cls name req).orElse fun _ =>
+    handleParallelHybridAutomatonOp dops name req
   | "linParamSys" => (handleLinParamSysOp dops name req).orElse fun _ =>
     handleObjectBuildOp dops cls name req
   | "linProbSys" => handleObjectBuildOp dops cls name req
-  | "nonlinearSys" => handleNonlinearSysOp dops name req
+  | "nonlinearSys" => (handleSameFunctionOp dops cls name req).orElse fun _ =>
+    handleNonlinearSysOp dops name req
   | "nonlinDASys" => (handleNonlinDASysOp dops name req).orElse fun _ =>
     handleSystemBuildOp dops cls name req
   -- the systems that are only built
   | "nonlinParamSys" => handleSystemBuildOp dops cls name req
-  | "transition" => (handleTransitionOp dops name req).orElse fun _ =>
+  | "transition" => (handleIsequalOp dops cls name req).orElse fun _ =>
+    (handleTransitionOp dops name req).orElse fun _ =>
     handleTransitionSoundOp dops name req
-  | "hybridAutomaton" => (handleHybridAutomatonOp dops name req).orElse fun _ =>
+  | "hybridAutomaton" => (handleIsequalOp dops cls name req).orElse fun _ =>
+    (handleHybridAutomatonOp dops name req).orElse fun _ =>
     handleObjectBuildOp dops cls name req
   | "specification" => handleSpecificationOp dops name req
   | "stl" => handleStlOp dops name req
@@ -218,8 +232,8 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "tentativeKleeneSignal" => handleTentativeKleeneSignalOp dops name req
   | "finiteSignal" => handleFiniteSignalOp dops name req
   | "floatPrimitives" => handleFloatPrimitivesOp dops name req
-  | "levelSet" => (handleLevelSetOp dops name req).orElse fun _ =>
-    handleSystemBuildOp dops cls name req
+  | "levelSet" => ((handleSameFunctionOp dops cls name req).orElse fun _ =>
+    handleLevelSetOp dops name req).orElse fun _ => handleSystemBuildOp dops cls name req
   | "syntaxTree" => handleSyntaxTreeOp dops name req
   | "finiteKleeneSignalBuilder" => handleFiniteKleeneSignalBuilderOp dops name req
   | "atomicProposition" => handleAtomicPropositionOp dops name req

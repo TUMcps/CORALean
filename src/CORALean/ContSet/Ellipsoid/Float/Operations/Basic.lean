@@ -60,6 +60,17 @@ def Ellipsoid.enclose₂ (orOA : Ellipsoid 𝕋 n → Ellipsoid 𝕋 n → Ellip
   orOA E E2
 
 
+-- ====================================  `Ellipsoid.formQ`  ===================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       28-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The value `vᵀ M v` of a rational form. -/
+def Ellipsoid.formQ (M : Matrix (Fin n) (Fin n) ℚ) (v : Fin n → ℚ) : ℚ :=
+  ∑ i, ∑ j, v i * M i j * v j
+
+
 -- ===================================  `Ellipsoid.quadDown`  =================================== --
 -- Authors:       Claude Opus 5.5
 -- Written:       15-October-2026

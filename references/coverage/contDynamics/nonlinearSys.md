@@ -305,3 +305,7 @@ error), with a theorem for any list that contains `timeStepInner` (read from the
 **`linearize` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): for x1' = x1², x2' = -x1² from `zonotope([0;0],[1;0])`, one step of 0.1, the time-point set with alg = 'linRem' leaves out the end (1.111, -0.111) of the run from (1, 0) by 0.157; with alg = 'lin' it holds it (confirmed).
 
 **`falsify` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): params.u = zeros(1,20) with nrConstInp = 5 errors: Unable to resolve the name 'parmas.u' (confirmed).
+
+**`isequal`, `eq`, `ne` — CORA.cpp's verdict at tolerance 0.** Two systems are equal where their functions agree node by node, multiplied out over the rationals, or operation by operation:
+[`DynExpr.sameFunction_eval`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprSameFunctionEval.lean), by the terms of the polynomials
+([`DynExpr.terms_eval`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprTermsEval.lean)).

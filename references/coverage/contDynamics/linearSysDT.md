@@ -227,3 +227,6 @@ property `C`. All 7 programs of `PRad-C` are unbounded. All 14 programs of `PRad
 a gain is returned. All 7 programs of `PRad-B` and of `PRad-E` are solved, so both bisections end at a
 rate near 1. `priv_observe_gain_HinfG` with `F = [0.1 0.05]` errors: Dimensions of arrays being
 concatenated are not consistent. `priv_observe_ROPO` errors: Too many input arguments.
+
+**`isconform_dyn` — CORA.cpp's checked verdict.** A measurement is accepted only with factors of the sets whose run ends at it, over the rationals:
+[`LinearSysDT.conformCertified_sound`](../../../src/CORALean/ContDynamics/LinearSysDT/Theorems/ConformCertifiedSound.lean).

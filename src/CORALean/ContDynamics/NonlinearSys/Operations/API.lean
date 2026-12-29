@@ -116,7 +116,10 @@ public import CORALean.ContDynamics.NonlinearSys.Operations.FlowUpFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.StatesToInputsFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.AffinePullbackFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprIsTotal
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprOppositeFunction
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprSameFunction
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprSubst
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprTerms
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelThirdFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.ExprDataToDynExpr
 public import CORALean.ContDynamics.NonlinearSys.Operations.Rk4StepFloat

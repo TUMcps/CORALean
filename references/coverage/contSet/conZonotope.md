@@ -221,3 +221,8 @@ refuted by the run, and its counterexample theorem is removed).
 **`or` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): or(conZonotope(`[0;0]`,eye(2)),ellipsoid(eye(2))) errors: Unrecognized function or variable 'Z' (confirmed).
 
 **`supportFunc_` — cora-issue, a direction orthogonal to all generators.** `aux_trySpecialCases` returns the center as the support vector, also if the constraints exclude it or the set is empty. MATLAB R2024b, CORA v2026.1.0 (904a444): for conZonotope(`[0;0]`,`[1;0]`,1,1), the point (1, 0), the support vector along `[0;1]` is `[0;0]`; with the offset 3, an empty set, the value is 0 (confirmed).
+
+**`contains_`, `isFullDim` — CORA.cpp's checked verdicts.** CORA.cpp answers `true` only where exact factors prove it, whatever its solver returned:
+[`HostConZonotope.containsCertified_sound`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HostContainsCertifiedSound.lean), up to a tolerance
+[`HostConZonotope.containsCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HostContainsCertifiedNear.lean), and
+[`HostConZonotope.isFullDimCertified_sound`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HostIsFullDimCertifiedSound.lean).

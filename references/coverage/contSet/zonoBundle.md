@@ -163,3 +163,6 @@ unaffected.
 
 
 **`split` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): split(zonoBundle,polytope([1 0],0)) errors: Unrecognized method, property, or field 'c' for class 'polytope', with conHyperplane the output Zsplit is not assigned, the note's undefined-variable message was not seen, the call errors in both forms (confirmed).
+
+**`isFullDim` — CORA.cpp's checked verdict.** `true` only where exact factors of all members prove an interior point of their intersection:
+[`HostConZonotope.isFullDimBundleCertified_sound`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HostIsFullDimBundleCertifiedSound.lean).

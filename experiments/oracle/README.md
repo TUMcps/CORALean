@@ -2771,6 +2771,56 @@ hybrid automata and parametric and noisy linear systems replies what CORALean co
 fields.
 Fixtures 29201-29220 of both request files hold one request of each.
 
+## Verdicts that a certificate proves
+
+`true` is proved from what CORA.cpp's solver returns, checked in exact arithmetic; `false` proves nothing. Every
+dtype; `tol` positive compares unit rows and needs the machine root of `nearest`. Fixtures 29300-29599, at `nearest`
+29600-29899. A polytope is `{"n", "A", "b", "Ae", "be"}`, its rows as lists.
+
+| op | fields | reply |
+| --- | --- | --- |
+| `polytope.containsRows` | `S`, `P`, `tol` | `value`: `P` lies in `S`, every row of `S` follows from those of `P` (`LinProg.containedCertified`, `containedCertified_subset` at `tol` 0, `containedCertified_rows` at any) |
+| `polytope.isequalRows` | `P`, `S`, `tol` | `value`: each lies in the other (`LinProg.equalCertified_exact`) |
+| `transition.isequal` | `x`, `y` (`{"guard", "reset", "target", "label"}`), `tol` | `value`: `StoredTransition.isequalFloat_exact`; affine resets, halfspace guards |
+| `location.isequal` | `x`, `y` (`{"invariant", "flow", "c", "transitions"}`), `tol` | `value`: `StoredLocation.isequalFloat_exact`; linear flows, the transitions in any order |
+| `hybridAutomaton.isequal` | `x`, `y` (lists of locations), `tol` | `value`: `StoredLocation.isequalListFloat_exact` |
+| `parallelHybridAutomaton.isequal` | `x`, `y` (lists of automata), `bindsX`, `bindsY` (per component pairs of a component, `0` for a global input, and an index), `tol` | `value`: `StoredLocation.isequalParallelFloat_exact` |
+| `conZonotope.containsExact` | `Z` (`{"n", "m", "c", "G", "A", "b"}`, the matrices row by row), `p`, `tol` | `value`: exact factors prove `p` in `Z` (`HostConZonotope.containsCertified_sound` at `tol` 0, `_near` at any) |
+| `conZonotope.isFullDimExact` | `Z`, `tol` | `value`: exact factors prove an interior point (`HostConZonotope.isFullDimCertified_sound`) |
+| `zonoBundle.isFullDimExact` | `members`, `Z` (their intersection as the solver sees it), `tol` | `value`: an interior point of the members' intersection (`HostConZonotope.isFullDimBundleCertified_sound`) |
+| `conPolyZono.isFullDim` | `cPZ` | `value`: `ConPolyZono.isFullDim`, only `true` is certain (`isFullDim_sound`) |
+| `ellipsoid.containsExact` | `E` (`{"n", "Q", "q"}`, `Q` row by row), `S` (`{"c"}`, `{"c", "G"}`, `{"inf", "sup"}` or `{"c", "Q"}`), `tol`, `weights?` | `value`: `Ellipsoid.containsExact_sound`; with `weights` `containsWeighted_sound` |
+| `ellipsoid.isIntersectingExact` | `E`, `E2`, `tol` | `value`: `false` is the proof here (`Ellipsoid.meetsShifted_apart`) |
+| `ellipsoid.isBadDirExact` | `E`, `E2`, `l`, `tol` | `value`: `Ellipsoid.isBadDirExact_sound` |
+
+The programs of a shadow (`Ops/SpectraShadowVerdictOps.lean`): `S` as in `spectraShadow.` above, `H` the linear rows
+`{"n", "A", "b", "Ae", "be"}` of its inequality, checked against `S`. The bounds need rows that are the whole
+inequality; where they are not, nothing is proved. The variables in `hint`, `hints` are only proposals.
+
+| op | fields | reply |
+| --- | --- | --- |
+| `spectraShadow.supportFunc` | `S`, `H`, `d` | `value`, `null` where no bound is proved; `empty` (`SpectraShadow.supportCertified_outer`) |
+| `spectraShadow.interval` | `S`, `H` | `inf`, `sup` with `null` where no bound is proved, `empty` |
+| `spectraShadow.isBounded` | `S`, `H` | `value` (`SpectraShadow.boundedCertified_sound`) |
+| `spectraShadow.contains` | `S`, `H`, `hints`, `p`, `reach` | `value`: a point of `S` at most `reach` from `p` per coordinate (`SpectraShadow.containsCertified_near`), with blocks too |
+| `spectraShadow.isFullDim` | `S`, `H`, `hint`, `tol` | `value`: an interior point (`SpectraShadow.interiorCertified_sound`), with blocks too |
+| `spectraShadow.representsa` | `S`, `H`, `type` (`emptySet`, `point`, `origin`), `hint`, `p`, `tol` | `value` (`SpectraShadow.pointCertified_sound`; `emptySet` by the support function) |
+| `spectraShadow.zonotope` | `S`, `H` | `Z`: `{"c", "G"}`, `G` one generator after the other; `null` where the variables are not proved bounded (`SpectraShadow.zonotopeCertified_outer`) |
+
+Functions that are the same (`Ops/SameFunctionOps.lean`), trees as in `nonlinearSys`, and points of polynomial
+zonotopes: a hint is `{"a", "ind", "C"}`, a candidate for the factors (dependent ones first), the factors that are
+free and an approximate inverse of their slopes, row by row.
+
+| op | fields | reply |
+| --- | --- | --- |
+| `nonlinearSys.isequalExact`, `nonlinearReset.isequalExact` | `n`, `m`, `f`, `g` | `value`: the lists are pairwise the same functions (`DynExpr.sameFunction_eval`) |
+| `levelSet.isequalExact` | `n`, `f`, `ops`, `g`, `ops2` | `value`: the same constraints in any order (`LevelSet.isequalTrees_exact`) |
+| `levelSet.compactExact` | `n`, `f`, `ops` | `ops` of the constraints that are left, the first ones; `empty` for `1 <= 0` (`LevelSet.compactTrees_exact`) |
+| `polyZonotope.containsExact` | `P`, `y`, `hints` | `value` (`PolyZonotope.containsCertified_sound`) |
+| `polyZonotope.isPolytope` | `P` | `value`: one dimension, or no factor in two dependent generators (`PolyZonotope.isPolytope_sound`) |
+| `conPolyZono.containsExact` | `cPZ`, `y`, `hints` | `value` (`ConPolyZono.containsCertified_sound`) |
+| `linearSysDT.conformExact` | `A`, `C`, `X0`, `x0`, `tol`, `samples`; optional `B`, `c`, `D`, `k`, `E`, `F`, `U`, `W`, `V`, `u` (a row per step) | `value`, a flag per sample `{"k", "y", "a"}`: the factors `a` (`X0`, then `U`, `W`, `V` step by step) prove the outputs `y` at step `k`, `null` where not measured (`LinearSysDT.conformCertified_sound`) |
+
 ## Self-test
 
 ```sh

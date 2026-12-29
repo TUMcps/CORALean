@@ -29,9 +29,12 @@ import CORALean.ContSet.PolyZonotope.Float.Operations.Sum
 import CORALean.ContSet.PolyZonotope.Float.Operations.SubstituteFactors
 import CORALean.ContSet.PolyZonotope.Float.Operations.MergeColumns
 import CORALean.ContSet.PolyZonotope.Float.Operations.Basic
+import CORALean.ContSet.Conversion.Float.Operations.Basic
+import CORALean.ContSet.PolyZonotope.Float.Operations.IsPolytope
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
+import CORALean.Examples.Oracle.Ops.WireScalars
 
 /-!
 # The polynomial-zonotope ops, second batch: identifiers, structure and predicates
@@ -183,12 +186,23 @@ def polyZonotopeOpNames2 : List String :=
   [ "replaceId", "restoreId", "rmId", "onlyId", "noIndep", "lift", "origin", "isBounded",
     "isFullDim",
     "isequal", "representsa", "sum", "restructure", "jacobian", "linComb", "convHull", "getSubset",
-    "resolve", "matMap", "cubMap", "partZonotope", "outerApprox", "split", "mul", "compactGens" ]
+    "resolve", "matMap", "cubMap", "partZonotope", "outerApprox", "split", "mul", "compactGens",
+    "containsExact", "isPolytope" ]
 
 /-- `op` of `polyZonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handlePolyZonotopeOp2 (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
+  -- a point with factors that prove it
+  | "containsExact" => some (do
+    checkFields op req ["P", "y", "hints"]
+    let d ← aux_parse dops (← field req "P")
+    valueBool (d.pZ.containsCertified (← parseVecFixed dops.readExact d.n (← field req "y"))
+      (← readZeroHints dops req)))
+  -- one dimension, or no factor in two dependent generators
+  | "isPolytope" => some (do
+    checkFields op req ["P"]
+    valueBool (← aux_parse dops (← field req "P")).pZ.isPolytope)
   -- CORA's `replaceId(pZ, idOld, idNew)`: factors with a common new identifier merge
   | "replaceId" => some (do
     checkFields op req ["P", "idOld", "idNew"]

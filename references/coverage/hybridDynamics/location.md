@@ -319,3 +319,7 @@ bound the cut (and equal to it by linear-programming duality, not proved).
 **`guardIntersect_zonoGirard` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): not run: witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup).
 
 **`simulate` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): for (clock, x) with x' = 0, the reset `linearReset(eye(2),[0;1],[0;0])` at clock 1 and u = 5, `simulate` of the automaton ends in [2 0], expected [2 5] (confirmed).
+
+**`isequal` — CORA.cpp's comparison.** The row stays out of scope as MATLAB code. For linear flows and halfspace regions, the transitions in any order,
+`true` of CORA.cpp's comparison without a tolerance is proved to mean the same object:
+[`StoredLocation.isequalFloat_exact`](../../../src/CORALean/HybridDynamics/Theorems/StoredLocationIsequalFloatExact.lean).

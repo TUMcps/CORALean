@@ -1,6 +1,7 @@
 import CORALean.Global.LinProg.HalfspacePrograms
 import CORALean.Global.LinProg.HalfspaceCompact
 import CORALean.Global.LinProg.Certify.Operations.Certify
+import CORALean.Global.LinProg.Certify.Operations.EqualCertified
 import CORALean.Global.LinProg.Certify.Operations.KeepRowsCertified
 import CORALean.Global.LinProg.Certify.Theorems.ExtremePointsCertifiedExact
 import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
@@ -19,7 +20,7 @@ is `{"n", "A", "b", "Ae", "be"}`. `programs` (`directions`), `hullPrograms` (`po
 (`LinProg.certify_sound`), else `null`: `upper`, `lower`, `boxBounds`, `bounds` and `ranges` bound
 the values; emptiness is `true` by Farkas, `false` by a point. `hullPrograms` (`nearest`) with
 `certify`: proved weights; `hullWeights` (`points`, `x`, `support`): the same without a solver.
-`keepRows` (`keep`): whether the rows left out are proved redundant.
+`keepRows` (`keep`): the rows left out are redundant; `containsRows`, `isequalRows`: proved by rows.
 
 ## Inputs
 * `dops` – dtype operations
@@ -46,19 +47,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋]
 
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
-
-/-- The polytope in field `name`. -/
-private def aux_polytope (dops : DtypeOps 𝕋) (req : Json) (name : String) :
-    Except String (HalfspaceRows 𝕋) := do
-  let j ← field req name
-  let n ← natField j "n"
-  let A ← readFloatRows dops j "A" n
-  let b ← readFloatScalars dops j "b"
-  let Ae ← readFloatRows dops j "Ae" n
-  let be ← readFloatScalars dops j "be"
-  if A.size ≠ b.size || Ae.size ≠ be.size then
-    throw "polytope programs: `A` and `b`, `Ae` and `be` need as many rows as offsets"
-  pure { n, A, b, Ae, be }
 
 /-- A list of points (rows of scalars) in field `name`. -/
 private def aux_points (dops : DtypeOps 𝕋) (req : Json) (name : String) :
@@ -112,7 +100,7 @@ is finite. -/
 private def aux_checkedPolytope (dops : DtypeOps 𝕋) (req : Json) :
     Except String (HalfspaceRows 𝕋 × Bool) := do
   let P := dropVacuousRows (← field req "P") "A" "b"
-  let H ← aux_polytope dops (Json.mkObj [("P", P)]) "P"
+  let H ← readHalfspaceRows dops (Json.mkObj [("P", P)]) "P"
   pure (H, finiteFields P ["A", "b", "Ae", "be"])
 
 /-- `polytope.programs` at a guaranteed dtype: the supports and the box certified. -/
@@ -159,7 +147,7 @@ def handlePolytopePrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     let (H, finite) ← aux_checkedPolytope dops req
     return ← aux_programsCertified dops H (← aux_points dops req "directions")
       (finite && finiteFields req ["directions"])
-  let H ← aux_polytope dops req "P"
+  let H ← readHalfspaceRows dops req "P"
   -- the support functions along the directions, to the upper and the lower side
   let supports ← (← aux_points dops req "directions").mapM fun d => do
     let up ← supportFloat H d true
@@ -222,7 +210,7 @@ def handlePolytopeBoxPrograms (dops : DtypeOps 𝕋) (req : Json) : Resp := do
         lb := ← readFloatScalars dops req "lb", ub := ← readFloatScalars dops req "ub" }
     return ← aux_boxProgramsCertified dops H lp (← aux_points dops req "costs")
       (finite && finiteFields req ["costs"])
-  let H ← aux_polytope dops req "P"
+  let H ← readHalfspaceRows dops req "P"
   let programs := boxProgramsFloat H (← readFloatScalars dops req "lb")
     (← readFloatScalars dops req "ub")
   let costs ← aux_points dops req "costs"
@@ -254,7 +242,7 @@ def handlePolytopeCompactRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   if dops.guaranteed then
     throw s!"compactRows: not served at the guaranteed dtype `{dops.label}`: the tests of zero and \
       closeness branch on rounded values; use dtype `nearest`"
-  let H ← aux_polytope dops req "P"
+  let H ← readHalfspaceRows dops req "P"
   let tol ← match fieldOpt req "tol" with
     | some t => readFloatScalar dops "tol" t
     | none => pure zero
@@ -279,7 +267,7 @@ def handlePolytopeCompactRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 equalities, are proved the same set (`LinProg.keepRowsCertified`); a hint of any origin. -/
 def handlePolytopeKeepRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "keepRows" req ["P", "keep"]
-  let H ← aux_polytope dops req "P"
+  let H ← readHalfspaceRows dops req "P"
   if H.n = 0 then throw "keepRows: the polytope needs a coordinate"
   let keep ← (← arrField req "keep").toList.mapM fun j => j.getNat?
   let finite := finiteFields (← field req "P") ["A", "b", "Ae", "be"]
@@ -303,10 +291,26 @@ def handlePolytopeIsIntersectingExact (dops : DtypeOps 𝕋) (req : Json) : Resp
   pure [("value", Json.bool !apart),
     ("lower", showCertified dops q.lower), ("empty", Json.bool q.empty)]
 
+/-- `polytope.containsRows`: whether the halfspace polytope `P` is proved to lie in `S` by their
+rows, up to `tol` (`LinProg.containedCertified`). -/
+def handlePolytopeContainsRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "containsRows" req ["S", "P", "tol"]
+  let tol ← readFloatScalar dops "tol" (← field req "tol")
+  valueBool (LinProg.containedCertified tol (← readFiniteRows dops req "S")
+    (← readFiniteRows dops req "P"))
+
+/-- `polytope.isequalRows`: whether `P` and `S` are proved equal by their rows, up to `tol`
+(`LinProg.equalCertified`). -/
+def handlePolytopeIsequalRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "isequalRows" req ["P", "S", "tol"]
+  let tol ← readFloatScalar dops "tol" (← field req "tol")
+  valueBool (LinProg.equalCertified tol (← readFiniteRows dops req "P")
+    (← readFiniteRows dops req "S"))
+
 /-- The ops of this file, without the `polytope.` prefix. -/
 def polytopeProgramOpNames : List String :=
   ["programs", "hullPrograms", "hullWeights", "boxPrograms", "compactRows", "keepRows",
-    "isIntersectingExact"]
+    "isIntersectingExact", "containsRows", "isequalRows"]
 
 /-- `op` of `polytope.`, run; `none` for a name this file does not serve. -/
 def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
@@ -318,6 +322,8 @@ def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
   | "compactRows" => some (handlePolytopeCompactRows dops req)
   | "keepRows" => some (handlePolytopeKeepRows dops req)
   | "isIntersectingExact" => some (handlePolytopeIsIntersectingExact dops req)
+  | "containsRows" => some (handlePolytopeContainsRows dops req)
+  | "isequalRows" => some (handlePolytopeIsequalRows dops req)
   | _ => none
 
 end CORALean.Oracle

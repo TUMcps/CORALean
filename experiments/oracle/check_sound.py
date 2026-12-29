@@ -166,7 +166,8 @@ arithmetic -- never floats:
   center, the corners of the first four factors, half the others, the independent generators at
   `+-1`) lie in the hull of the output (`check_polyzono_op`); `plus`, `mtimes`, `evalPowers` and
   `quadMap` map the points first, `enclose` takes the points of both operands, `exactPlus` adds points of
-  both at equal factor values, `cartProd` joins them with points of `Z`; a split (`split` too, the
+  both at equal factor values, `containsExact` accepts no point outside the box of the generators,
+  `isPolytope` is recomputed, `cartProd` joins them with points of `Z`; a split (`split` too, the
   halves of the box) puts every point in the hull of a half, the identifier, structure and map ops of the second batch (`check_pz_batch4`) check a subset, a cover or the image at sampled factor values, `center` must be `c`, and a `false` of `isIntersecting` needs every point
   outside the polytope.
 * `intervalMatrix.exponentialRemainder`: the exact remainder of the center matrix lies in the answer;
@@ -2417,6 +2418,22 @@ def check_polyzono_op(op, req, resp, fails):
     if name == "center":
         if parse_vec(resp["c"]) != parse_vec(req["P"]["c"]):
             fails.append(f"id {rid}: {op}: not the center of the set")
+        return
+    if name == "containsExact":
+        # a `true` is a proof: the point is in the box of the generators
+        c, y = parse_vec(req["P"]["c"]), parse_vec(req["y"])
+        parts = [parse_mat(req["P"][g])[2] for g in ("G", "GI") if g in req["P"]]
+        for i, (ci, yi) in enumerate(zip(c, y)):
+            reach = sum(abs(v) for rows in parts for v in rows[i])
+            if resp["value"] and abs(yi - ci) > reach:
+                fails.append(f"id {rid}: {op}: accepts a point outside the box in coordinate {i}")
+        return
+    if name == "isPolytope":
+        # `true` in one dimension, and where no factor stands in two dependent generators
+        E, m = req["P"]["Exp"]["data"], req["P"]["Exp"]["cols"]
+        alone = all(sum(e > 0 for e in E[k:k + m]) <= 1 for k in range(0, len(E), m or 1))
+        if resp["value"] != (len(parse_vec(req["P"]["c"])) == 1 or alone):
+            fails.append(f"id {rid}: {op}: wrong verdict {resp['value']}")
         return
     if name == "isIntersecting":
         if not resp["value"]:

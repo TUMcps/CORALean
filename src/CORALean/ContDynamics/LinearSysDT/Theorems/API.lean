@@ -8,6 +8,7 @@ public import CORALean.ContDynamics.LinearSysDT.Theorems.BackReachSetForallExact
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ComputeGOFloatOuter
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ComputeGOOutput
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ComputeGOState
+public import CORALean.ContDynamics.LinearSysDT.Theorems.ConformCertifiedSound
 public import CORALean.ContDynamics.LinearSysDT.Theorems.HeldToIsTrajectory
 public import CORALean.ContDynamics.LinearSysDT.Theorems.HoldsOfCheck
 public import CORALean.ContDynamics.LinearSysDT.Theorems.HoldsOfOutput

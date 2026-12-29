@@ -12,6 +12,7 @@ public import CORALean.ContSet.ConPolyZono.Float.Theorems.CompactFactorsNominal
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.CompactGensEqSpec
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.CompactGensOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.CompactOuter
+public import CORALean.ContSet.ConPolyZono.Float.Theorems.ContainsCertifiedSound
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.ConvHullOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.DependentExact
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.DropZeroGensOuter
