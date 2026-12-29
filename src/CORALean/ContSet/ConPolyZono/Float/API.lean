@@ -1,6 +1,8 @@
 module
 
 public import CORALean.ContSet.ConPolyZono.Float.ConPolyZono
+public import CORALean.ContSet.ConPolyZono.Float.Definitions.API
+public import CORALean.ContSet.ConPolyZono.Float.Definitions.Relaxed
 public import CORALean.ContSet.ConPolyZono.Float.Operations.API
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.API
 public import CORALean.ContSet.ConPolyZono.Float.Instances

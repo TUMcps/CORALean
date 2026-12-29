@@ -192,9 +192,11 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprTermsEval
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatDerivMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatDom
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelThirdFloatEncloses
+public import CORALean.ContDynamics.NonlinearSys.Theorems.ExistsRunOfRegular
 public import CORALean.ContDynamics.NonlinearSys.Theorems.FlowUpFloatSound
 public import CORALean.ContDynamics.NonlinearSys.Theorems.IsFlowNotInward
 public import CORALean.ContDynamics.NonlinearSys.Theorems.ExprDataIsRegularAtOfCheck
+public import CORALean.ContDynamics.NonlinearSys.Theorems.FalsifyTreesFloatSound
 public import CORALean.ContDynamics.NonlinearSys.Theorems.SimulateRk4FloatLinear
 
 /-!

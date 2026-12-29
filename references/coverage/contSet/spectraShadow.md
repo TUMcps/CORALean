@@ -152,3 +152,6 @@ holds for every point (weak duality). No equality claimed.
 [`SpectraShadow.zonotopeCertified_outer`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/ZonotopeCertifiedOuter.lean). `true` is proved by variables checked over the rationals:
 [`SpectraShadow.containsCertified_near`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/ContainsCertifiedNear.lean) and
 [`SpectraShadow.interiorCertified_sound`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/InteriorCertifiedSound.lean).
+
+**`center`, `randPoint_` — CORA.cpp's checked points.** The exact certificate of the matrix inequality at the solver's factors puts each point within the stated distance of the set:
+[`SpectraShadow.pointsCertified_near`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/PointsCertifiedNear.lean).

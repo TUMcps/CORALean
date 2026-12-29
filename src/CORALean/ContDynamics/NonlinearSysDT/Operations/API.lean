@@ -8,6 +8,7 @@ public import CORALean.ContDynamics.NonlinearSysDT.Operations.Simulate
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.SimulateBoxFloat
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.ComputeGO
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.ComputeGOFloat
+public import CORALean.ContDynamics.NonlinearSysDT.Operations.FalsifyDynExpr
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.RefState
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.Identify
 public import CORALean.ContDynamics.NonlinearSysDT.Operations.IdentifyCandidate

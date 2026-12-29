@@ -226,3 +226,14 @@ refuted by the run, and its counterexample theorem is removed).
 [`HostConZonotope.containsCertified_sound`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HostContainsCertifiedSound.lean), up to a tolerance
 [`HostConZonotope.containsCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HostContainsCertifiedNear.lean), and
 [`HostConZonotope.isFullDimCertified_sound`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HostIsFullDimCertifiedSound.lean).
+
+**`center`, `randPoint_`, `vertices_` — CORA.cpp's checked points.** The solver's factors are repaired over the rationals, so the constraints hold and each point is within the tolerance of the set:
+[`ExactConZonotope.pointsCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/PointsCertifiedNear.lean).
+
+**`or`, `zonotope`, `reduceConstraints`, `minkDiff` — CORA.cpp's checked sets.** An exact map between the factors, with weights for the constraints, proves that the result holds the operand up to the tolerance; for `minkDiff` that the difference moved by each corner of the subtrahend lies in the minuend:
+[`ExactConZonotope.heldCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HeldCertifiedNear.lean).
+
+**`zonoBundle`, `polytope` — CORA.cpp's checked conversions.** Every member of the bundle is proved to hold the set up to the tolerance:
+[`ExactConZonotope.heldCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HeldCertifiedNear.lean).
+No offset of the polytope is below the certified largest value of its row,
+[`LinProg.certifyAffine_sound`](../../../src/CORALean/Global/LinProg/Certify/Theorems/CertifyAffineSound.lean).

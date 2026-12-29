@@ -2,6 +2,7 @@ import CORALean.ContSet.SpectraShadow.Float.Operations.BoundedCertified
 import CORALean.ContSet.SpectraShadow.Float.Operations.ContainsCertified
 import CORALean.ContSet.SpectraShadow.Float.Operations.InteriorCertified
 import CORALean.ContSet.SpectraShadow.Float.Operations.PointCertified
+import CORALean.ContSet.SpectraShadow.Float.Operations.PointsCertified
 import CORALean.ContSet.SpectraShadow.Float.Operations.SupportCertified
 import CORALean.ContSet.SpectraShadow.Float.Operations.ZonotopeCertified
 import CORALean.Examples.Oracle.Ops.SpectraShadowOps
@@ -183,8 +184,8 @@ private def aux_zonotope (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- The ops of this file, their names without the class prefix. -/
 def spectraShadowVerdictOpNames : List String :=
-  ["contains", "interval", "isBounded", "isFullDim", "polytope", "representsa", "supportFunc",
-    "zonotope"]
+  ["contains", "interval", "isBounded", "isFullDim", "polytope", "provedPoints", "representsa",
+    "supportFunc", "zonotope"]
 
 /-- `op` of `spectraShadow.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -202,6 +203,15 @@ def handleSpectraShadowVerdictOp (dops : DtypeOps 𝕋) (op : String) (req : Jso
     valueBool (s.S.interiorCertified (← readFiniteRows dops req "H")
       (← aux_finite dops req "hint") (← readFloatScalar dops "tol" (← field req "tol"))))
   | "polytope" => some (aux_polytope dops req)
+  -- the points, if the variables `hints`, a list per point, prove each at most `reach` from `S`
+  | "provedPoints" => some (do
+    checkFields op req ["S", "H", "points", "hints", "reach"]
+    let s ← parseSpectraShadow dops req "S"
+    let hints ← (← arrField req "hints").mapM fun h =>
+      aux_hints dops (Json.mkObj [("hints", h)]) s.S.m
+    showVecPoints dops (s.S.pointsCertified (← readFiniteRows dops req "H") hints
+      (← readVecPoints dops req "points" s.n)
+      (← readFloatScalar dops "reach" (← field req "reach"))))
   | "representsa" => some (aux_representsa dops req)
   | "supportFunc" => some (aux_supportFunc dops req)
   | "zonotope" => some (aux_zonotope dops req)

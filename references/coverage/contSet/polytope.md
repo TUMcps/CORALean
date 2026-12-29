@@ -348,3 +348,14 @@ counterexample theorem; the difference algorithm itself is not formalized.
 **`ellipsoid` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): ellipsoid(polytope(`[-1 0;0 -1;1 1]`,`[0;0;3]`),'inner') has the center (-1, -1), outside of the triangle; for the vertices of that triangle it errors: total dimension of C should be > length(b); for a segment it errors with CORA:solverIssue (confirmed).
 
 **`isequal`, `le` — CORA.cpp's comparison by the rows.** `true` is proved: every row of one polytope is a row of the other up to the tolerance, or its largest value over the other exceeds its offset by the tolerance at most, both in the units of its largest coefficient. So each polytope lies in the other one with its rows enlarged by the tolerance ([`LinProg.equalCertified_within`](../../../src/CORALean/Global/LinProg/Certify/Theorems/EqualCertifiedWithin.lean), [`LinProg.containedCertified_within`](../../../src/CORALean/Global/LinProg/Certify/Theorems/ContainedCertifiedWithin.lean)), and without a tolerance in the other one itself ([`LinProg.containedCertified_subset`](../../../src/CORALean/Global/LinProg/Certify/Theorems/ContainedCertifiedSubset.lean)).
+
+**`isBounded`, `supportFunc_` — nearly equal rows.** Of rows that differ by about `1e-9` CORA.cpp's solver may weigh two of which no combination is the cost. The multipliers are then found over the rationals ([`LinProg.simplexQ`](../../../src/CORALean/Global/LinProg/Certify/Operations/SimplexQ.lean)) and checked like any others ([`LinProg.certify_sound`](../../../src/CORALean/Global/LinProg/Certify/Theorems/CertifySound.lean)).
+
+**`randPoint_`, `vertices_` — CORA.cpp's checked points.** Every returned point holds the rows up to the tolerance, over the rationals:
+[`HalfspaceRows.pointsCertified_within`](../../../src/CORALean/Global/LinProg/Certify/Theorems/RowsPointsCertifiedWithin.lean).
+
+**`zonotope`, `zonoBundle` — CORA.cpp's checked conversions.** Every zonotope is proved to hold the constrained zonotope of the polytope up to the tolerance:
+[`ExactConZonotope.heldCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HeldCertifiedNear.lean).
+
+**`compact_`, `reduce` — CORA.cpp's checked rows.** The compacted rows are proved to give the same set up to the tolerance,
+[`LinProg.equalCertified_within`](../../../src/CORALean/Global/LinProg/Certify/Theorems/EqualCertifiedWithin.lean), and the offsets of the reduced set are the certified largest values of its rows.

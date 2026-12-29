@@ -141,3 +141,6 @@ named factor vector.
 [`ConPolyZono.containsCertified_sound`](../../../src/CORALean/ContSet/ConPolyZono/Float/Theorems/ContainsCertifiedSound.lean),
 [`newtonTestTerms_zero`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/NewtonTestTermsZero.lean),
 [`zeroCertified_sound`](../../../src/CORALean/ContSet/PolyZonotope/Float/Theorems/ZeroCertifiedSound.lean).
+
+**`randPoint_` — CORA.cpp's checked points.** The factors of each point hold the polynomial constraints up to the tolerance and give the point up to it:
+[`ConPolyZono.pointsCertified_near`](../../../src/CORALean/ContSet/ConPolyZono/Float/Theorems/PointsCertifiedNear.lean).

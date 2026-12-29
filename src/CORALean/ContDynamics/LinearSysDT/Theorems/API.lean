@@ -46,6 +46,7 @@ public import CORALean.ContDynamics.LinearSysDT.Theorems.DiscretizeToLinearSys
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ExpIntegralToLinearSys
 public import CORALean.ContDynamics.LinearSysDT.Theorems.IsConformDynOfModel
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ErrMatFloatMem
+public import CORALean.ContDynamics.LinearSysDT.Theorems.FalsifyExactSound
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ObservePropagationFloatOuter
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ObserveIntervalFloatOuter
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ObserveStepOuter

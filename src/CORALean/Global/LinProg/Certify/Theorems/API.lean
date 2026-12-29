@@ -10,6 +10,7 @@ public import CORALean.Global.LinProg.Certify.Theorems.EqualCertifiedExact
 public import CORALean.Global.LinProg.Certify.Theorems.EqualCertifiedWithin
 public import CORALean.Global.LinProg.Certify.Theorems.ExtremePointsCertifiedExact
 public import CORALean.Global.LinProg.Certify.Theorems.FactorCheckIff
+public import CORALean.Global.LinProg.Certify.Theorems.HeldCertifiedNear
 public import CORALean.Global.LinProg.Certify.Theorems.HostContainsCertifiedNear
 public import CORALean.Global.LinProg.Certify.Theorems.HostContainsCertifiedSound
 public import CORALean.Global.LinProg.Certify.Theorems.HostIsFullDimBundleCertifiedSound
@@ -21,9 +22,12 @@ public import CORALean.Global.LinProg.Certify.Theorems.KeepRowsCertifiedExact
 public import CORALean.Global.LinProg.Certify.Theorems.MemberCertifiedSound
 public import CORALean.Global.LinProg.Certify.Theorems.NegativeDirectionEqNone
 public import CORALean.Global.LinProg.Certify.Theorems.OfHalfspacesFeasible
+public import CORALean.Global.LinProg.Certify.Theorems.PointsCertifiedNear
 public import CORALean.Global.LinProg.Certify.Theorems.RatBelowLe
+public import CORALean.Global.LinProg.Certify.Theorems.RefutesBoxSound
 public import CORALean.Global.LinProg.Certify.Theorems.RowFollowsSound
 public import CORALean.Global.LinProg.Certify.Theorems.RowSizeEqNorm
+public import CORALean.Global.LinProg.Certify.Theorems.RowsPointsCertifiedWithin
 public import CORALean.Global.LinProg.Certify.Theorems.ScaleRowsFeasible
 public import CORALean.Global.LinProg.Certify.Theorems.SolveIndexedCertifyEncloses
 public import CORALean.Global.LinProg.Certify.Theorems.WithBoundRowsFeasible

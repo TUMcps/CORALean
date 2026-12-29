@@ -166,3 +166,12 @@ unaffected.
 
 **`isFullDim` — CORA.cpp's checked verdict.** `true` only where exact factors of all members prove an interior point of their intersection:
 [`HostConZonotope.isFullDimBundleCertified_sound`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HostIsFullDimBundleCertifiedSound.lean).
+
+**`center`, `randPoint_`, `vertices_` — CORA.cpp's checked points.** One vector of factors serves all members, so each point is within the tolerance of the intersection:
+[`ExactConZonotope.pointsCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/PointsCertifiedNear.lean).
+
+**`or` — CORA.cpp's checked zonotope.** An exact map from the factors of all members proves that it holds the common points of each bundle up to the tolerance:
+[`ExactConZonotope.heldCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HeldCertifiedNear.lean).
+
+**`convHull_`, `encloseTight` — CORA.cpp's checked bundles.** Every member is proved to hold the common points of both bundles up to the tolerance, so their hull:
+[`ExactConZonotope.heldCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HeldCertifiedNear.lean).

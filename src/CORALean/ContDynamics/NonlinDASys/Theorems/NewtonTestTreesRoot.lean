@@ -19,6 +19,7 @@ asks for. The candidate `c` is free, whoever proposed it.
 * `u₀` – value at which the input is held
 * `c` – center of the box
 * `r` – radius of the box
+* `hint` – approximate inverse of the Jacobian at the center, if known
 
 ## Hypotheses
 * `h` – the test passes
@@ -29,7 +30,7 @@ asks for. The candidate `c` is free, whoever proposed it.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       23-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -45,7 +46,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem NonlinDASys.newtonTestTrees_root {p : ℕ} {f : Fin k → DynExpr 𝕋} {u₀ : Vec 𝕋 m}
-    {c : Vec 𝕋 k} {r : 𝕋} (h : NonlinDASys.newtonTestTrees p f u₀ c r = true) : -- --- CONCL ---
+    {c : Vec 𝕋 k} {r : 𝕋} {hint : Option (Mat 𝕋 k k)}
+    (h : NonlinDASys.newtonTestTrees p f u₀ c r hint = true) : -- --- CONCL ---
     ∃! z, z ∈ Metric.closedBall (toRealVec c) (toReal r) ∧
       ∀ i, (f i).eval z (toRealVec u₀) = 0 := by -- --- PROOF ---
   -- the system of the trees, enclosed by the model on the boxes it accepts

@@ -36,6 +36,7 @@ public import CORALean.ContSet.SpectraShadow.Float.Operations.Materialise
 public import CORALean.ContSet.SpectraShadow.Float.Operations.IsFullDim
 public import CORALean.ContSet.SpectraShadow.Float.Operations.LmiHolds
 public import CORALean.ContSet.SpectraShadow.Float.Operations.PointCertified
+public import CORALean.ContSet.SpectraShadow.Float.Operations.PointsCertified
 public import CORALean.ContSet.SpectraShadow.Float.Operations.SupportCertified
 public import CORALean.ContSet.SpectraShadow.Float.Operations.ZonotopeCertified
 

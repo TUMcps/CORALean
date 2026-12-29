@@ -32,6 +32,7 @@ import CORALean.Examples.Oracle.Ops.WireScalars
 import CORALean.Global.LinProg.Certify.Operations.HostIsFullDimCertified
 import CORALean.Specification.Instances
 import CORALean.ContSet.ZonoBundle.Float.Operations.BoundDotDual
+import CORALean.Global.LinProg.Certify.Operations.PointsCertified
 
 /-!
 # The zonotope-bundle ops: CORA's `zonoBundle` methods
@@ -153,7 +154,8 @@ def zonoBundleOpNames : List String :=
     "project", "quadMap",
     "quadMapCora", "encloseCora", "reduce", "reduceCombined", "replace", "representsa", "shrink",
     "supportFunc", "zonotope",
-    "convHull", "polytope", "split", "isFullDimExact" ]
+    "convHull", "polytope", "split", "isFullDimExact",
+    "provedPoints" ]
 
 /-- `op` of `zonoBundle.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -206,6 +208,16 @@ def handleZonoBundleOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Optio
         throw "isFullDimExact: the members are zonotopes of the dimension of `Z`"
       let tol ← readFloatScalar dops "tol" (← field req "tol")
       valueBool (HostConZonotope.isFullDimCertified tol (HostConZonotope.exactBundle Z.n Zs) Z))
+  -- the points, if the `factors` of all members prove them near the intersection
+  | "provedPoints" => some (do
+      checkFields op req ["n", "members", "points", "factors", "tol"]
+      let n ← natField req "n"
+      let Zs ← (← arrField req "members").mapM (readHostConZonotope dops)
+      if Zs.any fun M => M.n ≠ n || !M.b.isEmpty then
+        throw "provedPoints: the members are zonotopes of the dimension `n`"
+      let S := HostConZonotope.exactBundle n Zs
+      showPoints dops (S.pointsCertified (← readFloatScalar dops "tol" (← field req "tol"))
+        (← readPoints dops req n) (← readFloatRows dops req "factors" S.m)))
   -- from `interval` on; `build`: the constructed bundle and its box
   | "build" => some (do
       checkFields op req ["zB"]

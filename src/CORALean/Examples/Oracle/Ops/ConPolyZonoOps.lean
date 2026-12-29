@@ -35,6 +35,7 @@ import CORALean.ContSet.Conversion.Float.Operations.ConZonotope_to_ConPolyZono
 import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_ConPolyZono
 import CORALean.ContSet.Conversion.Float.Operations.PolyZonotope_to_Zonotope
 import CORALean.ContSet.ConPolyZono.Float.Operations.ContainsCertified
+import CORALean.ContSet.ConPolyZono.Float.Operations.PointsCertified
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.PolyZonotopeHash
 import CORALean.Examples.Oracle.Ops.SetCodec
@@ -358,7 +359,7 @@ def conPolyZonoOpNames : List String :=
     "ofConZonotope", "ofPolyZonotope",
     "ofZonotope", "origin", "plus", "polyZonotope", "project", "quadMap", "reduce", "representsa",
     "rescale", "split", "splitDepFactor", "splitLongestGen", "zonotope", "isIntersecting",
-    "minkDiff", "minkDiffV", "containsExact" ]
+    "minkDiff", "minkDiffV", "containsExact", "provedPoints" ]
 
 /-- `op` of `conPolyZono.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -370,6 +371,13 @@ def handleConPolyZonoOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       let d ← aux_parse dops (← field req "cPZ")
       valueBool (d.cPZ.containsCertified (← parseVecFixed dops.readExact d.n (← field req "y"))
         (← readZeroHints dops req)))
+  -- the points, if the `factors`, a row each, prove every one of them
+  | "provedPoints" => some (do
+      checkFields op req ["cPZ", "points", "factors", "tol"]
+      let d ← aux_parse dops (← field req "cPZ")
+      showVecPoints dops (d.cPZ.pointsCertified (← readFloatScalar dops "tol" (← field req "tol"))
+        (← readVecPoints dops req "points" d.n)
+        (← readFloatRows dops req "factors" (d.cPZ.p + d.cPZ.qI))))
   -- the test against rows and boxes, and the two differences
   | "isIntersecting" => some (aux_isIntersecting dops req)
   | "minkDiff" | "minkDiffV" => some (aux_minkDiff op dops req)

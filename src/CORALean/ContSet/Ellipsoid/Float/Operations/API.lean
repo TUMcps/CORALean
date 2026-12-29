@@ -16,6 +16,7 @@ public import CORALean.ContSet.Ellipsoid.Float.Operations.EllipsoidNormUb
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Enclose
 public import CORALean.ContSet.Ellipsoid.Float.Operations.EnclosePointsCov
 public import CORALean.ContSet.Ellipsoid.Float.Operations.ExcludesPoint
+public import CORALean.ContSet.Ellipsoid.Float.Operations.HeldByBox
 public import CORALean.ContSet.Ellipsoid.Float.Operations.HoldsOffset
 public import CORALean.ContSet.Ellipsoid.Float.Operations.HoldsShifted
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Inflate
@@ -29,7 +30,9 @@ public import CORALean.ContSet.Ellipsoid.Float.Operations.IsOuterFactor
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IsPsd
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IsSymm
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Isequal
+public import CORALean.ContSet.Ellipsoid.Float.Operations.LiesAbove
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Materialise
+public import CORALean.ContSet.Ellipsoid.Float.Operations.MeetHeld
 public import CORALean.ContSet.Ellipsoid.Float.Operations.MeetsShifted
 public import CORALean.ContSet.Ellipsoid.Float.Operations.MinkDiffPoint
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Mtimes
@@ -44,6 +47,7 @@ public import CORALean.ContSet.Ellipsoid.Float.Operations.PdCheck
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Plus
 public import CORALean.ContSet.Ellipsoid.Float.Operations.PlusHalder
 public import CORALean.ContSet.Ellipsoid.Float.Operations.PlusWithin
+public import CORALean.ContSet.Ellipsoid.Float.Operations.PointsCertified
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Polygon
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Project
 public import CORALean.ContSet.Ellipsoid.Float.Operations.PsdCheck

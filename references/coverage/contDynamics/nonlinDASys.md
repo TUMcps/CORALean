@@ -206,3 +206,6 @@ linearization's `y*` is `T.taylor`'s), the order reduction (`reduce`, which only
 **`reach_adaptive` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): not run: witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup).
 
 **`outputSet` — cora-issue, third order.** The third-order remainder of `aux_outputSet` sums `j = 1:n+m` (l. 151), while the variables are the `n` states, the `p` algebraic variables and the `m` inputs. The terms of the last `p - n - m` variables, or else of the inputs, are lost. No Lean witness, third order is not formalized.
+
+**`consistentInitialState`, `steadyState` — CORA.cpp's checked solution.** The point is returned only if exactly one solution is proved near it:
+[`NonlinDASys.newtonTestTrees_root`](../../../src/CORALean/ContDynamics/NonlinDASys/Theorems/NewtonTestTreesRoot.lean).

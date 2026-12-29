@@ -29,6 +29,7 @@ public import CORALean.ContSet.Polygon.Float.Operations.Subtract
 public import CORALean.ContSet.Polygon.Float.Operations.Mldivide
 public import CORALean.ContSet.Polygon.Float.Operations.InnerHRep
 public import CORALean.ContSet.Polygon.Float.Operations.MinkDiff
+public import CORALean.ContSet.Polygon.Float.Operations.PointsCertified
 
 /-!
 # Float polygon operations, collected

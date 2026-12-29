@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Global.LinProg.Certify.Operations.SimplexQ
 public import CORALean.Global.LinProg.Certify.Operations.SolveQ
 public import CORALean.Global.LinProg.Certify.Operations.WithBoundRows
 public import CORALean.Global.LinProg.LinprogFloat
@@ -12,9 +13,9 @@ public import CORALean.Global.Float.RatUp
 
 `linprogFloat` is not trusted: its answer is checked over ℚ (`ToRat`) and only what the check proves
 is kept. A lower bound comes from the multipliers by weak duality with the bounds of the variables,
-`cᵀx ≥ -yᵀbineq - zᵀbeq + Σⱼ min rⱼxⱼ`, `r = c + Aineqᵀy + Aeqᵀz` (`y` clamped at `0`), which needs
-no exactly feasible multipliers; a column whose `rⱼ` has no bound to pay it is first repaired to
-`rⱼ = 0` over ℚ, on the solver's rows or one more. A point is kept if it is exactly feasible, its
+`cᵀx ≥ -yᵀbineq - zᵀbeq + Σⱼ min rⱼxⱼ`, `r = c + Aineqᵀy + Aeqᵀz` (`y` clamped at `0`); a column
+whose `rⱼ` has no bound to pay it is first repaired to `rⱼ = 0` over ℚ, on the solver's rows or one
+more, else, for nearly equal rows, by `simplexQ`. A point is kept if it is exactly feasible, its
 cost rounded up; empty is a row that cannot hold, or a positive lower bound for the cost `0` of a
 phase-1 program (Farkas). A rational becomes a scalar by checked candidates, the last cut to 53
 bits (met at nearest too); NaN or an infinity of the wrong side is none (`certifyExact_rounded`).
@@ -30,9 +31,9 @@ A cost is the hint the solver gets, the exact cost and the exact offset the chec
 the only rounding of the answer is outward. `certify` and `certifyAffine` are its two uses.
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       21-December-2026
--- Last update:   21-December-2026
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -189,6 +190,32 @@ def step_repair (lp : LinProg 𝕋) (q : ℕ → ℚ) (y z : Array ℚ) : Array 
       | some m => m
       | none => (lp.step_repairOn q y z (act ++ lp.step_extraRows q y z act)).getD first
 
+/-- The best multipliers of the cost `q`, found over ℚ (`simplexQ`): a combination of the rows,
+those of `y` first, of the equalities both ways and of the finite bounds that is `-q`. For nearly
+equal rows, where the solver's multipliers are no combination. -/
+@[step_of certifyExact]
+def step_solveMultipliers (lp : LinProg 𝕋) (q : ℕ → ℚ) (y : Array ℚ) :
+    Option (Array ℚ × Array ℚ) :=
+  let used := fun i => decide (0 < y.getD i 0)
+  let rows := ((List.range lp.rowsIneq).filter used ++
+    (List.range lp.rowsIneq).filter fun i => !used i).toArray
+  let eqs := (List.range lp.rowsEq).toArray
+  let lo := (List.range lp.n).toArray.filterMap fun j => (lp.lowerAt j).map (j, ToRat.toRat ·)
+  let up := (List.range lp.n).toArray.filterMap fun j => (lp.upperAt j).map (j, ToRat.toRat ·)
+  -- a column per row, per equality and sign, and per bound
+  let M := (List.range lp.n).toArray.map fun j =>
+    rows.map (fun i => ToRat.toRat (lp.ineqAt i j)) ++
+      eqs.map (fun k => ToRat.toRat (lp.eqAt k j)) ++
+      eqs.map (fun k => -ToRat.toRat (lp.eqAt k j)) ++
+      lo.map (fun b => if b.1 = j then -1 else 0) ++ up.map fun b => if b.1 = j then 1 else 0
+  let be := eqs.map fun k => ToRat.toRat (lp.beq.getD k zero)
+  let c := rows.map (fun i => ToRat.toRat (lp.bineq.getD i zero)) ++ be ++ be.map (- ·) ++
+    lo.map (- ·.2) ++ up.map (·.2)
+  (simplexQ M ((List.range lp.n).toArray.map fun j => -q j) c (20 * (lp.n + 5))).map fun u =>
+    ((List.range rows.size).foldl (fun y a => y.set! (rows.getD a 0) (u.getD a 0))
+        (Array.replicate lp.rowsIneq 0),
+      eqs.map fun k => u.getD (rows.size + k) 0 - u.getD (rows.size + eqs.size + k) 0)
+
 /-- The phase-1 program: minimize `Σ u + Σ v + Σ w ≥ 0` over `Aineq x - u ≤ bineq`,
 `Aeq x + v - w = beq` and the bounds of `x`, the bounds as rows after the rows of `lp`. Its
 multipliers of `lp`'s rows are a Farkas certificate. -/
@@ -243,7 +270,12 @@ def step_certifyCost (lp : LinProg 𝕋) (q : ℕ → ℚ) (o : ℚ) (r : Option
   match r with
   | some r =>
     if r.status = .optimal then
-      let (y, z) := lp.step_repair q (r.dualIneq.map ToRat.toRat) (r.dualEq.map ToRat.toRat)
+      let (y₀, z₀) := (r.dualIneq.map ToRat.toRat, r.dualEq.map ToRat.toRat)
+      let first := lp.step_repair q y₀ z₀
+      -- nearly equal rows
+      let (y, z) := if lp.step_hasBadColumn q first.1 first.2 then
+          ((lp.step_solveMultipliers q y₀).getD first)
+        else first
       let point := if lp.step_isFeasiblePoint r.x then some r.x else none
       { lower := (lp.step_dualValue q y z).bind fun v => step_roundDownChecked (o + v),
         upper := point.bind fun p => step_roundUpChecked (o + lp.step_costAt q p), point, empty }

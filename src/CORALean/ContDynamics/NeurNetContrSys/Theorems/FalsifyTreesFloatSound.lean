@@ -7,16 +7,13 @@ public import CORALean.ContDynamics.NeurNetContrSys.Theorems.AugmentTreeEval
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.ControlNetEncloseTracks
 public import CORALean.ContDynamics.NeurNetContrSys.Theorems.JointMem
 public import CORALean.ContDynamics.NonlinearSys.Instances
-public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularAtContDiffAt
-public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularCheckSound
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatEncloses
-public import CORALean.ContDynamics.NonlinearSys.Theorems.LinReachLoopFloatOuterOfLe
+public import CORALean.ContDynamics.NonlinearSys.Theorems.ExistsRunOfRegular
 public import CORALean.ContDynamics.Reach.Theorems.PeriodsSpec
 public import CORALean.ContSet.Conversion.Float.Theorems.IntervalZonotopeContains
 public import CORALean.ContSet.Conversion.Float.Theorems.ZonotopeIntervalContains
 public import CORALean.ContSet.Zonotope.Float.Theorems.ProjectOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceOuter
-public import CORALean.Global.LipschitzSolution
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 
 @[expose] public section
@@ -149,108 +146,6 @@ private theorem aux_glue {k : ℕ} {F : (Fin k → ℝ) → (Fin k → ℝ)} {a 
     rw [h1, h2, hr ⟨h.le, ht.2⟩, ← add_assoc, ← hz.2.2 a ⟨ha, le_rfl⟩, ← hzw]
     exact hw.2.2 _ htb
 
-/-- `F` Lipschitz on a box, and every solution from `z₀` that stays in the box ends strictly inside
-it: then a solution from `z₀` exists on all of `[0, T]`, strictly inside the box. -/
-private theorem aux_confined {k : ℕ} {F : (Fin k → ℝ) → (Fin k → ℝ)} {lo hi z₀ : Fin k → ℝ}
-    {K : ℝ≥0}
-    (hF : LipschitzOnWith K F (Icc lo hi)) (hz : ∀ i, z₀ i ∈ Ioo (lo i) (hi i)) {T : ℝ}
-    (hstay : ∀ (z : ℝ → Fin k → ℝ) (τ : ℝ), 0 ≤ τ → τ ≤ T → z 0 = z₀ → ContinuousOn z (Icc 0 τ) →
-      ContinuousOn (fun s => F (z s)) (Icc 0 τ) → (∀ t ∈ Icc 0 τ, z t ∈ Icc lo hi) →
-      (∀ t ∈ Icc 0 τ, z t = z 0 + ∫ s in (0:ℝ)..t, F (z s)) →
-      ∀ i, z τ i ∈ Ioo (lo i) (hi i)) : -- --- CONCL ---
-    ∃ z : ℝ → Fin k → ℝ, z 0 = z₀ ∧ ContinuousOn z (Icc 0 T) ∧
-      ContinuousOn (fun s => F (z s)) (Icc 0 T) ∧ (∀ t ∈ Icc 0 T, ∀ i, z t i ∈ Ioo (lo i) (hi i)) ∧
-      ∀ t ∈ Icc 0 T, z t = z 0 + ∫ s in (0:ℝ)..t, F (z s) := by -- --- PROOF ---
-  have hlohi : ∀ i, lo i ≤ hi i := fun i => ((hz i).1.trans (hz i).2).le
-  -- the field continued outside the box: it reads the state clamped into the box
-  set clamp : (Fin k → ℝ) → (Fin k → ℝ) := fun z i => max (lo i) (min (z i) (hi i)) with hclamp
-  have hmaps : ∀ z, clamp z ∈ Icc lo hi := fun z =>
-    ⟨fun i => le_max_left _ _, fun i => max_le (hlohi i) (min_le_right _ _)⟩
-  have hfix : ∀ z ∈ Icc lo hi, clamp z = z := fun z h => by
-    funext i
-    simp only [hclamp, min_eq_left (h.2 i), max_eq_right (h.1 i)]
-  -- the clamp is a contraction in every coordinate
-  have hclip : LipschitzWith 1 clamp := by
-    refine LipschitzWith.of_dist_le_mul fun a b => ?_
-    rw [NNReal.coe_one, one_mul]
-    refine (dist_pi_le_iff dist_nonneg).2 fun i => le_trans ?_ (dist_le_pi_dist a b i)
-    simp only [Real.dist_eq, hclamp]
-    refine (abs_max_sub_max_le_max _ _ _ _).trans (max_le (by simp) ?_)
-    exact (abs_min_sub_min_le_max _ _ _ _).trans (max_le le_rfl (by simp))
-  have hg : LipschitzWith (K * 1) (fun z => F (clamp z)) := by
-    rw [← lipschitzOnWith_univ]
-    exact hF.comp hclip.lipschitzOnWith fun z _ => hmaps z
-  -- its solution, on all of `[0, T]`
-  obtain ⟨z, hz0, hder⟩ := lipschitzSolution hg z₀ T
-  have hcont : ContinuousOn z (Icc 0 T) := fun t ht => (hder t ht).continuousAt.continuousWithinAt
-  -- where the solution stays in the box, it solves the field itself
-  have hrun : ∀ τ, τ ≤ T → (∀ t ∈ Icc 0 τ, z t ∈ Icc lo hi) →
-      ContinuousOn (fun s => F (z s)) (Icc 0 τ) ∧
-        ∀ t ∈ Icc 0 τ, z t = z 0 + ∫ s in (0:ℝ)..t, F (z s) := by
-    intro τ hτ hin
-    -- the continued field is the field there, so the derivative integrates to the integral form
-    have hsub : Icc 0 τ ⊆ Icc (0 : ℝ) T := Icc_subset_Icc le_rfl hτ
-    have hFz : ContinuousOn (fun s => F (z s)) (Icc 0 τ) :=
-      hF.continuousOn.comp (hcont.mono hsub) hin
-    refine ⟨hFz, fun t ht => ?_⟩
-    have hsub' : uIcc 0 t ⊆ Icc 0 τ := by
-      rw [uIcc_of_le ht.1]
-      exact Icc_subset_Icc le_rfl ht.2
-    have hint : (∫ s in (0:ℝ)..t, F (z s)) = z t - z 0 := by
-      refine intervalIntegral.integral_eq_sub_of_hasDerivAt (fun s hs => ?_)
-        (hFz.mono hsub').intervalIntegrable
-      have h := hder s (hsub (hsub' hs))
-      rwa [hfix _ (hin s (hsub' hs))] at h
-    rw [hint]
-    abel
-  -- no first time at which the solution is not strictly inside
-  have hin : ∀ t ∈ Icc 0 T, ∀ i, z t i ∈ Ioo (lo i) (hi i) := by
-    by_contra hne
-    push Not at hne
-    set I : Set (Fin k → ℝ) := Set.pi univ fun i => Ioo (lo i) (hi i) with hI
-    have hIo : IsOpen I := isOpen_set_pi finite_univ fun i _ => isOpen_Ioo
-    have hmemI : ∀ y, y ∈ I ↔ ∀ i, y i ∈ Ioo (lo i) (hi i) := fun y => by simp [hI]
-    set E : Set ℝ := Icc 0 T ∩ z ⁻¹' Iᶜ with hE
-    -- the times outside of the open box are closed, so there is a first one
-    have hEc : IsClosed E := hcont.preimage_isClosed_of_isClosed isClosed_Icc hIo.isClosed_compl
-    have hEne : E.Nonempty := by
-      obtain ⟨t, ht, i, hi'⟩ := hne
-      exact ⟨t, ht, fun h => hi' ((hmemI _).1 h i)⟩
-    have hEbdd : BddBelow E := ⟨0, fun t ht => ht.1.1⟩
-    set τ := sInf E with hτdef
-    have hτ : τ ∈ E := hEc.csInf_mem hEne hEbdd
-    have hτ0 : 0 < τ := by
-      refine lt_of_le_of_ne hτ.1.1 fun h => hτ.2 ?_
-      rw [← h, hz0, hmemI]
-      exact hz
-    have hbefore : ∀ t ∈ Ico 0 τ, z t ∈ Icc lo hi := by
-      intro t ht
-      have htI : z t ∈ I := by
-        by_contra h
-        exact absurd (csInf_le hEbdd ⟨⟨ht.1, ht.2.le.trans hτ.1.2⟩, h⟩) (not_le.2 ht.2)
-      rw [hmemI] at htI
-      exact ⟨fun i => (htI i).1.le, fun i => (htI i).2.le⟩
-    -- at the first exit the solution is still in the closed box, as a limit
-    have hupto : ∀ t ∈ Icc 0 τ, z t ∈ Icc lo hi := by
-      intro t ht
-      rcases ht.2.lt_or_eq with h | h
-      · exact hbefore t ⟨ht.1, h⟩
-      · have hc : ContinuousWithinAt z (Ico 0 τ) τ :=
-          (hcont τ hτ.1).mono fun s hs => ⟨hs.1, hs.2.le.trans hτ.1.2⟩
-        have hcl : τ ∈ closure (Ico 0 τ) := by
-          rw [closure_Ico hτ0.ne]
-          exact ⟨hτ0.le, le_rfl⟩
-        rw [h]
-        exact isClosed_Icc.closure_subset (hc.mem_closure hcl hbefore)
-    -- so it solves the field up to there, and ends strictly inside after all
-    obtain ⟨hFz, heq⟩ := hrun τ hτ.1.2 hupto
-    have hτI := hstay z τ hτ0.le hτ.1.2 hz0 (hcont.mono (Icc_subset_Icc le_rfl hτ.1.2)) hFz hupto
-      heq
-    exact hτ.2 ((hmemI _).2 hτI)
-  obtain ⟨hFz, heq⟩ := hrun T le_rfl fun t ht =>
-    ⟨fun i => (hin t ht i).1.le, fun i => (hin t ht i).2.le⟩
-  exact ⟨z, hz0, hcont, hFz, hin, heq⟩
-
 /-- A step whose sets pass the regularity check has a run from every state of its start set, and
 the run ends in the step's end set. -/
 private theorem aux_stepRun {p : ℕ} {g : Fin (n + m) → DynExpr 𝕋} {sys : NonlinearSys (n + m) e}
@@ -266,73 +161,14 @@ private theorem aux_stepRun {p : ℕ} {g : Fin (n + m) → DynExpr 𝕋} {sys : 
     0 < toReal options.Δt ∧ ∃ z : ℝ → Vec ℝ (n + m), z 0 = z₀ ∧
       aux_IsRun (fun y => sys.f y v) (toReal options.Δt) z ∧
       z (toReal options.Δt) ∈ (S.2.1.reduce options.ρ).materialise.toSet := by -- --- PROOF ---
-  obtain ⟨hΔt, hout⟩ := hfm.linReachLoopFloat_outer_of_le S.1 S.2.1 S.2.2 hS
-  refine ⟨hΔt, ?_⟩
-  set F : Vec ℝ (n + m) → Vec ℝ (n + m) := fun y => sys.f y v with hF
-  set I := (S.1.reduce options.ρ).materialise.interval with hI
-  -- 1. a run of the field on `[0, τ]` is a trajectory, so it is in the step's sets
-  have henc : ∀ (z : ℝ → Vec ℝ (n + m)) (τ : ℝ), 0 ≤ τ → τ ≤ toReal options.Δt → z 0 = z₀ →
-      aux_IsRun F τ z → (∀ t ∈ Icc 0 τ, z t ∈ I.toSet) ∧
-        (τ = toReal options.Δt → z τ ∈ S.2.1.toSet) := by
-    intro z τ hτ hτΔ hz0 hrun
-    have traj : sys.IsTrajectory (S := ExactSet) (Icc 0 τ) R.toSet U.toSet z (fun _ => v)
-        (fun t => sys.g (z t) v) :=
-      { init := by rw [hz0]; exact hz₀
-        input := fun _ _ => hv
-        meas := hrun.2.1.aestronglyMeasurable measurableSet_Icc
-        integrable := fun t ht => (hrun.2.1.mono (by
-          rw [uIcc_of_le ht.1]; exact Icc_subset_Icc le_rfl ht.2)).intervalIntegrable
-        cont := hrun.1
-        flow := hrun.2.2
-        output := fun _ _ => rfl }
-    obtain ⟨h1, h2⟩ := hout hτ hτΔ traj
-    refine ⟨fun t ht => ?_, h2⟩
-    have h := Zonotope.reduce_outer S.1 options.ρ (h1 t ht)
-    rw [← Zonotope.materialise_eq (S.1.reduce options.ρ)] at h
-    exact Zonotope.interval_contains _ h
-  -- 2. the start state is in the step's box: the run of no length
-  have h0 : z₀ ∈ I.toSet := by
-    have hrun : aux_IsRun F 0 (fun _ => z₀) := by
-      refine ⟨continuousOn_const, continuousOn_const, fun t ht => ?_⟩
-      rw [le_antisymm ht.2 ht.1, intervalIntegral.integral_same, add_zero]
-    exact (henc _ 0 le_rfl hΔt.le rfl hrun).1 0 ⟨le_rfl, le_rfl⟩
-  -- 3. the box of the check holds the step's box in its interior
   simp only [NeurNetContrSys.step_regular, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
     List.mem_finRange, true_implies] at hreg
   obtain ⟨hwide, hchk⟩ := hreg
-  set δ : 𝕋 := half^[10] one
-  set B : Interval (Vec 𝕋 (n + m)) := ⟨fun i => subDown (I.inf i) δ, fun i => addUp (I.sup i) δ⟩
-  set lo : Vec ℝ (n + m) := fun i => toReal (B.inf i)
-  set hi : Vec ℝ (n + m) := fun i => toReal (B.sup i)
-  have hin : ∀ y ∈ I.toSet, ∀ i, y i ∈ Ioo (lo i) (hi i) := by
-    intro y hy i
-    have hy' := Interval.mem_vec_iff.mp hy i
-    have h1 : toReal (B.inf i) < toReal (I.inf i) := by
+  obtain ⟨hΔt, z, hz0, hc, hFc, heq, hend⟩ := NonlinearSys.exists_run_of_regular hg hfm hS rfl
+    (fun i => by
       simp only [← ToRat.toReal_toRat]
-      exact_mod_cast (hwide i).1
-    have h2 : toReal (I.sup i) < toReal (B.sup i) := by
-      simp only [← ToRat.toReal_toRat]
-      exact_mod_cast (hwide i).2
-    exact ⟨h1.trans_le hy'.1, hy'.2.trans_lt h2⟩
-  have hBox : ∀ y ∈ Icc lo hi, y ∈ B.toSet := fun y hy =>
-    Interval.mem_vec_iff.mpr fun i => ⟨hy.1 i, hy.2 i⟩
-  -- 4. the field is smooth on that box, so Lipschitz there
-  have hsmooth : ContDiffOn ℝ 1 F (Icc lo hi) := by
-    have hFg : F = fun y i => (g i).eval y v := funext fun y => hg y v
-    rw [hFg]
-    refine contDiffOn_pi.2 fun i y hy => ContDiffAt.contDiffWithinAt ?_
-    have hr := (DynExpr.isRegularCheck_sound (hchk i)).2 y (hBox y hy) v
-      (Zonotope.interval_contains U hv)
-    exact (hr.contDiffAt (k := 1)).comp y (contDiffAt_id.prodMk contDiffAt_const)
-  obtain ⟨K, hK⟩ := hsmooth.exists_lipschitzOnWith one_ne_zero (convex_Icc lo hi) isCompact_Icc
-  -- 5. the runs that stay in the box end strictly inside it
-  obtain ⟨z, hz0, hc, hFc, hinside, heq⟩ := aux_confined hK (hin z₀ h0)
-    (T := toReal options.Δt) fun z τ hτ hτΔ hz0 hc hFc _ heq =>
-      hin _ ((henc z τ hτ hτΔ hz0 ⟨hc, hFc, heq⟩).1 τ ⟨hτ, le_rfl⟩)
-  have hrun : aux_IsRun F (toReal options.Δt) z := ⟨hc, hFc, heq⟩
-  refine ⟨z, hz0, hrun, ?_⟩
-  rw [Zonotope.materialise_eq]
-  exact Zonotope.reduce_outer S.2.1 options.ρ ((henc z _ hΔt.le le_rfl hz0 hrun).2 rfl)
+      exact ⟨by exact_mod_cast (hwide i).1, by exact_mod_cast (hwide i).2⟩) hchk hv hz₀
+  exact ⟨hΔt, z, hz0, ⟨hc, hFc, heq⟩, hend⟩
 
 /-- A period of the certificate is a run of the augmented plant: up to the violating step end, or
 to the period's end. -/

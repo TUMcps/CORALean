@@ -9,6 +9,7 @@ import CORALean.ContSet.ConZonotope.Float.Operations.IsDisjointHPolytopeLP
 import CORALean.ContSet.Conversion.Float.Operations.Basic
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.WireScalars
+import CORALean.Global.LinProg.Certify.Operations.RowsPointsCertified
 
 /-!
 # `polytope.programs`, `polytope.hullPrograms`, `polytope.boxPrograms`: CORA.cpp's linear programs
@@ -307,10 +308,18 @@ def handlePolytopeIsequalRows (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   valueBool (LinProg.equalCertified tol (← readFiniteRows dops req "P")
     (← readFiniteRows dops req "S"))
 
+/-- `polytope.provedPoints`: the points, if each holds the rows of `P` up to `tol`
+(`HalfspaceRows.pointsCertified`). -/
+def handlePolytopeProvedPoints (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "provedPoints" req ["P", "points", "tol"]
+  let H ← readFiniteRows dops req "P"
+  showPoints dops (H.pointsCertified (← readFloatScalar dops "tol" (← field req "tol"))
+    (← readPoints dops req H.n))
+
 /-- The ops of this file, without the `polytope.` prefix. -/
 def polytopeProgramOpNames : List String :=
   ["programs", "hullPrograms", "hullWeights", "boxPrograms", "compactRows", "keepRows",
-    "isIntersectingExact", "containsRows", "isequalRows"]
+    "isIntersectingExact", "containsRows", "isequalRows", "provedPoints"]
 
 /-- `op` of `polytope.`, run; `none` for a name this file does not serve. -/
 def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
@@ -324,6 +333,7 @@ def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
   | "isIntersectingExact" => some (handlePolytopeIsIntersectingExact dops req)
   | "containsRows" => some (handlePolytopeContainsRows dops req)
   | "isequalRows" => some (handlePolytopeIsequalRows dops req)
+  | "provedPoints" => some (handlePolytopeProvedPoints dops req)
   | _ => none
 
 end CORALean.Oracle

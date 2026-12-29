@@ -1,5 +1,6 @@
 import CORALean.ContDynamics.LinearSysDT.Operations.CanonicalFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ConformCertified
+import CORALean.ContDynamics.LinearSysDT.Operations.FalsifyExact
 import CORALean.ContDynamics.LinearSysDT.Operations.ObserveDataCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObserveIntervalCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObservePropagationCoraFloat
@@ -11,6 +12,7 @@ import CORALean.ContSet.Zonotope.Float.Instances
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.SetCodec
+import CORALean.Examples.Oracle.Ops.StlCodec
 import CORALean.Examples.Oracle.Ops.WireScalars
 
 /-!
@@ -248,7 +250,8 @@ def handleNonlinearSysDTObserve (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of `linearSysDT.`. -/
 def linearSysDTOpNames : List String :=
-  ["observeStripBased", "observePropagation", "observeInterval", "reach", "conformExact"]
+  ["observeStripBased", "observePropagation", "observeInterval", "reach", "conformExact",
+    "falsifyRun"]
 
 /-- The matrix `name` of the request, zero if it has none. -/
 private def aux_matOr (dops : DtypeOps 𝕋) (r c : Nat) (name : String) (req : Json) :
@@ -309,6 +312,28 @@ def handleConformExact (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   pure [("value", .arr (samples.map fun (k, y, a) =>
     .bool (sys.conformCertified X₀ U W V tol x0 u k y a)))]
 
+/-- `linearSysDT.falsifyRun` (`LinearSysDT.falsifyExact_sound`) at the step of the last of the
+inputs `u`; no disturbance and no noise. -/
+def handleLinearFalsifyRun (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "falsifyRun" req ["A", "B", "c", "C", "D", "k", "m", "H", "unsafe", "x0", "u"]
+  let n ← natField (← field req "A") "cols"
+  let q ← natField (← field req "C") "rows"
+  let m ← natField req "m"
+  let sys : LinearSysDT 𝕋 n :=
+    { m, q, r := 0, s := 0, dt := one
+      A := ← aux_matOr dops n n "A" req, B := ← aux_matOr dops n m "B" req
+      C := ← aux_matOr dops q n "C" req, D := ← aux_matOr dops q m "D" req
+      E := fun _ j => j.elim0, F := fun _ j => j.elim0
+      c := (← aux_optVec dops n "c" req).getD fun _ => zero
+      k := (← aux_optVec dops q "k" req).getD fun _ => zero }
+  let H ← readHalfspaceRows dops req "H"
+  if H.n ≠ q then throw s!"`H` has {H.n} columns, the output {q} entries"
+  let us ← (← arrField req "u").mapM (parseVecFixed dops.readExact m)
+  if us.isEmpty then throw "falsifyRun: `u` needs an input for the output"
+  valueBool (sys.falsifyExact H (← boolFieldOr req "unsafe" false)
+    (← parseVecFixed dops.readExact n (← field req "x0")) (fun k => us.getD k fun _ => zero)
+    (us.size - 1))
+
 /-- `op` of `linearSysDT.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
 def handleLinearSysDTOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
@@ -318,6 +343,7 @@ def handleLinearSysDTOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
   | "observeInterval" => some (handleObserveInterval dops req)
   | "reach" => some (handleLinearSysDTReach dops req)
   | "conformExact" => some (handleConformExact dops req)
+  | "falsifyRun" => some (handleLinearFalsifyRun dops req)
   | _ => none
 
 end CORALean.Oracle

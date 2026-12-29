@@ -7,12 +7,14 @@ import CORALean.ContSet.Polygon.Float.Operations.IsDisjoint
 import CORALean.ContSet.Polygon.Float.Operations.IsFullDim
 import CORALean.ContSet.Polygon.Float.Operations.IsequalPieces
 import CORALean.ContSet.Polygon.Float.Operations.Minus
+import CORALean.ContSet.Polygon.Float.Operations.PointsCertified
 import CORALean.ContSet.Polygon.Float.Operations.RepresentsaEmptySet
 import CORALean.ContSet.Polygon.Float.Operations.SplitIntoConvexSets
 import CORALean.ContSet.Polygon.Float.Operations.Times
 import CORALean.ContSet.Polygon.Float.Operations.Vertices
 import CORALean.ContSet.VPolytope.Float.Instances
 import CORALean.Examples.Oracle.Ops.SetCodec
+import CORALean.Examples.Oracle.Ops.WireScalars
 
 /-!
 # The polygon ops: CORA's `polygon` methods
@@ -124,8 +126,8 @@ def handlePolygonHausdorffDist (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 def polygonOpNames : List String :=
   [ "contains", "convHull", "empty", "hausdorffDist", "interval", "isBounded", "isConvex",
     "isFullDim", "isIntersecting", "isequal", "linComb", "minus", "mtimes", "or", "plus",
-    "polytope", "project", "representsa", "splitIntoConvexSets", "supportFunc", "times",
-    "vertices" ]
+    "polytope", "project", "provedPoints", "representsa", "splitIntoConvexSets", "supportFunc",
+    "times", "vertices" ]
 
 /-- `op` of `polygon.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -139,6 +141,11 @@ def handlePolygonOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option R
   | "convHull" | "polytope" => some (do
       checkFields op req ["pgon"]
       pure [("P", printVPolytope dops.showExact (Polygon.convHull (← aux_one dops req)))])
+  -- the points, if each is in a triangle of a piece
+  | "provedPoints" => some (do
+      checkFields op req ["pgon", "points"]
+      let P ← aux_one dops req
+      showVecPoints dops (P.pointsCertified (← readVecPoints dops req "points" 2)))
   | "empty" => some (do
       checkFields op req []
       pure [aux_set dops (Polygon.empty 𝕋)])

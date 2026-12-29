@@ -54,6 +54,7 @@ public import CORALean.ContDynamics.LinearSysDT.Operations.GlmReachBox
 public import CORALean.ContDynamics.LinearSysDT.Operations.Canonical
 public import CORALean.ContDynamics.LinearSysDT.Operations.CanonicalFloat
 public import CORALean.ContDynamics.LinearSysDT.Operations.ConformCertified
+public import CORALean.ContDynamics.LinearSysDT.Operations.FalsifyExact
 public import CORALean.ContDynamics.LinearSysDT.Operations.SimulateFloat
 public import CORALean.ContDynamics.LinearSysDT.Operations.GeneralOutputFloat
 

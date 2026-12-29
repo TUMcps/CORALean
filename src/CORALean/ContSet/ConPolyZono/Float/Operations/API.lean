@@ -38,6 +38,7 @@ public import CORALean.ContSet.ConPolyZono.Float.Operations.MtimesResidual
 public import CORALean.ContSet.ConPolyZono.Float.Operations.NominalSupportBound
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Origin
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Plus
+public import CORALean.ContSet.ConPolyZono.Float.Operations.PointsCertified
 public import CORALean.ContSet.ConPolyZono.Float.Operations.Project
 public import CORALean.ContSet.ConPolyZono.Float.Operations.QuadMap
 public import CORALean.ContSet.ConPolyZono.Float.Operations.QuadMapCora

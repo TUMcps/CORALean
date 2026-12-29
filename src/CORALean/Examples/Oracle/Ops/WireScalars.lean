@@ -189,6 +189,27 @@ def readHostConZonotope (dops : DtypeOps 𝕋) (j : Json) : Except String (HostC
     throw "a constrained zonotope needs `n` entries of `c` and `G`, and a row of `A` per offset"
   pure { n, m, c, G, A, b }
 
+/-- The points of the field `points`, `n` finite values each. -/
+def readPoints (dops : DtypeOps 𝕋) (req : Json) (n : ℕ) : Except String (Array (Array 𝕋)) := do
+  if !finiteFields req ["points"] then throw "`points`: a proof needs finite values"
+  readFloatRows dops req "points" n
+
+/-- Such points as vectors. -/
+def readVecPoints (dops : DtypeOps 𝕋) (req : Json) (name : String) (n : ℕ) :
+    Except String (Array (Vec 𝕋 n)) := do
+  if !finiteFields req [name] then throw s!"`{name}`: a proof needs finite values"
+  pure ((← readFloatRows dops req name n).map fun v i => v.getD i zero)
+
+/-- The points that are proved, `null` where one is not. -/
+def showPoints (dops : DtypeOps 𝕋) (P : Option (Array (Array 𝕋))) : Resp :=
+  pure [("P", match P with
+    | some P => Json.arr (P.map (showFloatScalars dops))
+    | none => Json.null)]
+
+/-- The same of vectors. -/
+def showVecPoints (dops : DtypeOps 𝕋) {n : ℕ} (P : Option (Array (Vec 𝕋 n))) : Resp :=
+  showPoints dops (P.map (·.map Array.ofFn))
+
 /-- A certified scalar for the wire, `null` if there is none. -/
 def showCertified (dops : DtypeOps 𝕋) : Option 𝕋 → Json
   | some x => Json.str (dops.showExact x)

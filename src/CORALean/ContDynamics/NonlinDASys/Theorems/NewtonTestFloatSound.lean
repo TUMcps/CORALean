@@ -27,6 +27,7 @@ residual box, and `R g(c)` in `Interval.mtimes`.
 * `J` – slope enclosure of the map
 * `c` – box center
 * `r` – box radius
+* `hint` – approximate inverse of the Jacobian at the center, if known
 
 ## Hypotheses
 * `hG` – `G` encloses `g` at the center
@@ -39,7 +40,7 @@ residual box, and `R g(c)` in `Interval.mtimes`.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       12-October-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -60,7 +61,8 @@ theorem NonlinDASys.newtonTestFloat_sound (g : Vec ℝ k → Vec ℝ k)
     (c : Vec 𝕋 k) (r : 𝕋) (hG : g (toRealVec c) ∈ (G (Interval.point c)).toSet)
     (hJ : let B : Interval (Vec 𝕋 k) := ⟨fun i => subDown (c i) r, fun i => addUp (c i) r⟩
       ∀ a ∈ B.toSet, ∀ a' ∈ B.toSet, ∃ M ∈ (J B).toSet, g a - g a' = M *ᵥ (a - a'))
-    (h : NonlinDASys.newtonTestFloat G J c r = true) : -- --- CONCL ---
+    {hint : Option (Mat 𝕋 k k)}
+    (h : NonlinDASys.newtonTestFloat G J c r hint = true) : -- --- CONCL ---
     ∃! z, z ∈ Metric.closedBall (toRealVec c) (toReal r) ∧ g z = 0 := by -- --- PROOF ---
   unfold NonlinDASys.newtonTestFloat at h
   simp only [Interval.materialiseMat_eq] at h
@@ -69,7 +71,7 @@ theorem NonlinDASys.newtonTestFloat_sound (g : Vec ℝ k → Vec ℝ k)
   have hr0 : 0 ≤ toReal r := by
     have := toReal_le_of_le hr; rwa [toReal_zero] at this
   set R : Mat 𝕋 k k :=
-    (Interval.point (Zonotope.basisInverse (J (Interval.point c)).centerMat)).inf
+    (Interval.point (hint.getD (Zonotope.basisInverse (J (Interval.point c)).centerMat))).inf
   set B : Interval (Vec 𝕋 k) := ⟨fun i => subDown (c i) r, fun i => addUp (c i) r⟩ with hB
   set E : Interval (Mat 𝕋 k k) := Interval.matMul (Interval.point R) (J B)
   set I : Mat 𝕋 k k := fun i j => if i = j then one else zero with hI
