@@ -1,5 +1,6 @@
 import CORALean.ContDynamics.NonlinearARX.Operations.ReachFloat
 import CORALean.ContDynamics.NonlinearSysDT.Operations.ReachPolyFloat
+import CORALean.Examples.Oracle.Ops.LinearSysDTOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
@@ -143,12 +144,14 @@ def handleNonlinearReachDTOp (dops : DtypeOps 𝕋) (cls op : String) (req : Jso
   match cls, op with
   | "nonlinearSysDT", "reach" => some (aux_reach dops req)
   | "nonlinearSysDT", "reachPoly" => some (aux_reachPoly dops req)
+  | "nonlinearSysDT", "observeStripBased" => some (handleNonlinearSysDTObserve dops req)
   | "nonlinearARX", "reach" => some (aux_reachARX dops req)
   | _, _ => none
 
 /-- Every op of this file. -/
 def nonlinearReachDTOpNames : List String :=
-  ["nonlinearSysDT.reach", "nonlinearSysDT.reachPoly", "nonlinearARX.reach"]
+  ["nonlinearSysDT.reach", "nonlinearSysDT.reachPoly", "nonlinearARX.reach",
+    "nonlinearSysDT.observeStripBased"]
 
 end CORALean.Oracle
 

@@ -1,3 +1,4 @@
+import CORALean.ContDynamics.LinearSys.Operations.SampledDistanceFloat
 import CORALean.ContDynamics.LinearSys.Operations.SimulateExact
 import CORALean.ContDynamics.LinearSys.Operations.SplitStateMatrix
 import CORALean.ContDynamics.LinearSys.Operations.ReachStandardPolySoundFloat
@@ -295,6 +296,23 @@ def handleLinearSysSplitStateMatrix (dops : DtypeOps 𝕋) (req : Json) : Resp :
     let parts := LinearSys.splitStateMatrix S'
     pure [("A", printMat dops.showExact parts.1), ("M", printMat dops.showExact parts.2)]
   else throw "splitStateMatrix: `S` needs at least as many columns as rows"
+
+/-- `linearSys.sampledDistance`: how far the computed first rows `S` of `e^{[A M; 0 0]Δt}` lie
+from the exact ones (`LinearSys.sampledDistanceFloat`); `null` without an enclosure. -/
+def handleLinearSysSampledDistance (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "sampledDistance" req ["A", "M", "timeStep", "S"]
+  let ⟨n, c, A⟩ ← parseMatDyn dops.readExact (← field req "A")
+  let ⟨r, q, M⟩ ← parseMatDyn dops.readExact (← field req "M")
+  let ⟨r', k, S⟩ ← parseMatDyn dops.readExact (← field req "S")
+  if h : c = n ∧ r = n ∧ r' = n ∧ k = n + q then
+    let A' : Mat 𝕋 n n := h.1 ▸ A
+    let M' : Mat 𝕋 n q := h.2.1 ▸ M
+    let S' : Mat 𝕋 n (n + q) := fun i j => S (i.cast h.2.2.1.symm) (j.cast h.2.2.2.symm)
+    let Δt ← aux_timeStep dops req
+    match LinearSys.sampledDistanceFloat A' M' Δt S' with
+    | none => pure [("d", Json.null)]
+    | some d => pure [("d", Json.str (dops.showExact d))]
+  else throw "sampledDistance: `A` (n×n), `M` (n×q) and `S` (n×(n+q)) do not fit"
 
 /-- `linearSys.outputSet`: `C R + D U + k`, plus `F V` if a noise set `V` is given. -/
 def handleLinearSysOutputSet (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -1140,7 +1158,7 @@ def linearSysOpNames : List String :=
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
     "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov",
     "reachKrylovSound", "initReachPost", "stepSolutions", "balanceScale", "scaledSystem",
-    "suggestExpm", "simulateExact", "splitStateMatrix" ]
+    "suggestExpm", "simulateExact", "splitStateMatrix", "sampledDistance" ]
 
 /-- `op` of `linearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -1160,6 +1178,7 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
   | "outputSet" => some (handleLinearSysOutputSet dops req)
   | "simulateExact" => some (handleLinearSysSimulateExact dops req)
   | "splitStateMatrix" => some (handleLinearSysSplitStateMatrix dops req)
+  | "sampledDistance" => some (handleLinearSysSampledDistance dops req)
   | "taylorMatrices" => some (handleLinearSysTaylorMatrices dops req)
   -- the support-function verification and its matrices
   | "verifyCorrection" => some (handleLinearSysVerifyCorrection dops req)

@@ -1,5 +1,8 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Theorems.AssignApply
+public import CORALean.ContSet.Interval.Float.Theorems.AssignColsApply
+public import CORALean.ContSet.Interval.Float.Theorems.IsnanIff
 public import CORALean.ContSet.Interval.Float.Theorems.RandCornerFloatMem
 public import CORALean.ContSet.Interval.Float.Theorems.RandPointFloatMem
 public import CORALean.ContSet.Interval.Float.Theorems.GridPointsMem

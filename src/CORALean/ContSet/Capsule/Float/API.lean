@@ -13,6 +13,7 @@ public import CORALean.ContSet.Capsule.Float.Capsule
 public import CORALean.ContSet.Capsule.Float.Operations.Basic
 public import CORALean.ContSet.Capsule.Float.Operations.AbsorbRounding
 public import CORALean.ContSet.Capsule.Float.Operations.Reduce
+public import CORALean.ContSet.Capsule.Float.Operations.Isnan
 public import CORALean.ContSet.Capsule.Float.Operations.Reindex
 public import CORALean.ContSet.Capsule.Float.Operations.Project
 public import CORALean.ContSet.Capsule.Float.Operations.BoundDot
@@ -31,6 +32,7 @@ public import CORALean.ContSet.Capsule.Float.Theorems.MemToSetOfSplit
 public import CORALean.ContSet.Capsule.Float.Theorems.SmulMemSymmetric
 public import CORALean.ContSet.Capsule.Float.Theorems.ToSetEqNominal
 public import CORALean.ContSet.Capsule.Float.Theorems.CenterMemToSetIff
+public import CORALean.ContSet.Capsule.Float.Theorems.IsnanIff
 public import CORALean.ContSet.Capsule.Float.Theorems.ReindexExact
 public import CORALean.ContSet.Capsule.Float.Theorems.Norm2LeErrorNorm
 public import CORALean.ContSet.Capsule.Float.Theorems.RepresentsaPointParts

@@ -167,6 +167,7 @@ public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceShortestOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceSubsetAddBox
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceUnderApproxInner
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReduceUnderApproxSumCoraReal
+public import CORALean.ContSet.Zonotope.Float.Theorems.ReshapeApply
 public import CORALean.ContSet.Zonotope.Float.Theorems.ReindexExact
 public import CORALean.ContSet.Zonotope.Float.Theorems.RepresentsaIntervalSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.RepresentsaOriginSound

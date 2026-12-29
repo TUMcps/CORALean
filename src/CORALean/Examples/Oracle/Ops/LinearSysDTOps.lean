@@ -5,7 +5,10 @@ import CORALean.ContDynamics.LinearSysDT.Operations.ObserveIntervalCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObservePropagationCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObserveStripBasedCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.Reach
+import CORALean.ContDynamics.NonlinearSysDT.Operations.ObserveStripBasedCoraFloat
+import CORALean.ContDynamics.NonlinearSys.Operations.DynModelThirdFloat
 import CORALean.ContSet.Zonotope.Float.Instances
+import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.WireScalars
@@ -210,6 +213,38 @@ def handleObserveInterval (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let L ← aux_mat dops n p "gain" (← field req "gain")
   let R := LinearSysDT.observeIntervalCoraFloat o.A o.C L o.X₀ o.W o.V o.y o.d
   pure [("R", Json.arr (R.toArray.map (printIntervalVec dops.showExact)))]
+
+/-- `nonlinearSysDT.observeStripBased`: `NonlinearSysDT.observeStripBasedCoraFloat` of the trees
+`f`, the output `C x + D u + kout`, the inputs `u` (a row per step); `R` is `null` where a step
+leaves the domain of the trees. -/
+def handleNonlinearSysDTObserve (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "observeStripBased" req ["n", "m", "f", "k", "C", "D", "kout", "u", "y", "X0", "W",
+    "V", "cut", "gain", "gains", "choices", "tensorOrder", "errorOrder", "order"]
+  let (n, m) := (← natField req "n", ← natField req "m")
+  let fs ← (← arrField req "f").mapM (parseDynExpr dops n m)
+  if fs.size ≠ n then throw s!"`f` has {fs.size} trees, expected {n}"
+  let fm := NonlinearSys.dynModelThirdFloat (← natOrDefault req "k" 20) n m
+    fun i => fs.getD i .zero
+  -- the output matrices, the inputs, the measurements and the sets
+  let ⟨p, C⟩ ← parseMatColsFixed dops.readExact n (← field req "C")
+  let D ← aux_optMat dops p m "D" req
+  let kout ← aux_optVec dops p "kout" req
+  let u ← match fieldOpt req "u" with
+    | some j => aux_rows dops m j
+    | none => pure []
+  let y ← aux_rows dops p (← field req "y")
+  let X₀ ← parseZonotopeFixed dops.readExact n (← field req "X0")
+  let W ← aux_set dops n none "W" req
+  let V ← aux_set dops p none "V" req
+  let (ys, _) := LinearSysDT.observeDataCoraFloat (n := n) (p := p) (m := m) none none D kout u y
+  let us := (List.range (y.length - 1)).map fun k =>
+    Zonotope.point (u.getD k fun _ => zero)
+  let cut ← aux_cut dops n p req
+  match NonlinearSysDT.observeStripBasedCoraFloat fm (← natField req "tensorOrder")
+      (← natField req "errorOrder") (← natField req "order") C cut X₀ W V us ys with
+  | none => pure [("R", Json.null)]
+  | some R => aux_zonotopes dops R
+
 
 /-- Every op of `linearSysDT.`. -/
 def linearSysDTOpNames : List String :=

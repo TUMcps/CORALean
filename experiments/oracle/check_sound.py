@@ -63,6 +63,8 @@ arithmetic -- never floats:
 * `ellipsoid.conPolyZono`: the factor covers the shape matrix, exactly (`check_ellipsoid_cpz`).
 * `nonlinearSysDT.reach`, `reachPoly`, `nonlinearARX.reach`, `linearARX.reach`: sampled runs stay in the sets
   (`check_nonlinear_dt_reach`).
+* `nonlinearSysDT.observeStripBased`: the states of sampled runs without disturbances whose
+  measurements are the given ones lie in the estimates (`check_nl_observe`).
 * `linearSysDT.observe...`: the states of sampled runs whose measurements are the given ones lie in
   the estimates (`check_dt_observe`).
 * `linearSysDT.reach`: every set reaches as far as `A R + U` of the one before (`check_dt_reach`).
@@ -4974,6 +4976,54 @@ def check_dt_observe(op, req, resp, fails):
         fails.append(f"id {rid}: {op}: only {seen} sampled states fit the measurements")
 
 
+def check_nl_observe(op, req, resp, fails):
+    """`nonlinearSysDT.observeStripBased` (`NonlinearSysDT.observeStripBasedCoraFloat_outer`):
+    sampled runs without disturbances from `X0` whose noises, solved from the generators of `V`, lie
+    in `V` lie in the estimates, in the axis directions (one output per generator of `V`)."""
+    rid, R = req.get("id"), resp["R"]
+    C = parse_mat(req["C"])[2]
+    ys = parse_mat(req["y"])[2]
+    us = parse_mat(req["u"])[2] if "u" in req else [[] for _ in ys]
+    D = parse_mat(req["D"])[2] if "D" in req else [[F(0)] * req["m"] for _ in C]
+    k0 = parse_vec(req["kout"]) if "kout" in req else [F(0)] * len(C)
+    if R is None or len(R) != len(ys):
+        fails.append(f"id {rid}: {op}: not one estimate per measurement")
+        return
+    X0, V = parse_zonotope(req["X0"]), parse_zonotope(req["V"])
+    apply = lambda M, x: [sum(m * v for m, v in zip(row, x)) for row in M]
+    point = lambda Z, f: [v + sum(g * t for g, t in zip(row, f)) for v, row in zip(Z[0], Z[2])]
+
+    def tree(t, x, u):
+        if "x" in t or "u" in t:
+            return x[t["x"]] if "x" in t else u[t["u"]]
+        if "const" in t:
+            return parse_scalar(t["const"])
+        a = [tree(b, x, u) for b in t["args"]]
+        return {"add": lambda: a[0] + a[1], "sub": lambda: a[0] - a[1],
+                "mul": lambda: a[0] * a[1], "div": lambda: a[0] / a[1],
+                "neg": lambda: -a[0]}[t["op"]]()
+
+    rng, seen = random.Random(rid), 0
+    for _ in range(200):
+        x = point(X0, [F(rng.randint(-4, 4), 4) for _ in range(len(X0[2][0]))])
+        for k, y in enumerate(ys):
+            v = [a - b - d - e - c for a, b, d, e, c in
+                 zip(y, apply(C, x), apply(D, us[k]), k0, V[0])]
+            if any(abs(t) > 1 for t in solve_exact(V[2], v)):
+                break
+            seen += 1
+            for i in range(len(x)):
+                for sign in (1, -1):
+                    d = [F(sign * (i == j)) for j in range(len(x))]
+                    Z = parse_zonotope(R[k])
+                    if sign * x[i] > zono_support(Z[0], Z[2], Z[3], Z[4], d):
+                        fails.append(f"id {rid}: {op}: estimate {k} misses a state")
+                        return
+            x = [tree(t, x, us[k]) for t in req["f"]]
+    if seen < 10:
+        fails.append(f"id {rid}: {op}: only {seen} sampled states fit the measurements")
+
+
 def poly_fiber_hull(P, a):
     """The hull of a wire polynomial zonotope at the factors `a`, exact: `(lo, hi)`."""
     c, G, GI = parse_vec(P["c"]), parse_mat(P["G"])[2], parse_mat(P["GI"])[2]
@@ -6305,6 +6355,8 @@ def main() -> int:
             elif op in ("nonlinearSysDT.reach", "nonlinearSysDT.reachPoly", "nonlinearARX.reach",
                         "linearARX.reach"):
                 check_nonlinear_dt_reach(op, req, resp, fails)
+            elif op == "nonlinearSysDT.observeStripBased":
+                check_nl_observe(op, req, resp, fails)
             elif op.split(".")[0] in ("linearARX", "nonlinearARX", "nonlinearSysDT") or op in (
                     "linearSysDT.simulate", "linearSysDT.computeGO", "linearSys.nonlinearSys"):
                 check_output_model(op, req, resp, fails)

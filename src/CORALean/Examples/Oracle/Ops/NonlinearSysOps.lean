@@ -1,3 +1,5 @@
+import CORALean.ContDynamics.NonlinearSys.Operations.LinearizeDistanceFloat
+import CORALean.ContDynamics.NonlinearSys.Operations.OutputSetFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.DynExprThirdEncloseFloat
 import CORALean.ContDynamics.NonlinearSys.Operations.SimulateRk4Float
 import CORALean.ContDynamics.Reach.Operations.Horizon
@@ -845,6 +847,41 @@ def handleNonlinearThirdOrder (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     | none => Json.null
     | some I => printIntervalVec dops.showExact I)))]
 
+/-- `nonlinearSys.outputSet`: `NonlinearSys.outputSetFloat` of the output trees `g` over the sets
+`R` and `U`; `null` where a tree is not certified smooth. -/
+def handleNonlinearOutputSet (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "outputSet" req ["n", "m", "g", "p", "R", "U"]
+  let n ← natField req "n"
+  let m ← natField req "m"
+  let gs ← (← arrField req "g").mapM (aux_parse dops n m)
+  let R ← parseZonotopeFixed dops.readExact n (← field req "R")
+  let U ← parseZonotopeFixed dops.readExact m (← field req "U")
+  match NonlinearSys.outputSetFloat (← natField req "p") (fun i : Fin gs.size => gs[i]) R U with
+  | none => pure [("Y", Json.null)]
+  | some Y => pure [("Y", printZonotope dops.showExact Y)]
+
+/-- `nonlinearSys.linearizeDistance`: `NonlinearSys.linearizeDistanceFloat` of the computed value
+`f0` and Jacobians `A`, `B` of the trees at `(x, u)`; `null` where a tree is not certified
+smooth. -/
+def handleNonlinearLinearizeDistance (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "linearizeDistance" req ["n", "m", "f", "p", "x", "u", "f0", "A", "B"]
+  let n ← natField req "n"
+  let m ← natField req "m"
+  let fs ← (← arrField req "f").mapM (aux_parse dops n m)
+  if h : fs.size = n then
+    let x ← parseVecFixed dops.readExact n (← field req "x")
+    let u ← parseVecFixed dops.readExact m (← field req "u")
+    let f₀ ← parseVecFixed dops.readExact n (← field req "f0")
+    let ⟨rA, A⟩ ← parseMatColsFixed dops.readExact n (← field req "A")
+    let ⟨rB, B⟩ ← parseMatColsFixed dops.readExact m (← field req "B")
+    if hr : rA = n ∧ rB = n then
+      match NonlinearSys.linearizeDistanceFloat (← natField req "p")
+          (fun i => fs[i.val]'(h ▸ i.isLt)) x u f₀ (hr.1 ▸ A) (hr.2 ▸ B) with
+      | none => pure [("d", Json.null)]
+      | some d => pure [("d", Json.str (dops.showExact d))]
+    else throw s!"linearizeDistance: `A` and `B` need {n} rows"
+  else throw s!"`f` has {fs.size} components, expected n = {n}"
+
 /-- `nonlinearSys.simulateRk4`: `NonlinearSys.simulateRk4Float` of the trees `f` from `x0` under the
 constant input `u`, a slope being the lower end of `DynExpr.encloseFloat` at the point (the value
 itself at `nearest`). -/
@@ -895,7 +932,7 @@ def nonlinearSysOpNames : List String := [ "linReach", "linReachPoly", "reach", 
   "reachPolyAdaptive", "linReachPolyAdaptive", "linReachPolyAdaptivePass",
   "linReachAdaptive", "linReachAdaptivePass", "abstrErrAdaptive", "optimalDeltatAdaptive",
   "varphiTotalAdaptive", "varphiEstAdaptive", "ordersAdaptive", "polyOps", "polyWindow",
-  "thirdOrder", "simulateRk4" ]
+  "thirdOrder", "simulateRk4", "outputSet", "linearizeDistance" ]
 
 /-- `op` of `nonlinearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -921,6 +958,8 @@ def handleNonlinearSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
   -- CORA.cpp's operations of polynomial zonotopes for poly-adaptive
   | "polyOps" => some (handlePolyOpsAdaptive dops req)
   | "polyWindow" => some (handleNonlinearPolyWindow dops req)
+  | "outputSet" => some (handleNonlinearOutputSet dops req)
+  | "linearizeDistance" => some (handleNonlinearLinearizeDistance dops req)
   | "thirdOrder" => some (handleNonlinearThirdOrder dops req)
   | _ => none
 
