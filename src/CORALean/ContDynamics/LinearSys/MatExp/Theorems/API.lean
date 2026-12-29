@@ -29,6 +29,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ConstCorrectionMat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ContinuousExpDiff
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ContinuousPeanoBakerInputTerm
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ContinuousPeanoBakerTerm
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpAugmented
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.CorrCoeffBound
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.CorrCoeffLowTightFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.CorrectionMatrix

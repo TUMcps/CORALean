@@ -180,6 +180,9 @@ public import CORALean.ContDynamics.LinearSys.Theorems.ReachFloatOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachFloatTimePointOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachInnerInner
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachInnerRepInner
+public import CORALean.ContDynamics.LinearSys.Theorems.ReachInnerStatesCoraInner
+public import CORALean.ContDynamics.LinearSys.Theorems.SimulateExactClosedForm
+public import CORALean.ContDynamics.LinearSys.Theorems.SplitStateMatrixStep
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachInnerRepFloatInner
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachInputErrorSubsetFloat
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachOrderAdmissible

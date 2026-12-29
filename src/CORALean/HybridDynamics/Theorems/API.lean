@@ -184,6 +184,11 @@ public import CORALean.HybridDynamics.Theorems.StoredParallelIsequalFloatExact
 public import CORALean.HybridDynamics.Theorems.StoredParallelIsequalFloatWithin
 public import CORALean.HybridDynamics.Theorems.StoredTransitionIsequalFloatExact
 public import CORALean.HybridDynamics.Theorems.StoredTransitionIsequalFloatWithin
+public import CORALean.HybridDynamics.Theorems.SpaceExConditionFloatHolds
+public import CORALean.HybridDynamics.Theorems.SpaceExPolytopeFloatMem
+public import CORALean.HybridDynamics.Theorems.SpaceExLevelSetFloatMem
+public import CORALean.HybridDynamics.Theorems.SpaceExInitialSetFloatMem
+public import CORALean.HybridDynamics.Theorems.SpaceExProductRuns
 
 /-!
 # What a hybrid run guarantees, collected

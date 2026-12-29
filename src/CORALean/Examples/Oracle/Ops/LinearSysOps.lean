@@ -1,3 +1,5 @@
+import CORALean.ContDynamics.LinearSys.Operations.SimulateExact
+import CORALean.ContDynamics.LinearSys.Operations.SplitStateMatrix
 import CORALean.ContDynamics.LinearSys.Operations.ReachStandardPolySoundFloat
 import CORALean.Examples.Oracle.Ops.SteeringOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
@@ -273,6 +275,26 @@ def handleLinearSysCanonicalForm (dops : DtypeOps 𝕋) (req : Json) : Resp := d
   pure [("sys", printLinearSys dops.showExact sys'), ("U", printZonotope dops.showExact U'),
     ("u", printIntervalVec dops.showExact u'), ("V", printZonotope dops.showExact V'),
     ("v", printIntervalVec dops.showExact v')]
+
+/-- `linearSys.simulateExact`: the points `z, E z, …` of the default simulation. -/
+def handleLinearSysSimulateExact (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "simulateExact" req ["E", "z", "steps"]
+  let ⟨r, c, E⟩ ← parseMatDyn dops.readExact (← field req "E")
+  if h : c = r then
+    let z ← parseVecFixed dops.readExact r (← field req "z")
+    let points := LinearSys.simulateExact (h ▸ E) z (← natField req "steps")
+    pure [("points", Json.arr (points.toArray.map (printVec dops.showExact)))]
+  else throw "simulateExact: `E` must be square"
+
+/-- `linearSys.splitStateMatrix`: the sampled terms read off the first rows of the exponential. -/
+def handleLinearSysSplitStateMatrix (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "splitStateMatrix" req ["S"]
+  let ⟨r, c, S⟩ ← parseMatDyn dops.readExact (← field req "S")
+  if h : r ≤ c then
+    let S' : Mat 𝕋 r (r + (c - r)) := fun i j => S i (j.cast (by omega))
+    let parts := LinearSys.splitStateMatrix S'
+    pure [("A", printMat dops.showExact parts.1), ("M", printMat dops.showExact parts.2)]
+  else throw "splitStateMatrix: `S` needs at least as many columns as rows"
 
 /-- `linearSys.outputSet`: `C R + D U + k`, plus `F V` if a noise set `V` is given. -/
 def handleLinearSysOutputSet (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -1118,7 +1140,7 @@ def linearSysOpNames : List String :=
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
     "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov",
     "reachKrylovSound", "initReachPost", "stepSolutions", "balanceScale", "scaledSystem",
-    "suggestExpm" ]
+    "suggestExpm", "simulateExact", "splitStateMatrix" ]
 
 /-- `op` of `linearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -1136,6 +1158,8 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
       checkFields op req ["A", "B", "c", "C", "D", "k", "E", "F"]
       valueBool (LinearSys.isCanonicalFormFloat (← parseLinearSys dops req).sys))
   | "outputSet" => some (handleLinearSysOutputSet dops req)
+  | "simulateExact" => some (handleLinearSysSimulateExact dops req)
+  | "splitStateMatrix" => some (handleLinearSysSplitStateMatrix dops req)
   | "taylorMatrices" => some (handleLinearSysTaylorMatrices dops req)
   -- the support-function verification and its matrices
   | "verifyCorrection" => some (handleLinearSysVerifyCorrection dops req)

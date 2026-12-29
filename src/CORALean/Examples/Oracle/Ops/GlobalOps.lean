@@ -1,5 +1,6 @@
 import CORALean.Global.Float.WithinTolQuot
 import CORALean.ContSet.PolyZonotope.Float.Operations.DrawIds
+import CORALean.Examples.Oracle.Ops.SpaceExOps
 import CORALean.Examples.Oracle.Ops.SteeringOps
 import CORALean.Examples.Oracle.Ops.ExactTimeOps
 import CORALean.Examples.Oracle.Ops.ExprOps
@@ -16,7 +17,7 @@ The ops of CORA.cpp's own algorithms that no CORA class has: the simplex solver 
 `linprogScale`) and the exact time (`exactTime`, `timeSetdiff`), the symbolic expressions (`expr`,
 `exprSubstitute`), the trajectories (`trajectory`), the vertices of a batch (`vertexTensor`) and
 the identifiers of factors (`drawIds`) and CORA.cpp's interval of two scalars
-(`scalarInterval`).
+(`scalarInterval`). The steps of the SpaceEx converter are in `SpaceExOps.lean`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -120,6 +121,11 @@ def handleGlobalOp (dops : DtypeOps 𝕋) (name : String) (req : Json) : Option 
   | "drawIds" => some (aux_drawIds req)
   | "scalarInterval" => some (aux_scalarInterval dops req)
   | "withinTol" => some (aux_withinTol dops req)
+  | "exprAffine" => some (handleSpaceExAffine dops req)
+  | "spaceexCondition" => some (handleSpaceExCondition dops req)
+  | "spaceexRegion" => some (handleSpaceExRegion dops req)
+  | "spaceexInitial" => some (handleSpaceExInitial dops req)
+  | "spaceexProduct" => some (handleSpaceExProduct dops req)
   | _ => none
 
 /-- The ops of the class `global`. -/
@@ -127,7 +133,8 @@ def globalOpNames : List String :=
   ["linprog", "exactTime", "expr", "exprSubstitute", "timeSetdiff", "trajectory",
     "linprogScale", "vertexTensor", "horizonStep", "drawIds",
     "scalarInterval",
-    "withinTol"]
+    "withinTol", "exprAffine", "spaceexCondition", "spaceexRegion", "spaceexInitial",
+    "spaceexProduct"]
 
 end CORALean.Oracle
 
