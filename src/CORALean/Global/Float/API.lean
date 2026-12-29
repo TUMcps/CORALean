@@ -62,6 +62,7 @@ public import CORALean.Global.Float.TwoSumExact
 public import CORALean.Global.Float.WithinTolMul
 public import CORALean.Global.Float.WithinTolQuot
 public import CORALean.Global.Float.WithinTolQuotReal
+public import CORALean.Global.Float.SumLeFoldlAddUp
 
 /-!
 # The floating-point scalar, collected

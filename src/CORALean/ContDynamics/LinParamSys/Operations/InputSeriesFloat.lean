@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContDynamics.LinParamSys.Definitions.InputSeries
+public import CORALean.ContDynamics.LinParamSys.Operations.MatZonoTimesFloat
 public import CORALean.ContDynamics.LinParamSys.Operations.SeriesPowerFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.CorrCoeffLowTightFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.FactorialDownFloat
@@ -12,7 +13,6 @@ public import CORALean.ContSet.Interval.Float.Operations.Smul
 public import CORALean.ContSet.Zonotope.Float.Operations.CompactZeros
 public import CORALean.ContSet.Zonotope.Float.Operations.MatSmul
 public import CORALean.ContSet.Zonotope.Float.Operations.ContainsBoxSolved
-public import CORALean.ContSet.Zonotope.Float.Operations.MtimesMatZonotope
 public import CORALean.ContSet.Zonotope.Float.Operations.OfEntryBounds
 public import CORALean.ContSet.Zonotope.Float.Operations.ReduceGirard
 public import CORALean.ContSet.Zonotope.Float.Instances
@@ -73,17 +73,6 @@ def step_scaleZonoFloat (Z : Zonotope (Vec 𝕋 n)) (s : 𝕋) : Zonotope (Vec �
     (fun i j => mulDown (Z.G j i) s) (fun i j => mulUp (Z.G j i) s)
     ⟨fun i => mulDown (Z.I_error.inf i) s, fun i => mulUp (Z.I_error.sup i) s⟩
 
-/-- `M V` with the generators in CORA.cpp's order: `M c`, `C gⱼ`, `Gᵢ c`, `Gᵢ gⱼ`, `i` fastest. -/
-@[step_of LinParamSys.inputSeriesFloat]
-def step_matZonoTimesFloat (M : Zonotope (Mat 𝕋 n n)) (V : Zonotope (Vec 𝕋 n)) :
-    Zonotope (Vec 𝕋 n) :=
-  let P := Zonotope.mtimesMatZonotope M V                            -- `Gᵢ gⱼ` with `j` fastest
-  let σ : Fin (M.h * V.h) ≃ Fin (M.h * V.h) := (finCongr (Nat.mul_comm _ _)).trans
-    (finProdFinEquiv.symm.trans ((Equiv.prodComm _ _).trans finProdFinEquiv))
-  let e : Fin (V.h + M.h + M.h * V.h) ≃ Fin (V.h + M.h + M.h * V.h) :=
-    finSumFinEquiv.symm.trans ((Equiv.sumCongr (Equiv.refl _) σ).trans finSumFinEquiv)
-  { h := V.h + M.h + M.h * V.h, c := P.c, G := fun k => P.G (e k), I_error := P.I_error }
-
 /-- The zonotope of the box `[-b, b]`: one generator for each axis with a radius. -/
 @[step_of LinParamSys.inputSeriesFloat]
 def step_boxZonoFloat (b : Vec 𝕋 n) : Zonotope (Vec 𝕋 n) :=
@@ -117,7 +106,7 @@ def LinParamSys.inputSeriesFloat (B : Option (Mat 𝕋 n m)) (c : Vec 𝕋 n) (U
   let zonoTerms := zonoPowers.zipIdx.map fun e =>
     let w := weight (e.2 + 1)
     let T := Zonotope.matSmul w.1 w.2 e.1
-    (LinParamSys.step_matZonoTimesFloat T V, T.matInterval.materialiseMat)
+    (LinParamSys.matZonoTimesFloat T V, T.matInterval.materialiseMat)
   let intTerms := intPowers.zipIdx.map fun e =>
     let w := weight (e.2 + zonoPowers.length + 1)
     let T := (Interval.smul w.1 w.2 e.1).materialiseMat

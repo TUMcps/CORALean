@@ -99,7 +99,7 @@ theorem LinearSys.sampledDistanceFloat_sound (A : Mat 𝕋 n n) (M : Mat 𝕋 n 
   rename_i hg
   rw [Bool.not_eq_true, Bool.not_eq_false', Bool.and_eq_true, List.all_eq_true] at hg
   set B := LinearSys.step_augmentedMatrixFloat A M with hB
-  set s := (MatExp.balanceScalesFloat B).sup with hsdef
+  set s := (MatExp.balanceScalesFloat (LinearSys.step_filledFloat B Δt)).sup with hsdef
   have hΔt : 0 ≤ toReal Δt := by simpa [toReal_zero] using toReal_le_of_le hg.1
   have hs : ∀ k, 0 < toReal (s k) := fun k => by
     simpa [toReal_zero] using toReal_lt_of_ltStrict (hg.2 k (List.mem_finRange k))

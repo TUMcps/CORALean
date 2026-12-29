@@ -15,6 +15,7 @@ import CORALean.Examples.Oracle.Ops.HybridOps
 import CORALean.Examples.Oracle.Ops.IntervalMatrixOps
 import CORALean.Examples.Oracle.Ops.KrylovOps
 import CORALean.Examples.Oracle.Ops.LevelSetOps
+import CORALean.Examples.Oracle.Ops.LinProbSysOps
 import CORALean.Examples.Oracle.Ops.LinParamSysOps
 import CORALean.Examples.Oracle.Ops.LinearSysDTOps
 import CORALean.Examples.Oracle.Ops.LinearSysOps
@@ -28,6 +29,9 @@ import CORALean.Examples.Oracle.Ops.NnSystemOps
 import CORALean.Examples.Oracle.Ops.NonlinDASysOps
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OnlineAnalyzerOps
+import CORALean.Examples.Oracle.Ops.InnerStepOps
+import CORALean.Examples.Oracle.Ops.BackReachOps
+import CORALean.Examples.Oracle.Ops.ParamStepOps
 import CORALean.Examples.Oracle.Ops.OutputModelOps
 import CORALean.Examples.Oracle.Ops.NonlinearReachDTOps
 import CORALean.Examples.Oracle.Ops.PartitionOps
@@ -108,6 +112,7 @@ def classOpNames : List String :=
   matZonotopeOpNames.map ("matZonotope." ++ ·) ++ matPolytopeOpNames.map ("matPolytope." ++ ·) ++
   spectraShadowOpNames.map ("spectraShadow." ++ ·) ++
   spectraShadowVerdictOpNames.map ("spectraShadow." ++ ·) ++
+  linProbSysOpNames.map ("linProbSys." ++ ·) ++
   specificationOpNames.map ("specification." ++ ·) ++ stlOpNames.map ("stl." ++ ·) ++
   stlIntervalOpNames.map ("stlInterval." ++ ·) ++
   -- the truth values and the logic signals
@@ -148,6 +153,7 @@ def classOpNames : List String :=
   sparseMatrixOpNames.map ("sparseMatrix." ++ ·) ++ partitionOpNames.map ("partition." ++ ·)
   -- the discrete dynamics
   ++ markovChainOpNames.map ("markovChain." ++ ·) ++ systemBuildOpNames ++ objectBuildOpNames ++
+    paramStepOpNames ++ innerStepOpNames ++ backReachOpNames ++
     isequalOpNames ++ sameFunctionOpNames ++ falsifyRunOpNames ++ randPointOpNames ++
       roadOpNames.map ("road." ++ ·) ++ queryOpNames.map ("query." ++ ·) ++
         vnnLibOpNames.map ("vnnlib." ++ ·)
@@ -195,6 +201,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "road" => handleRoadOp dops name req
   -- the dynamics, flat and hybrid
   | "linearSys" => (handleIsequalOp dops cls name req).orElse fun _ =>
+    (handleBackReachOp dops name req).orElse fun _ =>
     (handleLinearSysOp dops name req).orElse fun _ =>
     (handleVerifySearchOp dops name req).orElse fun _ =>
     handleOutputModelOp dops cls name req
@@ -221,15 +228,19 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
   | "parallelHybridAutomaton" => (handleIsequalOp dops cls name req).orElse fun _ =>
     handleParallelHybridAutomatonOp dops name req
   | "linParamSys" => (handleLinParamSysOp dops name req).orElse fun _ =>
+    (handleParamStepOp dops cls name req).orElse fun _ =>
     handleObjectBuildOp dops cls name req
-  | "linProbSys" => handleObjectBuildOp dops cls name req
+  | "linProbSys" => (handleLinProbSysOp dops name req).orElse fun _ =>
+    handleObjectBuildOp dops cls name req
   | "nonlinearSys" => (handleSameFunctionOp dops cls name req).orElse fun _ =>
     (handleFalsifyRunOp dops cls name req).orElse fun _ =>
+    (handleInnerStepOp dops name req).orElse fun _ =>
     handleNonlinearSysOp dops name req
   | "nonlinDASys" => (handleNonlinDASysOp dops name req).orElse fun _ =>
     handleSystemBuildOp dops cls name req
-  -- the systems that are only built
-  | "nonlinParamSys" => handleSystemBuildOp dops cls name req
+  -- the parametric steps, the transitions and the automata
+  | "nonlinParamSys" => (handleParamStepOp dops cls name req).orElse fun _ =>
+    handleSystemBuildOp dops cls name req
   | "transition" => (handleIsequalOp dops cls name req).orElse fun _ =>
     (handleTransitionOp dops name req).orElse fun _ =>
     handleTransitionSoundOp dops name req

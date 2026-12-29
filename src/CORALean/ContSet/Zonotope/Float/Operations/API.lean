@@ -60,6 +60,7 @@ public import CORALean.ContSet.Zonotope.Float.Operations.ConstrSat
 public import CORALean.ContSet.Zonotope.Float.Operations.Point
 public import CORALean.ContSet.Zonotope.Float.Operations.NormSq
 public import CORALean.ContSet.Zonotope.Float.Operations.ShortestSplit
+public import CORALean.ContSet.Zonotope.Float.Operations.SmulInterval
 public import CORALean.ContSet.Zonotope.Float.Operations.Split
 public import CORALean.ContSet.Zonotope.Float.Operations.SplitFirstGen
 public import CORALean.ContSet.Zonotope.Float.Operations.LongestGen

@@ -1,5 +1,7 @@
 module
 
+public import CORALean.ContDynamics.NonlinearSys.Operations.InnerCutFloat
+public import CORALean.ContDynamics.NonlinearSys.Operations.InnerErrorFloat
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErr
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrLin
 public import CORALean.ContDynamics.NonlinearSys.Operations.AbstrErrLinFloat

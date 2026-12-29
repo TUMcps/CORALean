@@ -205,7 +205,7 @@ private def aux_errorSolution (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `linParamSys.` prefix. -/
 def linParamSysOpNames : List String := [ "reach", "reachZono", "inputSeries",
-  "inputSeriesSupplied", "inputSeriesVarying", "errorSolution" ]
+  "inputSeriesConst", "inputSeriesSupplied", "inputSeriesVarying", "errorSolution" ]
 
 /-- `op` of `linParamSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -214,6 +214,7 @@ def handleLinParamSysOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
   | "reach" => some (handleLinParamSysReach dops req)
   | "reachZono" => some (handleLinParamSysReachZono dops req)
   | "inputSeries" => some (handleInputSeries dops req)
+  | "inputSeriesConst" => some (handleInputSeriesConst dops req)
   | "inputSeriesSupplied" => some (handleInputSeriesSupplied dops req)
   | "inputSeriesVarying" => some (handleInputSeriesVarying dops req)
   | "errorSolution" => some (aux_errorSolution dops req)

@@ -405,15 +405,20 @@ private def aux_adaptiveFields : List String :=
     "zetaK", "initFactor", "enlarge", "horizonTol", "zeroTol", "varphiTol", "varphiStep",
     "endTol", "abortRatio", "fuel", "linearStep"]
 
-/-- The model of the request's dynamics tree. -/
-private def aux_adaptiveModel (dops : DtypeOps 𝕋) (req : Json) :
-    Except String (Σ n m : Nat, NonlinearSys.FloatHessModel 𝕋 n m) := do
+/-- The trees of the request's dynamics, with the numbers of states and inputs. -/
+def parseDynTrees (dops : DtypeOps 𝕋) (req : Json) :
+    Except String (Σ n _m : Nat, Fin n → DynExpr 𝕋) := do
   let n ← natField req "n"
   let m ← natField req "m"
   let fs ← (← arrField req "f").mapM (aux_parse dops n m)
-  if h : fs.size = n then
-    pure ⟨n, m, NonlinearSys.dynModelFloat (← natField req "p") n m fun i => fs[i.val]'(h ▸ i.isLt)⟩
+  if h : fs.size = n then pure ⟨n, m, fun i => fs[i.val]'(h ▸ i.isLt)⟩
   else throw s!"`f` has {fs.size} components, expected n = {n}"
+
+/-- The model of the request's dynamics tree. -/
+def parseDynModel (dops : DtypeOps 𝕋) (req : Json) :
+    Except String (Σ n m : Nat, NonlinearSys.FloatHessModel 𝕋 n m) := do
+  let ⟨n, m, f⟩ ← parseDynTrees dops req
+  pure ⟨n, m, NonlinearSys.dynModelFloat (← natField req "p") n m f⟩
 
 /-- A dyadic rational as a wire scalar; a non-dyadic one is refused. -/
 private def aux_showRat (q : ℚ) : Except String String :=
@@ -514,7 +519,7 @@ steps: the step sizes and tensor orders, the last time-point set, and every time
 def handleNonlinearReachAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachAdaptive" req (["n", "m", "f", "p", "R0", "U", "maxSteps", "sets"] ++
     aux_adaptiveFields)
-  let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
+  let ⟨n, m, fm⟩ ← parseDynModel dops req
   let o ← aux_adaptiveOptions dops req
   let R0 ← parseZonotopeFixed dops.readExact n (← field req "R0")
   let U ← aux_input dops req m
@@ -541,7 +546,7 @@ def handleNonlinearLinReachAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp :
   checkFields "linReachAdaptive" req (["n", "m", "f", "p", "U", "R", "i", "t", "timeStep",
     "finitehorizon", "varphi", "errAdmHorizon", "errAdmDeltatopt", "tensorOrder", "orders",
     "minorder", "zeroWidthDim", "kappaDeltat", "kappaAbstrerr", "steps"] ++ aux_adaptiveFields)
-  let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
+  let ⟨n, m, fm⟩ ← parseDynModel dops req
   let o ← aux_adaptiveOptions dops req
   let st ← aux_parseAdaptiveState dops o n req
   match fm.linReachAdaptiveFloat (← aux_input dops req m) o st with
@@ -554,7 +559,7 @@ def handleNonlinearLinReachAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp :
 def handleNonlinearLinReachAdaptivePass (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "linReachAdaptivePass" req ["n", "m", "f", "p", "U", "R", "timeStep", "taylorTerms",
     "zonotopeOrder", "tensorOrder", "errorAdm", "redFactor", "enlarge", "fuel", "linearStep"]
-  let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
+  let ⟨n, m, fm⟩ ← parseDynModel dops req
   let o ← aux_adaptiveOptions dops req
   let R ← parseZonotopeFixed dops.readExact n (← field req "R")
   let opts : LinearSys.ReachFloatOptions 𝕋 :=
@@ -646,7 +651,7 @@ def handleNonlinearLinReachPolyAdaptive (dops : DtypeOps 𝕋) (req : Json) : Re
   checkFields "linReachPolyAdaptive" req (["n", "m", "f", "p", "U", "R", "i", "t", "timeStep",
     "finitehorizon", "varphi", "errAdmHorizon", "errAdmDeltatopt", "orders", "minorder",
     "zeroWidthDim", "steps"] ++ aux_polyFields)
-  let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
+  let ⟨n, m, fm⟩ ← parseDynModel dops req
   let o ← aux_polyOptions dops req
   let st ← aux_parsePolyState dops o n req
   match fm.linReachPolyAdaptiveFloat (← aux_input dops req m) o st with
@@ -676,7 +681,7 @@ time-interval set when `sets` is true. -/
 def handleNonlinearReachPolyAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "reachPolyAdaptive" req (["n", "m", "f", "p", "R0", "U", "maxSteps", "sets"] ++
     aux_polyFields)
-  let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
+  let ⟨n, m, fm⟩ ← parseDynModel dops req
   let o ← aux_polyOptions dops req
   let R0 ← parsePolyZonotopeFixed dops.readExact n (← field req "R0")
   let U ← aux_input dops req m
@@ -702,7 +707,7 @@ pass at `timeStep` from the polynomial zonotope `R` and `errorAdm`. -/
 def handleNonlinearLinReachPolyAdaptivePass (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "linReachPolyAdaptivePass" req ["n", "m", "f", "p", "U", "R", "timeStep",
     "taylorTerms", "zonotopeOrder", "errorAdm", "redFactor", "enlarge", "fuel"]
-  let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
+  let ⟨n, m, fm⟩ ← parseDynModel dops req
   let o ← aux_polyOptions dops req
   let R ← parsePolyZonotopeFixed dops.readExact n (← field req "R")
   let opts : LinearSys.ReachFloatOptions 𝕋 :=
@@ -728,7 +733,7 @@ def handleNonlinearAbstrErrAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp :
   dops.requireUnguaranteed "nonlinearSys.abstrErrAdaptive"
   checkFields "abstrErrAdaptive" req ["n", "m", "f", "p", "U", "xs", "Rmax", "tensorOrder",
     "redFactor"]
-  let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
+  let ⟨n, m, fm⟩ ← parseDynModel dops req
   let o ← aux_adaptiveOptions dops req
   let xs ← parseVecFixed dops.readExact n (← field req "xs")
   let Rmax ← parseZonotopeFixed dops.readExact n (← field req "Rmax")
@@ -748,7 +753,7 @@ def handleNonlinearAbstrErrAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp :
 def handleNonlinearOrdersAdaptive (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   dops.requireUnguaranteed "nonlinearSys.ordersAdaptive"
   checkFields "ordersAdaptive" req ["n", "m", "f", "p", "U", "A", "xs", "zeroWidthDim", "Gzero"]
-  let ⟨n, m, fm⟩ ← aux_adaptiveModel dops req
+  let ⟨n, m, fm⟩ ← parseDynModel dops req
   let ⟨r, A⟩ ← parseMatColsFixed dops.readExact n (← field req "A")
   if h : r = n then
     let xs ← parseVecFixed dops.readExact n (← field req "xs")

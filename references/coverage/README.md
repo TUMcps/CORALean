@@ -193,9 +193,9 @@ Rulings on borderline cases:
 | [zonoBundle](contSet/zonoBundle.md) | contSet | 44 | 3 | 31 | 0 | 3 | 0 | 7 | 6 |
 | [zonotope](contSet/zonotope.md) | contSet | 80 | 3 | 58 | 0 | 5 | 0 | 14 | 19 |
 | [zoo](contSet/zoo.md) | contSet | 12 | 0 | 10 | 0 | 0 | 0 | 2 | 3 |
-| [contDynamics](contDynamics/contDynamics.md) | contDynamics | 19 | 1 | 6 | 1 | 1 | 0 | 11 | 4 |
-| [linParamSys](contDynamics/linParamSys.md) | contDynamics | 11 | 1 | 6 | 0 | 0 | 0 | 4 | 4 |
-| [linProbSys](contDynamics/linProbSys.md) | contDynamics | 8 | 3 | 0 | 0 | 0 | 0 | 5 | 3 |
+| [contDynamics](contDynamics/contDynamics.md) | contDynamics | 19 | 0 | 7 | 1 | 1 | 0 | 11 | 4 |
+| [linParamSys](contDynamics/linParamSys.md) | contDynamics | 11 | 0 | 7 | 0 | 0 | 0 | 4 | 4 |
+| [linProbSys](contDynamics/linProbSys.md) | contDynamics | 8 | 1 | 2 | 0 | 0 | 0 | 5 | 3 |
 | [linearARX](contDynamics/linearARX.md) | contDynamics | 7 | 1 | 4 | 0 | 0 | 0 | 2 | 0 |
 | [linearSys](contDynamics/linearSys.md) | contDynamics | 33 | 1 | 21 | 0 | 0 | 1 | 10 | 6 |
 | [linearSysDT](contDynamics/linearSysDT.md) | contDynamics | 17 | 4 | 7 | 0 | 0 | 0 | 6 | 2 |
@@ -203,7 +203,7 @@ Rulings on borderline cases:
 | [nonlinDASys](contDynamics/nonlinDASys.md) | contDynamics | 13 | 4 | 5 | 5 | 0 | 1 | 3 | 5 |
 | [nonlinParamSys](contDynamics/nonlinParamSys.md) | contDynamics | 9 | 1 | 3 | 3 | 0 | 1 | 4 | 1 |
 | [nonlinearARX](contDynamics/nonlinearARX.md) | contDynamics | 8 | 0 | 5 | 4 | 0 | 0 | 3 | 1 |
-| [nonlinearSys](contDynamics/nonlinearSys.md) | contDynamics | 18 | 3 | 6 | 6 | 0 | 1 | 8 | 5 |
+| [nonlinearSys](contDynamics/nonlinearSys.md) | contDynamics | 18 | 2 | 7 | 6 | 0 | 1 | 8 | 5 |
 | [nonlinearSysDT](contDynamics/nonlinearSysDT.md) | contDynamics | 11 | 1 | 7 | 6 | 0 | 0 | 3 | 2 |
 | [abstractReset](hybridDynamics/abstractReset.md) | hybridDynamics | 4 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
 | [hybridAutomaton](hybridDynamics/hybridAutomaton.md) | hybridDynamics | 15 | 0 | 2 | 0 | 0 | 2 | 11 | 2 |

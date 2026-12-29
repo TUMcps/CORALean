@@ -5,13 +5,15 @@ public import CORALean.Global.Float.FloatOps
 public import CORALean.Global.Tensor
 public import CORALean.ContSet.Interval.Float.Operations.MatMul
 public import CORALean.ContSet.Interval.Float.Operations.MaterialiseMat
+public import Mathlib.Data.List.FinRange
 
 @[expose] public section
 
 /-!
 # `ContDynamics/LinearSys/MatExp/Operations`: small declarations
 
-The powers of an interval matrix from the right, the diagonal similarity `S⁻¹ M S` that a
+The pairs of generators in the order of CORA's `dependentTerms`, the powers of an interval matrix
+from the right, the diagonal similarity `S⁻¹ M S` that a
 balanced norm reads a matrix through, and that norm in floats.
 
 One section per declaration, at most five code lines each; alphabetical, after the
@@ -20,6 +22,23 @@ sections each one uses (CONTRIBUTING, "Small declarations").
 
 
 -- ----------------------------------------  BEGIN CODE  ---------------------------------------- --
+
+namespace CORALean
+
+
+-- ==================================  `MatExp.orderedPairs`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       28-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The pairs `i < j`, row by row. -/
+def MatExp.orderedPairs (h : ℕ) : List (Fin h × Fin h) :=
+  (List.finRange h).flatMap fun i =>
+    ((List.finRange h).filter fun j => i.val < j.val).map (Prod.mk i)
+
+end CORALean
+
 
 namespace CORALean.Float
 

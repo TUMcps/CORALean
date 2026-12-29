@@ -1,5 +1,7 @@
 module
 
+public import CORALean.ContSet.Interval.Float.Theorems.HoldsRowsSound
+public import CORALean.ContSet.Interval.Float.Theorems.LoewnerUpperPosSemidef
 public import CORALean.ContSet.Interval.Float.Theorems.AssignApply
 public import CORALean.ContSet.Interval.Float.Theorems.AssignColsApply
 public import CORALean.ContSet.Interval.Float.Theorems.IsnanIff

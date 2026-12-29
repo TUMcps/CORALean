@@ -2,6 +2,7 @@ module
 
 public import CORALean.HybridDynamics.Definitions.ExprAutomaton
 public import CORALean.HybridDynamics.Definitions.ExprSoundOptions
+public import CORALean.HybridDynamics.Definitions.TrajectoryErrorSets
 public import CORALean.HybridDynamics.Definitions.Transition
 public import CORALean.HybridDynamics.Definitions.Location
 public import CORALean.HybridDynamics.Definitions.IsInvariant

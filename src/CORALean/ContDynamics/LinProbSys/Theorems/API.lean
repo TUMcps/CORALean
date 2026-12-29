@@ -1,5 +1,7 @@
 module
 
+public import CORALean.ContDynamics.LinProbSys.Theorems.ProbStepFloatOuter
+public import CORALean.ContDynamics.LinProbSys.Theorems.NoiseCovarianceFloatMem
 public import CORALean.ContDynamics.LinProbSys.Theorems.InitReachCovLt
 public import CORALean.ContDynamics.LinProbSys.Theorems.NoiseCovarianceAdd
 public import CORALean.ContDynamics.LinProbSys.Theorems.PostCov
@@ -36,4 +38,7 @@ puts the covariance of every `post` step on the run's. `IsTrajectoryZonotopeProb
 `IsTrajectoryInitReachTpProb` are the probabilistic guarantee: a run is in the `γ`-confidence
 set of its probabilistic zonotope, and in `initReach`'s time-point set, with probability at least
 `P[-γ ≤ N(0, 1) ≤ γ]ⁿ`. Not proved: the same for the time-interval set and for `post`'s sets.
+
+`ProbStepFloatOuter` is the guarantee of CORA.cpp's step in floats for both sets, from
+`NoiseCovarianceFloatMem`, the noise covariance in its box.
 -/

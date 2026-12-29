@@ -1,8 +1,8 @@
 module
 
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.Basic
 public import CORALean.Global.Float.FloatOps
 public import CORALean.Global.StepOf
-public import Mathlib.Data.List.FinRange
 
 @[expose] public section
 
@@ -45,24 +45,18 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n h : ℕ}
 def MatExp.step_mulDep (A B : Fin n → Fin n → 𝕋) : Fin n → Fin n → 𝕋 := fun i j =>
   (List.finRange n).foldr (fun k acc => addUp (mulUp (A i k) (B k j)) acc) zero
 
-/-- The pairs `i < j`, row by row. -/
-@[step_of MatExp.dependentTermsMatZonoFloat]
-def MatExp.step_pairsDep (h : ℕ) : List (Fin h × Fin h) :=
-  (List.finRange h).flatMap fun i =>
-    ((List.finRange h).filter fun j => i.val < j.val).map (Prod.mk i)
-
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def MatExp.dependentTermsMatZonoFloat (C : Fin n → Fin n → 𝕋) (G : Fin h → Fin n → Fin n → 𝕋)
     (r : 𝕋) :
-    let l := h + h + (MatExp.step_pairsDep h).length
+    let l := h + h + (MatExp.orderedPairs h).length
     ((Fin n → Fin n → 𝕋) × (Fin l → Fin n → Fin n → 𝕋)) ×
       ((Fin n → Fin n → 𝕋) × (Fin l → Fin n → Fin n → 𝕋)) :=
   let r2 := mulUp r r
   let half : 𝕋 := divUp one (addUp one one)
   let mul := fun A B : Fin n → Fin n → 𝕋 => MatExp.step_mulDep A B
-  let pairs := MatExp.step_pairsDep h
+  let pairs := MatExp.orderedPairs h
   -- the center of the square
   let squares := fun i => mul (G i) (G i)
   let center := fun a b => addUp (mulUp (mul C C a b) r2)

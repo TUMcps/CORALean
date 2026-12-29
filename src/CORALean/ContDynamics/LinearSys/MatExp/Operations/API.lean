@@ -152,6 +152,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Operations.VerifyCorrSumsFl
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.VerifyCorrectionInputFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.VerifyCorrectionStateFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.VerifyPowerFloat
+public import CORALean.ContDynamics.LinearSys.MatExp.Operations.DependentTermsZonoFloat
 
 /-!
 # What enclosing a matrix exponential computes

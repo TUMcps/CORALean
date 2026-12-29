@@ -47,6 +47,9 @@ These name the paper as a whole. A locator would put each in a row above.
 
 * [`DiscretizeEnclosureFloat.lean`](../../src/CORALean/ContDynamics/LinParamSys/Operations/DiscretizeEnclosureFloat.lean)
 * [`TimeIntervalFloat.lean`](../../src/CORALean/ContDynamics/LinParamSys/Operations/TimeIntervalFloat.lean)
+* [`StepSeries.lean`](../../src/CORALean/ContDynamics/LinParamSys/Definitions/StepSeries.lean)
+* [`InitReachInputDependenceFloat.lean`](../../src/CORALean/ContDynamics/LinParamSys/Operations/InitReachInputDependenceFloat.lean)
+* [`ReachConstFloat.lean`](../../src/CORALean/ContDynamics/LinParamSys/Operations/ReachConstFloat.lean)
 
 ## Findings
 

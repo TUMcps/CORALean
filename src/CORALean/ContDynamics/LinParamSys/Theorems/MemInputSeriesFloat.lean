@@ -6,6 +6,7 @@ public import Mathlib.Analysis.Matrix.Normed
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ContinuousPeanoBakerInputTerm
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.IntervalIntegrableMulPeanoBakerTerm
 public import CORALean.ContDynamics.LinParamSys.Operations.InputSeriesFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.MemMatZonoTimesFloat
 public import CORALean.ContDynamics.LinParamSys.Theorems.ExistsSeriesPowerSets
 public import CORALean.ContDynamics.LinParamSys.Theorems.MemSeriesPower
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.PeanoBakerMemProducts
@@ -147,30 +148,6 @@ private theorem aux_scale_mem (Z : Zonotope (Vec 𝕋 n)) {s : 𝕋} (hs : 0 ≤
     rw [mul_comm]
     exact ⟨(mulDown_le_mul _ _).trans (mul_le_mul_of_nonneg_right h1 hs),
       (mul_le_mul_of_nonneg_right h2 hs).trans (mul_le_mulUp _ _)⟩
-
-omit [ToRat 𝕋] in
-/-- The reordered product holds every product of members. -/
-private theorem aux_times_mem (M : Zonotope (Mat 𝕋 n n)) (V : Zonotope (Vec 𝕋 n))
-    {N : Mat ℝ n n} (hN : N ∈ M.toSet) {w : Vec ℝ n} (hw : w ∈ V.toSet) : -- --- CONCL ---
-    N *ᵥ w ∈ (LinParamSys.step_matZonoTimesFloat M V).toSet := by -- --- PROOF ---
-  have h : N *ᵥ w ∈ (Zonotope.mtimesMatZonotope M V).toSet :=
-    Zonotope.mtimesMatZonotope_outer M V (Set.mem_biUnion hN (Set.mem_image_of_mem _ hw))
-  obtain ⟨z, hz, e, he, hsum⟩ := h
-  obtain ⟨β, hβ, hzz⟩ := Zonotope.mem_nominalSet_iff.mp hz
-  obtain rfl : z = fun i => toReal ((Zonotope.mtimesMatZonotope M V).c i)
-      + ∑ j, toReal ((Zonotope.mtimesMatZonotope M V).G j i) * β j := funext hzz
-  unfold LinParamSys.step_matZonoTimesFloat
-  set σ : Fin (M.h * V.h) ≃ Fin (M.h * V.h) := (finCongr (Nat.mul_comm _ _)).trans
-    (finProdFinEquiv.symm.trans ((Equiv.prodComm _ _).trans finProdFinEquiv))
-  set ε : Fin (V.h + M.h + M.h * V.h) ≃ Fin (V.h + M.h + M.h * V.h) :=
-    finSumFinEquiv.symm.trans ((Equiv.sumCongr (Equiv.refl _) σ).trans finSumFinEquiv)
-  refine ⟨_, Zonotope.mem_nominalSet_iff.mpr ⟨fun k => β (ε k), fun k => hβ _, fun i => rfl⟩,
-    e, he, ?_⟩
-  refine Eq.trans ?_ hsum
-  congr 1
-  funext i
-  congr 1
-  exact Equiv.sum_comp ε fun k => toReal ((Zonotope.mtimesMatZonotope M V).G k i) * β k
 
 omit [ToRat 𝕋] in
 /-- The box zonotope holds every point within its radius. -/
@@ -548,7 +525,7 @@ theorem LinParamSys.mem_inputSeriesFloat {B : Option (Mat 𝕋 n m)} {c : Vec �
   set zonoTerms := zonoPowers.zipIdx.map fun e =>
     let wt := weight (e.2 + 1)
     let T := Zonotope.matSmul wt.1 wt.2 e.1
-    (LinParamSys.step_matZonoTimesFloat T V, T.matInterval.materialiseMat) with hzT
+    (LinParamSys.matZonoTimesFloat T V, T.matInterval.materialiseMat) with hzT
   set intTerms := intPowers.zipIdx.map fun e =>
     let wt := weight (e.2 + zonoPowers.length + 1)
     let T := (Interval.smul wt.1 wt.2 e.1).materialiseMat
@@ -631,7 +608,7 @@ theorem LinParamSys.mem_inputSeriesFloat {B : Option (Mat 𝕋 n m)} {c : Vec �
       have hmem := Zonotope.matSmul_outer hw1.1 hw1.2 _ hN
       refine ⟨fun p hp => ?_, ?_⟩
       · rw [← Matrix.smul_mulVec]
-        exact aux_times_mem _ _ hmem hp
+        exact LinParamSys.mem_matZonoTimesFloat _ _ hmem hp
       · rw [Interval.materialiseMat_eq]
         exact Zonotope.matInterval_contains _ hmem
     -- an interval power

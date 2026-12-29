@@ -1,14 +1,15 @@
+import CORALean.ContDynamics.LinParamSys.Operations.InputSeriesConstFloat
 import CORALean.ContDynamics.LinParamSys.Operations.InputSeriesOneParamFloat
 import CORALean.ContDynamics.LinParamSys.Operations.InputSeriesVaryingFloat
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.SetCodec
 
 /-!
-# The input solution of one step: `linParamSys.inputSeries` and its two other forms
+# The input solution of one step: `linParamSys.inputSeries` and its other forms
 
 `inputSeries` takes a matrix zonotope `A` of one generator and `taylorTerms` and runs
-`LinParamSys.inputSeriesOneParamFloat`; `inputSeriesVarying` takes any `A` of time-varying
-parameters, `intermediateTerms` too, and runs `inputSeriesVaryingFloat`; both at every dtype.
+`LinParamSys.inputSeriesOneParamFloat`; `inputSeriesConst` and `inputSeriesVarying` take any `A` and
+`intermediateTerms` too, for constant and for time-varying parameters; all at every dtype.
 `inputSeriesSupplied` takes the series itself and only at an unguaranteed dtype, since nothing
 checks that the powers are those of the system. The reply is `Z`, `trans`, `correction` and `F`.
 
@@ -20,9 +21,9 @@ checks that the powers are those of the system. The reply is `Z`, `trans`, `corr
 * the response fields, or an error message
 -/
 
--- Authors:       Claude Sonnet 5.5
+-- Authors:       Claude Sonnet 5.5, Claude Opus 5.6
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -106,6 +107,19 @@ def handleInputSeriesVarying (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let some (res, F) := LinParamSys.inputSeriesVaryingFloat B c U uTrans A r k η order
     | throw "no bound: `intermediateTerms` is between 1 and `taylorTerms`, which must be larger \
         than `normA * r - 2`"
+  pure (aux_reply dops res F)
+
+/-- `linParamSys.inputSeriesConst`: the series at constant parameters, any number of them. -/
+def handleInputSeriesConst (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "inputSeriesConst" req
+    ["B", "c", "U", "uTrans", "r", "order", "A", "taylorTerms", "intermediateTerms"]
+  let ⟨n, _, B, c, U, uTrans, r, order⟩ ← aux_inputs dops req
+  let A ← aux_matZonotope dops n (← field req "A")
+  let η ← natField req "taylorTerms"
+  let k ← natField req "intermediateTerms"
+  let some (res, F) := LinParamSys.inputSeriesConstFloat B c U uTrans A r k η order
+    | throw "no bound: several generators need 2 <= `intermediateTerms` < `taylorTerms`, which \
+        must be larger than `normA * r - 2`"
   pure (aux_reply dops res F)
 
 /-- `linParamSys.inputSeriesSupplied`: a supplied series, at an unguaranteed dtype. -/
