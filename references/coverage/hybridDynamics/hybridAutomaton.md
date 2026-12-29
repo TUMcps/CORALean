@@ -9,7 +9,7 @@ CORA methods of `hybridDynamics/@hybridAutomaton/`, one row each, and where CORA
 | `bestInitialMode` | — | — | R-CTSIM: ranks the modes by the continuous `simulate`, which calls `ode45` or `ode15s`, and `interp1` |
 | `derivatives` | out-of-scope | n/a — matlab-runtime |  |
 | `display` | out-of-scope | n/a — plotting/display |  |
-| `dynamicsEncodingMILP` | out-of-scope | n/a — solver-dependent |  |
+| `dynamicsEncodingMILP` | out-of-scope | n/a — solver-dependent | cora-issue — CORA's `@hybridAutomaton/dynamicsEncodingMILP.m` leaves the `B` of a reset out (l. 182-183), so runs with a reset input are infeasible. A location change is not tied to a transition (l. 216-222), and of a guard only `Ae x = be` is read (l. 210), so runs that do not exist are feasible. A location without transitions, built with `transition()`, fails (l. 421). No Lean witness, a mixed-integer encoding for an external solver is not modelled (run in MATLAB, see Details) |
 | `eq` | out-of-scope | n/a — matlab-runtime |  |
 | `falsify` | out-of-scope | n/a — solver-dependent | optimisation and wall-clock search for a falsifying trajectory |
 | `hybridAutomaton` | float | [`HybridAutomaton.IsRunOn.mem_of_isInvariantOn`](../../../src/CORALean/HybridDynamics/Theorems/IsRunOnOuter.lean), [`HybridAutomaton.IsRun.mem_of_isInvariant`](../../../src/CORALean/HybridDynamics/Theorems/IsRunOuter.lean), [`HybridAutomaton.isInvariant_of_enclosure`](../../../src/CORALean/HybridDynamics/Theorems/InvariantOfEnclosure.lean), [`HybridAutomaton.isInvariant_of_enclosure_cut`](../../../src/CORALean/HybridDynamics/Theorems/InvariantOfEnclosureCut.lean), [`HybridAutomaton`](../../../src/CORALean/HybridDynamics/HybridAutomaton.lean) | route b — the automaton, its runs and its invariants are generic over `Scalar 𝕋` and the location representations; instantiated at float in `Examples/ReachFloat.lean` |
@@ -165,3 +165,5 @@ intended one (`uloc`).
 
 
 **`reach` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): not run: witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup).
+
+**`dynamicsEncodingMILP` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): for (clock, x) with the reset x+ = x + [0; 1] u at clock 1 and u = 5, the final state [2 5] of the run is infeasible (exit flag -2) and [2 0] is feasible. On the ring 1 -> 2 -> 3 -> 1 with x' = 1 and guards x = 10, 20, 30, the locations [1 3 3] are feasible on t = 0:1:2, with states [0 1 2]. With the guard x1 = 1, x2 <= 0, a run with x2 = 1 jumps: the locations [1 2 2] are feasible. A location with `transition()` errors: Dot indexing is not supported for variables of this type (confirmed).

@@ -983,6 +983,12 @@
       "description": "split location indexes whole result; jump time errors",
       "kind": "other",
       "matlab": "not run"
+    },
+    "simulate": {
+      "description": "evaluates the reset without the input",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "hybridDynamics/nonlinearReset": {
@@ -1092,6 +1098,12 @@
       "kind": "other",
       "cex": "UlocCora.lean",
       "matlab": "not run"
+    },
+    "dynamicsEncodingMILP": {
+      "description": "drops reset inputs, guard inequalities and the transition graph",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "hybridDynamics/parallelHybridAutomaton": {
@@ -1172,6 +1184,12 @@
     },
     "gradientRobustness": {
       "description": "release gradient has wrong sign; lenght typo crashes",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "robustnessEncodingMILP": {
+      "description": "'next' below operators fails; rounding empties windows",
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
