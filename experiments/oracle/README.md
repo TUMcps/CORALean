@@ -748,6 +748,37 @@ order meets `tol` for every `A`, `Krylov.subspaceFloat_error_le`):
 7. `bound = mulUp(expUp q (mulUp(t, μ)), addUp(mulUp(|ν|, addUp(acc_k, mulUp(S, t))), ρ))`. `ok` holds when `1 ≤ k`, `le(mulUp(t, μ), nsmulDown(2^{q-1}, 1))` and `le(bound, tol)`. At `nearest`, `sqrtUp` and `expUp` are the machine's.
 8. `subspace`: Arnoldi is run for `min(k0, n)` passes; the order is tried, and while it is not accepted and below `n`, grows to `min(k + step, n)` (Arnoldi rerun from scratch, the passes are the same ones), at most `fuel` times. The bound is that of the order returned.
 
+**Linear systems with white noise.** `linProbSys.noiseCovariance` (`A`, `C`, `time`, `halvings`, `order`) replies the boxes `noise` of
+`Σ_s(time)` and `flow` of `e^{A time}` (`LinProbSys.noiseCovarianceFloat`, `mem_noiseCovarianceFloat`), and `above`, a symmetric matrix above
+every symmetric one of `noise` (`Interval.loewnerUpper`). `linProbSys.step` is one step of the laws with the means `x0`, `G0` and the
+covariance `sigma` (`LinProbSys.probStepFloat`, `probStepFloat_outer`): `A`, `B`, `uc`, `GU`, the certificate and `curvature` as in
+`linearSys.reachStandardSound`, the noise matrix `C`, `gamma`, `timeStep`, `zonotopeOrder`, `halvings` and `order` of the noise and
+`precision` of the roots. It replies the means `timeInterval`, `timePoint` and the covariances `sigmaInterval`, `sigmaPoint`. Fixtures
+32113 to 32120, at `nearest` 32212, 32213.
+
+**The error of the constant flow.** `linearSys.trajectoryError` (`A`, `u`, the flows `f1`, `f2`, the zonotope `R` of the starts, `tMin`,
+`tMax`, `tCenter`, `order`, `normal`) replies the zonotope `error` and the boxes `coefficient` (n) and `offset` (1), CORA's `E_err`,
+`c_tilde` and `d_tilde` (`LinearSys.trajectoryErrorFloat`, `trajectoryErrorFloat_outer`). Fixtures 32121 to 32124 (the last refused), at
+`nearest` 32214.
+
+**A step of the inner reach.** `nonlinearSys.innerError` (`n`, `m`, `f`, `p`, the constant input `u`, the box `X` of the start set,
+`abstrerr`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `enlarge`, `fuel`) replies the linearization `A`, its point `xs`, the zonotope
+`error` of all `x(dt) - e^{A dt} (x(0) - xs)` and the next `abstrerr` (`NonlinearSys.innerErrorFloat`). `nonlinearSys.innerCut` (`A`,
+a computed `e^{A dt}` `M`, its inverse `K`, `timeStep`, the polytope `C`, `d`, its box `X`, `xs`, `error` and the box `Y` of the
+polytope `normal`, `offset0`) replies the polytope `normal`, `offset` at the end, `offset0`, and the box of the error by `center` and
+`radius`; `offset` is `null` where `K M` is far from the identity (`NonlinearSys.innerCutFloat`). `nonlinearSys.innerBoxHeld` (`C`,
+`d`, `X`) replies whether `X` is proved to hold the polytope (`Interval.holdsRows`, an exact certificate). A run of such steps holds
+reachable states only (`NonlinearSys.innerReachFloat_subset_reachSetExact`). Fixtures 32125 to 32131, at `nearest` 32215, 32216.
+
+**The outer backward set at the end time.** `linearSys.backReachPoint` takes the system `A` with a computed `e^{A dt}` `M` and its
+integral `T`, `timeStep`, `steps`, and the target `C`, `d`. `B`, `cu`, `Gu` give the input set `B (cu + Gu [-1, 1])`, and `E`, `cw`,
+`Gw` the disturbance set. `z` is a point and `Y` a box of the result, the halfspaces `normal`, `offset`. They hold every state from
+which some disturbance reaches the target whatever the input does, if `nonlinearSys.innerBoxHeld` proves that `Y` holds them
+(`LinearSys.backReachPointFloat`, `backReachPointFloat_outer`). `offset` is `null` without a distance of the matrices or if `z` is
+not in the set. `linearSys.backReachRows` replies the rows before the box: `normal`, the 1-norm `spread` of the error of each, and
+`offset`. If no `y` satisfies `C y <= offset`, no state is forced into the target (`backReachRowsFloat_empty`). Fixtures 32133 to
+32136, at `nearest` 32217. Fixture 32132 is `linearSys.sampledDistance` on a triangular matrix.
+
 **`curvature`.** The steps of `linearSys.reachStandardSound`, `reachAdaptiveSound`, `verifyZonotopePass`, `verifyZonotopeRun` and
 `hybridAutomaton.reachSound` bound how far the flow bends away from the line between the ends of a step. `"matrix"` (also when
 absent) bounds `F_t z + G_t u` from the boxes `[F]` and `[G]`, as CORA. `"speed"` bounds the same vector as `G_t (A z + u)`
@@ -934,9 +965,21 @@ interval; only `reachZono` reads a matrix zonotope. `B` is likewise optional, an
 | `reachZono` | `A` (a matrix zonotope `c`, `G` a list of ONE generator, of any number for `varying`, `E`), `B` (a matrix), `c` (optional), `X0`, `U`, `tStart`, `tFinal`, `timeStep`, `taylorTerms`, `zonotopeOrder`, `type` (`constant`, the default, or `varying`), `box`, `boxSteps` | `LinParamSys.reachZonoFloat`, proved an enclosure of every run with a constant parameter at every sound dtype (`LinParamSys.reachZonoFloat_outer`). `e^{A dt}` and the correction by the powers of the one parameter (`MatExp.expmOneParam`, `MatExp.oneParamPowerBoxes`), then window by window as CORA's `post`. In states balanced by powers of two where these admit `timeStep` at a lower order; `timeInterval` and `timePoint`, the sets at the ends of the steps. `varying`, `box`: below the table; fixtures 15700 to 15703 the sampled brake |
 | `inputSeries` | `B` (optional), `c`, `U`, `uTrans`, `r`, `order`, `A` (matrix zonotope, one generator), `taylorTerms` | `LinParamSys.inputSeriesOneParamFloat`; replies `Z`, `trans`, `correction`, `F`; every dtype |
 | `inputSeriesVarying` | as `inputSeries`, `A` with any number of generators, `intermediateTerms` | `LinParamSys.inputSeriesVaryingFloat` for time-varying parameters (`mem_inputSeriesVaryingFloat`): the powers of `r A` as matrix zonotopes up to `intermediateTerms`, then interval matrices. Same reply, every dtype; fixtures 19040 to 19042 |
+| `inputSeriesConst` | as `inputSeriesVarying` | `LinParamSys.inputSeriesConstFloat` for constant parameters, any number of them (`mem_inputSeriesConstFloat`): the square keeps the products of the parameters; `2 <= intermediateTerms < taylorTerms` for several. Fixtures 32100 to 32102, at `nearest` 32200, 32201 |
+| `reachConst` | `A` (matrix zonotope), `B`, `c`, `X0`, `U` (with the origin), `uTrans`, `tFinal`, `timeStep`, `taylorTerms`, `intermediateTerms`, `zonotopeOrder` | `LinParamSys.reachConstFloat`, CORA's `initReach` and `post` for constant parameters (`reachConstFloat_outer`); `timeInterval`, `timePoint`. `Ops/ParamStepOps.lean`; fixtures 32103 to 32105, 32203 |
+| `initReachInputDependence` | `A`, `uConst` (one generator per generator of `A`), `V`, `R`, the step and the orders as above | `LinParamSys.initReachInputDependenceFloat` (`initReachInputDependenceFloat_outer`), the step whose constant input shares the parameters. `Ops/ParamStepOps.lean`; fixtures 32106, 32107, 32206 |
 | `inputSeriesSupplied` | `B` (optional), `c`, `U`, `uTrans`, `r`, `order`, `zonoPowers`, `intPowers`, `rem`, `normA` | `inputSeriesFloat` and `tieFloat` on a supplied series; same reply; unguaranteed dtypes only |
 
 `reachZono`. With `type` `varying`: `LinParamSys.reachZonoVaryingFloat`, for parameters that change at any time (`reachZonoVaryingFloat_outer`): `e^{A dt}` as a matrix zonotope whose orders are independent (`MatExp.expMatZonoEnclosure`), the inputs of every window as one time-varying set. With `box` (an interval) and `boxSteps` `LinParamSys.reachZonoUnboundedFloat`: a second run from the box over the horizon and `boxSteps` steps more; an error unless `X0` and the set after `boxSteps` steps lie in the box; `later`, its windows after the horizon, hold every later state (`reachZonoUnboundedFloat_outer`)
+
+`nonlinParamSys.step` (`Ops/ParamStepOps.lean`): one step of `NonlinParamSys.paramStepFloat` for constant parameters
+(`dynModelFloat_paramStepFloat_outer`, no hypothesis on the trees). `n`, `m`, `f`, `p` as for `nonlinearSys.`, the last `q` of the `m`
+inputs being the parameters; `R`, `U` (optional, the other inputs), `P` (interval), `timeStep`, `taylorTerms`,
+`intermediateTerms`, `enlarge`, `fuel`, `error` (the first guess, default 0), `zonotopeOrder` (optional: the sets are reduced to it).
+Replies `timeInterval`, `timePoint`, `error`. Fixtures 32108 to 32110, at `nearest` 32208, 32209.
+`nonlinParamSys.linearize` (`n`, `m`, `q`, `f`, `p`, `R`, `U`, `P`, `timeStep`) replies the linearization that step takes,
+`NonlinParamSys.linearizeParamFloat` (`linearizeParamFloat_mem`): `xs`, the matrix zonotopes `A` of `[∂f/∂x f]` and `B` of `∂f/∂u`.
+Fixtures 32111, 32112, at `nearest` 32211.
 
 `nonlinearSys.` (`Ops/NonlinearSysOps.lean`). The dynamics are a tree in the request, `f`, a list of `n`
 trees. A leaf is `{"x":i}`, `{"u":j}` or `{"const":scalar}`; an operation is `{"op":name,"args":[...]}` with
@@ -2056,7 +2099,7 @@ Rows of the further classes not served, by reason:
   dependent part as an argument), `rescale` (CORA's `contractPoly` as an argument), `isFullDim`
   (a right inverse), the conversions to `conZonotope`, `ellipsoid`, `polytope`, and `interval`'s
   `Interval.conPolyZono`, the point `0` with the box as its error box.
-* `linearSys`: `reachBackward`, `reachInner`, `verify` (`LinearSys.verifyFloat` takes the reachable-set
+* `linearSys`: the other sets of `reachBackward`, `reachInner`, `verify` (`LinearSys.verifyFloat` takes the reachable-set
   function and the distance routines as arguments), `initReach_adaptive`, `trajectoryError` and
   `linearSysDT`. `nonlinearSys`: the inner algorithms, and tensor order 3 of `reach`.
   `neurNetContrSys`: `alg: poly` (no float step of the plant).
@@ -2840,7 +2883,7 @@ free and an approximate inverse of their slopes, row by row.
 | `nonlinearSys.falsifyRun` | as `nonlinearSysDT.falsifyRun`, and `timeSteps` (one less than `u`), `taylorTerms`, `zonotopeOrder`, `linearStep`, `enlarge`, `fuel` | the same for the run with each input held over its step, which exists (`NonlinearSys.falsifyTreesFloat_sound`) |
 
 Fixtures 29423-29455 of `requests.jsonl` and 29723-29755 of `requests-unsound.jsonl`: `provedPoints`,
-`falsifyRun`, `nonlinDASys.newtonTest` with `inverse`, `heldCertified`, `meetHeld` and `heldByBox`.
+`falsifyRun`, `nonlinDASys.newtonTest` with `inverse`, `heldCertified`, `meetHeld` and `Interval.holdsRows`.
 
 ## Self-test
 

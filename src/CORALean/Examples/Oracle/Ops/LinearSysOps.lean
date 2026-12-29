@@ -1,4 +1,6 @@
+import CORALean.ContDynamics.LinearSys.Operations.CanonicalFloat
 import CORALean.ContDynamics.LinearSys.Operations.SampledDistanceFloat
+import CORALean.HybridDynamics.Operations.TrajectoryErrorFloat
 import CORALean.ContDynamics.LinearSys.Operations.SimulateExact
 import CORALean.ContDynamics.LinearSys.Operations.SplitStateMatrix
 import CORALean.ContDynamics.LinearSys.Operations.ReachStandardPolySoundFloat
@@ -60,7 +62,7 @@ Sets are zonotopes `{"c","G","E"}`, `timeStep`, `taylorTerms`, `zonotopeOrder` C
 `reach` takes `linAlg` `standard` or `wrapping-free`; with `U` or `c` it runs the input variant;
 `verifyKrylovPass`, `reachKrylovSound` take CORA.cpp's tuning. A certificate is `P`, `L`, `a` and
 `growth`, of `A'` for `verifyKrylovPass` and of `A` for the other ops.
-Not served: `reachBackward`, `verify`, `initReach_adaptive`, `trajectoryError`, `linearSysDT`.
+Not served: `verify`, `initReach_adaptive`, `trajectoryError`, `linearSysDT`.
 
 ## Inputs
 * `dops` – dtype operations
@@ -313,6 +315,27 @@ def handleLinearSysSampledDistance (dops : DtypeOps 𝕋) (req : Json) : Resp :=
     | none => pure [("d", Json.null)]
     | some d => pure [("d", Json.str (dops.showExact d))]
   else throw "sampledDistance: `A` (n×n), `M` (n×q) and `S` (n×(n+q)) do not fit"
+
+/-- `linearSys.trajectoryError`: `LinearSys.trajectoryErrorFloat`, the error of the flow that is
+constant from the start, for the times `tMin` to `tMax` and along the normal `normal`. -/
+def handleLinearSysTrajectoryError (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "trajectoryError" req ["A", "f1", "f2", "u", "R", "tMin", "tMax", "tCenter", "order",
+    "normal"]
+  let ⟨n, c, A⟩ ← parseMatDyn dops.readExact (← field req "A")
+  if h : c = n then
+    let vec := fun name => do parseVecFixed dops.readExact n (← field req name)
+    match (LinearSys.canonicalFloat (h ▸ A : Mat 𝕋 n n)).trajectoryErrorFloat (← vec "f1")
+        (← vec "f2") (← vec "u") (← aux_zono dops req "R" n) (← aux_scalar dops req "tMin")
+        (← aux_scalar dops req "tMax") (← aux_scalar dops req "tCenter") (← natField req "order")
+        (← vec "normal") with
+    | none => throw "trajectoryError: the remainder of the series has no enclosure"
+    | some T =>
+      if !noNaN (𝕋 := 𝕋) (T.error, T.coefficient, T.offset) then
+        throw "trajectoryError: a float is NaN"
+      else pure [("error", printZonotope dops.showExact T.error),
+        ("coefficient", printIntervalVec dops.showExact T.coefficient),
+        ("offset", printIntervalVec dops.showExact T.offset)]
+  else throw s!"`A` must be square, got {n}×{c}"
 
 /-- `linearSys.outputSet`: `C R + D U + k`, plus `F V` if a noise set `V` is given. -/
 def handleLinearSysOutputSet (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -1158,7 +1181,8 @@ def linearSysOpNames : List String :=
     "homogeneousSolution", "post", "initReach", "errorSolution_adaptive", "affineSolution",
     "particularSolution_constant", "particularSolution_timeVarying", "reachKrylov",
     "reachKrylovSound", "initReachPost", "stepSolutions", "balanceScale", "scaledSystem",
-    "suggestExpm", "simulateExact", "splitStateMatrix", "sampledDistance" ]
+    "suggestExpm", "simulateExact", "splitStateMatrix", "sampledDistance",
+    "trajectoryError" ]
 
 /-- `op` of `linearSys.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -1179,6 +1203,7 @@ def handleLinearSysOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] 
   | "simulateExact" => some (handleLinearSysSimulateExact dops req)
   | "splitStateMatrix" => some (handleLinearSysSplitStateMatrix dops req)
   | "sampledDistance" => some (handleLinearSysSampledDistance dops req)
+  | "trajectoryError" => some (handleLinearSysTrajectoryError dops req)
   | "taylorMatrices" => some (handleLinearSysTaylorMatrices dops req)
   -- the support-function verification and its matrices
   | "verifyCorrection" => some (handleLinearSysVerifyCorrection dops req)

@@ -78,3 +78,10 @@ soundness obligation.
 
 **`Sec. VI-B` — what a cancelled segment has reached.** The check compares the polytope enclosure of a segment with the polytopes of the past `ζ` steps, so a dropped segment is only inside an over-approximation of the sets reached before, which the paper grants ("leads to an over-approximation"). Whether dropping it also loses no state reached *later* is not argued: it needs the start set of the segment to lie in a start set already propagated, a time-invariant system and the horizon not shortening the earlier copy's future. What is proved is the covering the check gives, `cancelRedundant_covers`; the effect on later steps is not, the time loop not being in the tree.
 [`CancelRedundantCovers.lean`](../../src/CORALean/ContDynamics/NonlinearSys/Theorems/CancelRedundantCovers.lean)
+
+## Cited without a result
+
+These name the paper as a whole. A locator would put each in a row above.
+
+* [`LinearizeSetsFloat.lean`](../../src/CORALean/ContDynamics/NonlinParamSys/Operations/LinearizeSetsFloat.lean)
+* [`ParamStepFloat.lean`](../../src/CORALean/ContDynamics/NonlinParamSys/Operations/ParamStepFloat.lean)

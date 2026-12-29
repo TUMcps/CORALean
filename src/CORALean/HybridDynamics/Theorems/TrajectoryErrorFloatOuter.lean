@@ -1,62 +1,66 @@
 module
 
-public import CORALean.HybridDynamics.Operations.TrajectoryErrorFloat
-public import CORALean.HybridDynamics.Theorems.AbstractionErrorDecomp
-public import CORALean.ContDynamics.LinearSys.Theorems.ExpIntegralMulVec
-public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.AbsEntryLeNorm
-public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpRemainderBoundFloat
-public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpRemainderBoundNonneg
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpRemainderMatMono
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpSubExpTaylorMemExpRemainderInterval
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.InvFactorialBoundsFloat
-public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.NormExpSubExpTaylorLe
-public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.NormSmulLeNormUpperBoundFloat
-public import CORALean.ContSet.Interval.Float.Theorems.MatPowOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.ExpIntegralMulVec
+public import CORALean.ContDynamics.LinearSys.Theorems.ExpRemainderMatLeExpRemainderSquaringFloat
+public import CORALean.ContDynamics.LinearSys.Theorems.HalvingsFloatSpec
+public import CORALean.ContSet.Conversion.Float.Theorems.IntervalZonotopeContains
+public import CORALean.ContSet.Conversion.Float.Theorems.ZonotopeIntervalContains
 public import CORALean.ContSet.Interval.Float.Theorems.Basic
+public import CORALean.ContSet.Interval.Float.Theorems.IsCompact
+public import CORALean.ContSet.Interval.Float.Theorems.MatMulOuter
+public import CORALean.ContSet.Interval.Float.Theorems.MatPlusOuter
+public import CORALean.ContSet.Interval.Float.Theorems.MatPowOuter
 public import CORALean.ContSet.Interval.Float.Theorems.MemPoint
+public import CORALean.ContSet.Interval.Float.Theorems.MtimesIntervalMatOuter
+public import CORALean.ContSet.Interval.Float.Theorems.PlusOuter
 public import CORALean.ContSet.Interval.Float.Theorems.PowHiLe
 public import CORALean.ContSet.Interval.Float.Theorems.PowLoLe
 public import CORALean.ContSet.Interval.Float.Theorems.SmulOuter
-public import CORALean.ContSet.Zonotope.Float.Theorems.Convex
-public import CORALean.ContSet.Zonotope.Float.Theorems.ToSetPoint
-public import CORALean.ContSet.Zonotope.Float.Theorems.IsCompact
-public import CORALean.ContSet.Zonotope.Float.Theorems.MtimesIntervalMatOuter
+public import CORALean.ContSet.Interval.Float.Theorems.SumTermsMatOuter
+public import CORALean.ContSet.Zonotope.Float.Theorems.MtimesIntervalMatStoredOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.PlusOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.RecenterSubMem
+public import CORALean.ContSet.Zonotope.Float.Theorems.SmulIntervalOuter
 public import CORALean.ContSet.Zonotope.Float.Theorems.SumTermsMem
-public import CORALean.ContSet.Conversion.Float.Theorems.IntervalZonotopeContains
-public import CORALean.ContSet.Conversion.Real.Theorems.IntervalZonotopeContains
+public import CORALean.ContSet.Zonotope.Float.Theorems.ToSetPoint
+public import CORALean.HybridDynamics.Operations.TrajectoryErrorFloat
+public import CORALean.HybridDynamics.Theorems.AbstractionErrorDecomp
 
 @[expose] public section
 
 /-!
-# The float `E_err` encloses the error between the linear solution and the constant-derivative one
+# The float `trajectoryError` encloses the error of the constant-derivative flow
 
-`LinearSys.trajectoryError_outer` at floats: for `t ∈ [tmin, tmax]`, `0 ≤ tmin`, `x₀ ∈ R₀` and `η ≥
-1`, the solution `e^{At}x₀ + Γ(t)u` of `ẋ = Ax + u` minus the constant flow `x₀ + (Ax₀ + b)t`, `b`
-the exact `GuardMap.sdcInput` at `tc` and the stored center of `R₀`, is a point of the float
-`E_err` whenever `trajectoryErrorFloat` returns one, that is whenever the float bound of `‖tmax A‖`
-passes `(η + 2)/2`; at `f₁ = f₂`, as the exact theorem. The constant input is a measurable input in
-the point zonotope of `u`, so `abstractionError_decomp` (with `th = tc`) gives the point; each part
-is a point of its float set.
+The error at `t ∈ [tmin, tmax]`, `0 ≤ tmin`, from the start `x₀` is that of the solution `e^{At}x₀ +
+Γ(t)u` of `ẋ = Ax + u` against the constant flow `x₀ + (Ax₀ + b)t` [1, Eq. 3], `b` the input of
+`GuardMap.sdcInput` at `tc` and the center of `R₀`, where the first moves on by `t f₁` and the
+second by `t f₂`. For `x₀ ∈ R₀` it lies in the error set. Along the normal `ν` it is `c · x₀ − o`
+for every start, with one `c` of the coefficient and one `o` of the offset: this is what `c_tilde`
+and `d_tilde` hold, which CORA leaves undocumented. Both follow from `abstractionError_decomp` at
+the constant input, the second from its difference to the start `0`.
 
 ## Inputs
 * `sys` – float linear system
-* `f` – constant flow
+* `f₁` – first constant flow
+* `f₂` – second constant flow
 * `u` – constant input
 * `R₀` – initial zonotope
 * `tmin` – start of the time interval
 * `tmax` – end of the time interval
 * `tc` – expansion time
-* `η` – Taylor order
+* `η` – Taylor order less one
+* `ν` – normal vector of the halfspace
 * `t` – time
-* `x₀` – initial state
 
 ## Hypotheses
 * `hmin` – start time nonnegative
 * `ht` – time within the interval
-* `hx₀` – initial state lies in the initial zonotope
 
 ## Conclusion
-* solution minus constant flow lies in every float error set
+* the errors lie in the error set and are affine in the start along the normal
 
 ## References
 
@@ -66,9 +70,9 @@ is a point of its float set.
       2012.](../../../../references/2012/althoff-hscc-avoiding-intersection.md)
 -/
 
--- Authors:       Claude Opus 5.5
+-- Authors:       Claude Opus 5.5, Claude Opus 5.6
 -- Written:       12-October-2026
--- Last update:   14-October-2026
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -87,192 +91,229 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] {n : ℕ}
 
 -- ----------------------------------------  AUXILIARY  ----------------------------------------- --
 
-/-- `s v ∈ [a, b] Z` for `s ∈ [a, b]` and `v ∈ Z`, `[a, b]` the interval matrix `[a, b] I`. -/
-private theorem aux_trajErrFloat_smul_mem {a b : 𝕋} {s : ℝ} (h₁ : toReal a ≤ s) (h₂ : s ≤ toReal b)
-    {Z : Zonotope (Vec 𝕋 n)} {v : Vec ℝ n} (hv : v ∈ Z.toSet) : -- --- CONCL ---
-    s • v ∈ (Zonotope.mtimesIntervalMat (Interval.smul a b
-      (Interval.point (diagonalBlock fun _ => (one : 𝕋)))) Z).toSet := by -- --- PROOF ---
-  have hone : (1 : Mat ℝ n n) ∈
-      (Interval.point (diagonalBlock fun _ : Fin n => (one : 𝕋))).toSet := by
-    have h := Interval.mem_point (diagonalBlock fun _ : Fin n => (one : 𝕋))
-    convert h using 1
-    funext i j
-    rw [realImage_mat, toRealMat, toReal_diagonalBlock]
-    simp [toRealVec, toReal_one, Matrix.one_apply, Matrix.diagonal_apply]
-  have h := Zonotope.mtimesIntervalMat_outer _ Z
-    (Set.mem_biUnion (Interval.smul_outer h₁ h₂ _ hone) ⟨v, hv, rfl⟩)
-  simp only [Matrix.smul_mulVec, Matrix.one_mulVec] at h
-  exact h
+/-- `(1/(m + 2)!) Aⁱ` lies in its bracket. -/
+private theorem aux_term_mem (sys : LinearSys 𝕋 n) (i m : ℕ) :
+    ((Nat.factorial (m + 2) : ℝ)⁻¹) • toRealMat sys.A ^ i
+      ∈ (sys.step_trajectoryErrorTerm i m).toSet :=
+  Interval.smul_outer (MatExp.invFactorialBounds_mem (m + 2)).1
+    (MatExp.invFactorialBounds_mem (m + 2)).2 _
+    (Interval.matPow_outer _ (Interval.mem_point sys.A) i)
 
-/-- A point of the interval matrix applied to a point of the zonotope. -/
-private theorem aux_trajErrFloat_mulVec_mem {IM : Interval (Mat 𝕋 n n)} {Z : Zonotope (Vec 𝕋 n)}
-    {M : Mat ℝ n n} {v : Vec ℝ n} (hM : M ∈ IM.toSet) (hv : v ∈ Z.toSet) :
-    M *ᵥ v ∈ (Zonotope.mtimesIntervalMat IM Z).toSet :=
-  Zonotope.mtimesIntervalMat_outer _ _ (Set.mem_biUnion hM ⟨v, hv, rfl⟩)
+/-- `tᵐ⁺¹ − tcᵐ⁺¹` lies between its bounds. -/
+private theorem aux_power_mem {tmin tmax tc : 𝕋} (hmin : 0 ≤ toReal tmin) {t : ℝ}
+    (ht : t ∈ Set.Icc (toReal tmin) (toReal tmax)) (m : ℕ) : -- --- CONCL ---
+    toReal (LinearSys.step_trajectoryErrorPower tmin tmax tc m).1
+        ≤ t ^ (m + 1) - toReal tc ^ (m + 1) ∧
+      t ^ (m + 1) - toReal tc ^ (m + 1)
+        ≤ toReal (LinearSys.step_trajectoryErrorPower tmin tmax tc m).2 := by -- --- PROOF ---
+  have h1 := subDown_le_sub (powDown tmin (m + 1)) (Interval.powHi tc (m + 1))
+  have h2 := sub_le_subUp (powUp tmax (m + 1)) (Interval.powLo tc (m + 1))
+  have h3 := Interval.le_powHi tc (m + 1)
+  have h4 := Interval.powLo_le tc (m + 1)
+  have h5 := powDown_le hmin ht.1 (m + 1)
+  have h6 := le_powUp (hmin.trans ht.1) ht.2 (m + 1)
+  exact ⟨by simp only [LinearSys.step_trajectoryErrorPower]; linarith,
+    by simp only [LinearSys.step_trajectoryErrorPower]; linarith⟩
+
+/-- A vector as a column. -/
+private def aux_col (x : Vec ℝ n) : Mat ℝ n 1 := fun i _ => x i
+
+/-- A vector as a column of an interval matrix around it. -/
+private theorem aux_col_mem {I : Interval (Vec 𝕋 n)} {x : Vec ℝ n} (hx : x ∈ I.toSet) :
+    aux_col x ∈ (⟨fun i _ => I.inf i, fun i _ => I.sup i⟩ : Interval (Mat 𝕋 n 1)).toSet :=
+  Interval.mem_mat_iff.mpr fun i _ => hx i
+
+/-- `e^{tA} - 1 - tA` as the terms of the series from the square on and the remainder. -/
+private theorem aux_exp_split (A : Mat ℝ n n) (t : ℝ) (k : ℕ) : -- --- CONCL ---
+    exp (t • A) - 1 - t • A
+      = (∑ m ∈ Finset.range k, t ^ (m + 2) • (((Nat.factorial (m + 2) : ℝ)⁻¹) • A ^ (m + 2)))
+        + (exp (t • A) - Real.MatExp.expTaylor (t • A) (k + 1)) := by -- --- PROOF ---
+  have h : Real.MatExp.expTaylor (t • A) (k + 1) = 1 + t • A
+      + ∑ m ∈ Finset.range k, t ^ (m + 2) • (((Nat.factorial (m + 2) : ℝ)⁻¹) • A ^ (m + 2)) := by
+    rw [Real.MatExp.expTaylor, Finset.sum_range_succ', Finset.sum_range_succ']
+    have hs : ∀ m : ℕ, ((Nat.factorial (m + 1 + 1) : ℝ)⁻¹) • (t • A) ^ (m + 1 + 1)
+        = t ^ (m + 2) • (((Nat.factorial (m + 2) : ℝ)⁻¹) • A ^ (m + 2)) := fun m => by
+      rw [smul_pow, smul_comm]
+    simp only [hs]
+    simp only [zero_add, Nat.factorial_one, Nat.cast_one, inv_one, one_smul, pow_one,
+      Nat.factorial_zero, pow_zero]
+    abel
+  rw [h]
+  abel
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-/-- [1, Eq. 13] at floats: `x(t) − y(t) ∈ E_err` for `x₀ ∈ R₀`, `t ∈ [tmin, tmax]`,
-`0 ≤ tmin`, `η + 1 ≥ 1`, whenever the float `E_err` is returned. -/
-theorem LinearSys.trajectoryErrorFloat_outer (sys : LinearSys 𝕋 n) (f u : Vec 𝕋 n)
-    (R₀ : Zonotope (Vec 𝕋 n)) {tmin tmax tc : 𝕋} (hmin : 0 ≤ toReal tmin) (η : ℕ) {t : ℝ}
-    (ht : t ∈ Set.Icc (toReal tmin) (toReal tmax)) {x₀ : Vec ℝ n}
-    (hx₀ : x₀ ∈ R₀.toSet) : -- --- CONCL ---
-    ∀ E ∈ sys.trajectoryErrorFloat f f u R₀ tmin tmax tc (η + 1),
-      exp (t • toRealMat sys.A) *ᵥ x₀
-          + Real.MatExp.expIntegral (toRealMat sys.A) t *ᵥ toRealVec u
-          - GuardMap.sdcFlow (toRealMat sys.A) (GuardMap.sdcInput (toRealMat sys.A) (toRealVec u)
-            (toReal tc) (η + 1) (toRealVec R₀.c)) x₀ t
-        ∈ E.toSet := by -- --- PROOF ---
-  intro E (hE : sys.trajectoryErrorFloat f f u R₀ tmin tmax tc (η + 1) = some E)
-  set A := sys.A with hAdef
-  set Ar : Mat ℝ n n := toRealMat A with hAr
-  set nrm := MatExp.normUpperBound (Interval.smul tmax tmax (Interval.point A)) with hnrmdef
-  set ε := Float.MatExp.expRemainderBound nrm (η + 1) with hεdef
+/-- [1, Eq. 13] at floats, with the coefficient and the offset of the error along `ν`. -/
+theorem LinearSys.trajectoryErrorFloat_outer (sys : LinearSys 𝕋 n) (f₁ f₂ u : Vec 𝕋 n)
+    (R₀ : Zonotope (Vec 𝕋 n)) {tmin tmax tc : 𝕋} (hmin : 0 ≤ toReal tmin) (η : ℕ) (ν : Vec 𝕋 n)
+    {t : ℝ} (ht : t ∈ Set.Icc (toReal tmin) (toReal tmax)) : -- --- CONCL ---
+    let A := toRealMat sys.A
+    let err := fun x₀ : Vec ℝ n =>
+      (exp (t • A) *ᵥ x₀ + Real.MatExp.expIntegral A t *ᵥ toRealVec u + t • toRealVec f₁)
+        - (GuardMap.sdcFlow A (GuardMap.sdcInput A (toRealVec u) (toReal tc) (η + 1)
+            (toRealVec R₀.c)) x₀ t + t • toRealVec f₂)
+    ∀ E ∈ sys.trajectoryErrorFloat f₁ f₂ u R₀ tmin tmax tc (η + 1) ν,
+      (∀ x₀ ∈ R₀.toSet, err x₀ ∈ E.error.toSet) ∧
+        ∃ c ∈ E.coefficient.toSet, ∃ o ∈ E.offset.toSet,
+          ∀ x₀, toRealVec ν ⬝ᵥ err x₀ = c ⬝ᵥ x₀ - o 0 := by -- --- PROOF ---
+  intro A err T hT
   have ht0 : 0 ≤ t := hmin.trans ht.1
   have htI : t ∈ Set.Icc 0 (toReal tmax) := ⟨ht0, ht.2⟩
-  -- the float test passed, and `E` is the returned set
-  simp only [LinearSys.trajectoryErrorFloat] at hE
-  split_ifs at hE with hnrm
-  obtain rfl := Option.some.inj hE
-  -- the float test, read as the margin `nrm/(η + 3) ≤ 1/2`
-  have hnn : 0 ≤ toReal nrm := by
-    rw [hnrmdef, MatExp.normUpperBound, toReal_maximum, toReal_zero]
-    exact le_max_left _ _
-  have hmargin : toReal nrm / (((η + 1 : ℕ) : ℝ) + 2) ≤ 1 / 2 := by
-    have h1 := toReal_le_of_le hnrm
-    rw [toReal_half] at h1
-    have h2 := nsmulDown_le (η + 1 + 2) (one : 𝕋)
-    rw [toReal_one, mul_one] at h2
-    rw [div_le_iff₀ (by positivity)]
-    push_cast at h2 ⊢
-    linarith
-  have hnormA : ‖toReal tmax • Ar‖ ≤ toReal nrm :=
-    MatExp.norm_smul_le_normUpperBound _ tmax (Interval.mem_point A)
-  -- every remainder on `[0, tmax]` is within `ε` entrywise
-  have hW : ∀ τ ∈ Set.Icc 0 (toReal tmax), ∀ j l,
-      |(exp (τ • Ar) - Real.MatExp.expTaylor (τ • Ar) (η + 1)) j l| ≤ toReal ε := by
+  rw [Option.mem_def] at hT
+  simp only [LinearSys.trajectoryErrorFloat, Option.bind_eq_bind, Option.bind_eq_some_iff,
+    Option.pure_def, Option.some.injEq] at hT
+  obtain ⟨s, hs, rfl⟩ := hT
+  simp only [Interval.materialise_eq, Interval.materialiseMat_eq, Nat.add_sub_cancel]
+  -- 1. every remainder on `[0, tmax]` lies in `E`
+  have hW := LinearSys.expRemainderMat_le_expRemainderSquaringFloat sys (η + 1) s
+    (LinearSys.halvingsFloat_spec (η := 16) (by norm_num) s hs)
+  set W := sys.expRemainderSquaringFloat tmax (η + 1) s
+  set Ê : Interval (Mat 𝕋 n n) := ⟨-W, W⟩ with hÊ
+  have hWR : ∀ τ ∈ Set.Icc 0 (toReal tmax), ∀ j l,
+      |(exp (τ • A) - Real.MatExp.expTaylor (τ • A) (η + 1)) j l| ≤ toReal (W j l) := by
     intro τ hτ j l
-    have hτn : ‖τ • Ar‖ ≤ toReal nrm := by
-      refine le_trans ?_ hnormA
-      rw [norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg hτ.1,
-        abs_of_nonneg (hτ.1.trans hτ.2)]
-      exact mul_le_mul_of_nonneg_right hτ.2 (norm_nonneg _)
-    have hlt : ‖τ • Ar‖ / (((η + 1 : ℕ) : ℝ) + 2) < 1 := by
-      have h := div_le_div_of_nonneg_right hτn (by positivity : (0:ℝ) ≤ ((η + 1 : ℕ) : ℝ) + 2)
-      linarith
-    calc |(exp (τ • Ar) - Real.MatExp.expTaylor (τ • Ar) (η + 1)) j l|
-        ≤ ‖exp (τ • Ar) - Real.MatExp.expTaylor (τ • Ar) (η + 1)‖ :=
-          Real.abs_entry_le_norm _ j l
-      _ ≤ Real.MatExp.expRemainderBound (τ • Ar) (η + 1) :=
-          Real.norm_exp_sub_expTaylor_le _ _ hlt
-      _ ≤ toReal ε := Float.MatExp.expRemainderBound_le (η + 1) hτn hnn hmargin
-  have hε0 : 0 ≤ toReal ε :=
-    (Real.MatExp.expRemainderBound_nonneg (x := (0 : Mat ℝ n n)) (η + 1) (by simp)).trans
-      (Float.MatExp.expRemainderBound_le (η + 1) (by simpa using hnn) hnn hmargin)
-  -- `Ê = [−ε, ε]` holds every matrix within `ε`
-  set What : Interval (Mat 𝕋 n n) := ⟨fun _ _ => neg ε, fun _ _ => ε⟩ with hWhat
-  have hWmem : ∀ M : Mat ℝ n n, (∀ j l, |M j l| ≤ toReal ε) → M ∈ What.toSet :=
-    fun M hM => Interval.mem_mat_iff.mpr fun j l => by
-      show toReal (neg ε) ≤ M j l ∧ M j l ≤ toReal ε
-      rw [toReal_neg]
-      exact abs_le.mp (hM j l)
-  -- the constant input: the point zonotope of `u`
+    have h := Real.MatExp.exp_sub_expTaylor_mem_expRemainderInterval A hτ.1 (η + 1) j l
+    exact h.trans
+      ((Real.MatExp.expRemainderMat_mono A hτ.1 hτ.2 (η + 1) j l).trans (hW j l))
+  have hEmem : ∀ M : Mat ℝ n n, (∀ j l, |M j l| ≤ toReal (W j l)) → M ∈ Ê.toSet :=
+    fun M hM => Interval.mem_mat_iff.mpr fun j l =>
+      ⟨(toReal_neg (W j l)).le.trans (abs_le.mp (hM j l)).1, (abs_le.mp (hM j l)).2⟩
+  -- 2. the decomposition of the error at the constant input
   set uR : Vec ℝ n := toRealVec u with huR
-  have hupt : ∀ v, v ∈ (Zonotope.point u).toSet ↔ v = uR := fun v => by
-    rw [Zonotope.toSet_point]
-    exact Set.mem_singleton_iff
-  have hU : (Zonotope.point u).toSet.Nonempty := ⟨uR, (hupt uR).mpr rfl⟩
-  -- `Ê tmax u` holds `tmax M u` and, through the zero matrix, the origin
-  have hS : ∀ M : Mat ℝ n n, (∀ j l, |M j l| ≤ (fun _ _ => toReal ε : Mat ℝ n n) j l) →
-      ∀ v ∈ (Zonotope.point u).toSet, toReal tmax • (M *ᵥ v) ∈
-        (Zonotope.mtimesIntervalMat (Interval.smul tmax tmax What) (Zonotope.point u)).toSet :=
-    fun M hM v hv => by
-      rw [← Matrix.smul_mulVec]
-      exact aux_trajErrFloat_mulVec_mem (Interval.smul_outer le_rfl le_rfl _ (hWmem M hM)) hv
-  have hS0 : (0 : Vec ℝ n) ∈ (Zonotope.mtimesIntervalMat (Interval.smul tmax tmax What)
-      (Zonotope.point u)).toSet := by
-    simpa using hS 0 (fun j l => by simpa using hε0) uR ((hupt uR).mpr rfl)
-  -- the decomposition at the constant input, `th = tc`
-  obtain ⟨w, hw, ρ, hρ, hid⟩ := GuardMap.abstractionError_decomp Ar
-    (Zonotope.convex_toSet (Zonotope.point u))
-    (Zonotope.isCompact_toSet (Zonotope.point u)).isClosed
-    (Zonotope.isCompact_toSet (Zonotope.point u)).isBounded hU (Zonotope.convex_toSet _)
-    (Zonotope.isCompact_toSet _).isClosed (Zonotope.isCompact_toSet _).isBounded hS0
-    uR (toRealVec R₀.c) (toReal tc) htI (fun _ _ => toReal ε) hW hS x₀ (u := fun _ => uR)
-    (fun _ _ => (hupt uR).mpr rfl) aestronglyMeasurable_const
-  -- every average of the constant input is the input
-  have hw' : ∀ i, w i = uR := fun i => (hupt _).mp (hw i)
-  -- `Γ(t)u` is the integral of the constant input
-  have hint : Real.MatExp.expIntegral Ar t *ᵥ uR
-      = ∫ s in (0:ℝ)..t, exp ((t - s) • Ar) *ᵥ uR := by
-    rw [Real.MatExp.expIntegral_mulVec _ _ ht0]
-    have h := intervalIntegral.integral_comp_sub_left (a := (0:ℝ)) (b := t)
-      (f := fun σ => exp (σ • Ar) *ᵥ uR) t
-    simp only [sub_self, sub_zero] at h
-    exact h.symm
-  -- the point is `t(v₁ + v₂) + R x₀ + ρ`, with the flow correction `t(f − f) = 0` added
-  rw [hint, hid]
-  simp only [hw', sub_self, Matrix.mulVec_zero, Finset.sum_const_zero, add_zero]
-  have hf0 : ∀ X : Vec ℝ n, ∀ S : Set (Vec ℝ n),
-      X + t • (toRealVec f - toRealVec f) ∈ S → X ∈ S := fun X S h => by
-    rwa [sub_self, smul_zero, add_zero] at h
-  apply hf0
-  -- the bounds every coefficient needs
-  have hM : ∀ i m : ℕ, ((Nat.factorial (m + 2) : ℝ)⁻¹) • Ar ^ i ∈ (Interval.smul
-      (MatExp.invFactorialBounds (m + 2)).inf (MatExp.invFactorialBounds (m + 2)).sup
-      (Interval.matPow (Interval.point A) i)).toSet := fun i m =>
-    Interval.smul_outer (MatExp.invFactorialBounds_mem (m + 2)).1
-      (MatExp.invFactorialBounds_mem (m + 2)).2 _
-      (Interval.matPow_outer _ (Interval.mem_point A) i)
-  -- the powers of `t ∈ [tmin, tmax]` between the directed powers
-  have htLo : ∀ m : ℕ, toReal (powDown tmin (m + 1)) ≤ t ^ (m + 1) := fun m =>
-    powDown_le hmin ht.1 _
-  have htHi : ∀ m : ℕ, t ^ (m + 1) ≤ toReal (powUp tmax (m + 1)) := fun m =>
-    le_powUp ht0 ht.2 _
-  -- and `tᵐ⁺¹ − tcᵐ⁺¹` between the directed differences, `tc` of either sign
-  have hdLo : ∀ m : ℕ, toReal (subDown (powDown tmin (m + 1)) (Interval.powHi tc (m + 1)))
-      ≤ t ^ (m + 1) - toReal tc ^ (m + 1) := fun m => by
-    have h1 := subDown_le_sub (powDown tmin (m + 1)) (Interval.powHi tc (m + 1))
-    have h2 := Interval.le_powHi tc (m + 1)
-    linarith [htLo m]
-  have hdHi : ∀ m : ℕ, t ^ (m + 1) - toReal tc ^ (m + 1)
-      ≤ toReal (subUp (powUp tmax (m + 1)) (Interval.powLo tc (m + 1))) := fun m => by
-    have h1 := sub_le_subUp (powUp tmax (m + 1)) (Interval.powLo tc (m + 1))
-    have h2 := Interval.powLo_le tc (m + 1)
-    linarith [htHi m]
-  -- the points of `Y`, `x0zono` and `uzono`
-  have hY : x₀ - toRealVec R₀.c ∈ R₀.recenter.toSet := Zonotope.sub_center_mem_recenter hx₀
-  have hξ : toRealVec R₀.c ∈ (Zonotope.point R₀.c).toSet := by
-    rw [Zonotope.toSet_point]
-    exact Set.mem_singleton _
-  have hu : uR ∈ (Zonotope.point u).toSet := (hupt uR).mpr rfl
-  -- the memberships, part by part, `ρ` already in `Ê tmax u`
-  simp only [Nat.add_sub_cancel]
-  refine Zonotope.plus_outer _ _ (Set.add_mem_add (Zonotope.plus_outer _ _
-    (Set.add_mem_add (Zonotope.plus_outer _ _ (Set.add_mem_add ?_ ?_)) hρ)) ?_)
-  · -- `t(v₁ + v₂)`, `t ∈ [tmin, tmax]`
-    refine aux_trajErrFloat_smul_mem ht.1 ht.2 (Zonotope.plus_outer _ _ (Set.add_mem_add
-      (Zonotope.sum_mem_sumTerms _ _ _ fun m _ => ?_)
-      (Zonotope.sum_mem_sumTerms _ _ _ fun m _ => ?_)))
+  set ρB := Interval.mtimesIntervalMat (Interval.smul tmax tmax Ê) (Interval.point u) with hρB
+  have hS : ∀ M : Mat ℝ n n, (∀ j l, |M j l| ≤ (fun j l => toReal (W j l) : Mat ℝ n n) j l) →
+      ∀ v ∈ ({uR} : Set (Vec ℝ n)), toReal tmax • (M *ᵥ v) ∈ ρB.toSet := fun M hM v hv => by
+    rw [Set.mem_singleton_iff.mp hv, ← Matrix.smul_mulVec]
+    exact Interval.mtimesIntervalMat_outer _ _ (Set.mem_biUnion
+      (Interval.smul_outer le_rfl le_rfl _ (hEmem M hM)) ⟨uR, Interval.mem_point u, rfl⟩)
+  have hS0 : (0 : Vec ℝ n) ∈ ρB.toSet := by
+    simpa using hS 0 (fun j l => by simpa using (abs_nonneg _).trans (hWR 0 ⟨le_rfl, htI.1.trans
+      htI.2⟩ j l)) uR rfl
+  -- the error from any start, the inputs of the decomposition all being `u`
+  have hdec : ∀ x₀ : Vec ℝ n, ∃ ρ ∈ ρB.toSet, err x₀
+      = t • ((∑ m ∈ Finset.range η, (((Nat.factorial (m + 2) : ℝ)⁻¹) • A ^ (m + 2)) *ᵥ
+            (t ^ (m + 1) • x₀ + (-(toReal tc ^ (m + 1))) • toRealVec R₀.c))
+          + (∑ m ∈ Finset.range (η + 1), ((t ^ (m + 1) - toReal tc ^ (m + 1)) •
+            (((Nat.factorial (m + 2) : ℝ)⁻¹) • A ^ (m + 1))) *ᵥ uR)
+          + (toRealVec f₁ - toRealVec f₂))
+        + (exp (t • A) - Real.MatExp.expTaylor (t • A) (η + 1)) *ᵥ x₀ + ρ := by
+    intro x₀
+    obtain ⟨w, hw, ρ, hρ, hid⟩ := GuardMap.abstractionError_decomp A
+      (convex_singleton uR) isClosed_singleton Bornology.isBounded_singleton
+      (Set.singleton_nonempty uR) (Interval.convex_toSet ρB)
+      (Interval.isCompact_toSet ρB).isClosed (Interval.isCompact_toSet ρB).isBounded hS0
+      uR (toRealVec R₀.c) (toReal tc) htI (fun j l => toReal (W j l)) hWR hS x₀ (u := fun _ => uR)
+      (fun _ _ => rfl) aestronglyMeasurable_const
+    have hw' : ∀ i, w i = uR := hw
+    -- `Γ(t)u` is the integral of the constant input
+    have hint : Real.MatExp.expIntegral A t *ᵥ uR
+        = ∫ s in (0:ℝ)..t, exp ((t - s) • A) *ᵥ uR := by
+      rw [Real.MatExp.expIntegral_mulVec _ _ ht0]
+      have h := intervalIntegral.integral_comp_sub_left (a := (0:ℝ)) (b := t)
+        (f := fun σ => exp (σ • A) *ᵥ uR) t
+      simp only [sub_self, sub_zero] at h
+      exact h.symm
+    simp only [hw', sub_self, Matrix.mulVec_zero, Finset.sum_const_zero, add_zero] at hid
+    refine ⟨ρ, hρ, ?_⟩
+    simp only [err]
+    rw [add_sub_add_comm, ← huR, hint, hid]
+    module
+  refine ⟨fun x₀ hx₀ => ?_, ?_⟩
+  · -- 3. the error set, part by part
+    obtain ⟨ρ, hρ, hid⟩ := hdec x₀
+    rw [hid, add_assoc]
+    refine Zonotope.plus_outer _ _ (Set.add_mem_add (Zonotope.smul_mem_smulInterval _ ht.1 ht.2
+      (Zonotope.plus_outer _ _ (Set.add_mem_add (Zonotope.plus_outer _ _ (Set.add_mem_add
+        (Zonotope.sum_mem_sumTerms _ _ _ fun m _ => ?_)
+        (Zonotope.sum_mem_sumTerms _ _ _ fun m _ => ?_))) ?_)))
+      (Interval.zonotope_contains _ (Interval.plus_outer _ _ (Set.add_mem_add
+        (Interval.mtimesIntervalMat_outer _ _ (Set.mem_biUnion (hEmem _ (hWR t htI))
+          ⟨x₀, Zonotope.interval_contains R₀ hx₀, rfl⟩)) hρ))))
     · -- `(Aᵐ⁺²/(m + 2)!)(tᵐ⁺¹(x₀ − ξ) + (tᵐ⁺¹ − tcᵐ⁺¹)ξ)`
       have heq : t ^ (m + 1) • x₀ + (-(toReal tc ^ (m + 1))) • toRealVec R₀.c
           = t ^ (m + 1) • (x₀ - toRealVec R₀.c)
             + (t ^ (m + 1) - toReal tc ^ (m + 1)) • toRealVec R₀.c := by module
       rw [heq]
-      exact aux_trajErrFloat_mulVec_mem (hM _ m) (Zonotope.plus_outer _ _ (Set.add_mem_add
-        (aux_trajErrFloat_smul_mem (htLo m) (htHi m) hY)
-        (aux_trajErrFloat_smul_mem (hdLo m) (hdHi m) hξ)))
+      exact Zonotope.mtimesIntervalMatStored_outer _ _ (aux_term_mem sys _ m)
+        (Zonotope.plus_outer _ _ (Set.add_mem_add
+          (Zonotope.smul_mem_smulInterval _ (powDown_le hmin ht.1 _) (le_powUp ht0 ht.2 _)
+            (Zonotope.sub_center_mem_recenter hx₀))
+          (Zonotope.smul_mem_smulInterval _ (aux_power_mem hmin ht m).1
+            (aux_power_mem hmin ht m).2 (by rw [Zonotope.toSet_point]; rfl))))
     · -- `(Aᵐ⁺¹/(m + 2)!)((tᵐ⁺¹ − tcᵐ⁺¹)u)`
       rw [Matrix.smul_mulVec, ← Matrix.mulVec_smul]
-      exact aux_trajErrFloat_mulVec_mem (hM (m + 1) m)
-        (aux_trajErrFloat_smul_mem (hdLo m) (hdHi m) hu)
-  · -- `R(t)x₀ ∈ Ê R₀`
-    exact aux_trajErrFloat_mulVec_mem (hWmem _ (hW t htI)) hx₀
-  · -- the flow correction, `t(f − f)` in `T` times the box of `f − f`
-    refine aux_trajErrFloat_smul_mem ht.1 ht.2 (Interval.zonotope_contains _ fun i => ?_)
-    exact ⟨subDown_le_sub (f i) (f i), sub_le_subUp (f i) (f i)⟩
+      exact Zonotope.mtimesIntervalMatStored_outer _ _ (aux_term_mem sys _ m)
+        (Zonotope.smul_mem_smulInterval _ (aux_power_mem hmin ht m).1
+          (aux_power_mem hmin ht m).2 (by rw [Zonotope.toSet_point]; rfl))
+    · -- the flow correction
+      rw [sub_eq_add_neg]
+      refine Zonotope.plus_outer _ _ (Set.add_mem_add (by rw [Zonotope.toSet_point]; rfl) ?_)
+      rw [Zonotope.toSet_point]
+      exact (funext fun i => toReal_neg (f₂ i)).symm
+  · -- 4. the coefficient and the offset: the error from `x₀` against that from `0`
+    set N : Mat ℝ 1 n := fun _ j => toReal (ν j) with hN
+    have hNmem : N ∈ (Interval.point fun _ j => ν j : Interval (Mat 𝕋 1 n)).toSet :=
+      Interval.mem_mat_iff.mpr fun _ _ => ⟨le_rfl, le_rfl⟩
+    obtain ⟨ρ, hρ, hid⟩ := hdec 0
+    set D : Mat ℝ n n := exp (t • A) - 1 - t • A with hD
+    refine ⟨fun j => (N * D : Mat ℝ 1 n) 0 j, fun j => ?_,
+      fun _ => -(toRealVec ν ⬝ᵥ err 0), fun _ => ?_, fun x₀ => ?_⟩
+    · -- the coefficient `ν'(e^{tA} − 1 − tA)`
+      rw [hD, aux_exp_split A t η, Matrix.mul_add, Matrix.mul_sum]
+      refine Interval.mem_mat_iff.mp (Interval.matPlus_outer _ _
+        (Interval.sumTermsMat_outer fun m _ => ?_)
+        (Interval.matMul_outer _ _ hNmem (hEmem _ (hWR t htI)))) 0 j
+      rw [Matrix.mul_smul]
+      exact Interval.smul_outer (powDown_le hmin ht.1 _) (le_powUp ht0 ht.2 _) _
+        (Interval.matMul_outer _ _ hNmem (aux_term_mem sys _ m))
+    · -- the offset
+      have hcol : ∀ (x : Vec ℝ n), (N * aux_col x : Mat ℝ 1 1) 0 0
+          = toRealVec ν ⬝ᵥ x := fun _ => rfl
+      have hcol2 : ∀ (T : Mat ℝ n n) (x : Vec ℝ n),
+          (N * T * aux_col x : Mat ℝ 1 1) 0 0 = toRealVec ν ⬝ᵥ T *ᵥ x :=
+        fun T x => by rw [Matrix.mul_assoc]; rfl
+      have hpt : ∀ x : Vec 𝕋 n, aux_col (toRealVec x)
+          ∈ (Interval.point fun i _ => x i : Interval (Mat 𝕋 n 1)).toSet := fun x =>
+        Interval.mem_mat_iff.mpr fun _ _ => ⟨le_rfl, le_rfl⟩
+      -- the sum of the intervals holds the sum of the terms along `ν`
+      have hoff := Interval.matPlus_outer _ _ (Interval.smul_outer ht.1 ht.2 _
+        (Interval.matPlus_outer _ _ (Interval.matPlus_outer _ _
+          (Interval.sumTermsMat_outer (N := η) fun m _ => Interval.smul_outer
+            (c := -(toReal tc ^ (m + 1)))
+            (by rw [toReal_neg]; exact neg_le_neg (Interval.le_powHi tc (m + 1)))
+            (by rw [toReal_neg]; exact neg_le_neg (Interval.powLo_le tc (m + 1))) _
+            (Interval.matMul_outer _ _ (Interval.matMul_outer _ _ hNmem
+              (aux_term_mem sys (m + 2) m)) (hpt R₀.c)))
+          (Interval.sumTermsMat_outer (N := η + 1) fun m _ => Interval.smul_outer
+            (aux_power_mem (tc := tc) hmin ht m).1 (aux_power_mem (tc := tc) hmin ht m).2 _
+            (Interval.matMul_outer _ _ (Interval.matMul_outer _ _ hNmem
+              (aux_term_mem sys (m + 1) m)) (hpt u))))
+          (Interval.matMul_outer _ _ hNmem (aux_col_mem (I := ⟨fun i => subDown (f₁ i) (f₂ i),
+            fun i => subUp (f₁ i) (f₂ i)⟩) (x := toRealVec f₁ - toRealVec f₂) fun i =>
+              ⟨subDown_le_sub (f₁ i) (f₂ i), sub_le_subUp (f₁ i) (f₂ i)⟩))))
+        (Interval.matMul_outer _ _ hNmem (aux_col_mem hρ))
+      have h00 := Interval.mem_mat_iff.mp hoff 0 0
+      -- that sum is the error from the start `0`
+      simp only [Matrix.add_apply, Matrix.smul_apply, Matrix.sum_apply, hcol, hcol2,
+        Matrix.smul_mulVec, dotProduct_smul] at h00
+      have hval : toRealVec ν ⬝ᵥ err 0 = toRealVec ν ⬝ᵥ _ := congrArg _ hid
+      simp only [smul_zero, zero_add, Matrix.mulVec_zero, add_zero, dotProduct_add,
+        dotProduct_smul, dotProduct_sum, Matrix.mulVec_smul, Matrix.smul_mulVec] at hval
+      rw [← hval] at h00
+      exact ⟨(toReal_neg _).trans_le (neg_le_neg h00.2),
+        (neg_le_neg h00.1).trans_eq (toReal_neg _).symm⟩
+    · -- the error along `ν`
+      have h : err x₀ = D *ᵥ x₀ + err 0 := by
+        simp only [err, hD, GuardMap.sdcFlow, Matrix.sub_mulVec, Matrix.one_mulVec,
+          Matrix.mulVec_zero, Matrix.smul_mulVec]
+        module
+      have h2 : (fun j => (N * D : Mat ℝ 1 n) 0 j : Vec ℝ n) ⬝ᵥ x₀
+          = toRealVec ν ⬝ᵥ D *ᵥ x₀ := by
+        rw [Matrix.dotProduct_mulVec]
+        rfl
+      rw [h, dotProduct_add, h2]
+      ring
 
 end CORALean
 

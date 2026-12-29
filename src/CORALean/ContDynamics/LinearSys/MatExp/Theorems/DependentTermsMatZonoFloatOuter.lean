@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.LinearSys.MatExp.Operations.DependentTermsMatZonoFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.DependentTermsMatZonoOuter
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.OrderedPairs
 public import CORALean.Global.Float.Instances.Real.Instances
 
 @[expose] public section
@@ -61,24 +62,6 @@ private theorem MatExp.aux_mul (A B : Mat ℝ n n) :
   rw [Matrix.mul_apply, Fin.sum_univ_def, List.sum_eq_foldr, List.foldr_map]
   rfl
 
-/-- The listed pairs are those of `dependentTerms`, each once. -/
-private theorem MatExp.aux_pairs (h : ℕ) : -- --- CONCL ---
-    (MatExp.step_pairsDep h).Nodup ∧ ∀ p : Fin h × Fin h,
-      p ∈ MatExp.step_pairsDep h ↔
-        p ∈ Finset.univ.filter (fun p : Fin h × Fin h => p.1 < p.2) := by -- --- PROOF ---
-  constructor
-  · refine List.nodup_flatMap.2 ⟨fun i _ => ?_, ?_⟩
-    · exact ((List.nodup_finRange h).filter _).map fun a b hab => (Prod.mk.inj hab).2
-    -- different rows have different first entries
-    · refine (List.nodup_finRange h).imp fun {i j} hij p hi hj => hij ?_
-      obtain ⟨_, _, rfl⟩ := List.mem_map.1 hi
-      obtain ⟨_, _, hp⟩ := List.mem_map.1 hj
-      exact (Prod.mk.inj hp).1.symm
-  · intro p
-    simp only [MatExp.step_pairsDep, List.mem_flatMap, List.mem_finRange, true_and, List.mem_map,
-      List.mem_filter, Finset.mem_filter, Finset.mem_univ, decide_eq_true_eq]
-    exact ⟨fun ⟨i, j, hij, hp⟩ => hp ▸ hij, fun hp => ⟨p.1, p.2, hp, rfl⟩⟩
-
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
@@ -92,15 +75,15 @@ theorem MatExp.dependentTermsMatZonoFloat_outer (Z : Zonotope (Mat ℝ n n)) (r 
   -- the known enclosure, and the order of its pairs against the listed one
   obtain ⟨hsq, hsum⟩ := MatExp.dependentTermsMatZono_outer Z r hM
   set ind := Finset.univ.filter fun p : Fin Z.h × Fin Z.h => p.1 < p.2 with hind
-  obtain ⟨nodup, mem⟩ := MatExp.aux_pairs Z.h
-  let e₃ : Fin (MatExp.step_pairsDep Z.h).length ≃ Fin ind.card :=
-    (nodup.getEquiv (MatExp.step_pairsDep Z.h)).trans
+  obtain ⟨nodup, mem⟩ := MatExp.orderedPairs_nodup_mem Z.h
+  let e₃ : Fin (MatExp.orderedPairs Z.h).length ≃ Fin ind.card :=
+    (nodup.getEquiv (MatExp.orderedPairs Z.h)).trans
       ((Equiv.subtypeEquivRight mem).trans ind.equivFin)
-  have pair : ∀ k : Fin (MatExp.step_pairsDep Z.h).length,
-      (ind.equivFin.symm (e₃ k)).1 = (MatExp.step_pairsDep Z.h)[k] := fun k => by
+  have pair : ∀ k : Fin (MatExp.orderedPairs Z.h).length,
+      (ind.equivFin.symm (e₃ k)).1 = (MatExp.orderedPairs Z.h)[k] := fun k => by
     simp only [e₃, Equiv.trans_apply, Equiv.symm_apply_apply]
     rfl
-  let e : Fin (Z.h + Z.h + (MatExp.step_pairsDep Z.h).length) ≃ Fin (Z.h + Z.h + ind.card) :=
+  let e : Fin (Z.h + Z.h + (MatExp.orderedPairs Z.h).length) ≃ Fin (Z.h + Z.h + ind.card) :=
     finSumFinEquiv.symm.trans ((Equiv.sumCongr (Equiv.refl _) e₃).trans finSumFinEquiv)
   have low : ∀ i, e (Fin.castAdd _ i) = Fin.castAdd _ i := fun i => by
     simp [e]

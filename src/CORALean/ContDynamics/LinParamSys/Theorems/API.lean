@@ -82,6 +82,17 @@ public import CORALean.ContDynamics.LinParamSys.Theorems.ZonoStepsFloatOuter
 public import CORALean.ContDynamics.LinParamSys.Theorems.ReachZonoBalancedFloatOuter
 public import CORALean.ContDynamics.LinParamSys.Theorems.ReachZonoStateFloatOuter
 public import CORALean.ContDynamics.LinParamSys.Theorems.TimeIntervalOneParamFloatOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.EndFloatOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.ExpDiffMemTieFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.ExtendedStepOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.InitReachInputDependenceFloatOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.InputFloatOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.MemExtendFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.MemInputSeriesConstFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.MemMatZonoTimesFloat
+public import CORALean.ContDynamics.LinParamSys.Theorems.OverFloatOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.ReachConstFloatOuter
+public import CORALean.ContDynamics.LinParamSys.Theorems.StepSeriesFloatEncloses
 
 /-!
 # What `LinParamSys` gives, collected

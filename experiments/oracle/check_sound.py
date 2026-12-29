@@ -192,6 +192,20 @@ arithmetic -- never floats:
   zonotope, one input switching in every window, for `linReachPolyAdaptivePass`,
   `linReachPolyAdaptive` and `reachPolyAdaptive`; the tree at a run's points also takes a
   division, `tan`, `atan`, `log` and `sqrt`, whose domain the oracle checks.
+* `linParamSys.reachConst`, `linParamSys.initReachInputDependence`, `nonlinParamSys.step`: runs at
+  corners of the parameters, held constant, lie in the hulls (`check_const_param_steps`).
+* `linProbSys.noiseCovariance`, `linProbSys.step`: the exact matrices lie in the boxes, the exact
+  covariances below the ones of the reply, and the confidence sets of the step in the one of the
+  reply along sampled directions (`check_lin_prob_step`).
+* `linearSys.trajectoryError`: the exact error of the constant flow at times and starts in the set,
+  its coefficient and its offset along the normal in their bounds (`check_trajectory_error`).
+* `nonlinearSys.innerError`, `nonlinearSys.innerCut`: what a run adds to the linear image lies in the
+  error, and the points of the polytope, moved by the error, are images of the start polytope
+  (`check_inner_step`).
+* `linearSys.backReachPoint`, `linearSys.backReachRows`: the normals are those of the exact set, and its offsets for piecewise
+  constant inputs and disturbances are at most those of the reply (`check_back_reach_point`).
+* `nonlinParamSys.linearize`: the field and its difference quotients at the parameters lie in the
+  sets (`check_param_linearization`).
 * `hybridAutomaton.reachSound`, `reachSoundNonlinear`, `reachSoundPoly`: runs of the automaton,
   their jumps located by bisection, are at every step and after every jump in a window of a branch
   at their location whose times hold the time (`check_hybrid_reach`).
@@ -6159,6 +6173,7 @@ def check_input_series(req, resp, fails):
     """`linParamSys.inputSeries` with a matrix `A`: at four values of the parameter and constant
     inputs, the Taylor series to order 30 of the run lies in the hulls of the reply's sets, and
     `e^{tA} - I - (t/r) sum_{k <= eta} (rA)^k/k!` in `F` (`mem_inputSeriesOneParamFloat`). At
+    `inputSeriesConst` the same with the chord to `e^{rA}` (`mem_inputSeriesConstFloat`). At
     `inputSeriesVarying` the same, and the end of a run whose parameters switch at the middle of
     the step lies in `Z` (`mem_inputSeriesVaryingFloat`)."""
     bad = f"id {req.get('id')}: {req['op']}: "
@@ -6197,10 +6212,289 @@ def check_input_series(req, resp, fails):
             for i in range(n):
                 for j in range(n):
                     m = sum(t ** k * pw[k][i][j] for k in range(1, 31))
-                    m -= t / r * sum(r ** k * pw[k][i][j] for k in range(1, eta + 1))
+                    last = 30 if req["op"].endswith("Const") else eta
+                    m -= t / r * sum(r ** k * pw[k][i][j] for k in range(1, last + 1))
                     if not Flo[i][j] - eps <= m <= Fhi[i][j] + eps:
                         fails.append(bad + f"the correction leaves F in entry {i},{j}")
                         return
+
+
+def check_const_param_steps(req, resp, fails):
+    """The steps at constant parameters. `linParamSys.reachConst` (`reachConstFloat_outer`): the runs
+    of `check_param_reach`, whose inputs lie around `uTrans`. `linParamSys.initReachInputDependence`:
+    at the corners of the parameters, which the matrix and the constant input share, those of
+    `linear_runs`. `nonlinParamSys.step`: at the ends and the middle of the parameters those of
+    `check_nonlinear_runs`."""
+    import itertools
+
+    def wire(rows, cols):
+        return {"rows": len(rows), "cols": cols, "data": [
+            f"{v.numerator}*2^-{v.denominator.bit_length() - 1}" for r in rows for v in r]}
+
+    op = req["op"]
+    if op == "linParamSys.reachConst":
+        u = [a + b for a, b in zip(parse_vec(req["U"]["c"]), parse_vec(req["uTrans"]))]
+        check_param_reach(dict(req, U=dict(req["U"], c=wire([[v] for v in u], 1))), resp, fails)
+        return
+    if op == "linParamSys.initReachInputDependence":
+        n, _, C = parse_mat(req["A"]["c"])
+        Gs = [parse_mat(g)[2] for g in req["A"]["G"]]
+        uc, Gu = parse_vec(req["uConst"]["c"]), parse_mat(req["uConst"]["G"])[2]
+        vc, (_, h, GV) = parse_vec(req["V"]["c"]), parse_mat(req["V"]["G"])
+        hulls = [zono_box(resp["timePoint"], n) + zono_box(resp["timeInterval"], n)]
+        for beta in itertools.product((F(-1), F(1, 2), F(1)), repeat=len(Gs)):
+            A = [[C[i][j] + sum(b * g[i][j] for b, g in zip(beta, Gs)) for j in range(n)]
+                 for i in range(n)]
+            u = [uc[i] + sum(b * Gu[i][k] for k, b in enumerate(beta)) for i in range(n)]
+            run = {"id": req["id"], "x0": req["R"]["c"], "G0": req["R"]["G"], "A": wire(A, n),
+                   "B": wire([[F(int(i == j)) for j in range(n)] + [u[i]] for i in range(n)], n + 1),
+                   "uc": wire([[v] for v in vc + [F(1)]], 1), "GU": wire(GV + [[F(0)] * h], h)}
+            check_linear_runs(op, run, [parse_scalar(req["timeStep"])], hulls, fails)
+        return
+    # the parameters as the last inputs of the trees, held at one point
+    lo, hi = parse_vec(req["P"]["inf"]), parse_vec(req["P"]["sup"])
+    uc, h, G = [], 0, []
+    if "U" in req:
+        uc, (_, h, G) = parse_vec(req["U"]["c"]), parse_mat(req["U"]["G"])
+    for ends in itertools.product((F(0), F(1, 2), F(1)), repeat=len(lo)):
+        p = [a + e * (b - a) for e, a, b in zip(ends, lo, hi)]
+        U = {"c": wire([[v] for v in uc + p], 1), "G": wire(G + [[F(0)] * h for _ in p], h)}
+        check_nonlinear_runs(dict(req, U=U), resp, fails)
+
+
+def check_param_linearization(req, resp, fails):
+    """`nonlinParamSys.linearize`: at the ends and the middle of the parameters the field at the
+    expansion point lies in the hull of the last column of `A`, and its difference quotients there,
+    up to their error, in those of the other columns and of `B` (`linearizeParamFloat_mem`)."""
+    import itertools
+    n, q = req["n"], req["q"]
+    m = req["m"] - q
+    xs = [dec(v) for v in parse_vec(resp["xs"])]
+    us = [dec(v) for v in parse_vec(req["U"]["c"])]
+    lo, hi = parse_vec(req["P"]["inf"]), parse_vec(req["P"]["sup"])
+
+    def hull(Z):
+        c, E = parse_mat(Z["c"])[2], parse_box_mat(Z["E"])
+        G = [parse_mat(g)[2] for g in Z["G"]]
+        r = lambda i, j: sum((abs(g[i][j]) for g in G), F(0))
+        return lambda i, j: (dec(c[i][j] - r(i, j) + E[0][i][j]), dec(c[i][j] + r(i, j) + E[1][i][j]))
+
+    A, B, h, eps = hull(resp["A"]), hull(resp["B"]), Decimal(10) ** -20, Decimal(10) ** -15
+    for ends in itertools.product((F(0), F(1, 2), F(1)), repeat=q):
+        p = [dec(a + e * (b - a)) for e, a, b in zip(ends, lo, hi)]
+        f = lambda x, u: [eval_field(t, x, u + p) for t in req["f"]]
+        rows = [(A, n, f(xs, us))]
+        for j in range(n + m):
+            moved = [[v + (s * h if k == j else 0) for k, v in enumerate(xs + us)] for s in (1, -1)]
+            up, down = (f(z[:n], z[n:]) for z in moved)
+            rows.append((A if j < n else B, j if j < n else j - n,
+                         [(a - b) / (2 * h) for a, b in zip(up, down)]))
+        for box, j, col in rows:
+            for i in range(n):
+                a, b = box(i, j)
+                if not a - eps <= col[i] <= b + eps:
+                    fails.append(f"id {req['id']}: {req['op']}: entry {i},{j} is not in its set")
+                    return
+
+
+def check_lin_prob_step(req, resp, fails):
+    """`linProbSys.step`: from the center and the corners of the means under a constant corner input
+    the mean at the end lies in the box of its set and the covariance is below the reply's, and at
+    quarters of the step no confidence set reaches further along a direction than the reply's
+    (`LinProbSys.probStepFloat_outer`). `linProbSys.noiseCovariance`: the exact matrices lie in the
+    boxes and the exact covariance is below `above`."""
+    step = req["op"] == "linProbSys.step"
+    A, C = parse_mat(req["A"])[2], parse_mat(req["C"])[2]
+    n = len(A)
+    mul = lambda X, Y: [[sum((x * Y[k][j] for k, x in enumerate(r)), F(0)) for j in range(len(Y[0]))]
+                        for r in X]
+    tr = lambda X: [list(c) for c in zip(*X)]
+    add = lambda X, Y: [[a + b for a, b in zip(r, q)] for r, q in zip(X, Y)]
+    Q = mul(C, tr(C))
+
+    def noise(t):
+        """`Σ_s(t)` and `e^{At}` from the exponential of the blocks."""
+        M = [[-t * v for v in A[i]] + [t * v for v in Q[i]] for i in range(n)]
+        M += [[F(0)] * n + [t * A[j][i] for j in range(n)] for i in range(n)]
+        E = mat_exp(M)
+        flow = tr([r[n:] for r in E[n:]])
+        return mul(flow, [r[n:] for r in E[:n]]), flow
+
+    def below(X, Y, slack=F(1, 10 ** 25)):
+        """`Y - X` is positive semidefinite, by elimination on the diagonal."""
+        D = [[b - a for a, b in zip(r, q)] for r, q in zip(X, Y)]
+        D = [[(D[i][j] + D[j][i]) / 2 + (slack if i == j else 0) for j in range(n)] for i in range(n)]
+        for k in range(n):
+            if D[k][k] < 0 or (D[k][k] == 0 and any(D[k][j] for j in range(k, n))):
+                return False
+            for i in range(k + 1, n):
+                f = D[i][k] / D[k][k] if D[k][k] else F(0)
+                D[i] = [a - f * b for a, b in zip(D[i], D[k])]
+        return True
+
+    if not step:
+        N, flow = noise(parse_scalar(req["time"]))
+        eps = F(1, 10 ** 25)
+        for name, X in (("noise", N), ("flow", flow)):
+            lo, hi = parse_box_mat(resp[name])
+            if any(not lo[i][j] - eps <= X[i][j] <= hi[i][j] + eps for i in range(n) for j in range(n)):
+                fails.append(f"id {req['id']}: the exact {name} is not in its box")
+        if not below(N, parse_mat(resp["above"])[2]):
+            fails.append(f"id {req['id']}: `above` is not above the exact covariance")
+        return
+    S, gamma, h = parse_mat(req["sigma"])[2], dec(parse_scalar(req["gamma"])), parse_scalar(req["timeStep"])
+    x0, G0 = parse_vec(req["x0"]), tr(parse_mat(req["G0"])[2])
+    B = parse_mat(req["B"])[2] if "B" in req else [[] for _ in range(n)]
+    uc = parse_vec(req["uc"]) if "B" in req else []
+    GU = tr(parse_mat(req["GU"])[2]) if "B" in req else []
+    quad = lambda X, l: sum((l[i] * X[i][j] * l[j] for i in range(n) for j in range(n)), F(0))
+    reach = lambda Z, l: (sum(a * b for a, b in zip(l, parse_vec(Z["c"])))
+        + sum(abs(sum(a * b for a, b in zip(l, g))) for g in tr(parse_mat(Z["G"])[2]))
+        + sum(max(a * lo, a * hi) for a, lo, hi in zip(l, *parse_box(Z["E"]))))
+    dirs = [[F(int(i == j)) * s for j in range(n)] for i in range(n) for s in (1, -1)]
+    dirs += [[F(1), F(k)] + [F(0)] * (n - 2) for k in (-2, -1, 1, 2)] if n > 1 else []
+    tol = Decimal(10) ** -20
+    for quarter in range(5):
+        t = h * quarter / 4
+        N, flow = noise(t)
+        cov = add(mul(mul(flow, S), tr(flow)), N)
+        # the integral of the flow, from the last block column of `[A 1; 0 0] t`
+        J = mat_exp([[t * v for v in A[i]] + [t * F(int(i == j)) for j in range(n)] for i in range(n)]
+                    + [[F(0)] * (2 * n)] * n)
+        integral = [r[n:] for r in J[:n]]
+        for l in dirs:
+            # the farthest corner of the means and of a constant input along l
+            lf, li = mul([l], flow)[0], mul(mul([l], integral), B)[0] if "B" in req else []
+            dot = lambda a, b: sum((x * y for x, y in zip(a, b)), F(0))
+            mean = dot(lf, x0) + sum(abs(dot(lf, g)) for g in G0) + dot(li, uc) \
+                + sum(abs(dot(li, g)) for g in GU)
+            ell = dec(mean) + gamma * dec(quad(cov, l)).sqrt()
+            top = dec(reach(resp["timeInterval"], l)) \
+                + gamma * dec(quad(parse_mat(resp["sigmaInterval"])[2], l)).sqrt()
+            if ell > top + tol:
+                fails.append(f"id {req['id']}: a confidence set at {t} reaches past that of the step")
+                return
+            if quarter == 4 and mean > reach(resp["timePoint"], l) + F(1, 10 ** 20):
+                fails.append(f"id {req['id']}: a mean at the end is not in its set")
+                return
+        if quarter == 4 and not below(cov, parse_mat(resp["sigmaPoint"])[2]):
+            fails.append(f"id {req['id']}: the covariance at the end is not above the exact one")
+
+
+def check_trajectory_error(req, resp, fails):
+    """`linearSys.trajectoryError`: at five times of the interval the error of the constant flow from
+    the center and the corners of `R` lies in the box of `error`, and its coefficient and offset
+    along the normal, read off the starts `0` and `e_j`, in theirs
+    (`LinearSys.trajectoryErrorFloat_outer`)."""
+    A = parse_mat(req["A"])[2]
+    n, eta, tc = len(A), req["order"], parse_scalar(req["tCenter"])
+    f1, f2, u, nu = (parse_vec(req[k]) for k in ("f1", "f2", "u", "normal"))
+    c, h, G, _, _ = parse_zonotope(req["R"])
+    dot = lambda a, b: sum((x * y for x, y in zip(a, b)), F(0))
+    # b = sum_{i=2}^eta tc^(i-1) A^i c / i! + sum_{i=0}^eta tc^i A^i u / (i+1)!
+    b, pc, pu, fact = [F(0)] * n, c, u, F(1)
+    for i in range(eta + 1):
+        fact *= max(i, 1)
+        b = [x + (tc ** (i - 1) * p / fact if i >= 2 else 0) + tc ** i * q / (fact * (i + 1))
+             for x, p, q in zip(b, pc, pu)]
+        pc, pu = mat_vec(A, pc), mat_vec(A, pu)
+    lo, hi = hull_of_zonotope_json(resp["error"])
+    clo, chi = parse_box(resp["coefficient"])
+    olo, ohi = parse_box(resp["offset"])
+    t0, t1, eps = parse_scalar(req["tMin"]), parse_scalar(req["tMax"]), F(1, 10 ** 25)
+    for q in range(5):
+        t = t0 + (t1 - t0) * q / 4
+        E = mat_exp([[t * v for v in A[i]] + [t * F(int(i == j)) for j in range(n)] for i in range(n)]
+                    + [[F(0)] * (2 * n)] * n)
+
+        def err(x):
+            ax = mat_vec(A, x)
+            return [dot(E[i][:n], x) + dot(E[i][n:], u) + t * f1[i] - x[i] - t * (ax[i] + b[i] + f2[i])
+                    for i in range(n)]
+
+        for s in itertools.product((-1, 0, 1), repeat=h):
+            e = err([c[i] + sum(G[i][j] * s[j] for j in range(h)) for i in range(n)])
+            if any(not lo[i] - eps <= e[i] <= hi[i] + eps for i in range(n)):
+                fails.append(f"id {req['id']}: the error at {t} is not in its set")
+                return
+        d = -dot(nu, err([F(0)] * n))
+        co = [dot(nu, err([F(int(i == j)) for i in range(n)])) + d for j in range(n)]
+        if not olo[0] - eps <= d <= ohi[0] + eps:
+            fails.append(f"id {req['id']}: the offset at {t} is not in its interval")
+        if any(not clo[j] - eps <= co[j] <= chi[j] + eps for j in range(n)):
+            fails.append(f"id {req['id']}: the coefficient at {t} is not in its box")
+
+
+def check_inner_step(req, resp, fails):
+    """`nonlinearSys.innerError`: for the runs from the corners and the center of `X`, by 32 steps of
+    Runge-Kutta in `Decimal`, `x(dt) - e^{A dt} (x(0) - xs)` lies in the box of `error`, up to 1e-12
+    (`NonlinearSys.innerErrorFloat_mem`). `nonlinearSys.innerCut`: at images of the corners of `X`
+    pulled into the polytope, `y + e` with a corner `e` of the error is `M (x - xs) + center` of a
+    point `x` of the start polytope, exactly (`NonlinearSys.innerCutFloat_mem`)."""
+    if not resp.get("ok") or resp.get("offset", 0) is None:
+        return
+    A = parse_mat((resp if "f" in req else req)["A"])[2]
+    n, dt, (lo, hi) = len(A), parse_scalar(req["timeStep"]), parse_box(req["X"])
+    xs = parse_vec((resp if "f" in req else req)["xs"])
+    corners = [[(1 - s) * a + s * b for s, a, b in zip(e, lo, hi)]
+               for e in itertools.product((F(0), F(1, 2), F(1)), repeat=n)]
+    if "f" in req:
+        E = mat_exp([[dt * v for v in r] for r in A])
+        zlo, zhi = hull_of_zonotope_json(resp["error"])
+        u = [dec(v) for v in parse_vec(req["u"])]
+        for x0 in corners:
+            x = rk4(lambda x: [eval_field(t, x, u) for t in req["f"]], [dec(v) for v in x0], dec(dt), 32)
+            im = mat_vec(E, [a - b for a, b in zip(x0, xs)])
+            if any(not dec(zlo[i]) - Decimal("1e-12") <= x[i] - dec(im[i]) <= dec(zhi[i]) + Decimal("1e-12")
+                   for i in range(n)):
+                fails.append(f"id {req['id']}: the run from {x0} leaves the error")
+        return
+    # the polytope: the points between the image of a corner and that of the middle that it holds
+    M, C, N = (parse_mat(m)[2] for m in (req["M"], req["C"], resp["normal"]))
+    d, o, c, r = parse_vec(req["d"]), *(parse_vec(resp[k]) for k in ("offset", "center", "radius"))
+    image = lambda x: [a + b for a, b in zip(mat_vec(M, [v - w for v, w in zip(x, xs)]), c)]
+    mid, held = image([(a + b) / 2 for a, b in zip(lo, hi)]), 0
+    for x, k in itertools.product(corners, range(1, 33)):
+        y = [m + F(k, 32) * (v - m) for v, m in zip(image(x), mid)]
+        if any(v > b for v, b in zip(mat_vec(N, y), o)):
+            continue
+        held += 1
+        for s in itertools.product((-1, 1), repeat=n):
+            w = solve_exact(M, [v + e * q - z for v, e, q, z in zip(y, s, r, c)])
+            if any(v > b for v, b in zip(mat_vec(C, [a + b for a, b in zip(w, xs)]), d)):
+                fails.append(f"id {req['id']}: {y} has a preimage outside the start polytope")
+                return
+    if not held:
+        fails.append(f"id {req['id']}: no point of the polytope was checked")
+
+
+def check_back_reach_point(req, resp, fails):
+    """`linearSys.backReachPoint`, `backReachRows`: the normals are `C e^{A N dt}`, and with inputs and disturbances
+    constant over eighths of a step the exact offsets are at most those of the reply, both up to
+    1e-12 (`LinearSys.backReachPointFloat_outer`, `backReachRowsFloat_sound`)."""
+    if not resp.get("ok") or resp.get("offset") is None:
+        return
+    A, B, Gu, E, Gw, C, N = (parse_mat(m)[2] for m in (*(req[k] for k in ("A", "B", "Gu", "E", "Gw", "C")),
+                                                       resp["normal"]))
+    d, cu, cw, o = parse_vec(req["d"]), parse_vec(req["cu"]), parse_vec(req["cw"]), parse_vec(resp["offset"])
+    n, h, steps = len(A), parse_scalar(req["timeStep"]) / 8, 8 * req["steps"]
+    # e^{A h} and its integral from the exponential of [A I; 0 0] h
+    X = mat_exp([[h * v for v in A[i]] + [h * int(i == j) for j in range(n)] for i in range(n)]
+                + [[F(0)] * (2 * n)] * n)
+    M, T = [r[:n] for r in X[:n]], [r[n:] for r in X[:n]]
+    row = lambda v, X: [sum(a * r[j] for a, r in zip(v, X)) for j in range(len(X[0]) if X else 0)]
+    dot = lambda v, w: sum(a * b for a, b in zip(v, w))
+    for i, c in enumerate(C):
+        exact = d[i]
+        for _ in range(steps):
+            u, w = row(row(c, T), B), row(row(c, T), E)
+            exact -= dot(u, cu) + sum(abs(v) for v in row(u, Gu))
+            exact += sum(abs(v) for v in row(w, Gw)) - dot(w, cw)
+            c = [F(round(v * 2**120), 2**120) for v in row(c, M)]
+        if exact > o[i] + F(1, 10**12):
+            fails.append(f"id {req['id']}: offset {i} is {float(exact - o[i])} too small")
+        if any(abs(a - b) > F(1, 10**12) for a, b in zip(c, N[i])):
+            fails.append(f"id {req['id']}: normal {i} is not that of the exact set")
 
 
 def check_switched_series(req, resp, fails):
@@ -6380,7 +6674,20 @@ def main() -> int:
                 check_adaptive_reach(req, resp, fails)
             elif op == "linParamSys.reachZono":
                 check_param_reach(req, resp, fails)
-            elif op == "linParamSys.inputSeries":
+            elif op in ("linProbSys.noiseCovariance", "linProbSys.step"):
+                check_lin_prob_step(req, resp, fails)
+            elif op == "linearSys.trajectoryError":
+                check_trajectory_error(req, resp, fails)
+            elif op in ("nonlinearSys.innerError", "nonlinearSys.innerCut"):
+                check_inner_step(req, resp, fails)
+            elif op in ("linearSys.backReachPoint", "linearSys.backReachRows"):
+                check_back_reach_point(req, resp, fails)
+            elif op == "nonlinParamSys.linearize":
+                check_param_linearization(req, resp, fails)
+            elif op in ("linParamSys.reachConst", "linParamSys.initReachInputDependence",
+                        "nonlinParamSys.step"):
+                check_const_param_steps(req, resp, fails)
+            elif op in ("linParamSys.inputSeries", "linParamSys.inputSeriesConst"):
                 check_input_series(req, resp, fails)
             elif op == "linParamSys.inputSeriesVarying":
                 check_input_series(req, resp, fails)

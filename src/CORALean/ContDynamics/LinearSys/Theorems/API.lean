@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.LinearSys.Theorems.NoiseCovarianceVanLoan
 public import CORALean.ContDynamics.LinearSys.Theorems.IsequalFloatIff
 public import CORALean.ContDynamics.LinearSys.Theorems.AdaptTimeStepBudget
 public import CORALean.ContDynamics.LinearSys.Theorems.AestronglyMeasurableInput
@@ -136,6 +137,11 @@ public import CORALean.ContDynamics.LinearSys.Theorems.InputSolutionSubsetConstI
 public import CORALean.ContDynamics.LinearSys.Theorems.InputSolutionFloatSubsetAddBox
 public import CORALean.ContDynamics.LinearSys.Theorems.InputSolutionTimeIntervalOuter
 public import CORALean.ContDynamics.LinearSys.Theorems.InputSolutionTimeIntervalOuterSplit
+public import CORALean.ContDynamics.LinearSys.Theorems.BackReachPointFloatOuter
+public import CORALean.ContDynamics.LinearSys.Theorems.BackReachRowsFloatEmpty
+public import CORALean.ContDynamics.LinearSys.Theorems.BackReachRowsFloatSound
+public import CORALean.ContDynamics.LinearSys.Theorems.BackReachSupportSucc
+public import CORALean.ContDynamics.LinearSys.Theorems.DotProductExpMulVecLeMaxAdd
 public import CORALean.ContDynamics.LinearSys.Theorems.BackReachSetExistsForallExactEq
 public import CORALean.ContDynamics.LinearSys.Theorems.BackReachSetForallExistsExactEq
 public import CORALean.ContDynamics.LinearSys.Theorems.ReachSetExactAddEq

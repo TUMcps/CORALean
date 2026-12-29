@@ -68,6 +68,8 @@ public import CORALean.ContDynamics.LinearSys.Operations.InputTerm
 public import CORALean.ContDynamics.LinearSys.Operations.ManualReach
 public import CORALean.ContDynamics.LinearSys.Operations.ManualRun
 public import CORALean.ContDynamics.LinearSys.Operations.ManualStep
+public import CORALean.ContDynamics.LinearSys.Operations.BackReachPointFloat
+public import CORALean.ContDynamics.LinearSys.Operations.BackReachRowsFloat
 public import CORALean.ContDynamics.LinearSys.Operations.MaxBackReachCZ
 public import CORALean.ContDynamics.LinearSys.Operations.MaxBackReachInit
 public import CORALean.ContDynamics.LinearSys.Operations.MaxBackReachMu

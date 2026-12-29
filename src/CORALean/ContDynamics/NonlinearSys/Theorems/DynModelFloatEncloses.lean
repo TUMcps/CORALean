@@ -4,7 +4,8 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEncloseRowsFloa
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatDerivMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynModelFloatDom
-public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprDiffHasDerivAt
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprExistsEvalEqTaylor
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprExistsEvalSubEq
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEvalDiffDiffComm
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularAtContDiffAt
 public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprIsRegularCheckSound
@@ -12,7 +13,6 @@ public import CORALean.ContSet.Interval.Float.Theorems.Basic
 public import CORALean.ContSet.Interval.Float.Theorems.IsCompact
 public import CORALean.ContSet.Interval.Float.Theorems.MemPoint
 public import Mathlib.Analysis.Calculus.ContDiff.RCLike
-public import Mathlib.Analysis.Calculus.Deriv.MeanValue
 public import Mathlib.Analysis.Normed.Module.Convex
 
 @[expose] public section
@@ -73,31 +73,6 @@ private theorem aux_segment_mem {k : ℕ} {I : Interval (Vec 𝕋 k)} {y y' : Ve
     ∧ (y' i : ℝ) + s * ((y i : ℝ) - y' i) ≤ toReal (I.sup i)
   constructor <;> nlinarith
 
-/-- The second-order expansion on `[0, 1]` with a Lagrange remainder, by Rolle's theorem twice. -/
-private theorem aux_taylor {g G₁ G₂ : ℝ → ℝ} (hg : ∀ s ∈ Set.Icc (0 : ℝ) 1, HasDerivAt g (G₁ s) s)
-    (hG : ∀ s ∈ Set.Icc (0 : ℝ) 1, HasDerivAt G₁ (G₂ s) s) : -- --- CONCL ---
-    ∃ c ∈ Set.Icc (0 : ℝ) 1, g 1 = g 0 + G₁ 0 + G₂ c / 2 := by -- --- PROOF ---
-  set K := g 1 - g 0 - G₁ 0
-  -- 1. `φ = g - g 0 - G₁ 0 s - K s²` vanishes at both ends, so `φ'` at some `s₁ ∈ (0, 1)`
-  have hφ : ∀ s ∈ Set.Icc (0 : ℝ) 1, HasDerivAt (fun s => g s - g 0 - G₁ 0 * s - K * s ^ 2)
-      (G₁ s - G₁ 0 - K * (2 * s)) s := fun s hs =>
-    ((((hg s hs).sub_const (g 0)).sub ((hasDerivAt_id s).const_mul (G₁ 0))).sub
-      ((hasDerivAt_pow 2 s).const_mul K)).congr_deriv (by simp)
-  obtain ⟨s₁, hs₁, h₁⟩ := exists_hasDerivAt_eq_zero
-    (f' := fun s => G₁ s - G₁ 0 - K * (2 * s)) zero_lt_one
-    (fun s hs => (hφ s hs).continuousAt.continuousWithinAt) (by simp [K])
-    (fun s hs => hφ s (Set.Ioo_subset_Icc_self hs))
-  -- 2. `ψ = G₁ - G₁ 0 - 2 K s` vanishes at `0` and `s₁`, so `ψ' = G₂ - 2K` at some `c`
-  have hψ : ∀ s ∈ Set.Icc (0 : ℝ) 1,
-      HasDerivAt (fun s => G₁ s - G₁ 0 - K * (2 * s)) (G₂ s - K * 2) s := fun s hs =>
-    (((hG s hs).sub_const (G₁ 0)).sub (((hasDerivAt_id s).const_mul 2).const_mul K)).congr_deriv
-      (by simp)
-  obtain ⟨c, hc, h₂⟩ := exists_hasDerivAt_eq_zero (f' := fun s => G₂ s - K * 2) hs₁.1
-    (fun s hs => (hψ s ⟨hs.1, hs.2.trans hs₁.2.le⟩).continuousAt.continuousWithinAt)
-    (by simp; linarith) (fun s hs => hψ s ⟨hs.1.le, hs.2.le.trans hs₁.2.le⟩)
-  refine ⟨c, ⟨hc.1.le, (hc.2.trans hs₁.2).le⟩, ?_⟩
-  linarith
-
 omit [ToRat 𝕋] in
 /-- A field that is `C¹` at every point of a box is Lipschitz in the state a little beyond it: the
 points where it is `C¹` are open, so they hold a closed neighborhood of the box, compact and
@@ -157,28 +132,15 @@ theorem NonlinearSys.dynModelFloat_encloses {p : ℕ} {f : Fin n → DynExpr �
   -- 2. the slope: per row the mean value theorem on the segment
   · set dx := x - x'
     set du := u - u'
-    have hline : ∀ i, ∀ s ∈ Set.Icc (0 : ℝ) 1, HasDerivAt _ _ s := fun i s hs =>
-      DynExpr.hasDerivAt_eval_line (dx := dx) (du := du)
-        (hreg ((NonlinearSys.dynModelFloat_dom hD).1 i) (aux_segment_mem hx hx' hs)
-          (aux_segment_mem hu hu' hs))
-    have hrow : ∀ i, ∃ c ∈ Set.Ioo (0 : ℝ) 1, (f i).eval x u - (f i).eval x' u'
+    have hrow : ∀ i, ∃ c ∈ Set.Icc (0 : ℝ) 1, (f i).eval x u - (f i).eval x' u'
         = ∑ v : Fin (n + m), ((f i).diff n v).eval (x' + c • dx) (u' + c • du)
-          * Fin.append dx du v := by
-      intro i
-      obtain ⟨c, hc, hceq⟩ := exists_hasDerivAt_eq_slope
-        (fun s => (f i).eval (x' + s • dx) (u' + s • du))
-        (fun s => ∑ v : Fin (n + m), ((f i).diff n v).eval (x' + s • dx) (u' + s • du)
-          * Fin.append dx du v)
-        zero_lt_one (fun s hs => (hline i s hs).continuousAt.continuousWithinAt)
-        (fun s hs => hline i s (Set.Ioo_subset_Icc_self hs))
-      refine ⟨c, hc, ?_⟩
-      rw [hceq]
-      simp [dx, du]
+          * Fin.append dx du v := fun i =>
+      DynExpr.exists_eval_sub_eq fun s hs => hreg ((NonlinearSys.dynModelFloat_dom hD).1 i)
+        (aux_segment_mem hx hx' hs) (aux_segment_mem hu hu' hs)
     -- the slope's rows: the derivatives at that row's point, inside the boxes
     choose c hc hceq using hrow
-    have hcI : ∀ i, c i ∈ Set.Icc (0 : ℝ) 1 := fun i => Set.Ioo_subset_Icc_self (hc i)
     obtain ⟨_, hJx, hJu, _⟩ := NonlinearSys.dynModelFloat_deriv_mem hD
-      (fun i => aux_segment_mem hx hx' (hcI i)) (fun i => aux_segment_mem hu hu' (hcI i))
+      (fun i => aux_segment_mem hx hx' (hc i)) (fun i => aux_segment_mem hu hu' (hc i))
     refine ⟨_, hJx, _, hJu, ?_⟩
     rw [hsys, hsys]
     funext i
@@ -204,14 +166,9 @@ theorem NonlinearSys.dynModelFloat_encloses {p : ℕ} {f : Fin n → DynExpr �
       intro i
       have hseg := fun s hs => aux_segment_mem (s := s) hx hxs hs
       have hsegu := fun s hs => aux_segment_mem (s := s) hu hus hs
-      obtain ⟨c, hc, h⟩ := aux_taylor (g := fun s => (f i).eval (x₀ + s • dx) (u₀ + s • du))
-        (fun s hs => DynExpr.hasDerivAt_eval_line
-          (hreg ((NonlinearSys.dynModelFloat_dom hD).1 i) (hseg s hs) (hsegu s hs)))
-        (fun s hs => HasDerivAt.fun_sum fun v _ => ((DynExpr.hasDerivAt_eval_line
-          (hreg ((NonlinearSys.dynModelFloat_dom hD).2.1 i v) (hseg s hs)
-            (hsegu s hs))).mul_const _))
-      refine ⟨c, hc, ?_⟩
-      simpa [dx, du] using h
+      exact DynExpr.exists_eval_eq_taylor
+        (fun s hs => hreg ((NonlinearSys.dynModelFloat_dom hD).1 i) (hseg s hs) (hsegu s hs))
+        fun v s hs => hreg ((NonlinearSys.dynModelFloat_dom hD).2.1 i v) (hseg s hs) (hsegu s hs)
     -- the Jacobian at the point, the Hessian at each row's point of the segment
     choose c hc hceq using hrow
     have hp : x₀ ∈ (Interval.point xs).toSet := Interval.mem_point (α := Vec 𝕋 n) xs

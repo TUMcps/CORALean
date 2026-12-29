@@ -246,6 +246,11 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.VerifyPowerFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.VertexSign
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.WeightedSumVecMulLe
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ZeroMemParticularSolutionOuter
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.DependentTermsZonoFloatOuter
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExistsRunFromZero
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.MemExponentialRemainderOfAbsLe
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.OrderedPairs
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.PowMemOneParamPowerZonotopes
 
 /-!
 # What the exponential enclosures guarantee

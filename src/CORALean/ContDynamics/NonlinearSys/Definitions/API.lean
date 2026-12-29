@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.NonlinearSys.Definitions.InnerCut
 public import CORALean.ContDynamics.NonlinearSys.Definitions.IsAbstractionError
 public import CORALean.ContDynamics.NonlinearSys.Definitions.IsFlow
 public import CORALean.ContDynamics.NonlinearSys.Definitions.IsPolyAbstractionError

@@ -13,6 +13,7 @@ public import CORALean.ContDynamics.LinearSys.Definitions.TimeIntervalReachSetEx
 public import CORALean.ContDynamics.LinearSys.Definitions.ClosedForm
 public import CORALean.ContDynamics.LinearSys.Definitions.IsCanonicalForm
 public import CORALean.ContDynamics.LinearSys.Definitions.IsPerturbedTrajectory
+public import CORALean.ContDynamics.LinearSys.Definitions.BackReachRows
 public import CORALean.ContDynamics.LinearSys.Definitions.BackReachSetExistsForallExact
 public import CORALean.ContDynamics.LinearSys.Definitions.BackReachSetForallExistsExact
 public import CORALean.ContDynamics.LinearSys.Definitions.TimeIntervalBackReachSetExistsForallExact

@@ -3,6 +3,8 @@ module
 public import CORALean.ContDynamics.LinParamSys.Definitions.InputSeries
 public import CORALean.ContDynamics.LinParamSys.Definitions.ReachUnionExact
 public import CORALean.ContDynamics.LinParamSys.Definitions.IsOrderAdmissibleFloat
+public import CORALean.ContDynamics.LinParamSys.Definitions.StepSeries
+public import CORALean.ContDynamics.LinParamSys.Definitions.StepSeriesEncloses
 
 /-!
 # What `Reach (LinParamSys ℐ)` means

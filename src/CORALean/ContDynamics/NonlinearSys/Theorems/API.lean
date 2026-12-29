@@ -1,5 +1,9 @@
 module
 
+public import CORALean.ContDynamics.NonlinearSys.Theorems.InnerCutFloatMem
+public import CORALean.ContDynamics.NonlinearSys.Theorems.InnerErrorFloatMem
+public import CORALean.ContDynamics.NonlinearSys.Theorems.InnerStepFloatSubset
+public import CORALean.ContDynamics.NonlinearSys.Theorems.InnerReachFloatSubset
 public import CORALean.ContDynamics.NonlinearSys.Theorems.AbstrErrAdaptiveFloatMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.AbstrErrLinFloatMem
 public import CORALean.ContDynamics.NonlinearSys.Theorems.AbstrErrLinCenterSubset
@@ -198,6 +202,8 @@ public import CORALean.ContDynamics.NonlinearSys.Theorems.IsFlowNotInward
 public import CORALean.ContDynamics.NonlinearSys.Theorems.ExprDataIsRegularAtOfCheck
 public import CORALean.ContDynamics.NonlinearSys.Theorems.FalsifyTreesFloatSound
 public import CORALean.ContDynamics.NonlinearSys.Theorems.SimulateRk4FloatLinear
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprExistsEvalEqTaylor
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprExistsEvalSubEq
 
 /-!
 # What `NonlinearSys` guarantees
