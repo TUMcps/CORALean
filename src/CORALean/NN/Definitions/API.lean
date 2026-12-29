@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Definitions.AffineReluNet
 public import CORALean.NN.Definitions.ReluChain
 public import CORALean.NN.Definitions.ReluChainIsSmoothAlong
 public import CORALean.NN.Definitions.ReluLine

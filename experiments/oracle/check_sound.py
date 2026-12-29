@@ -82,8 +82,9 @@ arithmetic -- never floats:
   opposite inequality rows (`check_con_hyperplane`).
 * `syntaxTree.contract`: sampled points of the box have their value in `value`, those with a value in
   the target lie in the contracted box (`check_syntax_tree`).
-* `nnLayer.derivative`: the derivatives at points of the boxes; `nnLayer.productBackward`: the rows
-  before the layer at corners of the set (`check_layer_steps`).
+* `nnLayer.derivative`: the derivatives at points of the boxes; `nnLayer.activationImage`: the
+  values there; `nnLayer.productBackward`: the rows before the layer at corners of the set
+  (`check_layer_steps`).
 * `nnLayer.lineJacobian`: difference quotients of the line in 60-digit decimals lie in the brackets
   (`check_line_jacobian`).
 * `linearSys.oneStep`, `linearSys.oneStepClosedForm`: the states of one step (`check_one_step`).
@@ -5330,9 +5331,29 @@ def layer_derivative(name, t):
             "sign": lambda: Decimal(0), "floor": lambda: Decimal(0)}[name]()
 
 
+def layer_value(name, t):
+    """The activation `name` at `t` (`Decimal`)."""
+    return {"identity": lambda: t, "relu": lambda: max(t, Decimal(0)),
+            "sigmoid": lambda: 1 / (1 + (-t).exp()), "tanh": lambda: 2 / (1 + (-2 * t).exp()) - 1,
+            "exp": lambda: t.exp(), "sin": lambda: decimal_trig(t, True),
+            "cos": lambda: decimal_trig(t, False), "reciprocal": lambda: 1 / max(t, Decimal(1)),
+            "square": lambda: t * t, "cube": lambda: t * t * t,
+            "sign": lambda: Decimal((t > 0) - (t < 0)),
+            "floor": lambda: t.to_integral_value(rounding="ROUND_FLOOR")}[name]()
+
+
 def check_layer_steps(op, req, resp, fails):
     """The derivatives at points of the boxes, and rows through a product at corners of its set."""
     rid, l, u = req.get("id"), parse_vec(req["l"]), parse_vec(req["u"])
+    if op == "nnLayer.activationImage":
+        lo, hi = (parse_vec(resp["image"][k]) for k in ("inf", "sup"))
+        for t in range(9):
+            v = [layer_value(req["activation"], dec(a + (b - a) * F(t, 8))) for a, b in zip(l, u)]
+            if any(not dec(a) - Decimal("1e-40") <= y <= dec(b) + Decimal("1e-40")
+                   for a, y, b in zip(lo, v, hi)):
+                fails.append(f"id {rid}: activationImage: a value leaves its range")
+                return
+        return
     if op == "nnLayer.derivative":
         lo, hi = (parse_vec(resp["slope"][k]) for k in ("inf", "sup"))
         n = len(l) // 2
@@ -6628,7 +6649,8 @@ def main() -> int:
             elif op in ("global.linprogScale", "global.vertexTensor", "taylm.fromInterval",
                         "taylm.affine"):
                 check_batch16(op, req, resp, fails)
-            elif op in ("nnLayer.derivative", "nnLayer.productBackward"):
+            elif op in ("nnLayer.derivative", "nnLayer.activationImage",
+                        "nnLayer.productBackward"):
                 check_layer_steps(op, req, resp, fails)
             elif op == "nnLayer.lineJacobian":
                 check_line_jacobian(req, resp, fails)

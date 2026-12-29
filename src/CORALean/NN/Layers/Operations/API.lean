@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Layers.Operations.ActivationNameImage
 public import CORALean.NN.Layers.Operations.SecantLineJacobian
 public import CORALean.NN.Layers.Operations.SinghLineJacobian
 public import CORALean.NN.Layers.Operations.LineJacobianDoubled
