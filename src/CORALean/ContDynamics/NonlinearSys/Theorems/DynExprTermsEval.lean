@@ -2,18 +2,20 @@ module
 
 public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprTerms
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprEval
+public import CORALean.ContDynamics.NonlinearSys.Theorems.DynExprEvalEqOfSame
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Tactic.Ring
 
 @[expose] public section
 
 /-!
-# The terms of a polynomial tree have its value
+# The terms of an expression have its value
 
 Every step keeps the sum of the terms at a point.
 
 ## Inputs
-* `f` – tree
+* `f` – expression
+* `A` – the operations that count as variables
 * `x` – state of the system
 * `u` – input of the system
 
@@ -21,12 +23,13 @@ Every step keeps the sum of the terms at a point.
 * none
 
 ## Conclusion
-* for a polynomial tree its value is the sum of the coefficients times the powers of the variables
+* its value is the sum of the coefficients times the powers of the states, the inputs and the values
+  of the operations
 -/
 
 -- Authors:       Claude Opus 5.6
 -- Written:       29-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -161,94 +164,130 @@ private theorem aux_constant (v : Fin N → ℝ) {s : List (Array ℕ × ℚ)} {
     ring
   · simp at h
 
-/-- The value of the terms at the states and the inputs. -/
+/-- The values of the states, the inputs and the operations of a list. -/
+private noncomputable def aux_point (x : Vec ℝ n) (u : Vec ℝ m) (A : List (DynExpr 𝕋)) :
+    Fin (n + m + A.length) → ℝ :=
+  Fin.append (Fin.append x u) fun i => (A.get i).eval x u
+
+omit [ToRat 𝕋] in
+/-- An operation of the list. -/
+private theorem aux_operation (x : Vec ℝ n) (u : Vec ℝ m) (A : List (DynExpr 𝕋))
+    (f : DynExpr 𝕋) : -- --- CONCL ---
+    ∀ s, DynExpr.step_operation n m A f = some s →
+      aux_value (aux_point x u A) s = f.eval x u := by -- --- PROOF ---
+  intro s h
+  simp only [DynExpr.step_operation, Option.map_eq_some_iff] at h
+  obtain ⟨k, hk, rfl⟩ := h
+  obtain ⟨hlt, hsame, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hk
+  rw [aux_var, dif_pos (by omega)]
+  -- its variable comes after the states and the inputs
+  exact (Fin.append_right (Fin.append x u) (fun i => (A.get i).eval x u) ⟨k, hlt⟩).trans
+    (DynExpr.eval_eq_of_same hsame x u)
+
+/-- The value of the terms at the states, the inputs and the operations. -/
 private theorem aux_eval (x : Vec ℝ n) (u : Vec ℝ m) (f : DynExpr 𝕋) : -- --- CONCL ---
-    ∀ s, f.terms n m = some s → aux_value (Fin.append x u) s = f.eval x u := by -- --- PROOF ---
+    ∀ A s, f.terms n m A = some s →
+      aux_value (aux_point x u A) s = f.eval x u := by -- --- PROOF ---
   induction f with
   | zero =>
-    intro s h
+    intro A s h
     simp only [DynExpr.terms, Option.some.injEq] at h
     simp [← h, aux_value, DynExpr.eval]
   | one =>
-    intro s h
+    intro A s h
     simp only [DynExpr.terms, Option.some.injEq] at h
     rw [← h, aux_insert, aux_one]
     simp [aux_value, DynExpr.eval]
   | const c =>
-    intro s h
+    intro A s h
     simp only [DynExpr.terms, Option.some.injEq] at h
     rw [← h, aux_insert, aux_one, ToRat.toReal_toRat]
     simp [aux_value, DynExpr.eval]
   -- the variables
   | x i =>
-    intro s h
+    intro A s h
     simp only [DynExpr.terms, Option.some.injEq] at h
     rw [← h, DynExpr.eval]
     split_ifs with hi
     · rw [aux_var, dif_pos (by omega)]
-      exact Fin.append_left x u ⟨i, hi⟩
+      exact (Fin.append_left (Fin.append x u) _ (Fin.castAdd m ⟨i, hi⟩)).trans
+        (Fin.append_left x u ⟨i, hi⟩)
     · simp [aux_value]
   | u j =>
-    intro s h
+    intro A s h
     simp only [DynExpr.terms, Option.some.injEq] at h
-    rw [← h, DynExpr.eval, aux_var]
-    split_ifs with h1 h2 h2
-    · exact Fin.append_right x u ⟨j, h2⟩
-    all_goals first | rfl | omega
+    rw [← h, DynExpr.eval]
+    split_ifs with hj
+    · rw [aux_var, dif_pos (by omega)]
+      exact (Fin.append_left (Fin.append x u) _ (Fin.natAdd n ⟨j, hj⟩)).trans
+        (Fin.append_right x u ⟨j, hj⟩)
+    · simp [aux_value]
   -- the operations, by the steps
   | add a b iha ihb =>
-    intro s h
+    intro A s h
     simp only [DynExpr.terms, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨p, hp, q, hq, rfl⟩ := h
-    rw [aux_addScaled, aux_none, iha p hp, ihb q hq, DynExpr.eval]
+    rw [aux_addScaled, aux_none, iha A p hp, ihb A q hq, DynExpr.eval]
     push_cast
     ring
   | sub a b iha ihb =>
-    intro s h
+    intro A s h
     simp only [DynExpr.terms, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨p, hp, q, hq, rfl⟩ := h
-    rw [aux_addScaled, aux_none, iha p hp, ihb q hq, DynExpr.eval]
+    rw [aux_addScaled, aux_none, iha A p hp, ihb A q hq, DynExpr.eval]
     push_cast
     ring
   | mul a b iha ihb =>
-    intro s h
+    intro A s h
     simp only [DynExpr.terms, Option.bind_eq_some_iff] at h
     obtain ⟨p, hp, q, hq, hr⟩ := h
-    rw [aux_mul _ hr, iha p hp, ihb q hq, DynExpr.eval]
-  -- a quotient by a constant
+    rw [aux_mul _ hr, iha A p hp, ihb A q hq, DynExpr.eval]
+  -- a quotient by a number, or one of the list
   | div a b iha ihb =>
-    intro s h
-    simp only [DynExpr.terms, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
-    obtain ⟨p, hp, q, hq, c, hc, rfl⟩ := h
-    rw [aux_addScaled, aux_none, iha p hp, DynExpr.eval, ← ihb q hq, aux_constant _ hc]
-    simp only [aux_value, List.map_nil, List.sum_nil]
-    push_cast
-    ring
+    intro A s h
+    simp only [DynExpr.terms] at h
+    split at h
+    · rename_i c hc
+      rw [Option.map_eq_some_iff] at h
+      obtain ⟨p, hp, rfl⟩ := h
+      obtain ⟨q, hq, hc⟩ := Option.bind_eq_some_iff.mp hc
+      rw [aux_addScaled, aux_none, iha A p hp, DynExpr.eval, ← ihb [] q hq,
+        aux_constant (N := n + m) (aux_point x u []) hc]
+      simp only [aux_value, List.map_nil, List.sum_nil]
+      push_cast
+      ring
+    · exact aux_operation x u A _ s h
+  -- a sign
   | neg a iha =>
-    intro s h
+    intro A s h
     simp only [DynExpr.terms, Option.map_eq_some_iff] at h
     obtain ⟨p, hp, rfl⟩ := h
-    rw [aux_addScaled, aux_none, iha p hp, DynExpr.eval]
+    rw [aux_addScaled, aux_none, iha A p hp, DynExpr.eval]
     simp only [aux_value, List.map_nil, List.sum_nil]
     push_cast
     ring
-  -- a power up to 16
+  -- a power up to 16, or one of the list
   | pow a k iha =>
-    intro s h
+    intro A s h
     simp only [DynExpr.terms] at h
     split_ifs at h with hk
-    rw [Option.bind_eq_some_iff] at h
-    obtain ⟨p, hp, hr⟩ := h
-    rw [aux_pow _ _ _ _ hr, iha p hp, DynExpr.eval, if_pos hk.1]
-  | _ => intro s h; simp [DynExpr.terms] at h
+    · rw [Option.bind_eq_some_iff] at h
+      obtain ⟨p, hp, hr⟩ := h
+      rw [aux_pow _ _ _ _ hr, iha A p hp, DynExpr.eval, if_pos hk.1]
+    · exact aux_operation x u A _ s h
+  | _ =>
+    intro A s h
+    simp only [DynExpr.terms] at h
+    exact aux_operation x u A _ s h
 
 
 -- =======================================  MAIN THEOREM  ======================================= --
 
-theorem DynExpr.terms_eval {f : DynExpr 𝕋} (x : Vec ℝ n) (u : Vec ℝ m) :
-    ∀ s ∈ f.terms n m, f.eval x u = (s.map fun t => (t.2 : ℝ) *
-      ∏ i, (Fin.append x u : Fin (n + m) → ℝ) i ^ t.1.getD i 0).sum :=
-  fun s h => (aux_eval x u f s h).symm
+theorem DynExpr.terms_eval {f : DynExpr 𝕋} (A : List (DynExpr 𝕋)) (x : Vec ℝ n) (u : Vec ℝ m) :
+    ∀ s ∈ f.terms n m A, f.eval x u = (s.map fun t => (t.2 : ℝ) *
+      ∏ i, (Fin.append (Fin.append x u) fun i => (A.get i).eval x u :
+        Fin (n + m + A.length) → ℝ) i ^ t.1.getD i 0).sum :=
+  fun s h => (aux_eval x u f A s h).symm
 
 end CORALean
 

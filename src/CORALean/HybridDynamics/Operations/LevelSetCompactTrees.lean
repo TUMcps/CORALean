@@ -1,6 +1,6 @@
 module
 
-public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprOppositeFunction
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprSameFunction
 public import CORALean.ContSet.LevelSet.Real.LevelSet
 public import CORALean.Global.StepOf
 
@@ -22,7 +22,7 @@ only taken as equal with a proof, so the points stay the same.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       29-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -50,11 +50,11 @@ def LevelSet.step_both (a b : CompOp) : Option CompOp :=
 
 def LevelSet.compactTrees (n : ℕ) : List (DynExpr 𝕋 × CompOp) → List (DynExpr 𝕋 × CompOp)
   | [(f, a), (g, b)] =>
-    if f.sameFunction n 0 g then
+    if f.sameFunction n 0 0 g then
       match step_both a b with
       | some op => [(f, op)]
       | none => [(.one, .le)]
-    else if f.oppositeFunction n 0 g then
+    else if f.sameFunction n 0 0 (.neg g) then
       -- `f ≤ 0` and `-f ≤ 0`: zero, unless one of them is strict
       if a = .lt ∨ b = .lt then [(.one, .le)] else [(f, .eq)]
     else [(f, a), (g, b)]

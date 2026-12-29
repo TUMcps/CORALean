@@ -48,5 +48,7 @@ models the labelled branch's target).
 **`synchronize` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): not run: witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup).
 
 **`isequal` — CORA.cpp's comparison.** The row stays out of scope as MATLAB code. For affine resets and halfspace guards,
-`true` of CORA.cpp's comparison without a tolerance is proved to mean the same object:
+`true` of CORA.cpp's comparison is proved to mean the same object up to the tolerance, every number within it and each region
+in the other one with its rows enlarged by it, and the same object without a tolerance:
+[`StoredTransition.isequalFloat_within`](../../../src/CORALean/HybridDynamics/Theorems/StoredTransitionIsequalFloatWithin.lean) and
 [`StoredTransition.isequalFloat_exact`](../../../src/CORALean/HybridDynamics/Theorems/StoredTransitionIsequalFloatExact.lean).

@@ -3,6 +3,8 @@ module
 public import CORALean.Global.LinProg.LinearProgram
 public import CORALean.Global.Float.Interfaces
 public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Analysis.Normed.Group.Constructions
+public import Mathlib.Analysis.Normed.Group.Real
 
 @[expose] public section
 
@@ -58,6 +60,18 @@ noncomputable def costOf {n : ℕ} (c : Array 𝕋) (x : Fin n → ℝ) : ℝ :=
 
 /-- The real point of the first `n` entries of a row, a missing one read as `zero`. -/
 noncomputable def hullPoint (n : ℕ) (v : Array 𝕋) : Fin n → ℝ := fun i => toReal (v.getD i zero)
+
+
+-- ========================================  `rowSlack`  ======================================== --
+-- Authors:       Claude Opus 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- What a tolerance of one adds to the row `aᵀx ≤ b` at the point `x`. -/
+noncomputable def rowSlack {n : ℕ} (a : Array 𝕋) (b : 𝕋) (x : Fin n → ℝ) : ℝ :=
+  let size := ‖fun j : Fin n => toReal (a.getD j zero)‖
+  max size |toReal b| + size * ∑ j, |x j|
 
 end LinProg
 

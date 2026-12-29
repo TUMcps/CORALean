@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.SpectraShadow.Float.Operations.DualCertificate
 public import CORALean.ContSet.SpectraShadow.Float.Operations.ImpliedRows
 public import CORALean.Global.LinProg.Certify.Operations.CertifyAffine
 public import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
@@ -7,16 +8,18 @@ public import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
 @[expose] public section
 
 /-!
-# The support function of a polytopic shadow, certified
+# The support function of a shadow, certified
 
-CORA.cpp's `SpectraShadow::support_function` while its programs are checked, of a shadow whose
-inequality splits into linear rows: the linear program over the rows, its bound checked and rounded
-once (`LinProg.certifyAffine`). The caller hands the rows over; they need only follow from the
-inequality.
+CORA.cpp's `SpectraShadow::support_function` while its programs are checked. Where the inequality
+splits into linear rows: the linear program over the rows, its bound checked and rounded once
+(`LinProg.certifyAffine`); the caller hands the rows over, they need only follow from the
+inequality. With semidefinite blocks: what the dual matrix of the caller proves
+(`dualCertificate`).
 
 ## Inputs
 * `S` – spectrahedral shadow
 * `H` – the rows of its inequality
+* `Y` – the dual matrix for the direction, none to go by the rows
 * `d` – direction
 
 ## Output
@@ -26,7 +29,7 @@ inequality.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       28-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -42,7 +45,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 def SpectraShadow.supportCertified (S : SpectraShadow 𝕋 (Vec 𝕋 n)) (H : HalfspaceRows 𝕋)
-    (d : Vec 𝕋 n) : Except String (LinProgCertificate 𝕋) := do
+    (Y : Option (Array (Array ℚ))) (d : Vec 𝕋 n) : Except String (LinProgCertificate 𝕋) := do
+  if let some Y := Y then return S.dualCertificate Y d
   if !S.impliedRows H || S.m = 0 then throw "the rows are not those of the inequality"
   -- the generators, a row per dimension
   let G := Array.ofFn fun i => Array.ofFn fun l => S.G l i

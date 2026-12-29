@@ -1,6 +1,7 @@
 module
 
 public import CORALean.ContSet.SpectraShadow.Float.Operations.SupportCertified
+public import CORALean.ContSet.SpectraShadow.Float.Theorems.DualCertificateOuter
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.ImpliedRowsSound
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.MemNominalSet
 public import CORALean.Global.LinProg.Certify.Theorems.CertifyAffineSound
@@ -9,11 +10,12 @@ public import CORALean.Global.LinProg.Certify.Theorems.OfHalfspacesFeasible
 @[expose] public section
 
 /-!
-# The certified support function of a polytopic shadow bounds it
+# The certified support function of a shadow bounds it
 
 ## Inputs
 * `S` – spectrahedral shadow
 * `H` – the rows of its inequality
+* `Y` – the dual matrix for the direction, none to go by the rows
 * `d` – direction
 * `q` – the certificate
 
@@ -26,7 +28,7 @@ public import CORALean.Global.LinProg.Certify.Theorems.OfHalfspacesFeasible
 
 -- Authors:       Claude Opus 5.6
 -- Written:       28-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -42,12 +44,19 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SpectraShadow.supportCertified_outer {S : SpectraShadow 𝕋 (Vec 𝕋 n)} {H : HalfspaceRows 𝕋}
-    {d : Vec 𝕋 n} {q : LinProgCertificate 𝕋}
-    (h : S.supportCertified H d = .ok q) : -- --- CONCL ---
+    {Y : Option (Array (Array ℚ))} {d : Vec 𝕋 n} {q : LinProgCertificate 𝕋}
+    (h : S.supportCertified H Y d = .ok q) : -- --- CONCL ---
     (∀ v, q.lower = some v → ∀ x ∈ InflatedContSet.nominalSet S,
       ∑ i, toReal (d i) * x i ≤ -toReal v) ∧
       (q.empty = true → InflatedContSet.nominalSet S = ∅) := by -- --- PROOF ---
   unfold SpectraShadow.supportCertified at h
+  -- by the dual matrix
+  cases Y with
+  | some Y =>
+    obtain rfl : S.dualCertificate Y d = q := by simpa [pure, Except.pure] using h
+    exact S.dualCertificate_outer Y d
+  | none =>
+  -- by the rows
   split_ifs at h with hrows
   · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
   simp only [Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq, not_or,

@@ -22,7 +22,7 @@ function, and none is left over.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       29-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -44,7 +44,7 @@ def LevelSet.step_matched (n : ℕ) :
     List (DynExpr 𝕋 × CompOp) → List (DynExpr 𝕋 × CompOp) → Bool
   | [], ds => ds.isEmpty
   | c :: cs, ds =>
-    match ds.findIdx? fun d => c.2 = d.2 && c.1.sameFunction n 0 d.1 with
+    match ds.findIdx? fun d => c.2 = d.2 && c.1.sameFunction n 0 0 d.1 with
     | some j => step_matched n cs (ds.eraseIdx j)
     | none => false
 

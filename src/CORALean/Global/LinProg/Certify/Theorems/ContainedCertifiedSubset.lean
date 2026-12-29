@@ -1,8 +1,6 @@
 module
 
-public import CORALean.Global.LinProg.Certify.Operations.ContainedCertified
-public import CORALean.Global.LinProg.Certify.Theorems.OfHalfspacesFeasible
-public import CORALean.Global.LinProg.Certify.Theorems.RowFollowsSound
+public import CORALean.Global.LinProg.Certify.Theorems.ContainedCertifiedWithin
 
 @[expose] public section
 
@@ -31,7 +29,7 @@ solver returned.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       28-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -54,31 +52,13 @@ theorem containedCertified_subset {tol : 𝕋} {S P : HalfspaceRows 𝕋}
     (hP : P.b.size = P.A.size) (hPe : P.be.size = P.Ae.size)
     (h : containedCertified tol S P = true) : -- --- CONCL ---
     S.n = P.n ∧ P.toSet P.n ⊆ S.toSet P.n := by -- --- PROOF ---
-  -- without a positive tolerance
-  have htol : ltStrict zero tol = false := by
-    by_contra hc
-    have := toReal_lt_of_ltStrict (Bool.eq_true_of_not_eq_false hc)
-    rw [toReal_zero] at this
-    exact absurd tol_nonpos (not_le.mpr this)
-  -- the rows are compared as they are
-  simp only [containedCertified, step_compared, step_hasRow, htol, Bool.false_eq_true, if_false,
-    Bool.false_and, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
-    List.mem_range] at h
-  obtain ⟨⟨hn, hdim⟩, hrow⟩ := h
-  refine ⟨hdim, fun x hx => ?_⟩
-  -- a point of `P` is one of its program
-  have hfeas : x ∈ (ofHalfspaces P #[] #[]).Feasible := by
-    refine (ofHalfspaces_feasible P #[] #[] hn x).mpr ⟨fun i => ?_, fun i => ?_, by simp⟩
-    · exact hx.1 i (hP ▸ i.isLt)
-    · exact hx.2 i (hPe ▸ i.isLt)
-  -- so every row of `S` holds, its equalities as two
-  rw [← S.equalityToInequalityFloat_exact P.n hS hSe]
-  refine ⟨fun i hi => ?_, fun i hi => absurd hi (Nat.not_lt_zero _)⟩
-  rcases rowFollows_sound (hrow i hi) with he | ⟨v, hv, hle⟩
-  · exact absurd hfeas (by rw [he]; exact Set.notMem_empty _)
-  · rcases hle with hle | ⟨ht, -⟩
-    · exact (hv x hfeas).trans (toReal_le_of_le hle)
-    · exact absurd ht (by simp [htol])
+  obtain ⟨hn, hsub⟩ := containedCertified_within hS hSe hP hPe h
+  refine ⟨hn, fun x hx => ?_⟩
+  -- nothing is added without a tolerance
+  have := hsub hx
+  simp only [HalfspaceRows.enlarged, max_eq_right tol_nonpos, zero_mul, add_zero, abs_nonpos_iff,
+    sub_eq_zero] at this
+  exact this
 
 end LinProg
 

@@ -4,9 +4,10 @@ public import CORALean.Global.LinProg.Certify.Theorems.CertifyAffineSound
 public import CORALean.Global.LinProg.Certify.Theorems.CertifyExactRounded
 public import CORALean.Global.LinProg.Certify.Theorems.CertifyExactSound
 public import CORALean.Global.LinProg.Certify.Theorems.CertifySound
-public import CORALean.Global.LinProg.Certify.Theorems.ContainedCertifiedRows
 public import CORALean.Global.LinProg.Certify.Theorems.ContainedCertifiedSubset
+public import CORALean.Global.LinProg.Certify.Theorems.ContainedCertifiedWithin
 public import CORALean.Global.LinProg.Certify.Theorems.EqualCertifiedExact
+public import CORALean.Global.LinProg.Certify.Theorems.EqualCertifiedWithin
 public import CORALean.Global.LinProg.Certify.Theorems.ExtremePointsCertifiedExact
 public import CORALean.Global.LinProg.Certify.Theorems.FactorCheckIff
 public import CORALean.Global.LinProg.Certify.Theorems.HostContainsCertifiedNear
@@ -20,7 +21,9 @@ public import CORALean.Global.LinProg.Certify.Theorems.KeepRowsCertifiedExact
 public import CORALean.Global.LinProg.Certify.Theorems.MemberCertifiedSound
 public import CORALean.Global.LinProg.Certify.Theorems.NegativeDirectionEqNone
 public import CORALean.Global.LinProg.Certify.Theorems.OfHalfspacesFeasible
+public import CORALean.Global.LinProg.Certify.Theorems.RatBelowLe
 public import CORALean.Global.LinProg.Certify.Theorems.RowFollowsSound
+public import CORALean.Global.LinProg.Certify.Theorems.RowSizeEqNorm
 public import CORALean.Global.LinProg.Certify.Theorems.ScaleRowsFeasible
 public import CORALean.Global.LinProg.Certify.Theorems.SolveIndexedCertifyEncloses
 public import CORALean.Global.LinProg.Certify.Theorems.WithBoundRowsFeasible

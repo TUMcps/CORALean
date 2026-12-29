@@ -44,6 +44,7 @@ public import CORALean.HybridDynamics.Definitions.NonlinearResetOfDynExpr
 public import CORALean.HybridDynamics.Definitions.StoredAutomaton
 public import CORALean.HybridDynamics.Definitions.StoredSame
 public import CORALean.HybridDynamics.Definitions.StoredWellFormed
+public import CORALean.HybridDynamics.Definitions.StoredWithin
 
 /-!
 # What a hybrid automaton means

@@ -8,7 +8,7 @@ public import CORALean.Global.Float.RatUp
 @[expose] public section
 
 /-!
-# A zonotope around a polytopic shadow, certified
+# A zonotope around a shadow, certified
 
 CORA.cpp's `SpectraShadow::zonotope` while its programs are checked: the certified range of every
 variable that moves the point, its middle and half width mapped by the generators. Both are taken
@@ -18,6 +18,7 @@ coordinate. `ratUp` rounds; that its result is above is checked.
 ## Inputs
 * `S` – spectrahedral shadow
 * `H` – the rows of its inequality
+* `Y` – the dual matrices, for the variable `l` upward at `2l`, downward at `2l + 1`
 
 ## Output
 * the zonotope, without constraints: a generator per variable, zero for one that moves nothing, then
@@ -26,7 +27,7 @@ coordinate. `ratUp` rounds; that its result is above is checked.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       28-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -50,11 +51,11 @@ def SpectraShadow.step_variables (S : SpectraShadow 𝕋 (Vec 𝕋 n)) : Spectra
 /-- The middle and the half width of the range of the variable `l`; zero for one without a
 generator, none without a proved bound. -/
 @[step_of SpectraShadow.zonotopeCertified]
-def SpectraShadow.step_range (S : SpectraShadow 𝕋 (Vec 𝕋 n)) (H : HalfspaceRows 𝕋) (l : Fin S.m) :
-    Option (ℚ × ℚ) :=
+def SpectraShadow.step_range (S : SpectraShadow 𝕋 (Vec 𝕋 n)) (H : HalfspaceRows 𝕋)
+    (Y : ℕ → Option (Array (Array ℚ))) (l : Fin S.m) : Option (ℚ × ℚ) :=
   if ∀ i, ToRat.toRat (S.G l i) = 0 then some (0, 0) else
-  match S.step_variables.supportCertified H (Pi.single l one),
-      S.step_variables.supportCertified H (Pi.single l (neg one)) with
+  match S.step_variables.supportCertified H (Y (2 * l)) (Pi.single l one),
+      S.step_variables.supportCertified H (Y (2 * l + 1)) (Pi.single l (neg one)) with
   | .ok p, .ok q => match p.lower, q.lower with
     -- at most `-a`, at least `b`
     | some a, some b =>
@@ -69,10 +70,10 @@ def SpectraShadow.step_round (q : ℚ) : 𝕋 := if q < 0 then neg (ratUp (-q)) 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-def SpectraShadow.zonotopeCertified (S : SpectraShadow 𝕋 (Vec 𝕋 n)) (H : HalfspaceRows 𝕋) :
-    Option (HostConZonotope 𝕋) :=
+def SpectraShadow.zonotopeCertified (S : SpectraShadow 𝕋 (Vec 𝕋 n)) (H : HalfspaceRows 𝕋)
+    (Y : ℕ → Option (Array (Array ℚ))) : Option (HostConZonotope 𝕋) :=
   if !S.impliedRows H || S.m = 0 then none else
-  let ranges := Array.ofFn fun l => S.step_range H l
+  let ranges := Array.ofFn fun l => S.step_range H Y l
   if !ranges.all Option.isSome then none else
   let mid := fun l : Fin S.m => ((ranges.getD l none).getD (0, 0)).1
   let rad := fun l : Fin S.m => ((ranges.getD l none).getD (0, 0)).2
@@ -84,7 +85,7 @@ def SpectraShadow.zonotopeCertified (S : SpectraShadow 𝕋 (Vec 𝕋 n)) (H : H
   -- what the rounding may be off per coordinate
   let off := fun i : Fin n => |c i - ToRat.toRat (c'.getD i zero)| +
     ∑ l : Fin S.m, |g i l - ToRat.toRat ((G'.getD i #[]).getD l zero)|
-  let e : Array 𝕋 := Array.ofFn fun i => ratUp (off i)
+  let e : Array 𝕋 := Array.ofFn fun i => ((LinProg.ratBelow (-off i)).map neg).getD zero
   if ∀ i : Fin n, off i ≤ ToRat.toRat (e.getD i zero) then
     some { n, m := S.m + n, c := c', A := #[], b := #[]
            G := Array.ofFn fun i : Fin n => G'.getD i #[] ++

@@ -306,6 +306,9 @@ error), with a theorem for any list that contains `timeStepInner` (read from the
 
 **`falsify` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): params.u = zeros(1,20) with nrConstInp = 5 errors: Unable to resolve the name 'parmas.u' (confirmed).
 
-**`isequal`, `eq`, `ne` — CORA.cpp's verdict at tolerance 0.** Two systems are equal where their functions agree node by node, multiplied out over the rationals, or operation by operation:
+**`isequal`, `eq`, `ne` — CORA.cpp's verdict.** Two systems are equal where their functions agree node by node, multiplied out over the rationals, or operation by operation, their numbers up to the tolerance:
+[`DynExpr.sameFunction_within`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprSameFunctionWithin.lean), by the operations that are not multiplied out
+([`DynExpr.atoms_parts`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprAtomsParts.lean)); without a tolerance they are the same functions
+([`DynExpr.eval_eq_of_within`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprEvalEqOfWithin.lean)):
 [`DynExpr.sameFunction_eval`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprSameFunctionEval.lean), by the terms of the polynomials
 ([`DynExpr.terms_eval`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprTermsEval.lean)).

@@ -321,5 +321,7 @@ bound the cut (and equal to it by linear-programming duality, not proved).
 **`simulate` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): for (clock, x) with x' = 0, the reset `linearReset(eye(2),[0;1],[0;0])` at clock 1 and u = 5, `simulate` of the automaton ends in [2 0], expected [2 5] (confirmed).
 
 **`isequal` — CORA.cpp's comparison.** The row stays out of scope as MATLAB code. For linear flows and halfspace regions, the transitions in any order,
-`true` of CORA.cpp's comparison without a tolerance is proved to mean the same object:
+`true` of CORA.cpp's comparison is proved to mean the same object up to the tolerance, every number within it and each region
+in the other one with its rows enlarged by it, and the same object without a tolerance:
+[`StoredLocation.isequalFloat_within`](../../../src/CORALean/HybridDynamics/Theorems/StoredLocationIsequalFloatWithin.lean) and
 [`StoredLocation.isequalFloat_exact`](../../../src/CORALean/HybridDynamics/Theorems/StoredLocationIsequalFloatExact.lean).

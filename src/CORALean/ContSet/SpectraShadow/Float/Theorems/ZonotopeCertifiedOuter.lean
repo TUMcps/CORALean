@@ -18,6 +18,7 @@ center and generators is at most the last generator of its coordinate.
 ## Inputs
 * `S` – spectrahedral shadow
 * `H` – the rows of its inequality
+* `Y` – the dual matrices, for the variable `l` upward at `2l`, downward at `2l + 1`
 
 ## Hypotheses
 * none
@@ -28,7 +29,7 @@ center and generators is at most the last generator of its coordinate.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       28-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -56,7 +57,8 @@ private theorem SpectraShadow.aux_factor {m r t : ℝ} (h : |t - m| ≤ r) : -- 
 
 /-- The range of a variable holds it, or a number that moves the point as much. -/
 private theorem SpectraShadow.aux_range {S : SpectraShadow 𝕋 (Vec 𝕋 n)} {H : HalfspaceRows 𝕋}
-    {l : Fin S.m} {p : ℚ × ℚ} (h : S.step_range H l = some p) {β : Fin S.m → ℝ}
+    {Y : ℕ → Option (Array (Array ℚ))} {l : Fin S.m} {p : ℚ × ℚ}
+    (h : S.step_range H Y l = some p) {β : Fin S.m → ℝ}
     (hβ : (toRealMat S.A₀ + ∑ l, β l • toRealMat (S.A l)).PosSemidef) : -- --- CONCL ---
     ∃ t : ℝ, |t - p.1| ≤ p.2 ∧
       ∀ i, toReal (S.G l i) * β l = toReal (S.G l i) * t := by -- --- PROOF ---
@@ -134,8 +136,8 @@ private theorem SpectraShadow.aux_point {m : ℕ} {c' e : Array 𝕋} {G' : Arra
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SpectraShadow.zonotopeCertified_outer {S : SpectraShadow 𝕋 (Vec 𝕋 n)}
-    {H : HalfspaceRows 𝕋} : -- --- CONCL ---
-    ∀ Z ∈ S.zonotopeCertified H, ∃ hn : Z.n = n, ∀ x ∈ InflatedContSet.nominalSet S,
+    {H : HalfspaceRows 𝕋} {Y : ℕ → Option (Array (Array ℚ))} : -- --- CONCL ---
+    ∀ Z ∈ S.zonotopeCertified H Y, ∃ hn : Z.n = n, ∀ x ∈ InflatedContSet.nominalSet S,
       (fun i => x (Fin.cast hn i)) ∈ Z.exact.toSet := by -- --- PROOF ---
   intro Z h
   rw [Option.mem_def] at h
@@ -150,7 +152,7 @@ theorem SpectraShadow.zonotopeCertified_outer {S : SpectraShadow 𝕋 (Vec 𝕋 
   -- every variable by its factor
   have hfac : ∀ l, ∃ ξ : ℝ, |ξ| ≤ 1 ∧ ∀ i,
       toReal (S.G l i) * β l = toReal (S.G l i) * (mid l + rad l * ξ) := fun l => by
-    have hsome : (S.step_range H l).isSome := by
+    have hsome : (S.step_range H Y l).isSome := by
       have hall : ranges.all Option.isSome = true := by
         cases hr : ranges.all Option.isSome
         · exact absurd (by rw [hr]; rfl) hranges

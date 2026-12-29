@@ -12,7 +12,8 @@ public import CORALean.ContSet.SpectraShadow.Float.Theorems.ContainsCertifiedNea
 ## Inputs
 * `S` – spectrahedral shadow
 * `H` – the rows of its inequality
-* `guess` – variables of a point
+* `Y` – the dual matrices, for the axis `i` upward at `2i`, downward at `2i + 1`
+* `hints` – variables of points
 * `p` – the point
 * `tol` – tolerance
 
@@ -25,7 +26,7 @@ public import CORALean.ContSet.SpectraShadow.Float.Theorems.ContainsCertifiedNea
 
 -- Authors:       Claude Opus 5.6
 -- Written:       28-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -41,8 +42,8 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SpectraShadow.pointCertified_sound {S : SpectraShadow 𝕋 (Vec 𝕋 n)} {H : HalfspaceRows 𝕋}
-    {guess : Array 𝕋} {p : Vec 𝕋 n} {tol : 𝕋}
-    (h : S.pointCertified H guess p tol = true) : -- --- CONCL ---
+    {Y : ℕ → Option (Array (Array ℚ))} {hints : List (Array 𝕋)} {p : Vec 𝕋 n} {tol : 𝕋}
+    (h : S.pointCertified H Y hints p tol = true) : -- --- CONCL ---
     (InflatedContSet.nominalSet S).Nonempty ∧
       ∀ x ∈ InflatedContSet.nominalSet S,
         ∀ i, |x i - toReal (p i)| ≤ toReal tol := by -- --- PROOF ---
@@ -51,12 +52,13 @@ theorem SpectraShadow.pointCertified_sound {S : SpectraShadow 𝕋 (Vec 𝕋 n)}
   obtain ⟨hp, h⟩ := h
   obtain ⟨y, hy, -⟩ := SpectraShadow.containsCertified_near hp
   -- the bound along each axis and sign
-  have key : ∀ (i : Fin n) (s : 𝕋), (match S.supportCertified H (Pi.single i s) with
+  have key : ∀ (i : Fin n) (s : 𝕋) (Y : Option (Array (Array ℚ))),
+      (match S.supportCertified H Y (Pi.single i s) with
       | .ok q => q.lower.any fun v =>
         (-ToRat.toRat v - ToRat.toRat s * ToRat.toRat (p i) ≤ ToRat.toRat tol : Bool)
       | .error _ => false) = true →
       ∀ x ∈ InflatedContSet.nominalSet S,
-        toReal s * x i - toReal s * toReal (p i) ≤ toReal tol := fun i s hs x hx => by
+        toReal s * x i - toReal s * toReal (p i) ≤ toReal tol := fun i s Y hs x hx => by
     split at hs
     · rename_i q hq
       obtain ⟨v, hv, hle⟩ := (Option.any_eq_true _ _).mp hs
@@ -73,8 +75,8 @@ theorem SpectraShadow.pointCertified_sound {S : SpectraShadow 𝕋 (Vec 𝕋 n)}
       linarith
     · simp at hs
   refine ⟨⟨y, hy⟩, fun x hx i => ?_⟩
-  have h1 := key i one (h i).1 x hx
-  have h2 := key i (neg one) (h i).2 x hx
+  have h1 := key i one _ (h i).1 x hx
+  have h2 := key i (neg one) _ (h i).2 x hx
   rw [toReal_one] at h1
   rw [toReal_neg, toReal_one] at h2
   exact abs_le.mpr ⟨by linarith, by linarith⟩

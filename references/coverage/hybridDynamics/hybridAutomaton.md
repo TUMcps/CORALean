@@ -169,5 +169,7 @@ intended one (`uloc`).
 **`dynamicsEncodingMILP` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): for (clock, x) with the reset x+ = x + [0; 1] u at clock 1 and u = 5, the final state [2 5] of the run is infeasible (exit flag -2) and [2 0] is feasible. On the ring 1 -> 2 -> 3 -> 1 with x' = 1 and guards x = 10, 20, 30, the locations [1 3 3] are feasible on t = 0:1:2, with states [0 1 2]. With the guard x1 = 1, x2 <= 0, a run with x2 = 1 jumps: the locations [1 2 2] are feasible. A location with `transition()` errors: Dot indexing is not supported for variables of this type (confirmed).
 
 **`isequal` — CORA.cpp's comparison.** The row stays out of scope as MATLAB code. For locations with linear flows and halfspace regions,
-`true` of CORA.cpp's comparison without a tolerance is proved to mean the same object:
+`true` of CORA.cpp's comparison is proved to mean the same object up to the tolerance, every number within it and each region
+in the other one with its rows enlarged by it, and the same object without a tolerance:
+[`StoredLocation.isequalListFloat_within`](../../../src/CORALean/HybridDynamics/Theorems/StoredAutomatonIsequalFloatWithin.lean) and
 [`StoredLocation.isequalListFloat_exact`](../../../src/CORALean/HybridDynamics/Theorems/StoredAutomatonIsequalFloatExact.lean).

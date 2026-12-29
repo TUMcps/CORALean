@@ -60,7 +60,7 @@ theorem StoredFields.isequalFloat_exact {tol : 𝕋} {x y : StoredFields 𝕋}
     | none => simp [step_sameField] at hs
     | some b =>
       by_cases hd : b.1 = a.1 ∧ b.2.1 = a.2.1
-      · simp only [step_sameField, dif_pos hd, List.all_eq_true, List.mem_finRange,
+      · simp only [step_sameField, step_same, dif_pos hd, List.all_eq_true, List.mem_finRange,
           true_implies, Bool.and_eq_true] at hs
         exact ⟨hd, fun i j => le_antisymm (toReal_le_of_le (hs i j).1)
           (toReal_le_of_le (hs i j).2)⟩

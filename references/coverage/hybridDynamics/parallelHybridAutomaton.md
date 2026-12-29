@@ -121,5 +121,7 @@ product's invariant is the uncut one and `IsRun.toProduct` holds for it.
 **`simulateRandom` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): not run: witness not constructed in this pass (needs a reach, DAE, observer or hybrid-automaton setup).
 
 **`isequal` — CORA.cpp's comparison.** The row stays out of scope as MATLAB code. For components with linear flows and halfspace regions,
-`true` of CORA.cpp's comparison without a tolerance is proved to mean the same object:
+`true` of CORA.cpp's comparison is proved to mean the same object up to the tolerance, every number within it and each region
+in the other one with its rows enlarged by it, and the same object without a tolerance:
+[`StoredLocation.isequalParallelFloat_within`](../../../src/CORALean/HybridDynamics/Theorems/StoredParallelIsequalFloatWithin.lean) and
 [`StoredLocation.isequalParallelFloat_exact`](../../../src/CORALean/HybridDynamics/Theorems/StoredParallelIsequalFloatExact.lean).

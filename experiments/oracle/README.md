@@ -2779,12 +2779,12 @@ dtype; `tol` positive compares unit rows and needs the machine root of `nearest`
 
 | op | fields | reply |
 | --- | --- | --- |
-| `polytope.containsRows` | `S`, `P`, `tol` | `value`: `P` lies in `S`, every row of `S` follows from those of `P` (`LinProg.containedCertified`, `containedCertified_subset` at `tol` 0, `containedCertified_rows` at any) |
-| `polytope.isequalRows` | `P`, `S`, `tol` | `value`: each lies in the other (`LinProg.equalCertified_exact`) |
-| `transition.isequal` | `x`, `y` (`{"guard", "reset", "target", "label"}`), `tol` | `value`: `StoredTransition.isequalFloat_exact`; affine resets, halfspace guards |
-| `location.isequal` | `x`, `y` (`{"invariant", "flow", "c", "transitions"}`), `tol` | `value`: `StoredLocation.isequalFloat_exact`; linear flows, the transitions in any order |
-| `hybridAutomaton.isequal` | `x`, `y` (lists of locations), `tol` | `value`: `StoredLocation.isequalListFloat_exact` |
-| `parallelHybridAutomaton.isequal` | `x`, `y` (lists of automata), `bindsX`, `bindsY` (per component pairs of a component, `0` for a global input, and an index), `tol` | `value`: `StoredLocation.isequalParallelFloat_exact` |
+| `polytope.containsRows` | `S`, `P`, `tol` | `value`: `P` lies in `S`, every row of `S` follows from those of `P` (`LinProg.containedCertified`, `containedCertified_within`; `containedCertified_subset` at `tol` 0) |
+| `polytope.isequalRows` | `P`, `S`, `tol` | `value`: each lies in the other (`LinProg.equalCertified_within`; `equalCertified_exact` at `tol` 0) |
+| `transition.isequal` | `x`, `y` (`{"guard", "reset", "target", "label"}`), `tol` | `value`: `StoredTransition.isequalFloat_within` (`isequalFloat_exact` at `tol` 0); affine resets, halfspace guards |
+| `location.isequal` | `x`, `y` (`{"invariant", "flow", "c", "transitions"}`), `tol` | `value`: `StoredLocation.isequalFloat_within` (`isequalFloat_exact` at `tol` 0); linear flows, the transitions in any order |
+| `hybridAutomaton.isequal` | `x`, `y` (lists of locations), `tol` | `value`: `StoredLocation.isequalListFloat_within` (`isequalListFloat_exact` at `tol` 0) |
+| `parallelHybridAutomaton.isequal` | `x`, `y` (lists of automata), `bindsX`, `bindsY` (per component pairs of a component, `0` for a global input, and an index), `tol` | `value`: `StoredLocation.isequalParallelFloat_within` (`isequalParallelFloat_exact` at `tol` 0) |
 | `conZonotope.containsExact` | `Z` (`{"n", "m", "c", "G", "A", "b"}`, the matrices row by row), `p`, `tol` | `value`: exact factors prove `p` in `Z` (`HostConZonotope.containsCertified_sound` at `tol` 0, `_near` at any) |
 | `conZonotope.isFullDimExact` | `Z`, `tol` | `value`: exact factors prove an interior point (`HostConZonotope.isFullDimCertified_sound`) |
 | `zonoBundle.isFullDimExact` | `members`, `Z` (their intersection as the solver sees it), `tol` | `value`: an interior point of the members' intersection (`HostConZonotope.isFullDimBundleCertified_sound`) |
@@ -2795,17 +2795,21 @@ dtype; `tol` positive compares unit rows and needs the machine root of `nearest`
 
 The programs of a shadow (`Ops/SpectraShadowVerdictOps.lean`): `S` as in `spectraShadow.` above, `H` the linear rows
 `{"n", "A", "b", "Ae", "be"}` of its inequality, checked against `S`. The bounds need rows that are the whole
-inequality; where they are not, nothing is proved. The variables in `hint`, `hints` are only proposals.
+inequality, or with semidefinite blocks a dual matrix per direction in `duals`: row by row, each entry `"p/q"` in
+hexadecimal (`"-1f/20"`), `null` for none. A matrix is checked over the rationals (`SpectraShadow.dualCertificate_outer`:
+symmetric, positive semi-definite, `⟨Aₗ, Y⟩ = -dᵀGₗ`, or `= 0` with `⟨A₀, Y⟩ < 0` for the empty set); without one that
+passes, nothing is proved. The axes go `e₁, -e₁, e₂, ...`. The variables in `hint`, `hints` are only proposals.
 
 | op | fields | reply |
 | --- | --- | --- |
-| `spectraShadow.supportFunc` | `S`, `H`, `d` | `value`, `null` where no bound is proved; `empty` (`SpectraShadow.supportCertified_outer`) |
-| `spectraShadow.interval` | `S`, `H` | `inf`, `sup` with `null` where no bound is proved, `empty` |
-| `spectraShadow.isBounded` | `S`, `H` | `value` (`SpectraShadow.boundedCertified_sound`) |
+| `spectraShadow.supportFunc` | `S`, `H`, `duals`, `d` | `value`, `null` where no bound is proved; `empty` (`SpectraShadow.supportCertified_outer`) |
+| `spectraShadow.interval` | `S`, `H`, `duals` along the axes | `inf`, `sup` with `null` where no bound is proved, `empty` |
+| `spectraShadow.isBounded` | `S`, `H`, `duals` along the axes | `value` (`SpectraShadow.boundedCertified_sound`) |
 | `spectraShadow.contains` | `S`, `H`, `hints`, `p`, `reach` | `value`: a point of `S` at most `reach` from `p` per coordinate (`SpectraShadow.containsCertified_near`), with blocks too |
 | `spectraShadow.isFullDim` | `S`, `H`, `hint`, `tol` | `value`: an interior point (`SpectraShadow.interiorCertified_sound`), with blocks too |
-| `spectraShadow.representsa` | `S`, `H`, `type` (`emptySet`, `point`, `origin`), `hint`, `p`, `tol` | `value` (`SpectraShadow.pointCertified_sound`; `emptySet` by the support function) |
-| `spectraShadow.zonotope` | `S`, `H` | `Z`: `{"c", "G"}`, `G` one generator after the other; `null` where the variables are not proved bounded (`SpectraShadow.zonotopeCertified_outer`) |
+| `spectraShadow.polytope` | `S`, `H`, `type`; for `outer` the rows `d` and `duals`; for `inner` the rows `points`, their lists of `hints` and `reach` | `value`: per row of `d` the bound or `null`, or whether the point is at most its `reach` from `S` |
+| `spectraShadow.representsa` | `S`, `H`, `duals` along the axes (one for `emptySet`), `type` (`emptySet`, `point`, `origin`), `hints`, `p`, `tol` | `value` (`SpectraShadow.pointCertified_sound`; `emptySet` by the support function) |
+| `spectraShadow.zonotope` | `S`, `H`, `duals` along the variables | `Z`: `{"c", "G"}`, `G` one generator after the other; `null` where the variables are not proved bounded (`SpectraShadow.zonotopeCertified_outer`) |
 
 Functions that are the same (`Ops/SameFunctionOps.lean`), trees as in `nonlinearSys`, and points of polynomial
 zonotopes: a hint is `{"a", "ind", "C"}`, a candidate for the factors (dependent ones first), the factors that are
@@ -2813,7 +2817,7 @@ free and an approximate inverse of their slopes, row by row.
 
 | op | fields | reply |
 | --- | --- | --- |
-| `nonlinearSys.isequalExact`, `nonlinearReset.isequalExact` | `n`, `m`, `f`, `g` | `value`: the lists are pairwise the same functions (`DynExpr.sameFunction_eval`) |
+| `nonlinearSys.isequalExact`, `nonlinearReset.isequalExact` | `n`, `m`, `f`, `g`, `tol?` | `value`: the lists are pairwise the same functions up to `tol`, 0 without it (`DynExpr.sameFunction_within`; `sameFunction_eval` at 0) |
 | `levelSet.isequalExact` | `n`, `f`, `ops`, `g`, `ops2` | `value`: the same constraints in any order (`LevelSet.isequalTrees_exact`) |
 | `levelSet.compactExact` | `n`, `f`, `ops` | `ops` of the constraints that are left, the first ones; `empty` for `1 <= 0` (`LevelSet.compactTrees_exact`) |
 | `polyZonotope.containsExact` | `P`, `y`, `hints` | `value` (`PolyZonotope.containsCertified_sound`) |
