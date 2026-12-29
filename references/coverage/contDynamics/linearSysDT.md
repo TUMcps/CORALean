@@ -230,3 +230,8 @@ concatenated are not consistent. `priv_observe_ROPO` errors: Too many input argu
 
 **`isconform_dyn` — CORA.cpp's checked verdict.** A measurement is accepted only with factors of the sets whose run ends at it, over the rationals:
 [`LinearSysDT.conformCertified_sound`](../../../src/CORALean/ContDynamics/LinearSysDT/Theorems/ConformCertifiedSound.lean).
+
+**`falsify` — CORA.cpp's checked run.** The run is computed over the rationals and its output violates the specification:
+[`LinearSysDT.falsifyExact_sound`](../../../src/CORALean/ContDynamics/LinearSysDT/Theorems/FalsifyExactSound.lean).
+
+**`confSynth_dyn`, `confSynth_gray` — CORA.cpp's checked sets.** The synthesized sets are returned only if every measurement is proved conformant with them, by `LinearSysDT.conformCertified_sound` as for `isconform_dyn`.

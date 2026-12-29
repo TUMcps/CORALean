@@ -471,6 +471,7 @@ convex vertex polytopes of the plane; result `pgon`):
 | `linComb`, `or`, `plus` | `pgon2` | `Polygon.linComb`, `.or`, `.plus` (every pair of pieces) |
 | `minus`, `mtimes`, `times` | `point`, `M` (`2 x 2`), `factor` | `Polygon.minus`, `.mtimes`, `.times` |
 | `project` | `dims` (two indices) | `Polygon.project` |
+| `provedPoints` | `points` | `Polygon.pointsCertified`; `P`: the points, `null` unless a triangle of a piece holds each |
 | `splitIntoConvexSets` | | `Polygon.splitIntoConvexSets`, the stored pieces; `pieces` |
 | `hausdorffDist` | `pgon2`, `tol`, `fuel` | `Polygon.hausdorffDist`, an upper bound; `value` (`null` where one polygon alone has no piece) |
 | `supportFunc` | `dir`, `type` (`upper`) | `Polygon.boundDot` (a polygon without a piece is refused, CORA's `-Inf`); `value` |
@@ -2564,7 +2565,8 @@ Whether a steady state is proved near a candidate, `NonlinDASys.newtonTestTrees`
 (`newtonTestTrees_root`), at every dtype. The request holds `n`, `p`, `m`, the trees `f`, `g` and
 `tuning` as `nonlinDASys.reach`, the input `u`, the stacked candidate `z = (x, y)` and the radius
 `r`. Reply: `value`; `true` proves that exactly one point within `r` of `z`, in the sup norm, has
-`f = 0` and `g = 0` at `u`. Fixtures 15608 and 15609.
+`f = 0` and `g = 0` at `u`. The optional `inverse` is an approximate inverse of the Jacobian at `z`,
+as computed by the caller: any matrix is sound, a poor one fails. Fixtures 15608 and 15609.
 
 ## `nonlinDASys.reach`
 
@@ -2781,16 +2783,23 @@ dtype; `tol` positive compares unit rows and needs the machine root of `nearest`
 | --- | --- | --- |
 | `polytope.containsRows` | `S`, `P`, `tol` | `value`: `P` lies in `S`, every row of `S` follows from those of `P` (`LinProg.containedCertified`, `containedCertified_within`; `containedCertified_subset` at `tol` 0) |
 | `polytope.isequalRows` | `P`, `S`, `tol` | `value`: each lies in the other (`LinProg.equalCertified_within`; `equalCertified_exact` at `tol` 0) |
+| `polytope.provedPoints` | `P`, `points`, `tol` | `P`: the points, `null` unless each holds every row up to `tol` (`HalfspaceRows.pointsCertified_within`) |
 | `transition.isequal` | `x`, `y` (`{"guard", "reset", "target", "label"}`), `tol` | `value`: `StoredTransition.isequalFloat_within` (`isequalFloat_exact` at `tol` 0); affine resets, halfspace guards |
 | `location.isequal` | `x`, `y` (`{"invariant", "flow", "c", "transitions"}`), `tol` | `value`: `StoredLocation.isequalFloat_within` (`isequalFloat_exact` at `tol` 0); linear flows, the transitions in any order |
 | `hybridAutomaton.isequal` | `x`, `y` (lists of locations), `tol` | `value`: `StoredLocation.isequalListFloat_within` (`isequalListFloat_exact` at `tol` 0) |
 | `parallelHybridAutomaton.isequal` | `x`, `y` (lists of automata), `bindsX`, `bindsY` (per component pairs of a component, `0` for a global input, and an index), `tol` | `value`: `StoredLocation.isequalParallelFloat_within` (`isequalParallelFloat_exact` at `tol` 0) |
 | `conZonotope.containsExact` | `Z` (`{"n", "m", "c", "G", "A", "b"}`, the matrices row by row), `p`, `tol` | `value`: exact factors prove `p` in `Z` (`HostConZonotope.containsCertified_sound` at `tol` 0, `_near` at any) |
 | `conZonotope.isFullDimExact` | `Z`, `tol` | `value`: exact factors prove an interior point (`HostConZonotope.isFullDimCertified_sound`) |
+| `conZonotope.provedPoints` | `Z`, `points`, `factors` (the solver's, a row per point), `tol` | `P`: the points, `null` unless exact factors prove each in `Z` up to `tol` (`ExactConZonotope.pointsCertified_near`) |
 | `zonoBundle.isFullDimExact` | `members`, `Z` (their intersection as the solver sees it), `tol` | `value`: an interior point of the members' intersection (`HostConZonotope.isFullDimBundleCertified_sound`) |
+| `conZonotope.heldCertified` | `S` or `members` (of a bundle), `T`, `reach`, `beta`, `gamma` (a row per factor of `S`), the weights of the constraints of `S`: `M` (a row per coordinate), `N` (per constraint of `T`), `P`, `Q` (per factor of `T`); optional `shift` of `S` | `value`: every point of `S` is at most `reach` from one of `T` in every coordinate, by the factors `beta + gamma x` (`ExactConZonotope.heldCertified_near`); `false` proves nothing |
+| `zonoBundle.provedPoints` | `n`, `members`, `points`, `factors` (of all members), `tol` | the same for the members' intersection |
 | `conPolyZono.isFullDim` | `cPZ` | `value`: `ConPolyZono.isFullDim`, only `true` is certain (`isFullDim_sound`) |
 | `ellipsoid.containsExact` | `E` (`{"n", "Q", "q"}`, `Q` row by row), `S` (`{"c"}`, `{"c", "G"}`, `{"inf", "sup"}` or `{"c", "Q"}`), `tol`, `weights?` | `value`: `Ellipsoid.containsExact_sound`; with `weights` `containsWeighted_sound` |
+| `ellipsoid.provedPoints` | `E`, `points`, `w` (`Q w = p - q` for each), `tol` | `P` (`Ellipsoid.pointsCertified_near`) |
 | `ellipsoid.isIntersectingExact` | `E`, `E2`, `tol` | `value`: `false` is the proof here (`Ellipsoid.meetsShifted_apart`) |
+| `ellipsoid.meetHeld` | `R`, `Es` (ellipsoids as `E`), `cuts` (`{"a", "ends": [lo, hi]}`, the halfspaces `aᵀ x ≤ hi`), `weights` (those of `Es` first) | `value`: `R` holds the common points; the first of `Es` is above every `lo` (`Ellipsoid.meetHeld_sound`, `Ellipsoid.liesAbove_sound`) |
+| `ellipsoid.heldByBox` | `E`, `Z` (`{"c", "G"}`, `n` generators, `c` the center of `E`) | `value`: `Z` holds `E` (`Ellipsoid.heldByBox_sound`) |
 | `ellipsoid.isBadDirExact` | `E`, `E2`, `l`, `tol` | `value`: `Ellipsoid.isBadDirExact_sound` |
 
 The programs of a shadow (`Ops/SpectraShadowVerdictOps.lean`): `S` as in `spectraShadow.` above, `H` the linear rows
@@ -2808,6 +2817,7 @@ passes, nothing is proved. The axes go `e₁, -e₁, e₂, ...`. The variables i
 | `spectraShadow.contains` | `S`, `H`, `hints`, `p`, `reach` | `value`: a point of `S` at most `reach` from `p` per coordinate (`SpectraShadow.containsCertified_near`), with blocks too |
 | `spectraShadow.isFullDim` | `S`, `H`, `hint`, `tol` | `value`: an interior point (`SpectraShadow.interiorCertified_sound`), with blocks too |
 | `spectraShadow.polytope` | `S`, `H`, `type`; for `outer` the rows `d` and `duals`; for `inner` the rows `points`, their lists of `hints` and `reach` | `value`: per row of `d` the bound or `null`, or whether the point is at most its `reach` from `S` |
+| `spectraShadow.provedPoints` | `S`, `H`, `points`, `hints` (a list per point), `reach` | `P`: the points, `null` unless each is proved at most `reach` from `S` (`SpectraShadow.pointsCertified_near`) |
 | `spectraShadow.representsa` | `S`, `H`, `duals` along the axes (one for `emptySet`), `type` (`emptySet`, `point`, `origin`), `hints`, `p`, `tol` | `value` (`SpectraShadow.pointCertified_sound`; `emptySet` by the support function) |
 | `spectraShadow.zonotope` | `S`, `H`, `duals` along the variables | `Z`: `{"c", "G"}`, `G` one generator after the other; `null` where the variables are not proved bounded (`SpectraShadow.zonotopeCertified_outer`) |
 
@@ -2823,7 +2833,14 @@ free and an approximate inverse of their slopes, row by row.
 | `polyZonotope.containsExact` | `P`, `y`, `hints` | `value` (`PolyZonotope.containsCertified_sound`) |
 | `polyZonotope.isPolytope` | `P` | `value`: one dimension, or no factor in two dependent generators (`PolyZonotope.isPolytope_sound`) |
 | `conPolyZono.containsExact` | `cPZ`, `y`, `hints` | `value` (`ConPolyZono.containsCertified_sound`) |
+| `conPolyZono.provedPoints` | `cPZ`, `points`, `factors` (dependent ones first), `tol` | `P` (`ConPolyZono.pointsCertified_near`) |
 | `linearSysDT.conformExact` | `A`, `C`, `X0`, `x0`, `tol`, `samples`; optional `B`, `c`, `D`, `k`, `E`, `F`, `U`, `W`, `V`, `u` (a row per step) | `value`, a flag per sample `{"k", "y", "a"}`: the factors `a` (`X0`, then `U`, `W`, `V` step by step) prove the outputs `y` at step `k`, `null` where not measured (`LinearSysDT.conformCertified_sound`) |
+| `linearSysDT.falsifyRun` | `A`, `C`, `m`, `H` (rows), `x0`, `u` (a row per step, the last read by the output); optional `B`, `c`, `D`, `k`, `unsafe` | `value`: the output at the last step is in `H` (`unsafe`), else out of it (`LinearSysDT.falsifyExact_sound`) |
+| `nonlinearSysDT.falsifyRun` | `n`, `m`, `p` (depth), `f`, `g` (trees), `H`, `x0`, `u`; optional `unsafe` | the same (`NonlinearSysDT.falsifyDynExpr_sound`) |
+| `nonlinearSys.falsifyRun` | as `nonlinearSysDT.falsifyRun`, and `timeSteps` (one less than `u`), `taylorTerms`, `zonotopeOrder`, `linearStep`, `enlarge`, `fuel` | the same for the run with each input held over its step, which exists (`NonlinearSys.falsifyTreesFloat_sound`) |
+
+Fixtures 29423-29455 of `requests.jsonl` and 29723-29755 of `requests-unsound.jsonl`: `provedPoints`,
+`falsifyRun`, `nonlinDASys.newtonTest` with `inverse`, `heldCertified`, `meetHeld` and `heldByBox`.
 
 ## Self-test
 

@@ -1,17 +1,22 @@
 import CORALean.ContSet.Ellipsoid.Float.Operations.ContainsExact
 import CORALean.ContSet.Ellipsoid.Float.Operations.ContainsWeighted
+import CORALean.ContSet.Ellipsoid.Float.Operations.HeldByBox
 import CORALean.ContSet.Ellipsoid.Float.Operations.IsBadDirExact
+import CORALean.ContSet.Ellipsoid.Float.Operations.LiesAbove
+import CORALean.ContSet.Ellipsoid.Float.Operations.MeetHeld
 import CORALean.ContSet.Ellipsoid.Float.Operations.MeetsShifted
+import CORALean.ContSet.Ellipsoid.Float.Operations.PointsCertified
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.WireScalars
+import CORALean.Global.LinProg.Certify.Operations.SolveQ
 
 /-!
 # Oracle ops: verdicts on ellipsoids that exact arithmetic proves
 
-`containsExact`, `isIntersectingExact` and `isBadDirExact` of `ellipsoid.`. The operands are read as
-the rationals they are, an ellipsoid as `{"n", "Q", "q"}` with `Q` row by row. The set of
-`containsExact` is a point `{"c"}`, a zonotope `{"c", "G"}` with its generators row by row, a box
-`{"inf", "sup"}` or an ellipsoid `{"c", "Q"}`.
+`containsExact`, `isIntersectingExact`, `isBadDirExact`, `heldByBox` and `meetHeld` of `ellipsoid.`.
+The operands are read as the rationals they are, an ellipsoid as `{"n", "Q", "q"}` with `Q` row by
+row. The set of `containsExact` is a point `{"c"}`, a zonotope `{"c", "G"}` with its generators row
+by row, a box `{"inf", "sup"}` or an ellipsoid `{"c", "Q"}`.
 
 ## Inputs
 * none
@@ -110,12 +115,59 @@ private def aux_isBadDirExact (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   valueBool (Ellipsoid.isBadDirExact (← aux_tol dops req) (← aux_shape dops E "Q" n)
     (← aux_shape dops (← field req "E2") "Q" n) (← aux_vec dops req "l" n))
 
+/-- The inverse of `M` over the rationals, the zero matrix if there is none. -/
+private def aux_inverse {n : ℕ} (M : Matrix (Fin n) (Fin n) ℚ) : Matrix (Fin n) (Fin n) ℚ :=
+  let rows := Array.ofFn fun i => Array.ofFn fun j => M i j
+  let columns := Array.ofFn fun k : Fin n =>
+    (LinProg.solveQ rows (Array.ofFn fun i : Fin n => if i = k then 1 else 0) n).getD #[]
+  fun i k => (columns.getD k #[]).getD i 0
+
+/-- `ellipsoid.heldByBox`: whether the parallelotope `Z` is proved to hold `E`, of the same center
+(`Ellipsoid.heldByBox`). -/
+private def aux_heldByBox (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "heldByBox" req ["E", "Z"]
+  let E ← field req "E"
+  let Z ← field req "Z"
+  let n ← natField E "n"
+  let gs ← aux_rows dops Z "G" n
+  if gs.size ≠ n then throw s!"heldByBox: `Z` has {gs.size} generators, expected {n}"
+  -- a generator per column
+  let G : Matrix (Fin n) (Fin n) ℚ := fun i j => gs.getD j 0 i
+  valueBool (decide ((← aux_vec dops E "q" n) = (← aux_vec dops Z "c" n)) &&
+    Ellipsoid.heldByBox (Ellipsoid.shapeQ 0 (← aux_shape dops E "Q" n)) G (aux_inverse G))
+
+/-- An ellipsoid of `ellipsoid.meetHeld` with the inverse of its shape matrix. -/
+private def aux_withInverse (dops : DtypeOps 𝕋) (n : ℕ) (j : Json) : Except String
+    (Matrix (Fin n) (Fin n) ℚ × Matrix (Fin n) (Fin n) ℚ × (Fin n → ℚ)) := do
+  let Q := Ellipsoid.shapeQ 0 (← aux_shape dops j "Q" n)
+  pure (Q, aux_inverse Q, ← aux_vec dops j "q" n)
+
+/-- `ellipsoid.meetHeld`: whether `R` is proved to hold the common points of the ellipsoids `Es` and
+the halfspaces `aᵀ x ≤ hi` of `cuts`, whose `ends` are `lo` and `hi` (`Ellipsoid.meetHeld`), the
+first ellipsoid above every `lo` (`Ellipsoid.liesAbove`). The `weights` of `Es` come first. -/
+private def aux_meetHeld (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "meetHeld" req ["R", "Es", "cuts", "weights"]
+  let j ← field req "R"
+  let n ← natField j "n"
+  let R ← aux_withInverse dops n j
+  let Es ← (← arrField req "Es").toList.mapM (aux_withInverse dops n)
+  let cuts ← (← arrField req "cuts").toList.mapM fun c => do
+    let a ← aux_vec dops c "a" n
+    let ends ← aux_vec dops c "ends" 2
+    pure (a, ends 0, ends 1)
+  let w := List.ofFn (← aux_vec dops req "weights" (Es.length + cuts.length))
+  let above := match Es with
+    | [] => cuts.isEmpty
+    | E :: _ => cuts.all fun c => Ellipsoid.liesAbove E.1 E.2.2 c.1 c.2.1
+  valueBool (above && Ellipsoid.meetHeld R (Es.zip w) (cuts.zip (w.drop Es.length)))
+
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- The ops of this file, their names without the class prefix. -/
 def ellipsoidVerdictOpNames : List String :=
-  ["containsExact", "isBadDirExact", "isIntersectingExact"]
+  ["containsExact", "heldByBox", "isBadDirExact", "isIntersectingExact", "meetHeld",
+    "provedPoints"]
 
 /-- `op` of `ellipsoid.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -124,6 +176,14 @@ def handleEllipsoidVerdictOp (dops : DtypeOps 𝕋) (op : String) (req : Json) :
   | "containsExact" => some (aux_containsExact dops req)
   | "isBadDirExact" => some (aux_isBadDirExact dops req)
   | "isIntersectingExact" => some (aux_isIntersectingExact dops req)
+  | "heldByBox" => some (aux_heldByBox dops req)
+  | "meetHeld" => some (aux_meetHeld dops req)
+  -- the points, if the solutions `w` prove every one of them near `E`
+  | "provedPoints" => some (do
+    checkFields op req ["E", "points", "w", "tol"]
+    let d ← parseEllipsoid dops.readExact (← field req "E")
+    showVecPoints dops (d.E.pointsCertified (← readFloatScalar dops "tol" (← field req "tol"))
+      (← readVecPoints dops req "points" d.n) (← readVecPoints dops req "w" d.n)))
   | _ => none
 
 end CORALean.Oracle

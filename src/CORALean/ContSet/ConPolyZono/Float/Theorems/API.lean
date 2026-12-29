@@ -32,6 +32,7 @@ public import CORALean.ContSet.ConPolyZono.Float.Theorems.MtimesOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.NominalSetDependent
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.OriginExact
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.PlusOuter
+public import CORALean.ContSet.ConPolyZono.Float.Theorems.PointsCertifiedNear
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.ProjectOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.QuadMapCoraOuter
 public import CORALean.ContSet.ConPolyZono.Float.Theorems.QuadMapOuter

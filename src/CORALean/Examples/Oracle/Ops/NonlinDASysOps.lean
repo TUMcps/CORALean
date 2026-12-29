@@ -7,6 +7,7 @@ import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
 import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Global.Float.NoNaN
 import CORALean.Examples.Oracle.Ops.OpCommon
+import CORALean.Examples.Oracle.Ops.WireScalars
 import CORALean.Examples.Oracle.Ops.SetCodec
 
 /-!
@@ -222,7 +223,7 @@ def handleNonlinDASysReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 /-- `nonlinDASys.newtonTest`: `NonlinDASys.newtonTestTrees` of the stacked trees `(f, g)` over the
 stacked variables: `value = true` proves exactly one steady state within `r` of `z`. -/
 def handleNonlinDASysNewtonTest (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "newtonTest" req ["n", "p", "m", "f", "g", "tuning", "u", "z", "r"]
+  checkFields "newtonTest" req ["n", "p", "m", "f", "g", "tuning", "u", "z", "r", "inverse"]
   let k := (← natField req "n") + (← natField req "p")
   let m ← natField req "m"
   let fs ← (← arrField req "f").mapM (parseDynExpr dops k m)
@@ -230,10 +231,14 @@ def handleNonlinDASysNewtonTest (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let hs := fs ++ gs
   if h : hs.size = k then
     let f : Fin k → DynExpr 𝕋 := fun i => hs[i.val]'(lt_of_lt_of_eq i.isLt h.symm)
+    -- the inverse of the Jacobian that the caller found, trusted for nothing
+    let hint ← (fieldOpt req "inverse").mapM fun _ => do
+      let rows ← readFloatRows dops req "inverse" k
+      pure (fun i j => (rows.getD i #[]).getD j FloatOps.zero : Mat 𝕋 k k)
     pure [("value", Json.bool (NonlinDASys.newtonTestTrees (← natField req "tuning") f
       (← parseVecFixed dops.readExact m (← field req "u"))
       (← parseVecFixed dops.readExact k (← field req "z"))
-      (← dops.readExact "r" (← scalarField req "r"))))]
+      (← dops.readExact "r" (← scalarField req "r")) hint))]
   else throw s!"newtonTest: `f` and `g` have {hs.size} components, expected {k}"
 
 /-- `nonlinDASys.checkDecomposition`: whether the decomposition owns every state and every

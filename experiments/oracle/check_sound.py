@@ -65,6 +65,8 @@ arithmetic -- never floats:
   (`check_nonlinear_dt_reach`).
 * `nonlinearSysDT.observeStripBased`: the states of sampled runs without disturbances whose
   measurements are the given ones lie in the estimates (`check_nl_observe`).
+* `linearSysDT.falsifyRun`, `nonlinearSysDT.falsifyRun`: where the reply is `true`, the output at the last
+  step of the run violates the set (`check_falsified_run`).
 * `linearSysDT.observe...`: the states of sampled runs whose measurements are the given ones lie in
   the estimates (`check_dt_observe`).
 * `linearSysDT.reach`: every set reaches as far as `A R + U` of the one before (`check_dt_reach`).
@@ -4523,6 +4525,45 @@ def check_ellipsoid_plus(req, resp, fails):
     fails.append(f"{tag}: the shape is not above that of the sum")
 
 
+def check_falsified_run(op, req, resp, fails):
+    """`linearSysDT.falsifyRun` and `nonlinearSysDT.falsifyRun`: the run from `x0` under `u`, its output at the last
+    step in `H` where that is `unsafe`, else out of it, if the reply is `true` (up to 1e-9)."""
+    if not resp["value"]:
+        return
+
+    def column(M):
+        return [r[0] for r in parse_mat(M)[2]]
+
+    x, tol = column(req["x0"]), F(1, 10**9)
+    inputs = [column(u) if u["rows"] else [] for u in req["u"]]
+
+    def linear(A, B, c, u):
+        """`A x + B u + c`, what is absent zero."""
+        rows = parse_mat(req[A])[2] if A in req else [[F(i == j) for j in range(len(x))] for i in range(len(x))]
+        out = [sum(a * v for a, v in zip(r, x)) for r in rows]
+        if B in req:
+            out = [o + sum(b * v for b, v in zip(r, u)) for o, r in zip(out, parse_mat(req[B])[2])]
+        return [o + v for o, v in zip(out, column(req[c]))] if c in req else out
+
+    def step(name, u):
+        if op == "linearSysDT.falsifyRun":
+            return linear(*(("A", "B", "c") if name == "f" else ("C", "D", "k")), u)
+        return [F(eval_field(t, [dec(v) for v in x], [dec(v) for v in u])) for t in req[name]]
+
+    for u in inputs[:-1]:
+        x = step("f", u)
+    y, H = step("g", inputs[-1]), req["H"]
+    # how far each row is exceeded, the largest coefficient one
+    over = []
+    for a, b in list(zip(H["A"], H["b"])) + list(zip(H.get("Ae", []), H.get("be", []))):
+        a, b = [parse_scalar(v) for v in a], parse_scalar(b)
+        over.append(sum(v * w for v, w in zip(a, y)) - b)
+    over += [-v for v in over[len(H["A"]):]]
+    inside = max(over, default=F(-1))
+    if (inside > tol) if req.get("unsafe") else (inside < -tol):
+        fails.append(f"id {req.get('id')}: {op}: the output at the last step does not violate the set")
+
+
 def check_nonlinear_dt_reach(op, req, resp, fails):
     """`nonlinearSysDT.reach`, `reachPoly`, `nonlinearARX.reach`, `linearARX.reach`
     (`reachFloat_outer`, `reachPolyFloat_outer`): in random directions, no run from a point of the start set under inputs
@@ -6357,6 +6398,8 @@ def main() -> int:
                 check_nonlinear_dt_reach(op, req, resp, fails)
             elif op == "nonlinearSysDT.observeStripBased":
                 check_nl_observe(op, req, resp, fails)
+            elif op in ("linearSysDT.falsifyRun", "nonlinearSysDT.falsifyRun"):
+                check_falsified_run(op, req, resp, fails)
             elif op.split(".")[0] in ("linearARX", "nonlinearARX", "nonlinearSysDT") or op in (
                     "linearSysDT.simulate", "linearSysDT.computeGO", "linearSys.nonlinearSys"):
                 check_output_model(op, req, resp, fails)

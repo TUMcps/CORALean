@@ -187,3 +187,6 @@ ways, and `Zonotope.plus_outer` joins the two.
 **`enclosePoints` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): not run: no CORA claim refuted.
 
 **`isFullDim` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): isFullDim(capsule(0,1,0)) returns 0 for the segment [-1,1] in R^1 (confirmed).
+
+**`ellipsoid` — CORA.cpp's checked ellipsoid.** It is proved to hold a ball of the capsule's radius at both ends, so the capsule by convexity:
+[`Ellipsoid.containsExact_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/ContainsExactSound.lean).

@@ -549,3 +549,12 @@ an outer bound of the zonotope's, and the first has no algorithm.
 **`ellipsoid` — cora-issue, `n` dependent generators.** CORA's `@zonotope/ellipsoid.m` crashes for them. For a rank below `n` the zonotope is reduced by a QR decomposition, but the branch for `n` generators then takes `n G G'` of the unreduced `G` with the center of the reduced zonotope (the code under `if size(Z.G,2) == n`).
 
 **`ellipsoid` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): ellipsoid(zonotope(`[0;0]`,`[1 2;1 2]`)) errors: Wrong input arguments for constructor of class: ellipsoid (confirmed).
+
+**`or`, `and_`, `minkDiff` — CORA.cpp's checked sets.** An exact map between the factors proves that the result holds every operand, or the common points of the members, up to the tolerance; for `minkDiff` that the difference plus the subtrahend lies in the minuend:
+[`ExactConZonotope.heldCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/HeldCertifiedNear.lean).
+
+**`ellipsoid` — CORA.cpp's checked ellipsoid.** The outer ones are proved to hold the stored zonotope:
+[`Ellipsoid.containsExact_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/ContainsExactSound.lean).
+
+**`enclosePoints` — CORA.cpp's checked zonotope.** Exact factors prove each point within the tolerance of it, for both methods:
+[`ExactConZonotope.pointsCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/PointsCertifiedNear.lean).

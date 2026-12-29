@@ -32,6 +32,7 @@ public import CORALean.ContSet.Polygon.Float.Theorems.SubtractOuter
 public import CORALean.ContSet.Polygon.Float.Theorems.MldivideOuter
 public import CORALean.ContSet.Polygon.Float.Theorems.InnerHRepInner
 public import CORALean.ContSet.Polygon.Float.Theorems.MinkDiffInner
+public import CORALean.ContSet.Polygon.Float.Theorems.PointsCertifiedSound
 
 /-!
 # Float polygon theorems, collected

@@ -49,6 +49,7 @@ import CORALean.Examples.Oracle.Ops.ResetSoundOps
 import CORALean.Examples.Oracle.Ops.RtlOps
 import CORALean.Examples.Oracle.Ops.SignalOps
 import CORALean.Examples.Oracle.Ops.SparseMatrixOps
+import CORALean.Examples.Oracle.Ops.FalsifyRunOps
 import CORALean.Examples.Oracle.Ops.SameFunctionOps
 import CORALean.Examples.Oracle.Ops.SpectraShadowOps
 import CORALean.Examples.Oracle.Ops.SpectraShadowVerdictOps
@@ -146,8 +147,8 @@ def classOpNames : List String :=
   sparseMatrixOpNames.map ("sparseMatrix." ++ ·) ++ partitionOpNames.map ("partition." ++ ·)
   -- the discrete dynamics
   ++ markovChainOpNames.map ("markovChain." ++ ·) ++ systemBuildOpNames ++ objectBuildOpNames ++
-    isequalOpNames ++ sameFunctionOpNames ++ randPointOpNames ++ roadOpNames.map ("road." ++ ·) ++
-    queryOpNames.map ("query." ++ ·)
+    isequalOpNames ++ sameFunctionOpNames ++ falsifyRunOpNames ++ randPointOpNames ++
+      roadOpNames.map ("road." ++ ·) ++ queryOpNames.map ("query." ++ ·)
 
 /-- `"<cls>.<name>"` at the scalar `dops` names; `none` if the class does not serve it. -/
 @[noinline, nospecialize]
@@ -199,6 +200,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
     handleOutputModelOp dops cls name req
   -- the discrete-time and ARX systems
   | "linearARX" | "nonlinearARX" | "nonlinearSysDT" =>
+    (handleFalsifyRunOp dops cls name req).orElse fun _ =>
     (handleOutputModelOp dops cls name req).orElse fun _ =>
     (handleNonlinearReachDTOp dops cls name req).orElse fun _ =>
     handleSystemBuildOp dops cls name req
@@ -220,6 +222,7 @@ def handleClassOp {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToR
     handleObjectBuildOp dops cls name req
   | "linProbSys" => handleObjectBuildOp dops cls name req
   | "nonlinearSys" => (handleSameFunctionOp dops cls name req).orElse fun _ =>
+    (handleFalsifyRunOp dops cls name req).orElse fun _ =>
     handleNonlinearSysOp dops name req
   | "nonlinDASys" => (handleNonlinDASysOp dops name req).orElse fun _ =>
     handleSystemBuildOp dops cls name req

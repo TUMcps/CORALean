@@ -1,3 +1,4 @@
+import CORALean.Global.LinProg.Certify.Operations.HeldCertified
 import CORALean.Global.LinProg.Certify.Operations.Certify
 import CORALean.Global.LinProg.Certify.Operations.CertifyAffine
 import CORALean.Global.LinProg.Certify.Operations.HostContainsCertified
@@ -7,6 +8,7 @@ import CORALean.Global.LinProg.FactorPrograms
 import CORALean.ContSet.ConZonotope.Float.Operations.CutFloat
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.WireScalars
+import CORALean.Global.LinProg.Certify.Operations.PointsCertified
 
 /-!
 # `conZonotope.factorPrograms`: CORA.cpp's linear programs of a constrained zonotope
@@ -166,9 +168,43 @@ def handleConZonotopeIsFullDimExact (dops : DtypeOps 𝕋) (req : Json) : Resp :
   let tol ← readFloatScalar dops "tol" (← field req "tol")
   valueBool (HostConZonotope.isFullDimCertified tol Z.exact Z)
 
+/-- `conZonotope.heldCertified`: whether `T` is proved to hold `S`, or the `members` of a bundle,
+moved by `shift`, up to `reach` (`ExactConZonotope.heldCertified_near`). -/
+def handleConZonotopeHeld (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "heldCertified" req ["S", "members", "shift", "T", "reach", "beta", "gamma", "M", "N",
+    "P", "Q"]
+  let T := (← readHostConZonotope dops (← field req "T")).exact
+  let S₀ ← match fieldOpt req "S" with
+    | some j => HostConZonotope.exact <$> readHostConZonotope dops j
+    | none => do
+      let Zs ← (← arrField req "members").mapM (readHostConZonotope dops)
+      if Zs.any fun Z => Z.n ≠ T.n || !Z.b.isEmpty then
+        throw "heldCertified: the members are zonotopes of the dimension of `T`"
+      pure (HostConZonotope.exactBundle T.n Zs)
+  if S₀.n ≠ T.n then throw s!"heldCertified: `S` has {S₀.n} dimensions, `T` {T.n}"
+  -- the center of the set that is held
+  let shift := (← readFloatScalars dops req "shift").map ToRat.toRat
+  let S := { S₀ with c := (List.range T.n).toArray.map fun i => S₀.c.getD i 0 + shift.getD i 0 }
+  -- the tolerance; the hints: the map and the weights of the constraints of `S`
+  let rows := fun name k => do
+    pure ((← readFloatRows dops req name k).map (·.map (ToRat.toRat (𝕋 := 𝕋))))
+  let reach := ToRat.toRat (← readFloatScalar dops "reach" (← field req "reach"))
+  let beta := (← readFloatScalars dops req "beta").map (ToRat.toRat (𝕋 := 𝕋))
+  valueBool (S.heldCertified T (Array.replicate T.n reach) beta (← rows "gamma" T.m)
+    (← rows "M" S.b.size) (← rows "N" S.b.size) (← rows "P" S.b.size) (← rows "Q" S.b.size))
+
+/-- `conZonotope.provedPoints`: the points, if the solver's `factors`, a row each, prove every one
+of them near `Z` (`ExactConZonotope.pointsCertified`). -/
+def handleConZonotopeProvedPoints (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "provedPoints" req ["Z", "points", "factors", "tol"]
+  let Z ← readHostConZonotope dops (← field req "Z")
+  showPoints dops (Z.exact.pointsCertified (← readFloatScalar dops "tol" (← field req "tol"))
+    (← readPoints dops req Z.n) (← readFloatRows dops req "factors" Z.m))
+
 /-- The ops of this file, without the `conZonotope.` prefix. -/
 def conZonotopeProgramOpNames : List String :=
-  ["factorPrograms", "cut", "containsExact", "isFullDimExact"]
+  ["factorPrograms", "cut", "containsExact", "isFullDimExact", "provedPoints",
+    "heldCertified"]
 
 /-- `op` of `conZonotope.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -178,6 +214,8 @@ def handleConZonotopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json)
   | "cut" => some (handleConZonotopeCut dops req)
   | "containsExact" => some (handleConZonotopeContainsExact dops req)
   | "isFullDimExact" => some (handleConZonotopeIsFullDimExact dops req)
+  | "provedPoints" => some (handleConZonotopeProvedPoints dops req)
+  | "heldCertified" => some (handleConZonotopeHeld dops req)
   | _ => none
 
 end CORALean.Oracle

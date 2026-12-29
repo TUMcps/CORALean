@@ -214,3 +214,9 @@ to lie in `P₁`.
 **`minus` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): minus(polygon,polygon) errors: Unrecognized function or variable 'S' (confirmed).
 
 **`compact_` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): three squares of area 6, at `[0;0]`, `[3;0]` and `[8;5]`, have area 14.18 after compact(P,'douglasPeucker',0.5) (confirmed).
+
+**`randPoint_` — CORA.cpp's checked points.** Each point is in a triangle of a convex piece, by orientations that round against it:
+[`Polygon.pointsCertified_sound`](../../../src/CORALean/ContSet/Polygon/Float/Theorems/PointsCertifiedSound.lean).
+
+**`enclosePoints` — CORA.cpp's checked hull.** Each point is in a triangle of the hull, which grows by rounding until this holds:
+[`Polygon.pointsCertified_sound`](../../../src/CORALean/ContSet/Polygon/Float/Theorems/PointsCertifiedSound.lean).

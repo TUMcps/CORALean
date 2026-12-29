@@ -248,3 +248,16 @@ all of them and zonotopes by [`Ellipsoid.containsExact_sound`](../../../src/CORA
 [`Ellipsoid.containsWeighted_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/ContainsWeightedSound.lean); at tolerance zero by [`Ellipsoid.shapeQ_zero`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/ShapeQZero.lean) in the ellipsoid itself.
 Two ellipsoids are apart by [`Ellipsoid.meetsShifted_apart`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/MeetsShiftedApart.lean), a direction is bad by
 [`Ellipsoid.isBadDirExact_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/IsBadDirExactSound.lean).
+
+**`randPoint_` — CORA.cpp's checked points.** Each point `p` comes with `w`, `Q w` near `p - q`, for which the exact quadratic form shows it within the tolerance of the set:
+[`Ellipsoid.pointsCertified_near`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/PointsCertifiedNear.lean).
+
+**`or`, `convHull_`, `enclose` — CORA.cpp's checked ellipsoids.** The result is proved to hold both ellipsoids:
+[`Ellipsoid.containsExact_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/ContainsExactSound.lean).
+
+**`and_` — CORA.cpp's checked ellipsoid.** The outer one is a member of the family of the weighted forms of its operands, a halfspace taken as the strip up to the end of the ellipsoid. Weights over the rationals prove that it holds the common points:
+[`Ellipsoid.meetHeld_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/MeetHeldSound.lean) with
+[`Ellipsoid.liesAbove_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/LiesAboveSound.lean) for the end.
+
+**`zonotope` — CORA.cpp's checked box.** The inverse of its generators gives the factors of a point, none above one:
+[`Ellipsoid.heldByBox_sound`](../../../src/CORALean/ContSet/Ellipsoid/Float/Theorems/HeldByBoxSound.lean).

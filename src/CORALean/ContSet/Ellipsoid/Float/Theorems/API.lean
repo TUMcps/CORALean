@@ -20,6 +20,7 @@ public import CORALean.ContSet.Ellipsoid.Float.Theorems.EncloseOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.EnclosePointsCovMem
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.ExcludesPointSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.ExistsBallOfStrip
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.HeldByBoxSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.HoldsOffsetSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.HoldsShiftedSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.InflateSubPosSemidef
@@ -32,6 +33,8 @@ public import CORALean.ContSet.Ellipsoid.Float.Theorems.IsGoodDirSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.IsOuterFactorSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.IsPsdSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.IsequalSound
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.LiesAboveSound
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.MeetHeldSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.MeetsShiftedApart
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.MemNominalSet
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.MinkDiffPointOuter
@@ -46,6 +49,7 @@ public import CORALean.ContSet.Ellipsoid.Float.Theorems.PdCheckSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.PlusHalderOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.PlusOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.PlusWithinOuter
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.PointsCertifiedNear
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.PolygonInner
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.ProjectOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.PsdCheckSound

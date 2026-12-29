@@ -65,3 +65,6 @@ loop of the printed path with a counterexample theorem.
 
 
 **`reach` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): reach(nonlinearSysDT(@(x,u) x(1)+1+0*u(1),1,1,1),params,options,unsafe set [-0.5,0.5]) with R0={0} returns res = 1 (confirmed).
+
+**`falsify` — CORA.cpp's checked run.** The boxes of the simulation hold the run, and the output's box violates the specification:
+[`NonlinearSysDT.falsifyDynExpr_sound`](../../../src/CORALean/ContDynamics/NonlinearSysDT/Theorems/FalsifyDynExprSound.lean).

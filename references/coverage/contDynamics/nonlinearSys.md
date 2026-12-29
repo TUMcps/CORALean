@@ -312,3 +312,6 @@ error), with a theorem for any list that contains `timeStepInner` (read from the
 ([`DynExpr.eval_eq_of_within`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprEvalEqOfWithin.lean)):
 [`DynExpr.sameFunction_eval`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprSameFunctionEval.lean), by the terms of the polynomials
 ([`DynExpr.terms_eval`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/DynExprTermsEval.lean)).
+
+**`falsify` — CORA.cpp's checked run.** The run from the start state under the held inputs exists and its output at the end violates the specification, by the reach from that state alone:
+[`NonlinearSys.falsifyTreesFloat_sound`](../../../src/CORALean/ContDynamics/NonlinearSys/Theorems/FalsifyTreesFloatSound.lean).

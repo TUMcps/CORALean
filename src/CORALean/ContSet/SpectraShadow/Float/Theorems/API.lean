@@ -36,6 +36,7 @@ public import CORALean.ContSet.SpectraShadow.Float.Theorems.ToRealMatConstZero
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.IsFullDimSound
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.LmiHoldsSound
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.PointCertifiedSound
+public import CORALean.ContSet.SpectraShadow.Float.Theorems.PointsCertifiedNear
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.SupportCertifiedOuter
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.ZonotopeCertifiedOuter
 
