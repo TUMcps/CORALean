@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.PolyZonotope.Float.Theorems.PolyExprsHasDerivAt
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.RandPointFloatMem
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.AbsLeErrorBound
 public import CORALean.ContSet.PolyZonotope.Float.Theorems.AddedTermsHessianOuter

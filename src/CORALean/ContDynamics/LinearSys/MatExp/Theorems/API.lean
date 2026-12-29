@@ -91,6 +91,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpIntervalWOuter
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpMatZonoEnclosure
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpMatZonoEnclosureFloat
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpMatZonoIndependentMixedFloatOuter
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpMatZonoMixedFloatOuter
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpMatZonoPartialSumFloatMem
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpMatZonoRemainder
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpMatZonoRemainderFloat
@@ -124,6 +125,7 @@ public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpmFromOuter
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpmIndPolytopeOuter
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpmMixedMatZonoOuter
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpmMixedOuter
+public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpmNormInfFloatLe
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpmOneParamFloatOuter
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpmOuter
 public import CORALean.ContDynamics.LinearSys.MatExp.Theorems.ExpmTermsMem
