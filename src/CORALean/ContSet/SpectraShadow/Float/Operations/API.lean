@@ -27,6 +27,7 @@ public import CORALean.ContSet.SpectraShadow.Float.Operations.ContainsCertified
 public import CORALean.ContSet.SpectraShadow.Float.Operations.SingletonOne
 public import CORALean.ContSet.SpectraShadow.Float.Operations.HyperplaneOne
 public import CORALean.ContSet.SpectraShadow.Float.Operations.ConvHull
+public import CORALean.ContSet.SpectraShadow.Float.Operations.DualCertificate
 public import CORALean.ContSet.SpectraShadow.Float.Operations.ImpliedRows
 public import CORALean.ContSet.SpectraShadow.Float.Operations.InteriorCertified
 public import CORALean.ContSet.SpectraShadow.Float.Operations.Or

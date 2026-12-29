@@ -17,6 +17,7 @@ public import CORALean.Global.LinProg.Certify.Operations.KeepRowsCertified
 public import CORALean.Global.LinProg.Certify.Operations.MemberCertified
 public import CORALean.Global.LinProg.Certify.Operations.NegativeDirection
 public import CORALean.Global.LinProg.Certify.Operations.OfHalfspaces
+public import CORALean.Global.LinProg.Certify.Operations.RatBelow
 public import CORALean.Global.LinProg.Certify.Operations.RepairFactors
 public import CORALean.Global.LinProg.Certify.Operations.RepairRows
 public import CORALean.Global.LinProg.Certify.Operations.RowFollows

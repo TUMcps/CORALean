@@ -45,6 +45,7 @@ public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExpr
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprEval
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprIsRegularAt
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprIsInDomain
+public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExprWithin
 public import CORALean.ContDynamics.NonlinearSys.Definitions.FloatThirdModel
 
 /-!

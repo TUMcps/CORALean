@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContDynamics.NonlinearSys.Operations.DynExprSame
 public import CORALean.ContDynamics.NonlinearSys.Definitions.DynExpr
 public import CORALean.Global.Float.Interfaces
 public import Mathlib.Data.Rat.Defs
@@ -8,25 +9,25 @@ public import CORALean.Global.StepOf
 @[expose] public section
 
 /-!
-# `DynExpr.terms`: a polynomial tree multiplied out
+# An expression multiplied out
 
-The terms of a tree of constants, variables, sums, differences, products, quotients by a constant
-and powers up to 16, over the rationals: a coefficient beside one exponent per variable, every
-monomial once and none with the coefficient zero. Two such trees are the same polynomial if and
-only if their difference has no term.
+The expression as a sum of terms with rational coefficients: a polynomial in the states, the inputs
+and the operations of a list, `sin` of something for example. A quotient is multiplied out if its
+divisor is a number, a power up to 16. As CORA.cpp's `aux_terms`.
 
 ## Inputs
-* `n` – dimension
+* `n` – number of states
 * `m` – number of inputs
 
 ## Output
-* the terms, the states before the inputs; none for another tree, or for more than 4096 products of
-  terms
+* for the operations that count as variables, after the states and the inputs, and an expression:
+  its terms, each the exponents of the variables and the coefficient; none for an operation that is
+  not in the list, and where a product has more than 4096 pairs of terms
 -/
 
 -- Authors:       Claude Opus 5.6
 -- Written:       29-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -74,6 +75,13 @@ def DynExpr.step_pow (N : ℕ) (s : List (Array ℕ × ℚ)) : ℕ → Option (L
 def DynExpr.step_var (N i : ℕ) : List (Array ℕ × ℚ) :=
   if i < N then [(Array.ofFn fun j : Fin N => if j.val = i then 1 else 0, 1)] else []
 
+/-- The variable of an operation that is not multiplied out: those of the list come after the states
+and the inputs. -/
+@[step_of DynExpr.terms]
+def DynExpr.step_operation (n m : ℕ) (A : List (DynExpr 𝕋)) (f : DynExpr 𝕋) :
+    Option (List (Array ℕ × ℚ)) :=
+  (A.findIdx? fun a => a.same f).map fun k => step_var (n + m + A.length) (n + m + k)
+
 /-- The number that the terms are, if they have no variable. -/
 @[step_of DynExpr.terms]
 def DynExpr.step_constant (N : ℕ) : List (Array ℕ × ℚ) → Option ℚ
@@ -83,24 +91,27 @@ def DynExpr.step_constant (N : ℕ) : List (Array ℕ × ℚ) → Option ℚ
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-def DynExpr.terms (n m : ℕ) : DynExpr 𝕋 → Option (List (Array ℕ × ℚ))
-  | .zero => some []
-  | .one => some (step_insert (Array.replicate (n + m) 0) 1 [])
-  | .const c => some (step_insert (Array.replicate (n + m) 0) (ToRat.toRat c) [])
-  | .x i => some (if i < n then step_var (n + m) i else [])
-  | .u j => some (step_var (n + m) (n + j))
-  | .neg a => (terms n m a).map fun s => step_addScaled (n + m) #[] (-1) s []
-  | .add a b => (terms n m a).bind fun s =>
-    (terms n m b).map fun t => step_addScaled (n + m) #[] 1 t s
-  | .sub a b => (terms n m a).bind fun s =>
-    (terms n m b).map fun t => step_addScaled (n + m) #[] (-1) t s
-  | .mul a b => (terms n m a).bind fun s => (terms n m b).bind fun t => step_mul (n + m) s t
-  -- a quotient by a constant only
-  | .div a b => (terms n m a).bind fun s => (terms n m b).bind fun t =>
-    (step_constant (n + m) t).map fun q => step_addScaled (n + m) #[] q⁻¹ s []
-  | .pow a k => if 0 ≤ k ∧ k ≤ 16 then
-      (terms n m a).bind fun s => step_pow (n + m) s k.toNat else none
-  | _ => none
+def DynExpr.terms (n m : ℕ) : List (DynExpr 𝕋) → DynExpr 𝕋 → Option (List (Array ℕ × ℚ))
+  | _, .zero => some []
+  | A, .one => some (step_insert (Array.replicate (n + m + A.length) 0) 1 [])
+  | A, .const c => some (step_insert (Array.replicate (n + m + A.length) 0) (ToRat.toRat c) [])
+  | A, .x i => some (if i < n then step_var (n + m + A.length) i else [])
+  | A, .u j => some (if j < m then step_var (n + m + A.length) (n + j) else [])
+  | A, .neg a => (terms n m A a).map fun s => step_addScaled (n + m + A.length) #[] (-1) s []
+  | A, .add a b => (terms n m A a).bind fun s =>
+    (terms n m A b).map fun t => step_addScaled (n + m + A.length) #[] 1 t s
+  | A, .sub a b => (terms n m A a).bind fun s =>
+    (terms n m A b).map fun t => step_addScaled (n + m + A.length) #[] (-1) t s
+  | A, .mul a b => (terms n m A a).bind fun s =>
+    (terms n m A b).bind fun t => step_mul (n + m + A.length) s t
+  -- a quotient by a number, a power up to 16
+  | A, .div a b => match (terms n m [] b).bind (step_constant (n + m)) with
+    | some q => (terms n m A a).map fun s => step_addScaled (n + m + A.length) #[] q⁻¹ s []
+    | none => step_operation n m A (.div a b)
+  | A, .pow a k => if 0 ≤ k ∧ k ≤ 16 then
+      (terms n m A a).bind fun s => step_pow (n + m + A.length) s k.toNat
+    else step_operation n m A (.pow a k)
+  | A, f => step_operation n m A f
 
 end CORALean
 

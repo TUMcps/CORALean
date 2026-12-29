@@ -10,6 +10,7 @@ public import CORALean.ContSet.SpectraShadow.Float.Theorems.ContainsPointSound
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.ConvHullOuter
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.Convex
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.DualBoundLe
+public import CORALean.ContSet.SpectraShadow.Float.Theorems.DualCertificateOuter
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.EmptyExact
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.GenerateESumRepExact
 public import CORALean.ContSet.SpectraShadow.Float.Theorems.ImpliedRowsSound

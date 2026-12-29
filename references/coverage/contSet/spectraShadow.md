@@ -143,10 +143,12 @@ holds for every point (weak duality). No equality claimed.
 
 **`generateRandom` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): after rng(1), three calls of spectraShadow.generateRandom('Dimension',2,'IsBounded',false,'IsDegenerate',true) return generator matrices of rank 2 (confirmed).
 
-**`contains_`, `isFullDim`, `isBounded`, `representsa_`, `supportFunc_`, `interval`, `zonotope` — CORA.cpp's checked programs.** CORA.cpp splits the inequality into linear rows where it can. By rows alone the bounds are proved by linear programs:
+**`contains_`, `isFullDim`, `isBounded`, `representsa_`, `supportFunc_`, `interval`, `polytope`, `zonotope` — CORA.cpp's checked programs.** CORA.cpp splits the inequality into linear rows where it can and proves the bounds by linear programs over them. With semidefinite blocks a dual matrix over the rationals proves each bound, and that the set is empty: CORA.cpp solves the dual program with a small shift and moves the result onto the equations, here all of it is checked
+([`SpectraShadow.dualCertificate_outer`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/DualCertificateOuter.lean), rounded by
+[`LinProg.ratBelow_le`](../../../src/CORALean/Global/LinProg/Certify/Theorems/RatBelowLe.lean)). Either way:
 [`SpectraShadow.supportCertified_outer`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/SupportCertifiedOuter.lean),
 [`SpectraShadow.boundedCertified_sound`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/BoundedCertifiedSound.lean),
 [`SpectraShadow.pointCertified_sound`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/PointCertifiedSound.lean) and
-[`SpectraShadow.zonotopeCertified_outer`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/ZonotopeCertifiedOuter.lean). With semidefinite blocks too, `true` is proved by variables checked over the rationals:
+[`SpectraShadow.zonotopeCertified_outer`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/ZonotopeCertifiedOuter.lean). `true` is proved by variables checked over the rationals:
 [`SpectraShadow.containsCertified_near`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/ContainsCertifiedNear.lean) and
 [`SpectraShadow.interiorCertified_sound`](../../../src/CORALean/ContSet/SpectraShadow/Float/Theorems/InteriorCertifiedSound.lean).

@@ -23,7 +23,7 @@ The matching pairs every constraint of either list with one that says the same.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       29-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -57,7 +57,7 @@ private theorem LevelSet.aux_matched {cs ds : List (DynExpr 𝕋 × CompOp)}
     obtain ⟨hlt, hp, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hj
     rw [Bool.and_eq_true, decide_eq_true_eq] at hp
     -- the pair says the same, the rest by induction
-    have he := DynExpr.sameFunction_eval hp.2 x (Fin.elim0 : Vec ℝ 0)
+    have he := DynExpr.sameFunction_eval le_rfl hp.2 x (Fin.elim0 : Vec ℝ 0)
     have hperm : ds.Perm (ds[j] :: ds.eraseIdx j) := (List.getElem_cons_eraseIdx_perm hlt).symm
     rw [List.forall_mem_cons, ih h, he, hp.1]
     refine (List.forall_mem_cons

@@ -175,10 +175,15 @@ public import CORALean.HybridDynamics.Theorems.LinearResetSynchronizeCoraApply
 public import CORALean.HybridDynamics.Theorems.NonlinearResetResolveCoraApply
 public import CORALean.HybridDynamics.Theorems.InstantJumpsSpec
 public import CORALean.HybridDynamics.Theorems.StoredAutomatonIsequalFloatExact
+public import CORALean.HybridDynamics.Theorems.StoredAutomatonIsequalFloatWithin
 public import CORALean.HybridDynamics.Theorems.StoredFieldsIsequalFloatExact
+public import CORALean.HybridDynamics.Theorems.StoredFieldsIsequalFloatWithin
 public import CORALean.HybridDynamics.Theorems.StoredLocationIsequalFloatExact
+public import CORALean.HybridDynamics.Theorems.StoredLocationIsequalFloatWithin
 public import CORALean.HybridDynamics.Theorems.StoredParallelIsequalFloatExact
+public import CORALean.HybridDynamics.Theorems.StoredParallelIsequalFloatWithin
 public import CORALean.HybridDynamics.Theorems.StoredTransitionIsequalFloatExact
+public import CORALean.HybridDynamics.Theorems.StoredTransitionIsequalFloatWithin
 
 /-!
 # What a hybrid run guarantees, collected

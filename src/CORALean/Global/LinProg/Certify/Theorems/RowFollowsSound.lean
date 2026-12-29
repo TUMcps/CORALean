@@ -1,6 +1,7 @@
 module
 
 public import CORALean.Global.LinProg.Certify.Operations.RowFollows
+public import CORALean.Global.LinProg.Certify.Theorems.RowSizeEqNorm
 public import CORALean.Global.LinProg.Certify.Theorems.CertifySound
 
 @[expose] public section
@@ -9,7 +10,7 @@ public import CORALean.Global.LinProg.Certify.Theorems.CertifySound
 # A row proved to follow holds at every point of the program
 
 Every point of the program satisfies `aᵀx ≤ v` for a `v` that is at most `b`, or, with a positive
-tolerance only, agrees with `b` up to it.
+tolerance only, exceeds `b` by the tolerance in the units of the row.
 
 ## Inputs
 * `lp` – the program
@@ -26,7 +27,7 @@ tolerance only, agrees with `b` up to it.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       28-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -70,6 +71,23 @@ private theorem aux_cost {n : ℕ} (a : Array 𝕋) (x : Fin n → ℝ) : -- ---
   rw [this, neg_mul]
 
 
+/-- The excess that passes, with the larger offset for the smaller one. -/
+private theorem aux_near {tol v b : 𝕋} {n : ℕ} {a : Array 𝕋}
+    (h : step_nearOffset tol (rowSize n a) v b = true) : -- --- CONCL ---
+    toReal v ≤ toReal b + max (toReal tol) 0 *
+      max ‖fun j : Fin n => toReal (a.getD j zero)‖ |toReal b| := by -- --- PROOF ---
+  simp only [step_nearOffset, Bool.and_eq_true, decide_eq_true_eq] at h
+  have ht := toReal_lt_of_ltStrict h.1
+  rw [toReal_zero] at ht
+  have hq := (Rat.cast_le (K := ℝ)).mpr h.2
+  push_cast at hq
+  simp only [ToRat.toReal_toRat, rowSize_eq_norm] at hq
+  rw [max_eq_left ht.le]
+  have := mul_le_mul_of_nonneg_left (max_le_max (le_refl ‖fun j : Fin n => toReal (a.getD j zero)‖)
+    (min_le_right |toReal v| |toReal b|)) ht.le
+  linarith
+
+
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem rowFollows_sound {lp : LinProg 𝕋} {tol : 𝕋} {a : Array 𝕋} {b : 𝕋}
@@ -77,7 +95,8 @@ theorem rowFollows_sound {lp : LinProg 𝕋} {tol : 𝕋} {a : Array 𝕋} {b : 
     lp.Feasible = ∅ ∨ ∃ v : 𝕋,
       (∀ x ∈ lp.Feasible, ∑ j : Fin lp.n, toReal (a.getD j zero) * x j ≤ toReal v) ∧
         (le v b = true ∨
-          ltStrict zero tol = true ∧ withinTolMul tol v b = true) := by -- --- PROOF ---
+          toReal v ≤ toReal b + max (toReal tol) 0 *
+            max ‖fun j : Fin lp.n => toReal (a.getD j zero)‖ |toReal b|) := by -- --- PROOF ---
   unfold rowFollows at h
   split at h
   · rename_i q hq
@@ -87,7 +106,7 @@ theorem rowFollows_sound {lp : LinProg 𝕋} {tol : 𝕋} {a : Array 𝕋} {b : 
     · exact Or.inl (hs.2.2.2 he)
     -- the certified bound of the cost, read as one of the row
     · obtain ⟨v, hv, hle⟩ := (Option.any_eq_true _ _).mp hv
-      refine Or.inr ⟨neg v, fun x hx => ?_, by simpa using hle⟩
+      refine Or.inr ⟨neg v, fun x hx => ?_, ((Bool.or_eq_true _ _).mp hle).imp id aux_near⟩
       have hlow := hs.1 v hv x hx
       rw [aux_certify_cost lp _ hq, aux_cost] at hlow
       rw [toReal_neg]

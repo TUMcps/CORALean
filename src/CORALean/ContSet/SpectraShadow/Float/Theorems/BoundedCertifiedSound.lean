@@ -12,6 +12,7 @@ public import Mathlib.Data.Finset.Lattice.Fold
 ## Inputs
 * `S` – spectrahedral shadow
 * `H` – the rows of its inequality
+* `Y` – the dual matrices, for the axis `i` upward at `2i`, downward at `2i + 1`
 
 ## Hypotheses
 * `h` – the answer is `true`
@@ -22,7 +23,7 @@ public import Mathlib.Data.Finset.Lattice.Fold
 
 -- Authors:       Claude Opus 5.6
 -- Written:       28-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -38,15 +39,16 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ToRat 𝕋] 
 -- =======================================  MAIN THEOREM  ======================================= --
 
 theorem SpectraShadow.boundedCertified_sound {S : SpectraShadow 𝕋 (Vec 𝕋 n)} {H : HalfspaceRows 𝕋}
-    (h : S.boundedCertified H = true) : -- --- CONCL ---
+    {Y : ℕ → Option (Array (Array ℚ))} (h : S.boundedCertified H Y = true) : -- --- CONCL ---
     ∃ r : ℝ, ∀ x ∈ InflatedContSet.nominalSet S, ∀ i, |x i| ≤ r := by -- --- PROOF ---
   simp only [SpectraShadow.boundedCertified, List.all_eq_true, List.mem_finRange, true_implies,
     List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at h
   -- a bound of `s x i` for each axis and sign
-  have key : ∀ (i : Fin n) (s : 𝕋), (match S.supportCertified H (Pi.single i s) with
+  have key : ∀ (i : Fin n) (s : 𝕋) (Y : Option (Array (Array ℚ))),
+      (match S.supportCertified H Y (Pi.single i s) with
       | .ok q => q.lower.isSome || q.empty
       | .error _ => false) = true →
-      ∃ r : ℝ, ∀ x ∈ InflatedContSet.nominalSet S, toReal s * x i ≤ r := fun i s hs => by
+      ∃ r : ℝ, ∀ x ∈ InflatedContSet.nominalSet S, toReal s * x i ≤ r := fun i s Y hs => by
     split at hs
     · rename_i q hq
       obtain ⟨hb, he⟩ := SpectraShadow.supportCertified_outer hq
@@ -60,8 +62,8 @@ theorem SpectraShadow.boundedCertified_sound {S : SpectraShadow 𝕋 (Vec 𝕋 n
           Pi.single_eq_same]
       · exact ⟨0, fun x hx => by rw [he hs] at hx; exact hx.elim⟩
     · simp at hs
-  choose u hu using fun i => key i one (h i).1
-  choose l hl using fun i => key i (neg one) (h i).2
+  choose u hu using fun i => key i one _ (h i).1
+  choose l hl using fun i => key i (neg one) _ (h i).2
   -- the sum of the magnitudes is above each of them
   refine ⟨∑ i, (|u i| + |l i|), fun x hx i => ?_⟩
   have h1 := hu i x hx

@@ -4,6 +4,7 @@ public import CORALean.Global.LinProg.Certify.Definitions.IndexedProgram
 public import CORALean.Global.LinProg.HalfspaceRows
 public import CORALean.Global.LinProg.LinearProgram
 public import CORALean.Global.Float.FloatOps
+public import CORALean.Global.Float.Interfaces
 
 @[expose] public section
 
@@ -103,6 +104,17 @@ def rowsEq (lp : LinProg 𝕋) : ℕ := if lp.Aeq.isEmpty then 0 else lp.beq.siz
 
 /-- The number of inequality rows the solver reads: none without `Aineq`. -/
 def rowsIneq (lp : LinProg 𝕋) : ℕ := if lp.Aineq.isEmpty then 0 else lp.bineq.size
+
+
+-- ========================================  `rowSize`  ========================================= --
+-- Authors:       Claude Opus 5.6
+-- Written:       29-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The magnitude of the largest of the first `n` coefficients of a row, exactly. -/
+def rowSize [SoundFloatArithmetic 𝕋] [ToRat 𝕋] (n : ℕ) (a : Array 𝕋) : ℚ :=
+  ((List.range n).map fun j => |ToRat.toRat (a.getD j zero)|).foldr max 0
 
 
 -- ========================================  `upperAt`  ========================================= --

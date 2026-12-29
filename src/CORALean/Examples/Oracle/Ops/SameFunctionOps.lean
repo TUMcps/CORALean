@@ -18,7 +18,7 @@ and `compactExact` of `levelSet.`; the functions are trees as in `nonlinearSys`.
 
 -- Authors:       Claude Opus 5.6
 -- Written:       29-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -43,14 +43,18 @@ private def aux_constraints (dops : DtypeOps 𝕋) (req : Json) (n : ℕ) (f ops
   pure (fs.zip cs).toList
 
 /-- `isequalExact` of two lists of functions of `n` states and `m` inputs: `value` is `true` if
-they are pairwise the same (`DynExpr.sameFunction_eval`). -/
+they are pairwise the same up to the tolerance `tol`, none without it
+(`DynExpr.sameFunction_within`, `DynExpr.sameFunction_eval` without a tolerance). -/
 private def aux_functions (dops : DtypeOps 𝕋) (req : Json) : Resp := do
-  checkFields "isequalExact" req ["n", "m", "f", "g"]
+  checkFields "isequalExact" req ["n", "m", "f", "g", "tol"]
   let n ← natField req "n"
   let m ← natField req "m"
+  let tol ← match fieldOpt req "tol" with
+    | some t => readFloatScalar dops "tol" t
+    | none => pure zero
   let f ← (← arrField req "f").mapM (parseDynExpr dops n m)
   let g ← (← arrField req "g").mapM (parseDynExpr dops n m)
-  valueBool (f.size == g.size && (f.zip g).all fun (a, b) => a.sameFunction n m b)
+  valueBool (f.size == g.size && (f.zip g).all fun (a, b) => a.sameFunction n m (ToRat.toRat tol) b)
 
 /-- `levelSet.isequalExact` (`LevelSet.isequalTrees_exact`). -/
 private def aux_isequal (dops : DtypeOps 𝕋) (req : Json) : Resp := do
