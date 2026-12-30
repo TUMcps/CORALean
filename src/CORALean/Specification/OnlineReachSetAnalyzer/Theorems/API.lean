@@ -2,6 +2,7 @@ module
 
 public import CORALean.Specification.OnlineReachSetAnalyzer.Theorems.Basic
 public import CORALean.Specification.OnlineReachSetAnalyzer.Theorems.EvaluateExactSound
+public import CORALean.Specification.OnlineReachSetAnalyzer.Theorems.FormulaHoldsSound
 public import CORALean.Specification.OnlineReachSetAnalyzer.Theorems.ForcePropagationFloatSpec
 public import CORALean.Specification.OnlineReachSetAnalyzer.Theorems.ForcePropagationSpec
 public import CORALean.Specification.OnlineReachSetAnalyzer.Theorems.GetVerdictAp

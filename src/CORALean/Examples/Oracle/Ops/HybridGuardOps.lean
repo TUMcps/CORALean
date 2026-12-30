@@ -5,6 +5,7 @@ import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.HybridDynamics.Theorems.GuardRegionCutFloatOuter
 import CORALean.HybridDynamics.Theorems.GuardRegionInwardFloatSound
 import CORALean.HybridDynamics.Theorems.GuardRegionMissFloatSound
+import CORALean.HybridDynamics.Theorems.LocationGuardLevelSetFloatOuter
 
 /-!
 # Guards and invariants that are level sets: CORA's steps of a nonlinear location
@@ -110,6 +111,27 @@ def handleLocationGuardCut (dops : DtypeOps 𝕋) (req : Json) : Resp := do
     match G.cutFloat p k roots tol (hashedColumnOrder #[]) .zonoGirard (fun _ _ => []) R₀ Rs with
     | some (some S) => pure [("Z", printPolyZonotope dops.showExact S)]
     | _ => pure [("Z", Json.null)]
+
+/-- `location.guardIntersect_levelSet`: `Location.guardIntersectLevelSetFloat` of the zonotopes
+`R` of a crossing with the guard `f = 0`. -/
+def handleGuardIntersectLevelSet (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "guardIntersect_levelSet" req ["n", "f", "R", "tol", "p", "k", "steps"]
+  let n ← natField req "n"
+  let f ← parseDynExpr dops n 0 (← field req "f")
+  let Rs ← (← arrField req "R").toList.mapM (parseZonotopeFixed dops.readExact n)
+  let tol ← dops.readExact "tol" (← scalarField req "tol")
+  let p ← if (fieldOpt req "p").isSome then natField req "p" else pure 20
+  let k ← if (fieldOpt req "k").isSome then natField req "k" else pure 8
+  let steps ← if (fieldOpt req "steps").isSome then natField req "steps" else pure 60
+  match Rs with
+  | [] => throw "guardIntersect_levelSet: `R` needs a set"
+  | Z₀ :: Zs =>
+    match Location.guardIntersectLevelSetFloat p k steps f tol (hashedColumnOrder #[]) Z₀ Zs with
+    | none => pure [("empty", Json.bool true), ("box", Json.bool false)]
+    | some (.inl B) => pure [("empty", Json.bool false), ("box", Json.bool true),
+        ("lo", printVec dops.showExact B.inf), ("hi", printVec dops.showExact B.sup)]
+    | some (.inr P) => pure [("empty", Json.bool false), ("box", Json.bool false),
+        ("Z", printPolyZonotope dops.showExact P)]
 
 /-- `location.guardMiss`: `GuardRegion.missFloat`, per set of `R` whether it is proved clear of the
 region. -/

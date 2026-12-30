@@ -66,6 +66,8 @@ def STL.Tree.step_sampledRewriteFloat : ℕ → STL.Tree 𝕋 𝕋 n → Option 
     let G (ψ : STL.Tree 𝕋 𝕋 n) : STL.Tree 𝕋 𝕋 n := .globally zero one ψ
     let X (ψ : STL.Tree 𝕋 𝕋 n) : STL.Tree 𝕋 𝕋 n := .next one ψ
     let isStep (a b : 𝕋) : Bool := isZero a && eq b one
+    -- a release from one step on: the time 1 may be the release's own, so no disjunct looks there
+    let early (a : 𝕋) : Bool := ExactLe.le a one
     -- an until or release under one step of finally or globally
     let binaryUnder (a b : 𝕋) : STL.Tree 𝕋 𝕋 n → Bool
       | .until _ d _ _ | .release _ d _ _ => !ExactLe.le d zero && isStep a b
@@ -81,7 +83,7 @@ def STL.Tree.step_sampledRewriteFloat : ℕ → STL.Tree 𝕋 𝕋 n → Option 
         let rel := F (.release (maximum (dec c) zero) (dec d) p1 p2)
         rw (if isZero c then
             .or (F (.and p1 p2)) (.and (G p2) (X (.and p2 (.or p1 (.and (G p2) rel)))))
-          else .or (F p1) (X (.or (.or p1 (F p1)) rel)))
+          else .or (F p1) (X (.or (if early c then p1 else .or p1 (F p1)) rel)))
       | ψ => some ψ
     -- the same under globally
     let globallyOf : STL.Tree 𝕋 𝕋 n → Option (STL.Tree 𝕋 𝕋 n)
@@ -94,7 +96,7 @@ def STL.Tree.step_sampledRewriteFloat : ℕ → STL.Tree 𝕋 𝕋 n → Option 
         let rel := G (.release (maximum (dec c) zero) (dec d) p1 p2)
         rw (if isZero c then
             .and (G p2) (.or (G p1) (X (.and p2 (.or p1 (.and (G p2) rel)))))
-          else .or (G p1) (X (.or p1 rel)))
+          else .or (G p1) (X (if early c then rel else .or p1 rel)))
       | ψ => some ψ
     if !φ.temporal then some φ else
     match φ with
@@ -108,7 +110,7 @@ def STL.Tree.step_sampledRewriteFloat : ℕ → STL.Tree 𝕋 𝕋 n → Option 
       if isZero a && isZero b then rw p2
       else if isZero a then
         rw (.and p2 (.or p1 (.and (G p2) (.or (F p1) (X (.release zero (dec b) p1 p2))))))
-      else rw (.or (.or p1 (F p1)) (X (.release (dec a) (dec b) p1 p2)))
+      else rw (.or (if early a then p1 else .or p1 (F p1)) (X (.release (dec a) (dec b) p1 p2)))
     -- finally: next out, one step through & and |, more than one step as until
     | .finally a b l =>
       match l with

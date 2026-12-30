@@ -7691,12 +7691,12 @@
         "class": "location",
         "methods": 24,
         "proved": 0,
-        "float": 13,
+        "float": 14,
         "conditional": 0,
-        "bound": 2,
+        "bound": 1,
         "not_yet": 1,
         "out_of_scope": 8,
-        "float_unconditional": 13,
+        "float_unconditional": 14,
         "needs_float": 0,
         "out_of_scope_by_reason": {
           "plotting/display": 1,
@@ -8905,10 +8905,10 @@
       "hybrid": {
         "methods": 89,
         "proved": 0,
-        "float": 40,
+        "float": 41,
         "conditional": 4,
-        "float_unconditional": 36,
-        "bound": 2,
+        "float_unconditional": 37,
+        "bound": 1,
         "not_yet": 4,
         "out_of_scope": 43,
         "needs_float": 0,
@@ -9014,10 +9014,10 @@
     "totals": {
       "methods": 1696,
       "proved": 64,
-      "float": 1003,
+      "float": 1004,
       "conditional": 30,
-      "float_unconditional": 973,
-      "bound": 37,
+      "float_unconditional": 974,
+      "bound": 36,
       "not_yet": 68,
       "out_of_scope": 524,
       "needs_float": 64,
@@ -9063,11 +9063,11 @@
     },
     "theorems": {
       "paper": 1893,
-      "float": 4210,
+      "float": 4212,
       "float_conditional": 99,
       "helper": 3024,
-      "lemma": 3874,
-      "total": 13100,
+      "lemma": 3876,
+      "total": 13104,
       "examples": 150
     }
   }

@@ -106,6 +106,7 @@ public import CORALean.HybridDynamics.Theorems.LinearResetSynchronizeCoraApply
 public import CORALean.HybridDynamics.Theorems.LinearResetSynchronizeFloatOffsetOuter
 public import CORALean.HybridDynamics.Theorems.LinearResetSynchronizeFloatOuter
 public import CORALean.HybridDynamics.Theorems.LinearTubeFloatOuter
+public import CORALean.HybridDynamics.Theorems.LocationGuardLevelSetFloatOuter
 public import CORALean.HybridDynamics.Theorems.LocationGuardOrientFloatSound
 public import CORALean.HybridDynamics.Theorems.LocationIsTrajectoryNotStrictlyInward
 public import CORALean.HybridDynamics.Theorems.LocationMemCheckFlowFloatOfJump
