@@ -3,6 +3,14 @@ module
 public import CORALean.ContSet.Ellipsoid.Float.Ellipsoid
 public import CORALean.ContSet.Interval.Float.Operations.Basic
 public import CORALean.Global.Float.FloatOps
+public import CORALean.ContSet.Ellipsoid.Float.Operations.HoldsOffset
+public import CORALean.Global.StepOf
+public import Mathlib.Algebra.Order.Ring.Rat
+public import Mathlib.Data.Matrix.Mul
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import CORALean.ContSet.Ellipsoid.Float.Operations.CheckQuadForm
+public import Mathlib.Data.Fin.Tuple.Basic
+public import Mathlib.LinearAlgebra.Matrix.Defs
 
 @[expose] public section
 
@@ -47,6 +55,41 @@ def Ellipsoid.ball (n : ℕ) (r : 𝕋) : Ellipsoid 𝕋 n where
 def Ellipsoid.center (E : Ellipsoid 𝕋 n) : Vec 𝕋 n := E.q
 
 
+-- ==================================  `Ellipsoid.checkClose`  ================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       30-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether two matrices agree up to a tolerance. -/
+def Ellipsoid.checkClose {m : ℕ} (tol : ℚ) (X Y : Matrix (Fin m) (Fin m) ℚ) : Bool :=
+  (∀ i j, |X i j - Y i j| ≤ tol * (1 + ∑ k, ∑ l, |Y k l|) : Bool)
+
+
+-- ==================================  `Ellipsoid.checkGram`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       30-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether generators reproduce a shape matrix, `Gᵀ G = Q`. -/
+def Ellipsoid.checkGram (tol : ℚ) (Q : Matrix (Fin n) (Fin n) ℚ) (G : List (Fin n → ℚ)) : Bool :=
+  Ellipsoid.checkClose tol (fun i j => (G.map fun g => g i * g j).sum) Q
+
+
+-- =================================  `Ellipsoid.checkPolygon`  ================================= --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       30-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether points lie on the boundary of an ellipsoid, up to a tolerance. -/
+def Ellipsoid.checkPolygon (tol : ℚ) (Q : Matrix (Fin n) (Fin n) ℚ) (q : Fin n → ℚ)
+    (V : List (Fin n → ℚ)) : Bool :=
+  (0 ≤ tol && tol < 1 && !V.isEmpty : Bool) &&
+    V.all fun x => Ellipsoid.checkQuadForm tol Q (x - q) 1
+
+
 -- ===================================  `Ellipsoid.enclose₂`  =================================== --
 -- Authors:       Claude Opus 5.5
 -- Written:       04-October-2026
@@ -69,6 +112,18 @@ def Ellipsoid.enclose₂ (orOA : Ellipsoid 𝕋 n → Ellipsoid 𝕋 n → Ellip
 /-- The value `vᵀ M v` of a rational form. -/
 def Ellipsoid.formQ (M : Matrix (Fin n) (Fin n) ℚ) (v : Fin n → ℚ) : ℚ :=
   ∑ i, ∑ j, v i * M i j * v j
+
+
+-- ===============================  `Ellipsoid.homogeneousForm`  ================================ --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       30-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- A quadratic function as a matrix. -/
+def Ellipsoid.homogeneousForm (c : ℚ) (h : Fin n → ℚ) (P : Matrix (Fin n) (Fin n) ℚ) :
+    Matrix (Fin (n + 1)) (Fin (n + 1)) ℚ :=
+  Matrix.of (Fin.cons (Fin.cons c fun j => -h j) fun i => Fin.cons (-h i) (P i))
 
 
 -- ===================================  `Ellipsoid.quadDown`  =================================== --

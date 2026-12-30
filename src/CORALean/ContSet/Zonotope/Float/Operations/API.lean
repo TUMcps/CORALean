@@ -1,5 +1,9 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Operations.CheckBoundaryPoint
+public import CORALean.ContSet.Zonotope.Float.Operations.CheckCapsule
+public import CORALean.ContSet.Zonotope.Float.Operations.CheckOrthVectors
+public import CORALean.ContSet.Zonotope.Float.Operations.CheckVolume
 public import CORALean.ContSet.Zonotope.Float.Operations.HausdorffDistBoxNaiveSq
 public import CORALean.ContSet.Zonotope.Float.Operations.HausdorffDistBoxGreedySq
 public import CORALean.ContSet.Zonotope.Float.Operations.HausdorffDistBoxOptSq

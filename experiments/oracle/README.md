@@ -2889,6 +2889,35 @@ free and an approximate inverse of their slopes, row by row.
 Fixtures 29423-29455 of `requests.jsonl` and 29723-29755 of `requests-unsound.jsonl`: `provedPoints`,
 `falsifyRun`, `nonlinDASys.newtonTest` with `inverse`, `heldCertified`, `meetHeld` and `Interval.holdsRows`.
 
+## Checks of an answer
+
+CORA.cpp answers through a decomposition or a program that the oracle does not repeat. These ops check the answer
+exactly over ℚ, with witnesses where needed, and reply `{"value"}`; each runs the definition of the same name, and
+its theorem `<name>_sound` says what `true` proves. Every dtype; fixtures 36000-36099. `n` is the dimension, `tol`
+a tolerance, a matrix a list of rows, and vectors of a family are listed one per row.
+
+| op | fields besides `n`, `tol` |
+| --- | --- |
+| `ellipsoid.checkRadius` | `Q`, `r`, `v` |
+| `ellipsoid.checkQuadForm` | `Q`, `p`, `value`, `form` (`norm` or `distance`) |
+| `ellipsoid.checkGram` | `Q`, `G` |
+| `ellipsoid.checkVolume` | `Q`, `v` |
+| `ellipsoid.checkRank` | `Q`, `V`, `W`, and `t` instead of `tol` |
+| `ellipsoid.checkStrip` | `Q`, `q`, `C`, `y`, `phi` or `V`, `R` (`{"Q", "q"}` or `null`), `a`, `b` |
+| `ellipsoid.checkLevelSet` | `Q`, `q`, `F` |
+| `ellipsoid.checkPolygon` | `Q`, `q`, `V` |
+| `ellipsoid.checkHyperplaneDist` | `Q`, `q`, `a`, `beta`, `d`, `al`, `au`, `sl`, `su` |
+| `zonotope.checkVolume` | `G`, `v` |
+| `zonotope.checkRank` | `G`, `V`, `W` |
+| `zonotope.checkOrthVectors` | `G`, `V` |
+| `zonotope.checkBoundaryPoint` | `c`, `G`, `x`, `dir`, `beta`, `l` |
+| `zonotope.checkCapsule` | `c`, `G`, `cc`, `g`, `r`; at most 16 generators |
+| `probZonotope.checkGenerators` | `S`, `F`, `m` |
+| `probZonotope.checkZonotope` | `S`, `m`, `cm`, `Gm`, `c`, `G` |
+| `probZonotope.checkInterval` | `S`, `m`, `cm`, `Gm`, `F`, `inf`, `sup`, `s?` |
+| `probZonotope.checkMax` | `S`, `m`, `v` |
+| `polytope.checkDistance` | `A`, `b`, `p`, `d`, `x`, `mu` |
+
 ## Self-test
 
 ```sh

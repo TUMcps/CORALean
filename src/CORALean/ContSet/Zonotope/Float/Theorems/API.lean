@@ -1,5 +1,10 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Theorems.CheckBoundaryPointSound
+public import CORALean.ContSet.Zonotope.Float.Theorems.CheckCapsuleSound
+public import CORALean.ContSet.Zonotope.Float.Theorems.CheckOrthVectorsSound
+public import CORALean.ContSet.Zonotope.Float.Theorems.CheckRankSound
+public import CORALean.ContSet.Zonotope.Float.Theorems.CheckVolumeSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.HausdorffDistBoxNaiveSqGe
 public import CORALean.ContSet.Zonotope.Float.Theorems.HausdorffDistBoxGreedySqGe
 public import CORALean.ContSet.Zonotope.Float.Theorems.HausdorffDistBoxOptSqGe

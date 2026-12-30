@@ -7,6 +7,13 @@ public import CORALean.ContSet.Ellipsoid.Float.Operations.BoxRadius
 public import CORALean.ContSet.Ellipsoid.Float.Operations.CartProd
 public import CORALean.ContSet.Ellipsoid.Float.Operations.CartProdVec
 public import CORALean.ContSet.Ellipsoid.Float.Operations.CenterResidual
+public import CORALean.ContSet.Ellipsoid.Float.Operations.CheckHyperplaneDist
+public import CORALean.ContSet.Ellipsoid.Float.Operations.CheckLevelSet
+public import CORALean.ContSet.Ellipsoid.Float.Operations.CheckQuadForm
+public import CORALean.ContSet.Ellipsoid.Float.Operations.CheckRadius
+public import CORALean.ContSet.Ellipsoid.Float.Operations.CheckRank
+public import CORALean.ContSet.Ellipsoid.Float.Operations.CheckStrip
+public import CORALean.ContSet.Ellipsoid.Float.Operations.CheckVolume
 public import CORALean.ContSet.Ellipsoid.Float.Operations.CholFactor
 public import CORALean.ContSet.Ellipsoid.Float.Operations.ContainsExact
 public import CORALean.ContSet.Ellipsoid.Float.Operations.GeneratorColumnsCora
@@ -22,6 +29,7 @@ public import CORALean.ContSet.Ellipsoid.Float.Operations.HoldsShifted
 public import CORALean.ContSet.Ellipsoid.Float.Operations.Inflate
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IntersectStripGollamudi
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IntersectStripLiu
+public import CORALean.ContSet.Ellipsoid.Float.Operations.InverseExact
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IsBadDirExact
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IsBigger
 public import CORALean.ContSet.Ellipsoid.Float.Operations.IsFullDim

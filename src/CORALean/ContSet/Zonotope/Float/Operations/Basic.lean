@@ -6,6 +6,11 @@ public import CORALean.ContSet.Interval.Float.Operations.Basic
 public import CORALean.ContSet.Interval.Float.Operations.Point
 public import CORALean.ContSet.Zonotope.Float.Operations.Point
 public import CORALean.ContSet.Zonotope.Float.Zonotope
+public import CORALean.ContSet.Ellipsoid.Float.Operations.CheckRank
+public import CORALean.Global.StepOf
+public import Mathlib.Algebra.Order.Ring.Rat
+public import Mathlib.Data.Matrix.Mul
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 @[expose] public section
 
@@ -27,6 +32,18 @@ section
 open FloatOps
 
 variable {𝕋 : Type} [FloatOps 𝕋] {m n h : ℕ}
+
+
+-- ===================================  `Zonotope.checkRank`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       30-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether a number is the numerical rank of the generators of a zonotope. -/
+def Zonotope.checkRank {n h r s : ℕ} (tol : ℚ) (G : Fin h → Fin n → ℚ)
+    (V : Matrix (Fin n) (Fin r) ℚ) (W : Matrix (Fin n) (Fin s) ℚ) : Bool :=
+  (0 ≤ tol : Bool) && Ellipsoid.checkRank (tol ^ 2) (fun i j => ∑ k, G k i * G k j) V W
 
 
 -- ==================================  `Zonotope.coordReach`  =================================== --

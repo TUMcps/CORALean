@@ -1,3 +1,4 @@
+import CORALean.Examples.Oracle.Ops.CheckOps
 import CORALean.Examples.Oracle.Ops.AnalyzerOps
 import CORALean.Examples.Oracle.Ops.CapsuleOps
 import CORALean.Examples.Oracle.Ops.ConPolyZonoOps
@@ -97,7 +98,7 @@ open Lean (Json)
 /-- Every `"<cls>.<name>"` the further classes serve. -/
 @[noinline]
 def classOpNames : List String :=
-  conZonotopeOpNames.map ("conZonotope." ++ ·) ++
+  checkOpNames ++ conZonotopeOpNames.map ("conZonotope." ++ ·) ++
   conZonotopeProgramOpNames.map ("conZonotope." ++ ·) ++
   conPolyZonoOpNames.map ("conPolyZono." ++ ·) ++
   (polyZonotopeOpNames ++ polyZonotopeOpNames2).map ("polyZonotope." ++ ·) ++

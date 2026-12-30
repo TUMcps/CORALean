@@ -359,3 +359,6 @@ counterexample theorem; the difference algorithm itself is not formalized.
 
 **`compact_`, `reduce` — CORA.cpp's checked rows.** The compacted rows are proved to give the same set up to the tolerance,
 [`LinProg.equalCertified_within`](../../../src/CORALean/Global/LinProg/Certify/Theorems/EqualCertifiedWithin.lean), and the offsets of the reduced set are the certified largest values of its rows.
+
+**Checked answers — CORA.cpp's distance of points.** A near point and multipliers bound the distance from both sides:
+[`HPolytope.checkDistance_sound`](../../../src/CORALean/ContSet/HPolytope/Float/Theorems/CheckDistanceSound.lean).

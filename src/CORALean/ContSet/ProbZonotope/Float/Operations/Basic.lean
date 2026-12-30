@@ -18,6 +18,11 @@ public import CORALean.ContSet.Conversion.Real.Operations.Interval_to_VPolytope
 public import CORALean.ContSet.Conversion.Real.Operations.Interval_to_Zonotope
 public import CORALean.ContSet.Conversion.Real.Operations.Zonotope_to_Interval
 public import CORALean.ContSet.Conversion.Real.Operations.Zonotope_to_VPolytope
+public import CORALean.ContSet.Ellipsoid.Float.Operations.Basic
+public import CORALean.Global.StepOf
+public import Mathlib.Algebra.Order.Ring.Rat
+public import Mathlib.Data.Matrix.Mul
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 @[expose] public section
 
@@ -50,6 +55,18 @@ and generators in absolute value, exact) and the covariance interval is kept. As
 layer this is a different set of laws, not an enclosure of the input's. -/
 def ProbZonotope.abs (P : ProbZonotope 𝕋 n) : ProbZonotope 𝕋 n :=
   ⟨P.Z.abs, P.cov⟩
+
+
+-- ==============================  `ProbZonotope.checkGenerators`  ============================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       30-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- Whether vectors reproduce a scaled covariance, `Fᵀ F = m² Σ`. -/
+def ProbZonotope.checkGenerators (tol m : ℚ) (S : Matrix (Fin n) (Fin n) ℚ) (F : List (Fin n → ℚ)) :
+    Bool :=
+  Ellipsoid.checkGram tol (fun i j => m ^ 2 * ((S i j + S j i) / 2)) F
 
 
 -- =============================  `ProbZonotope.confidenceRadius`  ============================== --

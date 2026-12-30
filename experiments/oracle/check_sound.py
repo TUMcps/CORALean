@@ -6776,7 +6776,7 @@ def main() -> int:
                 check_poly_meets(req, resp, fails)
             elif op in LINPROG_OPS:
                 check_linprog_op(op, req, resp, fails)
-            elif op.startswith("probZonotope."):
+            elif op.startswith("probZonotope.") and not op.startswith("probZonotope.check"):
                 check_probzono_op(op, req, resp, fails)
             elif op in SETS1_OPS:
                 check_sets1_op(op, req, resp, fails)
