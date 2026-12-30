@@ -96,7 +96,7 @@ def STL.Tree.eliminateTrueFalseWith (ut : τ → τ → STL.Tree τ κ n → STL
       match lhs, rhs with
       | .ff, _ => .globally a b rhs
       | _, .tt => .tt
-      | .tt, _ => .tt
+      -- `true R[a,b] ψ` stays: it says `ψ` now for `a = 0` and `true` for `a > 0`
       | _, _ => .release a b lhs rhs
   -- `finally`, `globally`, `next`: a constant operand decides them
   | .finally a b φ =>

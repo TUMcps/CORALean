@@ -91,7 +91,7 @@ theorem STL.Tree.sat_congr_maximumTime (φ : STL.Tree NNReal ℝ n) (ξ ξ' : �
     have hψ : ∀ t ≤ b, ψ.Satisfies (Time.shift ξ t) ↔ ψ.Satisfies (Time.shift ξ' t) := fun t ht =>
       ihψ _ _ fun s hs => h _ (STL.Tree.aux_le_add (hs.trans (le_max_right _ _)) ht)
     exact exists_congr fun t => and_congr_right fun h1 => and_congr_right fun h2 =>
-      and_congr (hψ t h2) (forall_congr' fun t' => forall_congr' fun h3 => hφ t' (h3.trans h2))
+      and_congr (hψ t h2) (forall_congr' fun t' => forall_congr' fun h3 => hφ t' (h3.le.trans h2))
   -- the same for the dual
   | release a b φ ψ ihφ ihψ =>
     have e : (STL.Tree.release a b φ ψ).maximumTime =
@@ -103,7 +103,7 @@ theorem STL.Tree.sat_congr_maximumTime (φ : STL.Tree NNReal ℝ n) (ξ ξ' : �
       ihψ _ _ fun s hs => h _ (STL.Tree.aux_le_add (hs.trans (le_max_right _ _)) ht)
     exact not_congr <| exists_congr fun t => and_congr_right fun h1 => and_congr_right fun h2 =>
       and_congr (not_congr (hψ t h2))
-        (forall_congr' fun t' => forall_congr' fun h3 => not_congr (hφ t' (h3.trans h2)))
+        (forall_congr' fun t' => forall_congr' fun h3 => not_congr (hφ t' (h3.le.trans h2)))
 
 end CORALean
 

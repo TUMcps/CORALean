@@ -13,7 +13,8 @@ A row `λ` over the activation's output takes the line below the activation wher
 the line above where it is negative; a split adds its multiplier `μ`. The computed row over the
 activation's input and the two computed constants, less the loss, bound the exact row from below.
 The loss is the sizes of `λ` and `μ` times the shares `E` and `F` of the neurons, and what products
-lose by a flush to zero. The offsets of the lines may be rounded once themselves.
+lose by a flush to zero. The offsets of the lines may be rounded once themselves. For a ReLU,
+`outwardReluUpper_le` gives the line above (hypothesis `hy`).
 
 ## Inputs
 * `u` – relative error of an operation

@@ -51,11 +51,11 @@ inductive STL.Tree (τ κ : Type) (n : ℕ)
   | globally (a b : τ) (φ : Tree τ κ n)
   | next (a : τ) (φ : Tree τ κ n)
 
-/-- `P U[a,b] Q` holds of `ξ`: `Q` at a time `t ∈ [a,b]` and `P` at every step up to
-and including `t`. -/
+/-- `P U[a,b] Q` holds of `ξ`: `Q` at a time `t ∈ [a,b]` and `P` at every time before `t`,
+half-open as in `STL.Formula.Satisfies`. -/
 def STL.Tree.HasUntilWitness (a b : ℝ≥0) (P Q : (ℝ≥0 → X) → Prop) (ξ : ℝ≥0 → X) :
     Prop :=
-  ∃ t, a ≤ t ∧ t ≤ b ∧ Q (Time.shift ξ t) ∧ ∀ t' ≤ t, P (Time.shift ξ t')
+  ∃ t, a ≤ t ∧ t ≤ b ∧ Q (Time.shift ξ t) ∧ ∀ t' < t, P (Time.shift ξ t')
 
 /-- `ξ ⊨ₜ φ`, the trace `ξ : ℝ≥0 → ℝⁿ` satisfies the formula. -/
 noncomputable def STL.Tree.Satisfies : STL.Tree ℝ≥0 ℝ n → (ℝ≥0 → Fin n → ℝ) → Prop

@@ -86,7 +86,6 @@ private theorem STL.Tree.aux_sat_eliminateTrueFalseWith (ut : ℝ≥0 → ℝ≥
     generalize STL.Tree.eliminateTrueFalseWith ut φ = l
     generalize STL.Tree.eliminateTrueFalseWith ut ψ = r
     split <;> simp [STL.Tree.Satisfies, STL.Tree.HasUntilWitness]
-    exact fun x _ _ _ => ⟨x, le_rfl⟩
   -- `finally` and `globally` need an instant of `[a,b]`, which `a ≤ b` gives
   | «finally» a b φ ih =>
     have ih := ih hφ.2
