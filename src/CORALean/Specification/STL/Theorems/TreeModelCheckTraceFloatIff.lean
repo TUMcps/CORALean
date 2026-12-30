@@ -150,7 +150,7 @@ private theorem aux_until (m : ℕ) (s : ℕ → ℝ) (a b : ℝ) (lhs rhs : ℕ
     (i : ℕ) : -- --- CONCL ---
     STL.step_traceUntil m s a b lhs rhs i = true ↔
       ∃ k, (a ≤ s k ∧ s k ≤ b ∧ i + k < m) ∧ rhs (i + k) = true ∧
-        ∀ j ≤ k, lhs (i + j) = true := by -- --- PROOF ---
+        ∀ j < k, lhs (i + j) = true := by -- --- PROOF ---
   have h : ∀ p q : ℝ, (le p q : Bool) = decide (p ≤ q) := fun _ _ => rfl
   unfold STL.step_traceUntil
   split
@@ -158,12 +158,12 @@ private theorem aux_until (m : ℕ) (s : ℕ → ℝ) (a b : ℝ) (lhs rhs : ℕ
   · rename_i k hk
     obtain ⟨hp, hmem, hfirst⟩ := List.find?_range_eq_some.mp hk
     simp only [h, Bool.and_eq_true, decide_eq_true_eq] at hp
-    simp only [List.all_eq_true, List.mem_range, Nat.lt_succ_iff]
+    simp only [List.all_eq_true, List.mem_range]
     constructor
     · intro hall
       exact ⟨k, ⟨hp.1.1.1, hp.1.1.2, hp.1.2⟩, hp.2, hall⟩
     · rintro ⟨k', ⟨ha, hb, hm⟩, hr, hall⟩ j hj
-      refine hall j (hj.trans (not_lt.mp fun hlt => ?_))
+      refine hall j (hj.trans_le (not_lt.mp fun hlt => ?_))
       have := hfirst k' hlt
       simp [h, ha, hb, hm, hr] at this
   -- no offset passes the test, so there is no witness
@@ -213,7 +213,7 @@ private theorem aux_sampleUntil (m : ℕ) (t : ℕ → ℝ) (dt : ℝ) (hdt : 0 
     rw [hrel] at ha hb
     have hk := hbound k hb hlm k le_rfl
     refine ⟨k, ⟨ha, hb, hlm⟩, (hQ _ hk.1 hk.2.1 hk.2.2).mpr hq, fun j hj => ?_⟩
-    have hj' := hbound k hb hlm j hj
+    have hj' := hbound k hb hlm j hj.le
     exact (hP _ hj'.1 hj'.2.1 hj'.2.2).mpr (hall _ (by omega) (by omega))
 
 /-- A covered sample lies in the trace. -/

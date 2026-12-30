@@ -42,3 +42,9 @@ with `int = [0,0]` the result is the conjunction of the two signals, as CORA's u
 **`until` — the options.** `until?` does not model the options `low` and `up` (`false`, `true`). `untilCora?` takes them; `untilCora?_sound` covers every `up` above `low`, for `low` the least truth value.
 `int = [p,q]` is given by its bounds, `q` possibly infinite. CORA throws for signals of different
 durations (`none`).
+
+**`until` — half-open.** `untilCora?`, the form of CORA.cpp, also gives `up` where `p ≤ 0` and the right
+signal is at least `up`: the left signal holds before the witness, at the delay `0` not at all.
+`until?` and `untilFloat?` follow CORA's `until.m` and leave those times out, so they claim less.
+A cell signal cannot hold a single instant: where the only witnesses end a run of the left signal, a
+delay above `0` away, the last such instant is low in all three.

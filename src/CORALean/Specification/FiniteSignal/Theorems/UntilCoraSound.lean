@@ -5,6 +5,10 @@ public import CORALean.Specification.FiniteSignal.Operations.Combine
 public import CORALean.Specification.FiniteSignal.Operations.UntilCora
 public import CORALean.Specification.FiniteSignal.Theorems.FindIntervalsMapValue
 public import CORALean.Specification.FiniteSignal.Theorems.UntilSpec
+public import CORALean.Specification.FiniteSignal.Theorems.AtEqValueAt
+public import CORALean.Specification.FiniteSignal.Theorems.CombineSpec
+public import CORALean.Specification.FiniteSignal.Theorems.PairsOfValid
+public import CORALean.Specification.FiniteSignal.Theorems.ValueAtConsOfGe
 
 @[expose] public section
 
@@ -12,10 +16,10 @@ public import CORALean.Specification.FiniteSignal.Theorems.UntilSpec
 # Where the until of two finite signals is true, there is a witness
 
 If CORA.cpp's `until(I, rhs, low, up)` of two finite signals [1], with `low` below `up`, is `up` at
-the time `t`, then there are a run `L` of the left signal (a closed interval on which it is at
-least `up`, `findIntervals`), a run `R` of the right one and a witness time `w`: `t` lies in `L`,
-`w` in `L` and `R`, and `w - t` in `I`, each within the tolerance `eps` of the intersection test.
-So the left signal holds from `t` up to the witness, where the right one holds. Over `ℝ`.
+the time `t`, then the right signal is at least `up` at `t` and `0` is in `I` (half-open: the left
+signal is not asked there), or a run `L` of the left signal (at least `up`, `findIntervals`), a
+run `R` of the right one and a witness `w` exist: `t` lies in `L`, `w` in `L` and `R`, and
+`w - t` in `I`, each within the tolerance `eps`. Over `ℝ`.
 
 ## Inputs
 * `V` – truth values
@@ -30,6 +34,7 @@ So the left signal holds from `t` up to the witness, where the right one holds. 
 ## Hypotheses
 * `hb` – `bot` lies below `up`
 * `hl` – the duration of the left signal is nonnegative
+* `hr` – the right signal is valid
 * `hd` – both signals have equal duration
 * `he` – the tolerance is nonnegative
 * `hpq` – the interval is not empty
@@ -47,7 +52,7 @@ So the left signal holds from `t` up to the witness, where the right one holds. 
 
 -- Authors:       Claude Sonnet 5.6
 -- Written:       29-December-2026
--- Last update:   ---
+-- Last update:   30-December-2026
 -- Reviewed:      ---
 
 
@@ -172,7 +177,8 @@ private theorem aux_order :
 /-- Over `ℝ`, CORA.cpp's until of Boolean signals is `until?`. -/
 private theorem aux_until_eq (eps p : ℝ) (q : WithTop ℝ)
     (lsig rsig : FiniteSignal ℝ Bool) : -- --- CONCL ---
-    FiniteSignal.untilCora? eps false false true lsig p q rsig
+    (if ¬ TimeOrder.Eqv lsig.duration rsig.duration then none
+      else FiniteSignal.step_untilRunsCora eps false false true lsig p q rsig)
       = FiniteSignal.until? eps lsig p
         ((q : WithBot (WithTop ℝ)) : EReal) rsig := by -- --- PROOF ---
 -- over the reals the pieces agree
@@ -201,7 +207,7 @@ private theorem aux_until_eq (eps p : ℝ) (q : WithTop ℝ)
   have hor : (fun x y : Bool => max x y) = fun x y => x || y := by
     funext x y
     cases x <;> cases y <;> rfl
-  unfold FiniteSignal.untilCora? FiniteSignal.until?
+  unfold FiniteSignal.step_untilRunsCora FiniteSignal.until?
   rw [aux_order]
   have heq : TimeOrder.Eqv lsig.duration rsig.duration ↔ lsig.duration = rsig.duration := Iff.rfl
   refine if_congr (not_congr heq) rfl (congrArg _ (funext fun sig => ?_))
@@ -226,8 +232,9 @@ private theorem aux_until_eq (eps p : ℝ) (q : WithTop ℝ)
 private theorem aux_sound (eps p : ℝ) (q : WithTop ℝ)
     (lsig rsig : FiniteSignal ℝ Bool) (hl : 0 ≤ lsig.duration) (hd : lsig.duration = rsig.duration)
     (he : 0 ≤ eps) (hpq : ∀ y : ℝ, q = y → p ≤ y) : -- --- CONCL ---
-    ∃ r, FiniteSignal.untilCora? eps false false true lsig p q rsig = some r ∧
-      r.duration = lsig.duration ∧ ∀ t : ℝ, 0 ≤ t → t ≤ lsig.duration → r.at? t = some true →
+    ∃ r, FiniteSignal.step_untilRunsCora eps false false true lsig p q rsig = some r ∧
+      r.IsValid ∧ r.duration = lsig.duration ∧
+      ∀ t : ℝ, 0 ≤ t → t ≤ lsig.duration → r.at? t = some true →
         ∃ L ∈ lsig.findIntervals (fun v => decide (true ≤ v)),
           ∃ R ∈ rsig.findIntervals (fun v => decide (true ≤ v)),
             (L.inf - eps ≤ t ∧ t ≤ L.sup + eps) ∧ ∃ w, (L.inf - eps ≤ w ∧ w ≤ L.sup + eps) ∧
@@ -236,7 +243,9 @@ private theorem aux_sound (eps p : ℝ) (q : WithTop ℝ)
   -- the computation is `until?`, whose values `until?_spec` states
   obtain ⟨r, hr, hv, hdur, hval⟩ :=
     FiniteSignal.until?_spec eps lsig rsig p ((q : WithBot (WithTop ℝ)) : EReal) hl hd
-  refine ⟨r, (aux_until_eq eps p q lsig rsig).trans hr, hdur, fun t ht0 ht1 htrue => ?_⟩
+  have hrun := (aux_until_eq eps p q lsig rsig).trans hr
+  rw [if_neg (not_not.mpr (show TimeOrder.Eqv lsig.duration rsig.duration from hd))] at hrun
+  refine ⟨r, hrun, hv, hdur, fun t ht0 ht1 htrue => ?_⟩
   -- a true value lies in the piece of a pair of runs
   obtain ⟨L, hL, R, hR, lo, hi, hp, -, -, -, hlo, hhi⟩ := (hval t ht0 ht1).mp htrue
   have hthi : t ≤ hi := hhi.elim le_of_lt fun h => ht1.trans h
@@ -320,8 +329,8 @@ private theorem aux_combine_map {T V W : Type} [TimeOrder T] [Zero T] [Decidable
 Boolean until of the signals thresholded at `up`. -/
 private theorem aux_threshold {V : Type} [LinearOrder V] (eps p : ℝ) (q : WithTop ℝ) (bot up : V)
     (hb : bot < up) (lsig rsig : FiniteSignal ℝ V) : -- --- CONCL ---
-    FiniteSignal.untilCora? eps bot bot up lsig p q rsig
-      = (FiniteSignal.untilCora? eps false false true
+    FiniteSignal.step_untilRunsCora eps bot bot up lsig p q rsig
+      = (FiniteSignal.step_untilRunsCora eps false false true
           ⟨lsig.time, lsig.value.map fun v => decide (up ≤ v)⟩ p q
           ⟨rsig.time, rsig.value.map fun v => decide (up ≤ v)⟩).map
             fun s => ⟨s.time, s.value.map fun b => if b then up else bot⟩ := by -- --- PROOF ---
@@ -368,17 +377,13 @@ private theorem aux_threshold {V : Type} [LinearOrder V] (eps p : ℝ) (q : With
     refine aux_combine_map _ _ _ a b hg fun x y => ?_
     cases x <;> cases y <;> simp [hb.le]
   -- hence the loop over the pairs of runs commutes with the map
-  unfold FiniteSignal.untilCora?
+  unfold FiniteSignal.step_untilRunsCora
   rw [aux_order]
   have hdl : (⟨lsig.time, lsig.value.map fun v => decide (up ≤ v)⟩ : FiniteSignal ℝ Bool).duration
       = lsig.duration := rfl
   have hdr : (⟨rsig.time, rsig.value.map fun v => decide (up ≤ v)⟩ : FiniteSignal ℝ Bool).duration
       = rsig.duration := rfl
-  rw [hdl, hdr]
--- the check of the durations is the same
-  split_ifs with hd
-  swap
-  · rfl
+  rw [hdl]
   dsimp only
   rw [hruns, hruns, hmk, Option.bind_map, Option.map_bind]
   refine congrArg _ (funext fun sig => ?_)
@@ -410,15 +415,23 @@ private theorem aux_threshold {V : Type} [LinearOrder V] (eps p : ℝ) (q : With
           exact h
 
 
--- =======================================  MAIN THEOREM  ======================================= --
+/-- A nonempty list of breakpoints holds a value everywhere. -/
+private theorem aux_valueAt_isSome {T V : Type} [LinearOrder T] : ∀ (L : List (T × V)) (t : T),
+    L ≠ [] → ∃ v, FiniteSignal.valueAt L t = some v
+  | [], _, h => absurd rfl h
+  | [p], t, _ => ⟨p.2, FiniteSignal.valueAt_singleton p t⟩
+  | p :: x :: rest, t, _ => by
+    by_cases ht : t < p.1
+    · exact ⟨p.2, FiniteSignal.valueAt_cons_of_lt p _ t ht⟩
+    · rw [FiniteSignal.valueAt_cons_of_ge p _ t ht (by simp)]
+      exact aux_valueAt_isSome (x :: rest) t (by simp)
 
-/-- Where CORA.cpp's until of two finite signals is `up`, a run of each signal and a witness time
-in the interval show it, each within the tolerance. -/
-theorem FiniteSignal.untilCora?_sound {V : Type} [LinearOrder V] (eps p : ℝ) (q : WithTop ℝ)
+/-- The statement for the pieces of the pairs of runs over any truth values. -/
+private theorem aux_runs {V : Type} [LinearOrder V] (eps p : ℝ) (q : WithTop ℝ)
     (bot up : V) (hb : bot < up) (lsig rsig : FiniteSignal ℝ V) (hl : 0 ≤ lsig.duration)
     (hd : lsig.duration = rsig.duration) (he : 0 ≤ eps)
     (hpq : ∀ y : ℝ, q = y → p ≤ y) : -- --- CONCL ---
-    ∃ r, FiniteSignal.untilCora? eps bot bot up lsig p q rsig = some r ∧
+    ∃ r, FiniteSignal.step_untilRunsCora eps bot bot up lsig p q rsig = some r ∧ r.IsValid ∧
       r.duration = lsig.duration ∧ ∀ t : ℝ, 0 ≤ t → t ≤ lsig.duration → r.at? t = some up →
         ∃ L ∈ lsig.findIntervals (fun v => decide (up ≤ v)),
           ∃ R ∈ rsig.findIntervals (fun v => decide (up ≤ v)),
@@ -426,10 +439,21 @@ theorem FiniteSignal.untilCora?_sound {V : Type} [LinearOrder V] (eps p : ℝ) (
               (R.inf - eps ≤ w ∧ w ≤ R.sup + eps) ∧ t + p - eps ≤ w ∧
                 ∀ y : ℝ, q = y → w ≤ t + y + eps := by -- --- PROOF ---
   -- the Boolean until of the thresholded signals, mapped back
-  obtain ⟨r, hr, hdur, hval⟩ := aux_sound eps p q
+  obtain ⟨r, hr, hv, hdur, hval⟩ := aux_sound eps p q
     ⟨lsig.time, lsig.value.map fun v => decide (up ≤ v)⟩
     ⟨rsig.time, rsig.value.map fun v => decide (up ≤ v)⟩ hl hd he hpq
-  refine ⟨⟨r.time, r.value.map fun b => if b then up else bot⟩, ?_, hdur, fun t ht0 ht1 hup => ?_⟩
+  have hg : Function.Injective fun b : Bool => if b then up else bot := by
+    intro x y h
+    cases x <;> cases y <;> simp_all [hb.ne, hb.ne']
+  -- mapping the values keeps a signal valid
+  have hvm : (⟨r.time, r.value.map fun b => if b then up else bot⟩ : FiniteSignal ℝ V).IsValid := by
+    obtain ⟨h1, h2, h3, h4, h5⟩ := hv
+    refine ⟨h1, by simpa using h2, h3, ?_, h5⟩
+    change (r.value.map _).IsChain (· ≠ ·)
+    rw [List.isChain_map]
+    simpa only [hg.ne_iff] using h4
+  refine ⟨⟨r.time, r.value.map fun b => if b then up else bot⟩, ?_, hvm, hdur,
+    fun t ht0 ht1 hup => ?_⟩
   · rw [aux_threshold eps p q bot up hb, hr]
     rfl
   -- the value `up` is the image of `true` only
@@ -457,6 +481,57 @@ theorem FiniteSignal.untilCora?_sound {V : Type} [LinearOrder V] (eps p : ℝ) (
     funext v
     cases decide (up ≤ v) <;> rfl
   exact ⟨L, hruns lsig ▸ hL, R, hruns rsig ▸ hR, h⟩
+
+
+-- =======================================  MAIN THEOREM  ======================================= --
+
+/-- Where CORA.cpp's until of two finite signals is `up`, there is a witness: a run of each signal
+with a time in the interval, each within the tolerance, or, for an interval from `0`, the right
+signal is at least `up` at that very time. -/
+theorem FiniteSignal.untilCora?_sound {V : Type} [LinearOrder V] (eps p : ℝ) (q : WithTop ℝ)
+    (bot up : V) (hb : bot < up) (lsig rsig : FiniteSignal ℝ V) (hl : 0 ≤ lsig.duration)
+    (hr : rsig.IsValid) (hd : lsig.duration = rsig.duration) (he : 0 ≤ eps)
+    (hpq : ∀ y : ℝ, q = y → p ≤ y) : -- --- CONCL ---
+    ∃ r, FiniteSignal.untilCora? eps bot bot up lsig p q rsig = some r ∧
+      r.duration = lsig.duration ∧ ∀ t : ℝ, 0 ≤ t → t ≤ lsig.duration → r.at? t = some up →
+        (∃ L ∈ lsig.findIntervals (fun v => decide (up ≤ v)),
+          ∃ R ∈ rsig.findIntervals (fun v => decide (up ≤ v)),
+            (L.inf - eps ≤ t ∧ t ≤ L.sup + eps) ∧ ∃ w, (L.inf - eps ≤ w ∧ w ≤ L.sup + eps) ∧
+              (R.inf - eps ≤ w ∧ w ≤ R.sup + eps) ∧ t + p - eps ≤ w ∧
+                ∀ y : ℝ, q = y → w ≤ t + y + eps)
+          ∨ (p ≤ 0 ∧ ∃ v, rsig.at? t = some v ∧ up ≤ v) := by -- --- PROOF ---
+  obtain ⟨s, hs, hsv, hsd, hval⟩ := aux_runs eps p q bot up hb lsig rsig hl hd he hpq
+  unfold FiniteSignal.untilCora?
+  rw [aux_order]
+  have hc : TimeOrder.Eqv lsig.duration rsig.duration := hd
+  rw [if_neg (not_not.mpr hc), hs, Option.bind_some]
+  by_cases hp : ExactLe.le p zero = true
+  swap
+  · rw [if_neg hp]
+    exact ⟨s, rfl, hsd, fun t ht0 ht1 hup => Or.inl (hval t ht0 ht1 hup)⟩
+  rw [if_pos hp]
+  -- the right signal is added where it is at least `up`
+  obtain ⟨r, hr1, -, hr3, hr4⟩ :=
+    FiniteSignal.combine?_spec (fun x y => if up ≤ y then max x up else x) s rsig hsv hr
+  have hdur : r.duration = lsig.duration := by rw [hr3, hsd, ← hd, min_self]
+  refine ⟨r, hr1, hdur, fun t ht0 ht1 hup => ?_⟩
+  -- both signals have a value at `t`
+  have hex : ∀ u : FiniteSignal ℝ V, u.IsValid → u.duration = lsig.duration →
+      ∃ v, u.at? t = some v := fun u hu hud => by
+    obtain ⟨b, v, rest, hq, -, -, -⟩ := FiniteSignal.pairs_of_valid u hu
+    rw [FiniteSignal.at?_eq_valueAt u hu.2.1 t, if_pos ⟨ht0, hud ▸ ht1⟩, hq]
+    exact aux_valueAt_isSome _ t (by simp)
+  obtain ⟨x, hx⟩ := hex s hsv hsd
+  obtain ⟨y, hy⟩ := hex rsig hr hd.symm
+  have hok : t < s.duration ∧ t < rsig.duration ∨
+      s.duration = rsig.duration ∧ t = s.duration := by
+    rcases ht1.lt_or_eq with h | h
+    · exact Or.inl ⟨hsd ▸ h, hd ▸ h⟩
+    · exact Or.inr ⟨hsd.trans hd, hsd ▸ h⟩
+  rw [hr4 t x y hx hy hok, Option.some.injEq] at hup
+  split_ifs at hup with hy'
+  · exact Or.inr ⟨(ExactLe.le_iff p zero).mp hp, y, hy, hy'⟩
+  · exact Or.inl (hval t ht0 ht1 (hup ▸ hx))
 
 end CORALean
 

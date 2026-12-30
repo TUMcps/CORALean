@@ -13,13 +13,14 @@ public import CORALean.Specification.FiniteSignal.Operations.Mk
 /-!
 # The until of two finite signals in CORA.cpp's order
 
-CORA.cpp's `FiniteSignal::until(I, rhs, low, up)` with time stamps in `𝕋`, for a value type `V`
-ordered from `bot` (false) up, Boolean or Kleene: `low` everywhere, then `up` on each piece
-`((L & R) - [p, q]) & L` of a run `L` of values at least `up` of the left signal and a run `R` of
-the right one, when the piece has a length. The tolerance test `lb - ub <= eps` and the turning of
-the ends by `min`/`max` are CORA's; every difference rounds to nearest at `nearest`, as in
-CORA.cpp. `FiniteSignal.untilFloat?` is the sound form (Boolean, rounded inward, a piece whose
-ends cross dropped); this one claims nothing at a sound dtype.
+CORA.cpp's `FiniteSignal::until(I, rhs, low, up)` with time stamps in `𝕋`, Boolean or Kleene: `up`
+on each piece `((L & R) - [p, q]) & L` of a run `L` of values at least `up` of the left signal and a
+run `R` of the right one, when it has a length, and for `p ≤ 0` also where the right signal is at
+least `up` (half-open: at the delay `0` the left signal need not hold, unlike CORA); `low`
+elsewhere. The tolerance test `lb - ub <= eps` and the turning of the ends by `min`/`max` are
+CORA's; differences round to nearest at `nearest`. `FiniteSignal.untilFloat?` is the sound form
+(Boolean, rounded inward, a piece whose ends cross dropped); this one claims nothing at a sound
+dtype.
 
 ## Inputs
 * `V` – the truth values
@@ -38,7 +39,7 @@ ends cross dropped); this one claims nothing at a sound dtype.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       15-December-2026
--- Last update:   ---
+-- Last update:   30-December-2026
 -- Reviewed:      ---
 
 
@@ -81,6 +82,27 @@ def FiniteSignal.step_indicatorCora {V : Type} [DecidableEq V] (bot up : V) (dur
     ⟨s.time, s.value.map fun b => if b then up else bot⟩
 
 
+/-- The pieces of the pairs of runs: `low` everywhere, `up` on each piece that has a length. -/
+@[step_of FiniteSignal.untilCora?]
+def FiniteSignal.step_untilRunsCora {V : Type} [LinearOrder V] (eps : 𝕋) (bot low up : V)
+    (lsig : FiniteSignal 𝕋 V) (p : 𝕋) (q : WithTop 𝕋) (rsig : FiniteSignal 𝕋 V) :
+    Option (FiniteSignal 𝕋 V) :=
+  -- 1. no witness yet: low everywhere
+  (FiniteSignal.mk? [lsig.duration] [low]).bind fun sig =>
+    -- 2. the runs of values at least up in both signals
+    let lint := lsig.findIntervals (fun v => decide (up ≤ v))
+    let rint := rsig.findIntervals (fun v => decide (up ≤ v))
+    -- 3. up on the piece of every pair of runs that has a length
+    (lint.flatMap fun L => rint.map fun R => (L, R)).foldlM (fun sig LR =>
+      match FiniteSignal.step_untilPieceCora eps p q LR.1 LR.2 with
+      | some (lo, hi) =>
+        if lo < hi then
+          (FiniteSignal.step_indicatorCora bot up lsig.duration lo hi).bind fun ind =>
+            FiniteSignal.combine? (fun x y => max x y) [sig, ind]
+        else some sig
+      | none => some sig) sig
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- CORA.cpp's `until(I, rhs, low, up)` of finite signals, `I` read by its bounds `p` and `q`. -/
@@ -90,20 +112,11 @@ def FiniteSignal.untilCora? {V : Type} [LinearOrder V] (eps : 𝕋) (bot low up 
   -- check duration of both signals
   if ¬ TimeOrder.Eqv lsig.duration rsig.duration then none
   else
-    -- 1. no witness yet: low everywhere
-    (FiniteSignal.mk? [lsig.duration] [low]).bind fun sig =>
-      -- 2. the runs of values at least up in both signals
-      let lint := lsig.findIntervals (fun v => decide (up ≤ v))
-      let rint := rsig.findIntervals (fun v => decide (up ≤ v))
-      -- 3. up on the piece of every pair of runs that has a length
-      (lint.flatMap fun L => rint.map fun R => (L, R)).foldlM (fun sig LR =>
-        match FiniteSignal.step_untilPieceCora eps p q LR.1 LR.2 with
-        | some (lo, hi) =>
-          if lo < hi then
-            (FiniteSignal.step_indicatorCora bot up lsig.duration lo hi).bind fun ind =>
-              FiniteSignal.combine? (fun x y => max x y) [sig, ind]
-          else some sig
-        | none => some sig) sig
+    (FiniteSignal.step_untilRunsCora eps bot low up lsig p q rsig).bind fun sig =>
+      -- 4. with the delay 0 the right-hand side is its own witness
+      if ExactLe.le p zero then
+        FiniteSignal.combine? (fun x y => if up ≤ y then max x up else x) [sig, rsig]
+      else some sig
 
 end CORALean
 

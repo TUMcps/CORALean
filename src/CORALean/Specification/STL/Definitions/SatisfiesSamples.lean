@@ -40,9 +40,9 @@ def STL.IsInWindow (m : ℕ) (t : ℕ → ℝ) (a b : ℝ) (i j : ℕ) : Prop :=
   i ≤ j ∧ j < m ∧ a ≤ t j - t i ∧ t j - t i ≤ b
 
 /-- `P U[a,b] Q` at the sample `i`: `Q` at a sample `j` of the window and `P` at all samples from
-`i` to `j`. -/
+`i` up to, not at, `j`. -/
 def STL.HoldsSampleUntil (m : ℕ) (t : ℕ → ℝ) (a b : ℝ) (P Q : ℕ → Prop) (i : ℕ) : Prop :=
-  ∃ j, STL.IsInWindow m t a b i j ∧ Q j ∧ ∀ l, i ≤ l → l ≤ j → P l
+  ∃ j, STL.IsInWindow m t a b i j ∧ Q j ∧ ∀ l, i ≤ l → l < j → P l
 
 /-- `next` reads the sample `k` samples ahead: the first one at the time `a` of the trace, within
 the tolerance `tol`. -/

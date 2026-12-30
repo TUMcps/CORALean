@@ -14,7 +14,8 @@ every sample, the operators of the formula combine the values, and the verdict i
 first sample. The windows are read on the times since the first sample (CORA reads the absolute
 times, so that a trace which does not start at time `0` gets the windows of another one), and
 `release` is false only where its window ends beyond the trace (CORA also where it ends at the last
-sample, which `~release` then turns into a wrong `true`).
+sample, which `~release` then turns into a wrong `true`). `until` is half-open: the left side holds
+at the samples before the witness (CORA asks it at the witness too).
 
 ## Inputs
 * `tol` – the tolerance of `next`
@@ -35,7 +36,7 @@ sample, which `~release` then turns into a wrong `true`).
 
 -- Authors:       Claude Sonnet 5.6
 -- Written:       29-December-2026
--- Last update:   ---
+-- Last update:   30-December-2026
 -- Reviewed:      ---
 
 
@@ -82,12 +83,13 @@ def STL.step_traceWithinTol (tol a b : 𝕋) : Bool :=
 
 
 /-- `until` at the sample `i` of `m`: the first offset `k` whose time `s k` lies in `[a, b]` with
-the right side true at `i + k`, and the left side true at all samples from `i` to `i + k`. -/
+the right side true at `i + k`, and the left side true at all samples from `i` up to, not at,
+`i + k`. -/
 @[step_of STL.Tree.modelCheckTraceFloat]
 def STL.step_traceUntil (m : ℕ) (s : ℕ → 𝕋) (a b : 𝕋) (lhs rhs : ℕ → Bool) (i : ℕ) : Bool :=
   match (List.range m).find? fun k =>
       le a (s k) && le (s k) b && decide (i + k < m) && rhs (i + k) with
-  | some k => (List.range (k + 1)).all fun j => lhs (i + j)
+  | some k => (List.range k).all fun j => lhs (i + j)
   | none => false
 
 /-- The offset of `next`: the first sample at the time `a`, within tolerance, or `m`. -/

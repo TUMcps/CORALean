@@ -97,7 +97,7 @@ private theorem aux_witness {P Q P' Q' : (ℝ≥0 → Fin n → ℝ) → Prop} {
   unfold STL.Tree.HasUntilWitness
   simp only [Time.shift_shift]
   refine exists_congr fun t => and_congr_right fun h1 => and_congr_right fun h2 => ?_
-  exact and_congr (hQ t h1 h2) (forall₂_congr fun t' ht' => hP t' (ht'.trans h2))
+  exact and_congr (hQ t h1 h2) (forall₂_congr fun t' ht' => hP t' (ht'.le.trans h2))
 
 /-- The times of an operand of an operator with a window decide it at all shifts in the window. -/
 private theorem aux_window {φ : STL.Tree 𝕋 𝕋 n} {a b : 𝕋} (ha : 0 ≤ toReal a)

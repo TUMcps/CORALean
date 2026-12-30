@@ -51,7 +51,7 @@ theorem STL.Tree.sat_until_toReal (a b : 𝕋) (φ ψ : STL.Tree 𝕋 𝕋 n) (�
     (STL.Tree.until a b φ ψ).toReal.Satisfies ξ ↔
       ∃ t, Real.toNNReal (SoundFloatArithmetic.toReal a) ≤ t ∧
         t ≤ Real.toNNReal (SoundFloatArithmetic.toReal b) ∧
-        ψ.toReal.Satisfies (Time.shift ξ t) ∧ ∀ t' ≤ t, φ.toReal.Satisfies (Time.shift ξ t') :=
+        ψ.toReal.Satisfies (Time.shift ξ t) ∧ ∀ t' < t, φ.toReal.Satisfies (Time.shift ξ t') :=
   Iff.rfl
 
 end CORALean

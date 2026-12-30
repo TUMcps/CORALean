@@ -1196,13 +1196,13 @@
       "matlab": "confirmed"
     },
     "eliminateTrueFalse": {
-      "description": "until with true right operand rewritten to true",
+      "description": "until true and true release rewritten to true",
       "kind": "other",
       "cex": "TreeEliminateTrueFalseCora.lean",
       "matlab": "partly confirmed"
     },
     "modelCheckTrace": {
-      "description": "release accepts violating traces under negation; windows shifted",
+      "description": "release accepts violating traces; windows shifted; until closed",
       "fix": null,
       "kind": "unsound",
       "matlab": "confirmed"

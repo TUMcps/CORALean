@@ -180,6 +180,7 @@ public import CORALean.NN.Theorems.OutwardMultipliersLe
 public import CORALean.NN.Theorems.OutwardOutputRowLe
 public import CORALean.NN.Theorems.OutwardPiecesCover
 public import CORALean.NN.Theorems.OutwardProductLineHolds
+public import CORALean.NN.Theorems.OutwardReluHalfHolds
 public import CORALean.NN.Theorems.OutwardReluLineHolds
 public import CORALean.NN.Theorems.OutwardReluUpperLe
 public import CORALean.NN.Theorems.OutwardRememberedSplitLe
