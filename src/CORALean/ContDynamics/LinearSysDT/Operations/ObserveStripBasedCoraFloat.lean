@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.LinearSysDT.Definitions.ObserveStripCutCora
 public import CORALean.ContDynamics.LinearSysDT.Operations.ErrMatFloat
+public import CORALean.ContDynamics.LinearSysDT.Operations.StripWidthsCoraFloat
 public import CORALean.ContSet.Interval.Float.Operations.Materialise
 public import CORALean.ContSet.Interval.Float.Operations.MaterialiseMat
 public import CORALean.ContSet.Interval.Float.Operations.MtimesIntervalMat
@@ -78,12 +79,6 @@ variable {𝕋 : Type} [FloatOps 𝕋] {n p : ℕ}
 -- ------------------------------------------  STEPS  ------------------------------------------- --
 
 namespace LinearSysDT
-
-/-- The half-widths of the strips: the radius of the box of `V`, each generator's absolute value
-summed from the last, plus the box of its rounding. -/
-@[step_of LinearSysDT.observeStripBasedCoraFloat]
-def step_stripWidthsCoraFloat (V : Zonotope (Vec 𝕋 p)) : Vec 𝕋 p :=
-  fun i => addUp (sumUp fun j => absolute (V.G j i)) (V.I_error.normMag i)
 
 /-- The gain of FRad-A for the strip of the row `c` and the half-width `s`: `G Gᵀ c / (c G Gᵀ c +
 s²)`, `G Gᵀ` and both products summed from the last term. -/
@@ -200,7 +195,7 @@ def LinearSysDT.observeStripBasedCoraFloat (A : Mat 𝕋 n n) (C : Mat 𝕋 p n)
     (V : Zonotope (Vec 𝕋 p)) (ρ : ℕ) (y : List (Interval (Vec 𝕋 p)))
     (d : List (Interval (Vec 𝕋 n))) :
     List (Zonotope (Vec 𝕋 n)) :=
-  let σ := LinearSysDT.step_stripWidthsCoraFloat V
+  let σ := LinearSysDT.stripWidthsCoraFloat V
   let cutAt := LinearSysDT.step_cutCoraFloat C σ cut
   match y with
   | [] => []

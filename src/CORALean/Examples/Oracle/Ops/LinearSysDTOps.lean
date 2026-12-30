@@ -1,6 +1,7 @@
 import CORALean.ContDynamics.LinearSysDT.Operations.CanonicalFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ConformCertified
 import CORALean.ContDynamics.LinearSysDT.Operations.FalsifyExact
+import CORALean.ContDynamics.LinearSysDT.Operations.ObserveCznCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObserveDataCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObserveIntervalCoraFloat
 import CORALean.ContDynamics.LinearSysDT.Operations.ObservePropagationCoraFloat
@@ -17,7 +18,6 @@ import CORALean.Examples.Oracle.Ops.WireScalars
 
 /-!
 # `linearSysDT.*`: the reachable sets, and CORA.cpp's set-based observers
-
 `reach` (`A`, `X0`, `order`, the input sets `U` of the steps, in the state space) gives `R`, `X0`
 and the set after each step. The observers are those of `LinearSysDT::observe`; every estimate holds
 the state (`observeStripBasedCoraFloat_outer`). A request has the system (`A`; `C`, `B`, `c`,
@@ -25,7 +25,8 @@ the state (`observeStripBasedCoraFloat_outer`). A request has the system (`A`; `
 of `E`, `F`); the data is `LinearSysDT.observeDataCoraFloat`.
 `observeStripBased` takes `cut` (`alamoFRad`, `columns` or `gain` with `gain`/`gains`, `bravo`
 with `choices`, `-1` none) and `order`; `observePropagation` `gain`/`gains` and `order`;
-`observeInterval` `gain`. The reply `R` has the estimates, one per measurement.
+`observeInterval` `gain`; `observeCzn` `order`, `gain`/`gains` for CZN-B, `cZ0` for a
+constrained initial set. The reply `R` has the estimates, one per measurement.
 
 ## Inputs
 * `dops` – dtype operations
@@ -208,6 +209,18 @@ def handleObservePropagation (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   aux_zonotopes dops (LinearSysDT.observePropagationCoraFloat o.A o.C
     (← aux_gains dops n p req) o.X₀ o.W o.V (← natField req "order") o.y o.d)
 
+/-- `linearSysDT.observeCzn`: `LinearSysDT.observeCznCoraFloat`. -/
+def handleObserveCzn (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "observeCzn" req (aux_fields ++ ["gain", "gains", "order", "cZ0"])
+  let ⟨n, p, o⟩ ← aux_observe dops req
+  let gain ← if (fieldOpt req "gain").isSome || (fieldOpt req "gains").isSome then
+    pure (some (← aux_gains dops n p req)) else pure none
+  let X₀ ← match fieldOpt req "cZ0" with
+    | some j => parseConZonotopeFixed dops.readExact n j
+    | none => pure o.X₀.conZonotope
+  let R := LinearSysDT.observeCznCoraFloat o.A o.C gain X₀ o.W o.V (← natField req "order") o.y o.d
+  pure [("R", Json.arr (R.toArray.map (printConZonotope dops.showExact)))]
+
 /-- `linearSysDT.observeInterval`: `LinearSysDT.observeIntervalCoraFloat`. -/
 def handleObserveInterval (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "observeInterval" req (aux_fields ++ ["gain"])
@@ -250,7 +263,8 @@ def handleNonlinearSysDTObserve (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of `linearSysDT.`. -/
 def linearSysDTOpNames : List String :=
-  ["observeStripBased", "observePropagation", "observeInterval", "reach", "conformExact",
+  ["observeStripBased", "observePropagation", "observeInterval", "observeCzn", "reach",
+    "conformExact",
     "falsifyRun"]
 
 /-- The matrix `name` of the request, zero if it has none. -/
@@ -341,6 +355,7 @@ def handleLinearSysDTOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
   | "observeStripBased" => some (handleObserveStripBased dops req)
   | "observePropagation" => some (handleObservePropagation dops req)
   | "observeInterval" => some (handleObserveInterval dops req)
+  | "observeCzn" => some (handleObserveCzn dops req)
   | "reach" => some (handleLinearSysDTReach dops req)
   | "conformExact" => some (handleConformExact dops req)
   | "falsifyRun" => some (handleLinearFalsifyRun dops req)
