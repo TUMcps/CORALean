@@ -161,9 +161,14 @@ public import CORALean.NN.Theorems.NamedNetEvaluateBoxEncloses
 public import CORALean.NN.Theorems.NamedNetViolatesAtSound
 public import CORALean.NN.Theorems.NeuronMergingNetworkOuter
 public import CORALean.NN.Theorems.NeuronMergingOuter
+public import CORALean.NN.Theorems.OutwardAffineFormHolds
+public import CORALean.NN.Theorems.OutwardAffineNodeLe
+public import CORALean.NN.Theorems.OutwardAffineRootLe
+public import CORALean.NN.Theorems.OutwardAffineRowDistanceHolds
 public import CORALean.NN.Theorems.OutwardBackwardActivationLe
 public import CORALean.NN.Theorems.OutwardBackwardLinearLe
 public import CORALean.NN.Theorems.OutwardChordOffsetLe
+public import CORALean.NN.Theorems.OutwardEmptySide
 public import CORALean.NN.Theorems.OutwardFactorBoundHolds
 public import CORALean.NN.Theorems.OutwardIntervalHolds
 public import CORALean.NN.Theorems.OutwardLineHolds
@@ -180,6 +185,7 @@ public import CORALean.NN.Theorems.OutwardReluUpperLe
 public import CORALean.NN.Theorems.OutwardRememberedSplitLe
 public import CORALean.NN.Theorems.OutwardRescaledHolds
 public import CORALean.NN.Theorems.OutwardRowHolds
+public import CORALean.NN.Theorems.OutwardSubstitutionHolds
 public import CORALean.NN.Theorems.OutwardUpperEndHolds
 public import CORALean.NN.Theorems.NotMemUnsafeSet
 public import CORALean.NN.Theorems.PgdAttackFloatOuter
