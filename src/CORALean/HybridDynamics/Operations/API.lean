@@ -8,6 +8,8 @@ public import CORALean.HybridDynamics.Operations.CalcBasisFlowFloat
 public import CORALean.HybridDynamics.Operations.CalcBasisPcaFloat
 public import CORALean.HybridDynamics.Operations.CheckFlowFloat
 public import CORALean.HybridDynamics.Operations.CheckJump
+public import CORALean.HybridDynamics.Operations.CheckGuardCut
+public import CORALean.HybridDynamics.Operations.CheckGuardReach
 public import CORALean.HybridDynamics.Operations.CheckSoundBranchesFloat
 public import CORALean.HybridDynamics.Operations.ExprAutomatonSystem
 public import CORALean.HybridDynamics.Operations.ExprLocationSoundVisitFloat

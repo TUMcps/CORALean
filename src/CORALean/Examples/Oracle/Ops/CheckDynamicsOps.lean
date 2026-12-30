@@ -1,5 +1,6 @@
 import CORALean.ContDynamics.NonlinearSys.Operations.CheckTrajectory
 import CORALean.ContDynamics.NonlinearSys.Operations.DynModelFloat
+import CORALean.ContDynamics.LinearSysDT.Operations.CheckArxModel
 import CORALean.ContDynamics.LinearSysDT.Operations.CheckLeastSquares
 import CORALean.ContDynamics.NonlinearSys.Operations.CheckInside
 import CORALean.ContDynamics.NonlinearSys.Operations.CheckInvariant
@@ -7,18 +8,16 @@ import CORALean.Examples.Oracle.Ops.NonlinearSysOps
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.WireScalars
+import CORALean.HybridDynamics.Operations.CheckGuardReach
 import CORALean.HybridDynamics.Operations.CheckJump
 
 /-!
-# The ops that check a simulated trajectory and an identified model
+# The ops that check simulations, guard enclosures and models
 
-CORA.cpp simulates with a Runge-Kutta method, which proves nothing. The oracle takes the states and
-checks them: `global.checkTrajectory` against the proven reach sets of the start point,
-`global.checkJump` against the guard and the reset, `global.checkInside` against a set of states
-that a counterexample has to reach. `global.checkInvariant` checks a verdict `verified` on the
-proven reach sets, and `global.checkLeastSquares` the predictions of an identified model. All answer
-`{"value": true}` or `{"value": false}`, and each runs the definition of the same name, whose
-theorem says what a `true` proves. Vectors are lists of scalars, matrices lists of rows.
+CORA.cpp computes these without a proof; the oracle takes its answer and checks it, exactly over ℚ
+or on the proven reach sets. Each op answers `{"value": true}` or `{"value": false}` and runs the
+definition of its name, whose theorem says what a `true` proves. Vectors are lists of scalars,
+matrices lists of rows.
 
 ## Inputs
 * `dops` – dtype operations
@@ -86,9 +85,31 @@ private def aux_generators (dops : DtypeOps 𝕋) (j : Json) (name : String) (n 
   pure (rows.map fun r => fun i => r.getD i FloatOps.zero)
 
 
+/-- The zonotope of the field `c` (center) and the rows `G` (generators), without an error box. -/
+private def aux_zonotope (dops : DtypeOps 𝕋) (j : Json) (n : ℕ) :
+    Except String (Zonotope (Vec 𝕋 n)) := do
+  let c ← aux_floats dops j "c" n
+  let G ← aux_generators dops j "G" n
+  pure ⟨G.size, c, fun k => G[k], Interval.origin n⟩
+
+/-- The matrix in field `name`, of `a` rows with `b` finite entries each, as rationals. -/
+private def aux_matrix (dops : DtypeOps 𝕋) (j : Json) (name : String) (a b : ℕ) :
+    Except String (Matrix (Fin a) (Fin b) ℚ) := do
+  let rows ← aux_rows dops j name b
+  if rows.size ≠ a then throw s!"`{name}` has {rows.size} rows, expected {a}"
+  pure (Matrix.of fun i => rows.getD i (fun _ => 0))
+
+/-- The `size` matrices of the field `name`, one per lag. -/
+private def aux_lags (dops : DtypeOps 𝕋) (j : Json) (name : String) (a b size : ℕ) :
+    Except String (Array (Matrix (Fin a) (Fin b) ℚ)) := do
+  let l ← arrField j name
+  if l.size ≠ size then throw s!"`{name}` has {l.size} matrices, expected {size}"
+  l.mapM fun M => aux_matrix dops (Json.mkObj [(name, M)]) name a b
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- `global.checkTrajectory`, `global.checkLeastSquares` and `global.checkJump`. -/
+/-- The checks of simulations, guard enclosures and models. -/
 @[noinline, nospecialize]
 def handleSimulationCheckOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
@@ -133,6 +154,77 @@ def handleSimulationCheckOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
     valueBool (LinearSysDT.checkLeastSquares (ToRat.toRat tol)
       (fun k : Fin X.size => X[k]) (fun k : Fin X.size => Y.getD k (fun _ => 0))
       (fun k : Fin X.size => P.getD k (fun _ => 0))))
+  -- a guard enclosure against given sets on the hyperplane `a x = d`
+  | "checkGuardCut" => some (do
+    checkFields op req ["n", "a", "d", "c", "G", "sets", "tol"]
+    let n ← natField req "n"
+    match n with
+    | 0 => throw "checkGuardCut: the dimension n must be at least 1"
+    | m + 1 =>
+      let a ← aux_rats dops req "a" (m + 1)
+      let d ← aux_scalar dops req "d"
+      let c ← aux_rats dops req "c" (m + 1)
+      let G ← aux_rows dops req "G" (m + 1)
+      let Zs ← (← arrField req "sets").toList.mapM fun s => do
+        checkFields op s ["c", "G"]
+        aux_zonotope dops s (m + 1)
+      let tol ← aux_scalar dops req "tol"
+      valueBool (HybridAutomaton.checkGuardCut (ToRat.toRat tol) a (ToRat.toRat d) c
+        (fun k : Fin G.size => G[k]) Zs))
+  -- a guard enclosure against the proven reach sets of the flow into the guard
+  | "checkGuardReach" => some (do
+    checkFields op req ["n", "m", "f", "p", "taylorTerms", "zonotopeOrder", "timeStep", "steps",
+      "c", "G", "uc", "uG", "a", "d", "cS", "GS", "tol"]
+    let n ← natField req "n"
+    let m ← natField req "m"
+    let fs ← (← arrField req "f").mapM (parseDynExpr dops n m)
+    match n, fs with
+    | 0, _ => throw "checkGuardReach: the dimension n must be at least 1"
+    | k + 1, fs =>
+      if h : fs.size = k + 1 then
+        -- the start set, the input set, the hyperplane and the claimed enclosure
+        let c ← aux_floats dops req "c" (k + 1)
+        let uc ← aux_floats dops req "uc" m
+        let G ← aux_generators dops req "G" (k + 1)
+        let uG ← aux_generators dops req "uG" m
+        let a ← aux_rats dops req "a" (k + 1)
+        let d ← aux_scalar dops req "d"
+        let cS ← aux_rats dops req "cS" (k + 1)
+        let GS ← aux_rows dops req "GS" (k + 1)
+        let tol ← aux_scalar dops req "tol"
+        let Δt ← aux_scalar dops req "timeStep"
+        let N ← natField req "steps"
+        -- the model of the trees and the parameters, as the reach ops build them
+        let fm := NonlinearSys.dynModelFloat (← natField req "p") (k + 1) m
+          fun i => fs[i.val]'(by have := i.isLt; omega)
+        let params : Reach.InputParams (Zonotope (Vec 𝕋 (k + 1))) (Zonotope (Vec 𝕋 m)) ℚ :=
+          { X₀ := ⟨G.size, c, fun k => G[k], Interval.origin (k + 1)⟩
+            U := ⟨uG.size, uc, fun k => uG[k], Interval.origin m⟩
+            tStart := 0, tFinal := (N : ℚ) * ToRat.toRat Δt }
+        let η ← natField req "taylorTerms"
+        let ρ ← natField req "zonotopeOrder"
+        match fm.checkGuardReach .lin params { Δt := Δt, η := η, ρ := ρ } (ToRat.toRat tol) a
+            (ToRat.toRat d) cS (fun k : Fin GS.size => GS[k]) with
+        | some b => valueBool b
+        | none => throw "checkGuardReach: a step of the reach failed"
+      else throw s!"`f` has {fs.size} components, expected n = {k + 1}")
+  -- an input-output model against its state-space system
+  | "checkArxModel" => some (do
+    checkFields op req ["n", "nIn", "nOut", "p", "A", "B", "C", "D", "Abar", "Bbar", "tol"]
+    let n ← natField req "n"
+    let m ← natField req "nIn"
+    let q ← natField req "nOut"
+    let p ← natField req "p"
+    -- the system, then one matrix of the model per lag
+    let A ← aux_matrix dops req "A" n n
+    let B ← aux_matrix dops req "B" n m
+    let C ← aux_matrix dops req "C" q n
+    let D ← aux_matrix dops req "D" q m
+    let Abar ← aux_lags dops req "Abar" q q p
+    let Bbar ← aux_lags dops req "Bbar" q m (p + 1)
+    let tol ← aux_scalar dops req "tol"
+    valueBool (LinearSysDT.checkArxModel (ToRat.toRat tol) A B C D
+      (fun i : Fin p => Abar.getD i 0) (fun j : Fin (p + 1) => Bbar.getD j 0)))
   -- a state inside a polytope with the margin of its error
   | "checkInside" => some (do
     checkFields op req ["n", "C", "d", "x", "tol"]

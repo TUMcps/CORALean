@@ -5,6 +5,7 @@ public import CORALean.ContDynamics.LinearSysDT.Operations.BackReachForall
 public import CORALean.ContDynamics.LinearSysDT.Operations.Canonical
 public import CORALean.ContDynamics.LinearSysDT.Operations.CanonicalFloat
 public import CORALean.ContDynamics.LinearSysDT.Operations.CheckLeastSquares
+public import CORALean.ContDynamics.LinearSysDT.Operations.CheckArxModel
 public import CORALean.ContDynamics.LinearSysDT.Operations.ComputeGO
 public import CORALean.ContDynamics.LinearSysDT.Operations.ComputeGOFloat
 public import CORALean.ContDynamics.LinearSysDT.Operations.ConformAdd
