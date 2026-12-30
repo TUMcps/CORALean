@@ -136,7 +136,8 @@ def globalOpNames : List String :=
     "scalarInterval",
     "withinTol", "exprAffine", "spaceexCondition", "spaceexRegion", "spaceexInitial",
     "spaceexProduct", "checkTrajectory", "checkJump",
-    "checkLeastSquares", "checkInside", "checkInvariant"]
+    "checkLeastSquares", "checkInside", "checkInvariant", "checkGuardCut", "checkGuardReach",
+    "checkArxModel"]
 
 end CORALean.Oracle
 

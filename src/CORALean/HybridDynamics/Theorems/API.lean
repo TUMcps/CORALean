@@ -10,6 +10,9 @@ public import CORALean.HybridDynamics.Theorems.CalcBasisPcaFloatMemberMem
 public import CORALean.HybridDynamics.Theorems.CheckFlowDropped
 public import CORALean.HybridDynamics.Theorems.CheckFlowFloatDropped
 public import CORALean.HybridDynamics.Theorems.CheckJumpSound
+public import CORALean.HybridDynamics.Theorems.CheckGuardCutSound
+public import CORALean.HybridDynamics.Theorems.CheckGuardReachSound
+public import CORALean.HybridDynamics.Theorems.DynModelFloatCheckGuardReachOuter
 public import CORALean.HybridDynamics.Theorems.CheckSoundBranchesFloatSound
 public import CORALean.HybridDynamics.Theorems.ExprLocationSoundVisitFloatEnclosesStays
 public import CORALean.HybridDynamics.Theorems.ExprReachSoundFloatOuter

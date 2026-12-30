@@ -6,6 +6,7 @@ public import CORALean.ContDynamics.LinearSysDT.Theorems.BackReachSetExistsExact
 public import CORALean.ContDynamics.LinearSysDT.Theorems.BackReachSetExistsExactPreimage
 public import CORALean.ContDynamics.LinearSysDT.Theorems.BackReachSetForallExactIsTrajectory
 public import CORALean.ContDynamics.LinearSysDT.Theorems.CheckLeastSquaresSound
+public import CORALean.ContDynamics.LinearSysDT.Theorems.CheckArxModelSound
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ComputeGOFloatOuter
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ComputeGOOutput
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ComputeGOState
