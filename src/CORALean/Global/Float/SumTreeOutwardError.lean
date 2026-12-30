@@ -168,7 +168,7 @@ theorem SumTree.add_sum_abs_computed_sub_le {α ι κ : Type} [Fintype α] {u η
     {y : κ → ℝ} {r : SumTree κ} {M : ℝ} (hM : r.IsComputed u η y M) (hy : ∀ i, 0 ≤ y i)
     (hr : r.leaves.length ≤ k + 4) (hR : r.leaves.length ≤ 4 * N)
     (hxy : ∑ a, ((s a).leaves.map fun i => |x a i|).sum
-      ≤ 1025 / 1024 * (r.leaves.map y).sum + N * η) {e d d' : ℝ}
+      ≤ 1025 / 1024 * (r.leaves.map y).sum + 2 * N * η) {e d d' : ℝ}
     (he : 1023 / 1024 * (2 * (k + 4) * u * M + 4 * N * η) - η ≤ e) (hM0 : 0 ≤ M)
     (hd : |d| ≤ 2 * M + 64 * N * η) (hd' : |d' - (d + e)| ≤ u * |d + e| + η) : -- --- CONCL ---
     d + ∑ a, |v a - ((s a).leaves.map (x a)).sum| ≤ d' := by -- --- PROOF ---
@@ -180,8 +180,8 @@ theorem SumTree.add_sum_abs_computed_sub_le {α ι κ : Type} [Fintype α] {u η
   have e1 := aux_errors hu hη (by linarith) hv hs hN hN1
   have y3 := aux_magnitude hu hη hk hM hy hr hR
   have s1 := mul_le_mul_of_nonneg_left (hxy.trans (by linarith :
-    _ ≤ 1025 / 1024 * (1023 / 1022 * M) + 11 * (N * η))) k0
-  have s2 : k * u * (11 * (N * η)) ≤ 1 / 1024 * (11 * (N * η)) :=
+    _ ≤ 1025 / 1024 * (1023 / 1022 * M) + 12 * (N * η))) k0
+  have s2 : k * u * (12 * (N * η)) ≤ 1 / 1024 * (12 * (N * η)) :=
     mul_le_mul_of_nonneg_right (by linarith) (by positivity)
   -- the computed error and the raised number
   have q := aux_raise (K := k * u) (T := N * η) hu hu4 hη T0 k0 hM0

@@ -13,7 +13,7 @@ A row `λ` over the activation's output takes the line below the activation wher
 the line above where it is negative; a split adds its multiplier `μ`. The computed row over the
 activation's input and the two computed constants, less the loss, bound the exact row from below.
 The loss is the sizes of `λ` and `μ` times the shares `E` and `F` of the neurons, and what products
-lose by a flush to zero.
+lose by a flush to zero. The offsets of the lines may be rounded once themselves.
 
 ## Inputs
 * `u` – relative error of an operation
@@ -47,7 +47,8 @@ lose by a flush to zero.
 * `hah` – and those above
 * `hol` – `o` bounds the offsets below
 * `hoh` – and those above
-* `hE` – the share of a neuron holds `n + 2` roundings of the sizes of its lines
+* `hE` – the share of a neuron holds `n + 2` roundings of the sizes of its lines and those of its
+  offsets
 * `hF` – and of its input for the multipliers
 * `hs` – a coefficient sums the two slopes' products and the multiplier, if there is one
 * `hsl` – the lower constant sums all products
@@ -56,7 +57,7 @@ lose by a flush to zero.
 * `hcl` – the lower constant is computed
 * `hch` – the upper constant is computed
 * `hz` – the inputs are within their sizes
-* `hy` – the outputs lie between the lines
+* `hy` – the outputs lie between the lines, up to the rounding of the offsets
 
 ## Conclusion
 * the computed row and constants, less the loss, are at most the row at the outputs and the
@@ -128,18 +129,21 @@ private theorem aux_constant {u η : ℝ} (hu : 0 ≤ u) (hη : 0 ≤ η) {n : �
 
 /-- One neuron: its line below the row, and the sizes of its products. -/
 private theorem aux_neuron {lam al ol ah oh a o z y : ℝ} (hal : |al| ≤ a) (hah : |ah| ≤ a)
-    (hol : |ol| ≤ o) (hoh : |oh| ≤ o) (hy : al * z + ol ≤ y ∧ y ≤ ah * z + oh) : -- --- CONCL ---
-    (max lam 0 * al + min lam 0 * ah) * z + max lam 0 * ol + min lam 0 * oh ≤ lam * y
+    (hol : |ol| ≤ o) (hoh : |oh| ≤ o) {r : ℝ}
+    (hy : al * z + ol - r ≤ y ∧ y ≤ ah * z + oh + r) : -- --- CONCL ---
+    (max lam 0 * al + min lam 0 * ah) * z + max lam 0 * ol + min lam 0 * oh ≤ lam * y + |lam| * r
       ∧ |max lam 0 * al| + |min lam 0 * ah| ≤ |lam| * a
       ∧ |max lam 0 * ol| + |min lam 0 * oh| ≤ |lam| * o := by -- --- PROOF ---
   rcases le_total 0 lam with h | h
   · rw [max_eq_left h, min_eq_right h]
+    nth_rewrite 1 [abs_of_nonneg h]
     have h1 := mul_le_mul_of_nonneg_left hy.1 h
     have h2 := mul_le_mul_of_nonneg_left hal (abs_nonneg lam)
     have h3 := mul_le_mul_of_nonneg_left hol (abs_nonneg lam)
     simp only [abs_mul, abs_zero, zero_mul, add_zero]
     exact ⟨by linarith, h2, h3⟩
   · rw [max_eq_right h, min_eq_left h]
+    nth_rewrite 1 [abs_of_nonpos h]
     have h1 := mul_le_mul_of_nonpos_left hy.2 h
     have h2 := mul_le_mul_of_nonneg_left hah (abs_nonneg lam)
     have h3 := mul_le_mul_of_nonneg_left hoh (abs_nonneg lam)
@@ -153,7 +157,7 @@ theorem outwardBackwardActivation_le {u η : ℝ} (hu : 0 ≤ u) (hη : 0 ≤ η
     (hn : ((n : ℝ) + 2) * u ≤ 1 / 1024) {lam μ al ol ah oh a o m E F : Fin n → ℝ}
     (hal : ∀ i, |al i| ≤ a i) (hah : ∀ i, |ah i| ≤ a i) (hol : ∀ i, |ol i| ≤ o i)
     (hoh : ∀ i, |oh i| ≤ o i)
-    (hE : ∀ i, 1024 / 1023 * ((n + 2) * u) * (a i * m i + o i) ≤ E i)
+    (hE : ∀ i, 1024 / 1023 * ((n + 2) * u) * (a i * m i + o i) + 2 * (u * o i + η) ≤ E i)
     (hF : ∀ i, 1024 / 1023 * ((n + 2) * u) * m i ≤ F i) {s : Fin n → SumTree (Fin 3)}
     {sl sh : SumTree (Fin n)}
     (hs : ∀ i, (s i).leaves.Perm [0, 1, 2] ∨ (s i).leaves.Perm [0, 1] ∧ μ i = 0)
@@ -162,8 +166,8 @@ theorem outwardBackwardActivation_le {u η : ℝ} (hu : 0 ≤ u) (hη : 0 ≤ η
     (hlam : ∀ i, (s i).IsComputed u η ![max (lam i) 0 * al i, min (lam i) 0 * ah i, μ i] (lam' i))
     (hcl : sl.IsComputed u η (fun i => max (lam i) 0 * ol i) cl)
     (hch : sh.IsComputed u η (fun i => min (lam i) 0 * oh i) ch) {z y : Fin n → ℝ}
-    (hz : ∀ i, |z i| ≤ m i) (hy : ∀ i, al i * z i + ol i ≤ y i
-      ∧ y i ≤ ah i * z i + oh i) : -- --- CONCL ---
+    (hz : ∀ i, |z i| ≤ m i) (hy : ∀ i, al i * z i + ol i - 2 * (u * o i + η) ≤ y i
+      ∧ y i ≤ ah i * z i + oh i + 2 * (u * o i + η)) : -- --- CONCL ---
     ((∑ i, lam' i * z i) + cl + ch)
         - ((∑ i, |lam i| * E i) + (∑ i, |μ i| * F i) + 4 * (n + 4) * η * (∑ i, m i)
           + 4 * (n + 4) * n * η)
