@@ -1,5 +1,8 @@
 module
 
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Algebra.Order.Ring.Rat
 public import CORALean.ContSet.Interval.Float.Operations.BoundNegProj
 public import CORALean.ContSet.Interval.Float.Operations.BoundProj
 public import CORALean.ContSet.VPolytope.Float.Operations.NominalBoundNegProj
@@ -89,6 +92,35 @@ variable {α : Type}
 /-- Whether the vertex list is empty, the test for the empty set of vectors or matrices. -/
 def VPolytope.hasNoVertex (P : VPolytope α) : Bool :=
   P.k == 0
+
+
+end
+
+section
+
+variable {n : ℕ}
+
+
+-- ===============================  `VPolytope.weightedVertices`  =============================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       30-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The weighted sum of the vertices; a missing weight counts as zero. -/
+def VPolytope.weightedVertices (V : List (Fin n → ℚ)) (β : List ℚ) : Fin n → ℚ :=
+  fun i => ∑ j : Fin V.length, β.getD j 0 * V[j] i
+
+
+-- ==================================  `VPolytope.weightSum`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       30-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The sum of the weights, one per vertex; a missing weight counts as zero. -/
+def VPolytope.weightSum (V : List (Fin n → ℚ)) (β : List ℚ) : ℚ :=
+  ∑ j : Fin V.length, β.getD j 0
 
 
 end

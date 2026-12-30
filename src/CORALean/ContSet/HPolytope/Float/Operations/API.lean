@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.HPolytope.Float.Operations.CheckDifference
 public import CORALean.ContSet.HPolytope.Float.Operations.CheckDistance
 public import CORALean.ContSet.HPolytope.Float.Operations.IsDisjointHPolytope
 public import CORALean.ContSet.HPolytope.Float.Operations.ProjectHighDim

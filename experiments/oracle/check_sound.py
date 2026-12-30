@@ -6764,7 +6764,8 @@ def main() -> int:
             elif op.startswith(("intervalMatrix.", "matZonotope.", "specification.",
                                 "emptySet.", "fullspace.")):
                 check_class_op(op, req, resp, fails)
-            elif op.startswith(("nnLayer.", "neuralNetwork.")):
+            elif op.startswith(("nnLayer.", "neuralNetwork.")) and not op.startswith(
+                    ("neuralNetwork.check", "neuralNetwork.buffer")):
                 check_nn_op(op, req, resp, fails)
             elif op.startswith(("stl.", "stlInterval.")):
                 if op not in STL_CHECKED:

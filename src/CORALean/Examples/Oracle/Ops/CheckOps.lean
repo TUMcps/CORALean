@@ -16,6 +16,7 @@ import CORALean.ContSet.Zonotope.Float.Operations.CheckCapsule
 import CORALean.ContSet.Zonotope.Float.Operations.CheckOrthVectors
 import CORALean.ContSet.Zonotope.Float.Operations.Basic
 import CORALean.ContSet.Zonotope.Float.Operations.CheckVolume
+import CORALean.Examples.Oracle.Ops.HullCheckOps
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.WireScalars
@@ -212,6 +213,7 @@ def handleZonotopeCheckOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
     valueBool (Zonotope.checkBoundaryPoint (← aux_num dops req "tol") (← aux_vector dops req "c" n)
       (fun k => G[k]) (← aux_vector dops req "x" n) (← aux_vector dops req "dir" n)
       (← aux_vector dops req "beta" G.length) (← aux_vector dops req "l" n)))
+  | "checkHoldsPoints" => handleHullCheckOp dops op req
   -- every vertex against the segment
   | "checkCapsule" => some (do
     checkFields op req ["n", "c", "G", "cc", "g", "r", "tol"]
@@ -267,6 +269,7 @@ def handlePolytopeCheckOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
     valueBool (HPolytope.checkDistance (← aux_num dops req "tol") (← aux_matrix dops req "A" m n)
       (fun i => b.getD i 0) (← aux_vector dops req "p" n) (← aux_num dops req "d")
       (← aux_vector dops req "x" n) (← aux_vector dops req "mu" m)))
+  | "checkDifference" | "checkInsideRows" => handleHullCheckOp dops op req
   | _ => none
 
 /-- The names of the checks, by class. -/
@@ -276,7 +279,7 @@ def checkOpNames : List String :=
     ["checkVolume", "checkRank", "checkOrthVectors", "checkBoundaryPoint", "checkCapsule"].map
       ("zonotope." ++ ·) ++
     ["checkGenerators", "checkZonotope", "checkInterval", "checkMax"].map ("probZonotope." ++ ·) ++
-    ["polytope.checkDistance"]
+    ["polytope.checkDistance"] ++ hullCheckOpNames
 
 end CORALean.Oracle
 

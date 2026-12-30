@@ -272,3 +272,4 @@ contSet/interval:sin	confirmed	sin(interval(1e16,1e16+2)) is [0.416, 1], sin(1e1
 contSet/interval:cos	confirmed	cos(interval(1e16)) is inf 0.416, sup -0.654, cos(1e16) = -0.626; at 2.4577835828195725e306 the infimum 0.530 is above the supremum -0.530
 contSet/interval:center	confirmed	center(interval([1e308;-1e308],[1.5e308;1.5e308])) is [NaN;2.5e307]
 contSet/conZonotope:zonoBundle	confirmed	zonoBundle(conZonotope([0.125;0.3125],[0.03125 1.25 0;8 -0.015625 20],[-0.25 0 0],-0.25)) errors: Wrong value for the second input argument
+specification/stl:sampledTime	confirmed	sampledTime(globally(release(x(1)<0,x(1)>0,[0,1]),[0,1]),1) returns (G[0,1](x1>0) & G[0,1](x1<0)) | X[1,1](x1>0 & ...): the second disjunct asks nothing before time 1

@@ -67,6 +67,17 @@ def VPolytope.matPolytope (P : VPolytope (Vec ℝ n)) : VPolytope (Mat ℝ n 1) 
   P.map (colLin n)
 
 
+-- ====================================  `VPolytope.ofRows`  ==================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       30-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The polytope of a list of rational vertices, as the oracle's requests give them. -/
+noncomputable def VPolytope.ofRows (V : List (Fin n → ℚ)) : VPolytope (Vec ℝ n) :=
+  ⟨V.length, fun j i => (V[j] i : ℝ)⟩
+
+
 -- ===================================  `VPolytope.project`  ==================================== --
 -- Authors:       Claude Opus 5.5
 -- Written:       01-October-2026
@@ -78,6 +89,17 @@ may repeat or reorder coordinates. Reading coordinates is linear, so this is `ma
 selection map, and `project_exact` is `map_exact`. -/
 def VPolytope.project (P : VPolytope (Vec ℝ n)) (dims : Fin m → Fin n) : VPolytope (Vec ℝ m) :=
   P.map (LinearMap.funLeft ℝ ℝ dims)
+
+
+-- ==================================  `VPolytope.rowsUnion`  =================================== --
+-- Authors:       Claude Sonnet 5.6
+-- Written:       30-December-2026
+-- Last update:   ---
+-- Reviewed:      ---
+
+/-- The union of the polytopes of the pieces, as a polygon is one. -/
+def VPolytope.rowsUnion (R : List (List (Fin n → ℚ))) : Set (Vec ℝ n) :=
+  {x | ∃ r : Fin R.length, x ∈ (VPolytope.ofRows R[r]).toSet}
 
 
 -- =====================================  `VPolytope.vec`  ====================================== --

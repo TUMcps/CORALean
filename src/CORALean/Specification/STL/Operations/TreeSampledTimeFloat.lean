@@ -37,7 +37,7 @@ whole numbers of steps after the scaling, so their arithmetic is exact.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       17-December-2026
--- Last update:   ---
+-- Last update:   30-December-2026
 -- Reviewed:      ---
 
 
@@ -92,7 +92,8 @@ def STL.Tree.step_sampledRewriteFloat : ℕ → STL.Tree 𝕋 𝕋 n → Option 
           else .and (G p1) (X rest))
       | .release c d p1 p2 =>
         let rel := G (.release (maximum (dec c) zero) (dec d) p1 p2)
-        rw (if isZero c then .or (.and (G p2) (G p1)) (X (.and p2 (.or p1 (.and (G p2) rel))))
+        rw (if isZero c then
+            .and (G p2) (.or (G p1) (X (.and p2 (.or p1 (.and (G p2) rel)))))
           else .or (G p1) (X (.or p1 rel)))
       | ψ => some ψ
     if !φ.temporal then some φ else

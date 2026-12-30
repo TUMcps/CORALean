@@ -1,5 +1,11 @@
 module
 
+public import CORALean.NN.Theorems.CheckWeightBoundSound
+public import CORALean.NN.Theorems.CheckCloseSound
+public import CORALean.NN.Theorems.BufferVisualRows
+public import CORALean.NN.Theorems.BufferStoreHolds
+public import CORALean.NN.Theorems.CheckAdamStepSound
+public import CORALean.NN.Theorems.CheckSgdStepSound
 public import CORALean.NN.Theorems.RaiseOrdersBounds
 public import CORALean.NN.Theorems.ActKindRelaxationEncloses
 public import CORALean.NN.Theorems.ActNetCrownBoundingKeepsReached

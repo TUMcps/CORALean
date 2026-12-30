@@ -229,7 +229,7 @@ Rulings on borderline cases:
 | [reachSetAnalyzer](specification/reachSetAnalyzer.md) | specification | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 1 |
 | [rtl](specification/rtl.md) | specification | 5 | 0 | 4 | 0 | 0 | 0 | 1 | 0 |
 | [specification](specification/specification.md) | specification | 14 | 0 | 3 | 0 | 0 | 5 | 6 | 3 |
-| [stl](specification/stl.md) | specification | 52 | 1 | 35 | 0 | 0 | 11 | 5 | 10 |
+| [stl](specification/stl.md) | specification | 52 | 2 | 36 | 0 | 0 | 9 | 5 | 11 |
 | [stlInterval](specification/stlInterval.md) | specification | 19 | 1 | 16 | 0 | 0 | 0 | 2 | 1 |
 | [syntaxTree](specification/syntaxTree.md) | specification | 27 | 0 | 27 | 0 | 0 | 0 | 0 | 3 |
 | [tentativeKleeneSignal](specification/tentativeKleeneSignal.md) | specification | 6 | 0 | 5 | 0 | 0 | 0 | 1 | 0 |

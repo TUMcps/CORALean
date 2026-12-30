@@ -1235,6 +1235,12 @@
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
+    },
+    "sampledTime": {
+      "description": "globally over release drops the first step's operand",
+      "kind": "unsound",
+      "cex": "TreeSampledTimeGloballyReleaseCora.lean",
+      "matlab": "confirmed"
     }
   },
   "specification/stlInterval": {

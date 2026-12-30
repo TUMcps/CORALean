@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.HPolytope.Float.Theorems.CheckDifferenceSound
 public import CORALean.ContSet.HPolytope.Float.Theorems.Basic
 public import CORALean.ContSet.HPolytope.Float.Theorems.BoxToSlackOuter
 public import CORALean.ContSet.HPolytope.Float.Theorems.CheckDistanceSound

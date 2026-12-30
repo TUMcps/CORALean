@@ -2,6 +2,8 @@ module
 
 public import CORALean.Specification.OnlineReachSetAnalyzer.Definitions.Basic
 public import CORALean.Specification.OnlineReachSetAnalyzer.Definitions.Formula
+public import CORALean.Specification.OnlineReachSetAnalyzer.Definitions.FormulaHasValidSignals
+public import CORALean.Specification.OnlineReachSetAnalyzer.Definitions.FormulaHolds
 public import CORALean.Specification.OnlineReachSetAnalyzer.Definitions.IsExt
 public import CORALean.Specification.OnlineReachSetAnalyzer.Definitions.IsNodeOf
 public import CORALean.Specification.OnlineReachSetAnalyzer.Definitions.IsSame

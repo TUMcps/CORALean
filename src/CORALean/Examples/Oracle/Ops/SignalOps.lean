@@ -24,6 +24,7 @@ import CORALean.Specification.KleeneSignal.Operations.ToBoolSignal
 import CORALean.Specification.KleeneSignal.Operations.UntilCora
 import CORALean.Specification.KleeneSignal.Operations.UntilExact
 import CORALean.Specification.KleeneSignal.Operations.UntilFloat
+import CORALean.Specification.OnlineReachSetAnalyzer.Operations.EvaluateExact
 import CORALean.Specification.PointSegmentSignal.Operations.AllTrue
 import CORALean.Specification.PointSegmentSignal.Operations.AnyTrue
 import CORALean.Specification.PointSegmentSignal.Operations.Basic
@@ -151,6 +152,25 @@ private def aux_showExactRat (x : ExactRat) : String :=
 private def aux_printExact {V : Type} [WireTruth V] (s : FlatSignal ExactRat V) : Json :=
   Json.mkObj [("timePoints", Json.arr (s.times.toArray.map (Json.str ∘ aux_showExactRat))),
     ("values", Json.arr (s.values.toArray.map printTruth))]
+
+/-- A desugared formula of the request: `{"op": ..., "args": [...]}`, a proposition
+`{"op": "ap", "name": ...}` with its finite signal in `signals`, an until with its window `I`. -/
+private partial def aux_parseFormula (dops : DtypeOps 𝕋) (signals : Json) (j : Json) :
+    Except String (OnlineReachSetAnalyzer.Formula 𝕋 (FiniteSignal 𝕋 Kleene)) := do
+  let op ← strField j "op"
+  let args : List Json := (((fieldOpt j "args").bind (·.getArr?.toOption)).getD #[]).toList
+  let sub := aux_parseFormula dops signals
+  match op, args with
+  | "true", [] => pure .tt
+  | "false", [] => pure .ff
+  | "ap", [] =>
+    let k ← strField j "name"
+    pure (.ap k (← finiteField dops signals k))
+  | "not", [a] => pure (.not (← sub a))
+  | "and", [a, b] => pure (.and (← sub a) (← sub b))
+  | "or", [a, b] => pure (.or (← sub a) (← sub b))
+  | "until", [a, b] => pure (.until (← parseStlInterval dops (← field j "I")) (← sub a) (← sub b))
+  | _, _ => throw s!"unknown formula `{op}` or wrong number of arguments (desugar it first)"
 
 
 -- =====================================  MAIN DEFINITION  ====================================== --
@@ -317,6 +337,11 @@ def handleKleeneSignalOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
     let rhs := FlatSignal.toKleene (← flatField dops req "rhs")
     let r := lhs.untilExact (← stlIntervalField dops req "I") rhs
     pure [("sig", aux_printExact (flatOfKleene r))])
+  -- a whole formula on the finite signals of its propositions, without rounding
+  | "evaluate" => some (do
+    checkFields op req ["phi", "signals"]
+    let φ ← aux_parseFormula dops (← field req "signals") (← field req "phi")
+    pure [("sig", aux_printExact (flatOfKleene φ.evaluateExact))])
   | _ => none
 
 /-- `op` of `fourValuedSignal.`, run; `none` for a name this file does not serve. -/
@@ -454,7 +479,7 @@ def pointSegmentSignalOpNames : List String :=
 /-- Every op of `kleeneSignal.`, without the prefix. -/
 def kleeneSignalOpNames : List String :=
   [ "kleeneSignal", "indicator", "uniformSignal", "fromBoolSignal", "toBoolSignal", "at", "set",
-    "not", "and", "or", "combine", "findIntervals", "isequal", "until", "untilExact" ]
+    "not", "and", "or", "combine", "findIntervals", "isequal", "until", "untilExact", "evaluate" ]
 
 /-- Every op of `fourValuedSignal.`, without the prefix. -/
 def fourValuedSignalOpNames : List String :=
