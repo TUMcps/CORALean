@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Theorems.RaiseOrdersBounds
 public import CORALean.NN.Theorems.ActKindRelaxationEncloses
 public import CORALean.NN.Theorems.ActNetCrownBoundingKeepsReached
 public import CORALean.NN.Theorems.ActNetEnclosuresEncloses

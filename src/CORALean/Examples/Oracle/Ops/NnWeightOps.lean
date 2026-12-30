@@ -1,3 +1,4 @@
+import CORALean.NN.Operations.RaiseOrders
 import CORALean.Global.Float.LogDownPos
 import CORALean.Global.Float.SqrtDownCora
 import CORALean.Global.Float.TrigRange
@@ -198,14 +199,9 @@ private def aux_refine (dops : DtypeOps 𝕋) (op : String) (req : Json) :
         pure (v.map fun x => divUp x d)
       else pure v
   let type := if kind = "all" then "all" else type0
-  let bump (o : List ℕ) (pick : ℕ → Bool) : List ℕ :=
-    (List.range o.length).map fun j => if pick j then o.getD j 0 + 1 else o.getD j 0
   match type with
   -- every refinable neuron by one, at most maxOrder
-  | "all" =>
-    pure ((List.range out.length).map fun k =>
-      if refinable.contains k then (out.getD k []).map fun o => min (o + 1) maxOrder
-      else out.getD k [])
+  | "all" => pure (raiseOrders maxOrder (fun k _ => refinable.contains k) out)
   | "layer" =>
     -- the largest 2-norm among the layers below maxOrder, the earlier layer on ties
     let best := refinable.foldl (fun (acc : Option (𝕋 × ℕ)) k =>
@@ -217,10 +213,7 @@ private def aux_refine (dops : DtypeOps 𝕋) (op : String) (req : Json) :
         | none => some (norm, k)
         | some (n₀, k₀) => if aux_gt norm n₀ then some (norm, k) else some (n₀, k₀)
       else acc) none
-    pure ((List.range out.length).map fun k =>
-      match best with
-      | some (_, k₀) => if k = k₀ then (out.getD k []).map (· + 1) else out.getD k []
-      | none => out.getD k [])
+    pure (raiseOrders maxOrder (fun k _ => best.any (·.2 == k)) out)
   | _ =>
     -- the neurons above gamma times the largest heuristic, in the layer of the largest
     let cands := refinable.flatMap fun k =>
@@ -234,9 +227,8 @@ private def aux_refine (dops : DtypeOps 𝕋) (op : String) (req : Json) :
     | none => pure out
     | some (largest, k₀, _) =>
       let bound := mulUp gamma largest
-      pure ((List.range out.length).map fun k =>
-        bump (out.getD k []) fun j =>
-          k = k₀ ∧ cands.any fun (h, k', j') => k' = k ∧ j' = j ∧ aux_gt h bound)
+      pure (raiseOrders maxOrder
+        (fun k j => k = k₀ ∧ cands.any fun (h, k', j') => k' = k ∧ j' = j ∧ aux_gt h bound) out)
 
 /-- CORA.cpp's `NeuralNetwork::random` on the draws: the sizes, then each layer's `W` and `b`. -/
 private def aux_generateRandom (dops : DtypeOps 𝕋) (op : String) (req : Json) : Resp := do

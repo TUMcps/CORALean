@@ -5,6 +5,7 @@ import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Specification.Instances
 import CORALean.Specification.Operations.InverseCells
+import CORALean.Specification.Operations.BallInRows
 import CORALean.Specification.Operations.Check
 import CORALean.Examples.DockingPolytopeFloatSubsetSafe
 
@@ -174,8 +175,22 @@ def handleSpecificationInverse (dops : DtypeOps 𝕋) (req : Json) : Resp := do
       fun i => i.elim0, Interval.origin n⟩
     printHPolytope dops.showExact P))]
 
+/-- `specification.robustness`: whether `ballInRows` accepts the value `v` of the point `x` in
+the set, shrunk and widened by the factor `1 ∓ tol`. -/
+def handleSpecificationRobustness (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "robustness" req ["set", "x", "v", "tol"]
+  let ⟨n, x⟩ ← parseVecDyn dops.readExact (← field req "x")
+  let P ← parseHPolytopeFixed dops.readExact n (← field req "set")
+  if P.me ≠ 0 then throw "robustness: the set has inequalities only"
+  let v ← dops.readExact "v" (← scalarField req "v")
+  let tol ← dops.readExact "tol" (← scalarField req "tol")
+  let r := ToRat.toRat v * (1 - ToRat.toRat tol)
+  let R := ToRat.toRat v * (1 + ToRat.toRat tol)
+  valueBool (ballInRows ((List.finRange P.m).map fun i => (P.A i, P.b i)) x r R)
+
 /-- Every op of this file, without the `specification.` prefix. -/
-def specificationOpNames : List String := [ "check", "dockingPolytope", "inverse", "lists" ]
+def specificationOpNames : List String :=
+  [ "check", "dockingPolytope", "inverse", "lists", "robustness" ]
 
 /-- `op` of `specification.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -184,6 +199,7 @@ def handleSpecificationOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
   | "check" => some (handleSpecificationCheck dops req)
   | "lists" => some (handleSpecificationLists req)
   | "inverse" => some (handleSpecificationInverse dops req)
+  | "robustness" => some (handleSpecificationRobustness dops req)
   | "dockingPolytope" => some (handleSpecificationDockingPolytope dops req)
   | _ => none
 

@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Specification.Operations.BallInRows
 public import CORALean.Specification.Operations.InverseCells
 public import CORALean.Specification.Operations.FarkasEmpty
 public import CORALean.Specification.Operations.Custom
