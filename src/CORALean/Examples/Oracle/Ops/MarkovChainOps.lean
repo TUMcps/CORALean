@@ -3,6 +3,7 @@ import CORALean.DiscrDynamics.MarkovChain.Operations.InputChangeFloat
 import CORALean.DiscrDynamics.MarkovChain.Operations.DriveStepFloat
 import CORALean.DiscrDynamics.MarkovChain.Operations.BuildFloat
 import CORALean.DiscrDynamics.MarkovChain.Operations.ConvertFloat
+import CORALean.DiscrDynamics.MarkovChain.Operations.RoadShift
 import CORALean.DiscrDynamics.MarkovChain.Operations.StretchFloat
 import CORALean.Examples.Oracle.Ops.PartitionOps
 
@@ -145,6 +146,26 @@ def handleMarkovChainOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
       let ⟨_, M⟩ ← parseMatColsFixed dops.readExact n (← field req name)
       pure (aux_column dops (MarkovChain.sharesFloat P tol (List.ofFn fun k => M k)))
     pure [("T", ← column "ends"), ("OT", ← column "during")])
+  -- the columns of `build` copied along the road: the positions of the first dimension
+  | "build4road" => some (do
+    checkFields op req ["dividers", "ends", "during", "tol", "cell"]
+    let ⟨n, P⟩ ← parsePartition dops req
+    let tol ← dops.readExact "tol" (← scalarField req "tol")
+    let cell ← natField req "cell"
+    let N := Float.GridPartition.nrOfCells P + 1
+    let positions ← if h : 0 < n then pure (P.nrOfSegments ⟨0, h⟩)
+      else throw "build4road: the partition needs a dimension"
+    if positions = 0 ∨ cell % positions ≠ 0 ∨ N ≤ cell + 1 then
+      throw "build4road: `cell` is a cell at the first position"
+    let column := fun name => do
+      let ⟨_, M⟩ ← parseMatColsFixed dops.readExact n (← field req name)
+      let c := MarkovChain.sharesFloat P tol (List.ofFn fun k => M k)
+      let dense : Fin (Float.GridPartition.nrOfCells P + 1) → 𝕋 := fun s =>
+        (c.lookup s).getD FloatOps.zero
+      pure (printMat dops.showExact (r := Float.GridPartition.nrOfCells P + 1) (c := positions)
+        (Matrix.of fun s k =>
+          MarkovChain.shiftColumn FloatOps.addUp FloatOps.zero positions k.val dense s))
+    pure [("T", ← column "ends"), ("OT", ← column "during")])
   -- a chain over `factor` steps
   | "stretch" => some (do
     checkFields op req ["states", "T", "OT", "factor"]
@@ -194,7 +215,8 @@ def handleMarkovChainOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opti
 
 /-- Every op of this file, without the `markovChain.` prefix. -/
 def markovChainOpNames : List String :=
-  [ "build", "convertTransitionMatrix", "marginal", "markovchain", "simulate", "stretch" ]
+  [ "build", "build4road", "convertTransitionMatrix", "marginal", "markovchain", "simulate",
+    "stretch" ]
 
 end CORALean.Oracle
 

@@ -4,6 +4,7 @@ import CORALean.Examples.Oracle.Ops.IntervalOps
 import CORALean.Examples.Oracle.Ops.PolyZonotopeCodec
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Specification.Instances
+import CORALean.Specification.Operations.InverseCells
 import CORALean.Specification.Operations.Check
 import CORALean.Examples.DockingPolytopeFloatSubsetSafe
 
@@ -151,8 +152,30 @@ def handleSpecificationLists (req : Json) : Resp := do
     ("isempty", Json.bool (Specification.isemptyList first)),
     ("nonLogic", Lean.toJson parts.1), ("logic", Lean.toJson parts.2)]
 
+/-- The largest count of cells `specification.inverse` serves: one row of every set per cell. -/
+def inverseMaxCells : Nat := 4096
+
+/-- `specification.inverse`: `inverseCells` of the unsafe `sets`, their halfspaces moved by
+`eps`. -/
+def handleSpecificationInverse (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "inverse" req ["sets", "eps", "n"]
+  let n ← natField req "n"
+  let eps ← dops.readExact "eps" (← scalarField req "eps")
+  let sets ← (← arrField req "sets").toList.mapM fun j => do
+    let P ← parseHPolytopeFixed dops.readExact n j
+    if P.me ≠ 0 then throw "inverse: the sets have inequalities only"
+    pure ((List.finRange P.m).map fun i => (P.A i, P.b i))
+  if sets.length < 2 then throw "inverse: two unsafe sets or more"
+  if inverseMaxCells < (sets.map List.length).prod then
+    throw s!"inverse: at most {inverseMaxCells} cells"
+  pure [("cells", Json.arr ((Specification.inverseCells eps sets).toArray.map fun cell =>
+    let P : HPolytope 𝕋 (Vec 𝕋 n) := ⟨cell.length, fun i => (cell.get i).1,
+      fun i => (cell.get i).2, 0, fun i => i.elim0, fun i => i.elim0, fun _ => FloatOps.zero,
+      fun i => i.elim0, Interval.origin n⟩
+    printHPolytope dops.showExact P))]
+
 /-- Every op of this file, without the `specification.` prefix. -/
-def specificationOpNames : List String := [ "check", "dockingPolytope", "lists" ]
+def specificationOpNames : List String := [ "check", "dockingPolytope", "inverse", "lists" ]
 
 /-- `op` of `specification.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -160,6 +183,7 @@ def handleSpecificationOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Op
   match op with
   | "check" => some (handleSpecificationCheck dops req)
   | "lists" => some (handleSpecificationLists req)
+  | "inverse" => some (handleSpecificationInverse dops req)
   | "dockingPolytope" => some (handleSpecificationDockingPolytope dops req)
   | _ => none
 

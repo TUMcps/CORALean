@@ -7,6 +7,9 @@ import CORALean.ContSet.HPolytope.Real.Operations.RowLin
 import CORALean.ContSet.Zonotope.Float.Operations.Abs
 import CORALean.ContSet.Zonotope.Float.Theorems.SeparatesSound
 import CORALean.ContSet.Zonotope.Float.Operations.And
+import CORALean.ContSet.Zonotope.Float.Operations.HausdorffDistBoxNaiveSq
+import CORALean.ContSet.Zonotope.Float.Operations.HausdorffDistBoxGreedySq
+import CORALean.ContSet.Zonotope.Float.Operations.HausdorffDistBoxOptSq
 import CORALean.ContSet.ContSet.Operations.EnlargeScalar
 import CORALean.ContSet.ContSet.Operations.MinusScalar
 import CORALean.ContSet.ContSet.Operations.ProjectOnHyperplaneFloat
@@ -468,6 +471,18 @@ def handleZonoGeneratorLength (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let k ← natField req "k"
   pure [("value", printVec dops.showExact fun j : Fin dz.Z.h => Zonotope.generatorLength k dz.Z j)]
 
+/-- `zonotope.dH2box`: the square of the bound of the method (`wgreedy`, `wopt`: a quarter of it)
+on the Hausdorff distance to the box. -/
+def handleZonoDH2Box (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "dH2box" req ["Z", "method"]
+  let dz ← parseZonotope dops.readExact (← field req "Z")
+  let v ← match ← strField req "method" with
+    | "naive" => pure dz.Z.hausdorffDistBoxNaiveSq
+    | "wgreedy" => pure dz.Z.hausdorffDistBoxGreedySq
+    | "wopt" => pure dz.Z.hausdorffDistBoxOptSq
+    | m => throw s!"dH2box: `method` must be naive, wgreedy or wopt, not `{m}`"
+  pure [("sq", Json.str (dops.showExact v))]
+
 /-- `zonotope.minnorm`: an upper bound on the least facet offset, `null` when there is none. -/
 def handleZonoMinnorm (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "minnorm" req ["Z", "p"]
@@ -759,7 +774,7 @@ def zonotopeOpNames : List String :=
     "cubMap", "dominantDirections", "enclose", "encloseCut", "encloseMany", "enlarge",
     "boundaryPoint", "minus",
     "projectOnHyperplane", "enclosePoints", "exactPlus",
-    "filterOut", "generatorLength", "intersectStrip", "intersectStripCora", "isBounded",
+    "dH2box", "filterOut", "generatorLength", "intersectStrip", "intersectStripCora", "isBounded",
     "isFullDim", "isIntersecting", "isIntersectingApprox",
     "isIntersectingExact",
     "isequal", "lift", "minnorm", "norm", "origin", "project", "projectHighDim", "quadMap",
@@ -817,6 +832,7 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "minus" => some (handleZonoMinus dops req)
   | "projectOnHyperplane" => some (handleZonoProjectOnHyperplane dops req)
   | "exactPlus" => some (handleZonoExactPlus dops req)
+  | "dH2box" => some (handleZonoDH2Box dops req)
   | "filterOut" => some (handleZonoFilterOut dops req)
   | "generatorLength" => some (handleZonoGeneratorLength dops req)
   | "intersectStrip" => some (handleZonoIntersectStrip dops req)

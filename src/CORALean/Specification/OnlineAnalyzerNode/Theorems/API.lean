@@ -3,6 +3,7 @@ module
 public import CORALean.Specification.OnlineAnalyzerNode.Theorems.ApValueSpec
 public import CORALean.Specification.OnlineAnalyzerNode.Theorems.CombineFloatSound
 public import CORALean.Specification.OnlineAnalyzerNode.Theorems.ConflictsFloatToReal
+public import CORALean.Specification.OnlineAnalyzerNode.Theorems.GetAllPropFloatAddParent
 public import CORALean.Specification.OnlineAnalyzerNode.Theorems.GetAllPropFloatToRealInterval
 public import CORALean.Specification.OnlineAnalyzerNode.Theorems.InitSignalMapTime
 public import CORALean.Specification.OnlineAnalyzerNode.Theorems.MkSpec

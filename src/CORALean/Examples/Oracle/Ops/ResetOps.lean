@@ -1,3 +1,4 @@
+import CORALean.HybridDynamics.Parallel.Operations.StateBinds
 import CORALean.HybridDynamics.Operations.LinearResetLift
 import CORALean.HybridDynamics.Operations.LinearResetLiftInput
 import CORALean.HybridDynamics.Operations.LinearResetNonlinearResetCora
@@ -278,6 +279,14 @@ private def aux_mergeTransitionSets (dops : DtypeOps 𝕋) (req : Json) : Resp :
       [("target", Json.num target)])))]
 
 
+/-- `parallelHybridAutomaton.build`: `ParallelHybridAutomaton.stateBinds` of the dimensions of
+the components (`stateBinds_partition`). -/
+private def aux_stateBinds (_ : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "build" req ["dims"]
+  let dims := (← natArrField req "dims").toList
+  pure [("stateBinds", Lean.toJson (ParallelHybridAutomaton.stateBinds dims))]
+
+
 -- =====================================  MAIN DEFINITION  ====================================== --
 
 /-- `op` of `linearReset.`, run; `none` for a name this file does not serve. -/
@@ -312,6 +321,7 @@ def handleParallelHybridAutomatonOp (dops : DtypeOps 𝕋) (op : String) (req : 
   match op with
   | "mergeFlows" => run aux_mergeFlows
   | "mergeTransitionSets" => run aux_mergeTransitionSets
+  | "build" => run aux_stateBinds
   | _ => none
 
 /-- The ops of `linearReset.`. -/
@@ -321,7 +331,7 @@ def linearResetOpNames : List String := [ "lift", "synchronize", "resolve", "non
 def nonlinearResetOpNames : List String := [ "lift", "synchronize", "resolve" ]
 
 /-- The ops of `parallelHybridAutomaton.`. -/
-def parallelHybridAutomatonOpNames : List String := [ "mergeFlows", "mergeTransitionSets" ]
+def parallelHybridAutomatonOpNames : List String := [ "build", "mergeFlows", "mergeTransitionSets" ]
 
 end CORALean.Oracle
 

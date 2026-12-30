@@ -1,5 +1,6 @@
 module
 
+public import CORALean.DiscrDynamics.MarkovChain.Operations.RoadShift
 public import CORALean.DiscrDynamics.MarkovChain.Operations.MarginalFloat
 public import CORALean.DiscrDynamics.MarkovChain.Operations.DriveStepFloat
 public import CORALean.DiscrDynamics.MarkovChain.Operations.InputChangeFloat

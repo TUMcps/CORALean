@@ -1,3 +1,4 @@
+import CORALean.HybridDynamics.Operations.LocationPotOut
 import CORALean.ContDynamics.LinearSys.Operations.ReachFloatInput
 import CORALean.ContSet.ZonoBundle.Float.Instances
 import CORALean.Examples.Oracle.Ops.HybridGuardOps
@@ -181,6 +182,31 @@ def handleLocationPotInt (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let hits := Location.potInt ℓ Rs.toList finalLoc
   pure [("hits", Json.arr (hits.toArray.map fun (i, j) =>
     Json.arr #[Lean.toJson i, Lean.toJson j]))]
+
+/-- `location.potOut`: `Location.potOut` of a box `invariant` and the boxes in the columns of `R`;
+`ranges` holds the pairs `[first, last]` of 0-based positions to cut. -/
+def handleLocationPotOut (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "potOut" req ["invariant", "R", "ranges"]
+  let inv ← parseBox dops.readExact (← field req "invariant")
+  let n := inv.n
+  let M ← parseBoxMat dops.readExact (← field req "R")
+  if h : M.r ≠ n then throw "potOut: `R` has one row per dimension" else
+  let Rs : List (Interval (Vec 𝕋 n)) := (List.finRange M.c).map fun k =>
+    ⟨fun i => M.I.inf (Fin.cast (not_not.1 h).symm i) k,
+      fun i => M.I.sup (Fin.cast (not_not.1 h).symm i) k⟩
+  let ranges ← (← arrField req "ranges").toList.mapM fun p => do
+    match (p.getArr?.toOption.getD #[]).toList.map (·.getNat?.toOption) with
+    | [some a, some b] => pure (a + 1, b + 1)
+    | _ => throw "potOut: a range is `[first, last]`"
+  -- the flow is not read by `potOut`: a location with the zero flow carries the invariant
+  let sys : LinearSys 𝕋 n := ⟨0, 0, 0, 0, aux_zeroMat n n, aux_zeroMat n 0, fun _ => FloatOps.zero,
+    aux_zeroMat 0 n, aux_zeroMat 0 0, fun _ => FloatOps.zero, aux_zeroMat n 0, aux_zeroMat 0 0⟩
+  let ℓ : Location ℐ𝒱[𝕋] ℐ𝒱[𝕋] Nat 𝕋 n :=
+    ⟨inv.I, sys, Interval.origin _, Interval.origin _, []⟩
+  letI : ∀ k, IsDisjoint (ℐ𝒱[𝕋] k) (ℐ𝒱[𝕋] k) :=
+    fun _ => isDisjointBoxOuter (S := ℐ𝒱[𝕋])
+  let out := Location.potOut ℓ Rs (ranges.map (·.1)) (ranges.map (·.2))
+  pure [("R", Json.arr (out.toArray.map fun I => printIntervalVec dops.showExact I))]
 
 /-- `location.calcBasis`: `box`, and at the sets `R` `pca` and `flow` (the flow `A`, `c`), the
 `hyperplane` a `normal` and for `flow` an offset `d`; `k` steps of the square root where the format
@@ -501,7 +527,8 @@ set_option linter.stepOf true
 
 /-- Every op of this file, without the `location.` and `transition.` prefixes. -/
 def locationOpNames : List String :=
-  [ "potInt", "calcBasis", "checkFlow", "guardIntersect_zonoGirard", "guardIntersect_nondetGuard",
+  [ "potInt", "potOut", "calcBasis", "checkFlow", "guardIntersect_zonoGirard",
+    "guardIntersect_nondetGuard",
     "guardIntersect_conZonotope", "guardGroups", "reach", "guardOrient", "guardInward",
     "guardCut", "guardMiss" ]
 
@@ -510,6 +537,7 @@ def locationOpNames : List String :=
 def handleLocationOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp :=
   match op with
   | "potInt" => some (handleLocationPotInt dops req)
+  | "potOut" => some (handleLocationPotOut dops req)
   | "calcBasis" => some (handleLocationCalcBasis dops req)
   | "checkFlow" => some (handleLocationCheckFlow dops req)
   | "guardIntersect_zonoGirard" => some (handleGuardZonoGirard dops req)

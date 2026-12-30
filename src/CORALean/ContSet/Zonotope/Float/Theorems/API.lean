@@ -1,5 +1,8 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Theorems.HausdorffDistBoxNaiveSqGe
+public import CORALean.ContSet.Zonotope.Float.Theorems.HausdorffDistBoxGreedySqGe
+public import CORALean.ContSet.Zonotope.Float.Theorems.HausdorffDistBoxOptSqGe
 public import CORALean.ContSet.Zonotope.Float.Theorems.RandPointFloatMem
 public import CORALean.ContSet.Zonotope.Float.Theorems.AbsCornerMem
 public import CORALean.ContSet.Zonotope.Float.Theorems.AbsCornerMemNominalSet

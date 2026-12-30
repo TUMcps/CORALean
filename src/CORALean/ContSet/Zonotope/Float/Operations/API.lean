@@ -1,5 +1,8 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Operations.HausdorffDistBoxNaiveSq
+public import CORALean.ContSet.Zonotope.Float.Operations.HausdorffDistBoxGreedySq
+public import CORALean.ContSet.Zonotope.Float.Operations.HausdorffDistBoxOptSq
 public import CORALean.ContSet.Zonotope.Float.Operations.RandPointFloat
 public import CORALean.ContSet.Zonotope.Float.Operations.AllPieces
 public import CORALean.ContSet.Zonotope.Float.Operations.BoxInBasis

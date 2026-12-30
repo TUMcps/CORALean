@@ -1,6 +1,7 @@
 import CORALean.ContSet.Polygon.Float.Operations.Basic
 import CORALean.ContSet.Polygon.Float.Operations.BoundDot
 import CORALean.ContSet.Polygon.Float.Operations.ContainsPoint
+import CORALean.ContSet.Polygon.Float.Operations.GetRegions
 import CORALean.ContSet.Polygon.Float.Operations.HausdorffDist
 import CORALean.ContSet.Polygon.Float.Operations.IsConvex
 import CORALean.ContSet.Polygon.Float.Operations.IsDisjoint
@@ -124,10 +125,10 @@ def handlePolygonHausdorffDist (dops : DtypeOps 𝕋) (req : Json) : Resp := do
 
 /-- Every op of this file, without the `polygon.` prefix. -/
 def polygonOpNames : List String :=
-  [ "contains", "convHull", "empty", "hausdorffDist", "interval", "isBounded", "isConvex",
-    "isFullDim", "isIntersecting", "isequal", "linComb", "minus", "mtimes", "or", "plus",
-    "polytope", "project", "provedPoints", "representsa", "splitIntoConvexSets", "supportFunc",
-    "times", "vertices" ]
+  [ "contains", "convHull", "empty", "getRegions", "hausdorffDist", "interval", "isBounded",
+    "isConvex", "isFullDim", "isIntersecting", "isequal", "linComb", "minus", "mtimes", "or",
+    "plus", "polytope", "project", "provedPoints", "representsa", "splitIntoConvexSets",
+    "supportFunc", "times", "vertices" ]
 
 /-- `op` of `polygon.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -194,6 +195,12 @@ def handlePolygonOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option R
       checkTol op req
       checkStrOption op req "type" "emptySet"
       valueBool (Polygon.representsaEmptySet (← aux_one dops req)))
+  -- the regions, and the pieces split
+  | "getRegions" => some (do
+      checkFields op req ["pgon"]
+      let P ← aux_one dops req
+      pure [("regions", Json.arr ((Polygon.getRegions P).map
+        fun R => Json.mkObj [aux_set dops R]).toArray)])
   | "splitIntoConvexSets" => some (do
       checkFields op req ["pgon"]
       let ps := Polygon.splitIntoConvexSets (← aux_one dops req)

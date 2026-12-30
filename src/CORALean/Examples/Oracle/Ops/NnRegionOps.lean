@@ -1,5 +1,6 @@
 import CORALean.Global.Float.Sqrt
-import CORALean.NN.Layers.Operations.PolyErrorFit
+import CORALean.NN.Layers.Operations.ReluRegionFit
+import CORALean.NN.Layers.Operations.RegionsCover
 import CORALean.Examples.Oracle.Ops.OpCommon
 import CORALean.Examples.Oracle.Codec
 
@@ -8,12 +9,10 @@ import CORALean.Examples.Oracle.Codec
 
 CORA.cpp's `find_region_polys` at `nearest`: from `lMax` up, a region's upper end is halved until
 the regression fit of the order is within `tol` (then lower orders down to a constant), from `uMax`
-down its lower end. A fit is CORA.cpp's `priv_approx_poly` at `regression`: `10 (k + 1)`
-equidistant points, the Vandermonde matrix by repeated products, Householder's least squares. Its
-error is `polyErrorFit`'s of `cells` cells (`polyErrorFit_encloses`), which also moves the
-constant. Only the ReLU: the fit takes arithmetic and `sqrt`, no libm function. The reply is the
-regions between the outer two, sorted; `nearest` only, the regions being decisions on rounded
-values.
+down its lower end. A fit is CORA.cpp's `priv_approx_poly` at `regression`, `10 (k + 1)` points by
+Householder's least squares; each polynomial and radius is `reluRegionFit`'s, and the regions are
+checked to reach across the range. Only the ReLU (the fit takes no libm function), the regions
+between the outer two, sorted; `nearest` only, the regions being decisions on rounded values.
 
 ## Inputs
 * `dops` – dtype operations
@@ -113,17 +112,17 @@ which takes the constant first and moves it by the middle of the deviation. -/
 private def aux_reluError [SoundFloatArithmetic 𝕋] (cells : ℕ) (p : Array 𝕋) (l u : 𝕋) :
     Except String (Array 𝕋 × 𝕋) :=
   let n := p.size - 1
-  match polyErrorFit .relu 26 cells (fun i : Fin (n + 1) => p.getD (n - i.val) zero) l u with
-  | some (c, d) => pure ((Array.ofFn c).reverse, d)
+  match reluRegionFit cells (some fun i : Fin (n + 1) => p.getD (n - i.val) zero) l u with
+  | some ⟨_, c, d⟩ => pure ((Array.ofFn c).reverse, d)
   | none => throw "findRegionPolys: the error of a fit is not enclosed (a NaN entered a cell)"
 
 /-- CORA.cpp's `priv_approx_poly` of the ReLU at `regression`: the linear pieces exactly, else the
 fit and its error. -/
 private def aux_approxPoly [SoundFloatArithmetic 𝕋] (C : Consts 𝕋) (cells : ℕ) (l u : 𝕋) (k : ℕ) :
     Except String (Array 𝕋 × 𝕋) :=
-  if le u zero then pure (#[zero, zero], zero)
-  else if le zero l then pure (#[one, zero], zero)
-  else aux_reluError cells (aux_fit C l u k) l u
+  match reluRegionFit cells (none : Option (Fin 1 → 𝕋)) l u with
+  | some ⟨_, c, d⟩ => pure ((Array.ofFn c).reverse, d)
+  | none => aux_reluError cells (aux_fit C l u k) l u
 
 /-- A region `[l, u]` with its polynomial and radius. -/
 private abbrev Region (𝕋 : Type) := 𝕋 × 𝕋 × Array 𝕋 × 𝕋
@@ -193,7 +192,8 @@ private def aux_regions [SoundFloatArithmetic 𝕋] (C : Consts 𝕋) (cells : �
 
 /-- `op` of `nnLayer.` from this file, run; `none` for a name it does not serve. -/
 @[noinline, nospecialize]
-def handleNnRegionOp [SoundFloatArithmetic 𝕋] (dops : DtypeOps 𝕋) (op : String) (req : Json) :
+def handleNnRegionOp [SoundFloatArithmetic 𝕋] [ToRat 𝕋] (dops : DtypeOps 𝕋) (op : String)
+    (req : Json) :
     Option Resp :=
   match op with
   | "findRegionPolys" => some (do
@@ -218,6 +218,9 @@ def handleNnRegionOp [SoundFloatArithmetic 𝕋] (dops : DtypeOps 𝕋) (op : St
     let cells ← if (fieldOpt req "cells").isSome then natField req "cells" else pure 1024
     -- the regions, each with its polynomial and radius
     let R ← aux_regions C cells op tol lMax uMax k
+    -- the regions reach across the range (`regionsCover_sound`)
+    if !(regionsCover lMax uMax (R.toList.map fun r => (r.1, r.2.1))) then
+      throw s!"{op}: the regions leave a gap"
     pure [("regions", Json.arr (R.map fun (l, u, p, d) => Json.mkObj [
       ("l", Json.str (dops.showExact l)), ("u", Json.str (dops.showExact u)),
       ("p", printVec dops.showExact (fun i : Fin p.size => p[i])),

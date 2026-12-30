@@ -40,6 +40,7 @@ public import CORALean.Global.Float.MulDownGap
 public import CORALean.Global.Float.NearestAtIsNearest
 public import CORALean.Global.Float.NearestDyadic
 public import CORALean.Global.Float.NoNaN
+public import CORALean.Global.Float.OneAddPowLe
 public import CORALean.Global.Float.PiBinary64
 public import CORALean.Global.Float.PowDown
 public import CORALean.Global.Float.PowUp
@@ -50,8 +51,14 @@ public import CORALean.Global.Float.Sqrt
 public import CORALean.Global.Float.SqrtDownCora
 public import CORALean.Global.Float.SqrtDownCoraLe
 public import CORALean.Global.Float.SumTree
+public import CORALean.Global.Float.SumTreeAddLeRaised
+public import CORALean.Global.Float.SumTreeComputedLe
 public import CORALean.Global.Float.SumTreeError
 public import CORALean.Global.Float.SumTreeErrorComputed
+public import CORALean.Global.Float.SumTreeErrorLinear
+public import CORALean.Global.Float.SumTreeLeRaised
+public import CORALean.Global.Float.SumTreeLeRelaxed
+public import CORALean.Global.Float.SumTreeOutwardError
 public import CORALean.Global.Float.SumTreeFilter
 public import CORALean.Global.Float.Tan
 public import CORALean.Global.Float.TimeOrder
