@@ -1,6 +1,7 @@
 module
 
 public import CORALean.Specification.OnlineReachSetAnalyzer.Operations.Basic
+public import CORALean.Specification.OnlineReachSetAnalyzer.Operations.EvaluateExact
 public import CORALean.Specification.OnlineReachSetAnalyzer.Operations.ForcePropagation
 public import CORALean.Specification.OnlineReachSetAnalyzer.Operations.ForcePropagationFloat
 public import CORALean.Specification.OnlineReachSetAnalyzer.Operations.FormulaKey

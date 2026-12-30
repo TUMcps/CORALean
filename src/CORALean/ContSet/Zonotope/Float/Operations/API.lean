@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Operations.CheckHoldsPoints
 public import CORALean.ContSet.Zonotope.Float.Operations.CheckBoundaryPoint
 public import CORALean.ContSet.Zonotope.Float.Operations.CheckCapsule
 public import CORALean.ContSet.Zonotope.Float.Operations.CheckOrthVectors

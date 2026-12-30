@@ -1,6 +1,7 @@
 import CORALean.NN.Operations.IntervalChainSensitivityFloat
 import CORALean.NN.Theorems.IntervalChainSensitivityFloatEqImpl
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_Interval
+import CORALean.Examples.Oracle.Ops.NnCheckOps
 import CORALean.Examples.Oracle.Ops.NnOps
 import CORALean.Examples.Oracle.Ops.NnReduceOps
 import CORALean.Examples.Oracle.Ops.NnConZonoOps
@@ -239,11 +240,13 @@ def handleNnSystemOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "explain" => some (aux_explain dops op req)
   | "computeReducedNetwork" => some (computeReducedNetworkOp dops req)
   | "evaluateConZonotope" => some (evaluateConZonotopeOp dops req)
-  | _ => none
+  | _ => handleNnCheckOp dops op req
 
 /-- Every op of `neuralNetwork.` this file serves, without the prefix. -/
 def nnSystemOpNames : List String := [ "nonlinearSysDT", "explain", "computeReducedNetwork",
-  "evaluateConZonotope" ]
+  "evaluateConZonotope" ] ++ [
+  "checkSgdStep", "checkAdamStep", "bufferStore", "bufferVisual",
+  "checkClose", "checkWeightBound"]
 
 end CORALean.Oracle
 

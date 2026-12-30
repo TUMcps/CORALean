@@ -1,5 +1,11 @@
 module
 
+public import CORALean.NN.Operations.CheckWeightBound
+public import CORALean.NN.Operations.CheckClose
+public import CORALean.NN.Operations.BufferVisual
+public import CORALean.NN.Operations.BufferStore
+public import CORALean.NN.Operations.CheckAdamStep
+public import CORALean.NN.Operations.CheckSgdStep
 public import CORALean.NN.Operations.RaiseOrders
 public import CORALean.NN.Operations.SecantLineJacobianFloat
 public import CORALean.NN.Operations.SinghLineJacobianFloat

@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Zonotope.Float.Theorems.CheckHoldsPointsSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.CheckBoundaryPointSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.CheckCapsuleSound
 public import CORALean.ContSet.Zonotope.Float.Theorems.CheckOrthVectorsSound

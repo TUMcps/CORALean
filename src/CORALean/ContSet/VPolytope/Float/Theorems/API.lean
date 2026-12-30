@@ -1,5 +1,12 @@
 module
 
+public import CORALean.ContSet.VPolytope.Float.Theorems.MemRows
+public import CORALean.ContSet.VPolytope.Float.Theorems.RowsConvex
+public import CORALean.ContSet.VPolytope.Float.Theorems.CheckWeightsSound
+public import CORALean.ContSet.VPolytope.Float.Theorems.CheckSumSound
+public import CORALean.ContSet.VPolytope.Float.Theorems.CheckSeparatedSound
+public import CORALean.ContSet.VPolytope.Float.Theorems.CheckNearSound
+public import CORALean.ContSet.VPolytope.Float.Theorems.CheckFarSound
 public import CORALean.ContSet.VPolytope.Float.Theorems.HasNoVertexIff
 public import CORALean.ContSet.VPolytope.Float.Theorems.Basic
 public import CORALean.ContSet.VPolytope.Float.Theorems.BoundDotLe

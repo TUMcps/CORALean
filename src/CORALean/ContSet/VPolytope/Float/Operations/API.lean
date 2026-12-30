@@ -1,5 +1,10 @@
 module
 
+public import CORALean.ContSet.VPolytope.Float.Operations.CheckWeights
+public import CORALean.ContSet.VPolytope.Float.Operations.CheckSum
+public import CORALean.ContSet.VPolytope.Float.Operations.CheckSeparated
+public import CORALean.ContSet.VPolytope.Float.Operations.CheckNear
+public import CORALean.ContSet.VPolytope.Float.Operations.CheckFar
 public import CORALean.ContSet.VPolytope.Float.Operations.MatPolytope
 public import CORALean.ContSet.VPolytope.Float.Operations.ProjectHighDim
 public import CORALean.ContSet.VPolytope.Float.Operations.ColumnGap

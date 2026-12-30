@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Ellipsoid.Float.Theorems.CheckInsideRowsSound
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.AbsorbRoundingOuter
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.AbsSubLeBoxRadius
 public import CORALean.ContSet.Ellipsoid.Float.Theorems.AbsSubLeOfMemNominalSet

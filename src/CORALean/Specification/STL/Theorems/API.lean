@@ -160,6 +160,7 @@ public import CORALean.Specification.STL.Theorems.TreeModelCheckTraceFloatIff
 public import CORALean.Specification.STL.Theorems.TreeNegationNormalFormMap
 public import CORALean.Specification.STL.Theorems.TreeNegationNormalFormToReal
 public import CORALean.Specification.STL.Theorems.TreePolytope2stlFloatSat
+public import CORALean.Specification.STL.Theorems.TreeSampledTimeFloatSat
 public import CORALean.Specification.STL.Theorems.TreeSatCombineNext
 public import CORALean.Specification.STL.Theorems.TreeSatCompare
 public import CORALean.Specification.STL.Theorems.TreeSatCongrGetVariables
@@ -182,6 +183,7 @@ public import CORALean.Specification.STL.Theorems.TreeSatPolytope2stl
 public import CORALean.Specification.STL.Theorems.TreeSatReleaseToReal
 public import CORALean.Specification.STL.Theorems.TreeSatUntilToReal
 public import CORALean.Specification.STL.Theorems.TreeScaleTimeFloatSat
+public import CORALean.Specification.STL.Theorems.TreeScaleTimeFloatSatSteps
 public import CORALean.Specification.STL.Theorems.TreeTemporalOfIsPredicate
 public import CORALean.Specification.STL.Theorems.TsuppSubsetOfDecided
 public import CORALean.Specification.STL.Theorems.UnsafeFactorsFloatOuter

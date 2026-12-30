@@ -14,6 +14,7 @@ import CORALean.ContSet.Polygon.Float.Operations.SplitIntoConvexSets
 import CORALean.ContSet.Polygon.Float.Operations.Times
 import CORALean.ContSet.Polygon.Float.Operations.Vertices
 import CORALean.ContSet.VPolytope.Float.Instances
+import CORALean.Examples.Oracle.Ops.HullCheckOps
 import CORALean.Examples.Oracle.Ops.SetCodec
 import CORALean.Examples.Oracle.Ops.WireScalars
 
@@ -212,6 +213,7 @@ def handlePolygonOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option R
       let v ← parseVecFixed dops.readExact 2 (← field req "factor")
       pure [aux_set dops (Polygon.times v P)])
   | "vertices" => some (handlePolygonVertices dops req)
+  | "checkSum" | "checkSeparated" | "checkNear" | "checkFar" => handleHullCheckOp dops op req
   | _ => none
 
 end CORALean.Oracle

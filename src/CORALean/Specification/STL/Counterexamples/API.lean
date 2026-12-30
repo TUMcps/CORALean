@@ -14,6 +14,7 @@ public import CORALean.Specification.STL.Counterexamples.TraceSetExact
 public import CORALean.Specification.STL.Counterexamples.TreeEliminateTrueFalseCora
 public import CORALean.Specification.STL.Counterexamples.TreeNegationNormalFormCora
 public import CORALean.Specification.STL.Counterexamples.TreePolytope2stlCora
+public import CORALean.Specification.STL.Counterexamples.TreeSampledTimeGloballyReleaseCora
 public import CORALean.Specification.STL.Counterexamples.UnsafeFactorsInterval
 public import CORALean.Specification.STL.Counterexamples.UpsilonOfPform
 public import CORALean.Specification.STL.Counterexamples.UpsilonOr

@@ -12,6 +12,7 @@ public import CORALean.Specification.FiniteSignal.Operations.Indicator
 public import CORALean.Specification.FiniteSignal.Operations.Max
 public import CORALean.Specification.FiniteSignal.Operations.Mk
 public import CORALean.Specification.FiniteSignal.Operations.Set
+public import CORALean.Specification.FiniteSignal.Operations.ToKleeneSignal
 public import CORALean.Specification.FiniteSignal.Operations.Until
 public import CORALean.Specification.FiniteSignal.Operations.UntilCora
 public import CORALean.Specification.FiniteSignal.Operations.UntilFloat
