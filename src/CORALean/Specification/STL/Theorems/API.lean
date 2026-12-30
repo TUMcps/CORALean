@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Specification.STL.Theorems.TreeGetTimesFloatDetermine
 public import CORALean.Specification.STL.Theorems.AutomatedVerificationSound
 public import CORALean.Specification.STL.Theorems.Basic
 public import CORALean.Specification.STL.Theorems.BlocksDisjoint

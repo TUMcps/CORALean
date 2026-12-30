@@ -1,6 +1,8 @@
 import CORALean.Examples.Oracle.Ops.AnalyzerOps
 import CORALean.Examples.Oracle.Ops.SignalCodec
 import CORALean.Specification.OnlineAnalyzerNode.Operations.Mk
+import CORALean.Specification.OnlineAnalyzerNode.Operations.PropagateFloat
+import CORALean.Specification.OnlineAnalyzerNode.Operations.Basic
 import CORALean.Specification.OnlineAnalyzerNode.Operations.ObserveSetFloat
 import CORALean.Specification.OnlineAnalyzerNode.Operations.SetPropagatedFloat
 import CORALean.Specification.OnlineReachSetAnalyzer.Operations.ForcePropagationFloat
@@ -131,13 +133,29 @@ private def aux_naturals (j : Json) (name : String) : Except String (List ℕ) :
 private def aux_printNode (dops : DtypeOps 𝕋) {A : Type} (n : OnlineAnalyzerNode 𝕋 A) : Json :=
   let flat := fun (s : PointSegmentSignal 𝕋) => printFlat dops (flatOfBool s)
   Json.mkObj ([("signal", printFlat dops (flatOfFourValued n.signal)),
-      ("prop", printStlIntervals dops n.prop)] ++
+      ("prop", printStlIntervals dops n.prop), ("parents", Lean.toJson n.parents),
+      ("children", Lean.toJson n.children)] ++
     (n.tentative.map fun t => [("canBeTrue", flat t.canBeTrue),
       ("canBeFalse", flat t.canBeFalse)]).getD [])
 
-/-- `onlineReachSetAnalyzer.node`: a node of the syntax tree (`mk?`), then `observeSetFloat` and
-`setPropagatedFloat` of the steps in turn (`observeSetFloat_toRealNode`,
-`setPropagatedFloat_toRealNode`); the node after its construction and after every step. -/
+/-- A node of the request: `mk?` of its kind and its observations `steps`, on boxes. -/
+private def aux_child (dops : DtypeOps 𝕋) (n : Nat) (parent : ℕ) (j : Json) :
+    Except String (OnlineAnalyzerNode 𝕋 (AtomicProposition ℐ𝒱[𝕋] n)) := do
+  let ap ← match fieldOpt j "ap" with
+    | none => pure none
+    | some a => do pure (some (← parseBoxAp dops n a).2)
+  let some node := OnlineAnalyzerNode.mk? (← aux_kind (← strField j "kind"))
+      (← natField j "idx") [parent] true none ap
+    | throw "node: a child is `true`, `false` or an `ap` with its proposition"
+  (← arrField j "steps").foldlM (fun node step => do
+    let I ← parseStlInterval dops (← field step "I")
+    let set ← parseIntervalVecFixed dops.readExact n (← field step "set")
+    pure ((node.observeSetFloat (S := ℐ𝒱[𝕋]) (d := n) zero set I (← natField step "loc")
+      (← boolFieldOr step "tentative" false)).getD node)) node
+
+/-- `onlineReachSetAnalyzer.node`: `mk?`, then the steps in turn (`observeSetFloat_toRealNode`,
+`setPropagatedFloat_toRealNode`, `getAllPropFloat_addParent`, `propagateFloat_toRealNode`); the node
+after its construction and after every step, and what a `propagate` step tells the children. -/
 private def aux_node (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   checkFields "node" req ["n", "kind", "idx", "parents", "drop", "ap", "interval", "steps"]
   let n ← natField req "n"
@@ -155,20 +173,40 @@ private def aux_node (dops : DtypeOps 𝕋) (req : Json) : Resp := do
   let mut states := #[aux_printNode dops node]
   -- the steps in turn; a refused one leaves the node as it was
   for step in ← arrField req "steps" do
-    let I ← parseStlInterval dops (← field step "I")
-    let next ← match ← strField step "do" with
-      | "observeSet" => do
-        let set ← parseIntervalVecFixed dops.readExact n (← field step "set")
-        pure (node.observeSetFloat (S := ℐ𝒱[𝕋]) (d := n) zero set I (← natField step "loc")
-          (← boolFieldOr step "tentative" false))
-      | "setPropagated" => do
-        pure (node.setPropagatedFloat zero (← natField step "parent") I)
-      | d => throw s!"node: unknown step `{d}`"
-    match next with
-    | some m =>
-      node := m
-      states := states.push (aux_printNode dops m)
-    | none => states := states.push Json.null
+    let interval := fun (_ : Unit) => do parseStlInterval dops (← field step "I")
+    match ← strField step "do" with
+    | "addParent" =>
+      node := node.addParent (← natField step "parent")
+      states := states.push (aux_printNode dops node)
+    | "addChild" =>
+      node := node.addChild (← natField step "child")
+      states := states.push (aux_printNode dops node)
+    | "propagate" =>
+      let children ← (← arrField step "children").toList.mapM (aux_child dops n node.idx)
+      match node.propagateFloat zero children (← interval ()) with
+      | none => states := states.push Json.null
+      | some (m, cs) =>
+        node := m
+        -- a leaf tells its children nothing
+        let told := match m.kind, cs with
+          | .true, _ | .false, _ | .ap, _ | _, [] => Json.null
+          | _, c :: _ => printStlIntervals dops c.prop
+        states := states.push ((aux_printNode dops m).setObjVal! "conclusive" told)
+    | d =>
+      let I ← interval ()
+      let next ← match d with
+        | "observeSet" => do
+          let set ← parseIntervalVecFixed dops.readExact n (← field step "set")
+          pure (node.observeSetFloat (S := ℐ𝒱[𝕋]) (d := n) zero set I (← natField step "loc")
+            (← boolFieldOr step "tentative" false))
+        | "setPropagated" => do
+          pure (node.setPropagatedFloat zero (← natField step "parent") I)
+        | d => throw s!"node: unknown step `{d}`"
+      match next with
+      | some m =>
+        node := m
+        states := states.push (aux_printNode dops m)
+      | none => states := states.push Json.null
   pure [("states", Json.arr states)]
 
 

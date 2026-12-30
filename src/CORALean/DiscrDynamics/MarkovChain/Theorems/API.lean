@@ -1,5 +1,6 @@
 module
 
+public import CORALean.DiscrDynamics.MarkovChain.Theorems.RoadShiftKeeps
 public import CORALean.DiscrDynamics.MarkovChain.Theorems.InputChangeFloatEq
 public import CORALean.DiscrDynamics.MarkovChain.Theorems.MarginalFloatSum
 public import CORALean.DiscrDynamics.MarkovChain.Theorems.DriveStepFloatKeeps

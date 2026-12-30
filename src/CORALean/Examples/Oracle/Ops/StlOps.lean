@@ -1,3 +1,4 @@
+import CORALean.Specification.STL.Operations.TreeGetTimesFloat
 import CORALean.ContSet.Conversion.Float.Operations.Basic
 import CORALean.ContSet.Conversion.Float.Operations.Interval_to_HPolytope
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytope
@@ -27,7 +28,7 @@ import CORALean.Specification.STLInterval.Operations.PlusNum
 (Specification/STL/Operations/), the formulas in `StlCodec`'s format with `n` variables. Every reply
 but `modelCheckTrace` is a structure, served at every dtype; `maximumTime`, `minimumTime` and
 `getTimes` round their sums outward, `combineNext` merges two `next` only where the sum is exact.
-`isequal` and `getTimes` follow CORA.cpp's code, without a definition in Specification/STL/;
+`isequal` follows CORA.cpp's code, without a definition in Specification/STL/;
 `modelCheckTrace` is `STL.Tree.modelCheckTraceFloat`, served at `nearest` only. `polytope2stl` and
 `in` are `STL.Tree.polytope2stlFloat` and `STL.Tree.inFloat`, the set converted as
 `interval.polytope`, `zonotope.polytope` and `zonoBundle.polytope` convert.
@@ -92,49 +93,6 @@ private def aux_treeEq {n : Nat} : STL.Tree 𝕋 𝕋 n → STL.Tree 𝕋 𝕋 n
   | .until a b φ₁ φ₂, .until c d ψ₁ ψ₂ | .release a b φ₁ φ₂, .release c d ψ₁ ψ₂ =>
     aux_eq a c && aux_eq b d && aux_treeEq φ₁ ψ₁ && aux_treeEq φ₂ ψ₂
   | _, _ => false
-
--- (the times of the identified parts, getTimes)
-
-/-- The time a part is looked at: a point, or a window once an operator with a window passed. -/
-private inductive aux_Time (𝕋 : Type) [FloatOps 𝕋] [SoundFloatArithmetic 𝕋]
-  | point (t : 𝕋)
-  | window (I : STLInterval 𝕋)
-
-/-- CORA's `stlInterval(a, b)` of a closed window. -/
-private def aux_window (a b : 𝕋) : STLInterval 𝕋 :=
-  STLInterval.stlIntervalBounds a (some b) true true
-
-/-- The window `I` moved by `c ≥ 0` (CORA's `I + c`); CORA's constructor error below `0`. -/
-private def aux_shiftWindow (I : STLInterval 𝕋) (c : 𝕋) : Except String (STLInterval 𝕋) :=
-  if hc : toReal (0 : 𝕋) ≤ toReal (addDown I.lowerBound c) then
-    pure (I.plusNum c (fun _ => by rwa [toReal_zero_eq] at hc))
-  else throw "getTimes: a window below 0 (CORA:wrongInputInConstructor)"
-
-/-- The time under an operator with the window `w`: the window plus the time. -/
-private def aux_under (w : STLInterval 𝕋) : aux_Time 𝕋 → Except String (aux_Time 𝕋)
-  | .point t => .window <$> aux_shiftWindow w t
-  | .window I => pure (.window (w.plus I))
-
-/-- `aux_recursive(obj, time)` of CORA.cpp's `get_times` on the formula `assignIdentifiers`
-numbers: each part that is not temporal is the next identifier, and records its time. -/
-private def aux_times {n : Nat} : STL.Tree 𝕋 𝕋 n → aux_Time 𝕋 →
-    Array (aux_Time 𝕋) → Except String (Array (aux_Time 𝕋))
-  -- & and | pass the time to both operands, a temporal ~ to its operand
-  | .and φ ψ, time, acc => if φ.temporal || ψ.temporal then do
-      aux_times ψ time (← aux_times φ time acc) else pure (acc.push time)
-  | .or φ ψ, time, acc => if φ.temporal || ψ.temporal then do
-      aux_times ψ time (← aux_times φ time acc) else pure (acc.push time)
-  | .not φ, time, acc => if φ.temporal then aux_times φ time acc else pure (acc.push time)
-  -- next shifts the time, a point as a point and a window as a window
-  | .next a φ, .point t, acc => aux_times φ (.point (addUp a t)) acc
-  | .next a φ, .window I, acc => do aux_times φ (.window (← aux_shiftWindow I a)) acc
-  -- an operator with a window: the window plus the time
-  | .until a b φ ψ, time, acc | .release a b φ ψ, time, acc => do
-    let inner ← aux_under (aux_window a b) time
-    aux_times ψ inner (← aux_times φ inner acc)
-  | .finally a b φ, time, acc | .globally a b φ, time, acc => do
-    aux_times φ (← aux_under (aux_window a b) time) acc
-  | _, time, acc => pure (acc.push time)
 
 -- (the trace check, modelCheckTrace)
 
@@ -295,12 +253,15 @@ def handleStlOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option Resp 
   | "getTimes" => some (do
     checkFields op req ["n", "phi"]
     let ⟨_, φ⟩ ← tree "phi"
-    let times ← aux_times φ (.point zero) #[]
-    let ints := times.map fun | .window I => Json.arr #[printStlInterval dops I] | _ => Json.arr #[]
-    let pts := times.map fun
-      | .point t => Json.arr #[Json.str (dops.showExact t)]
+    let some parts := φ.getTimesFloat (.point zero)
+      | throw "getTimes: a window below 0 (CORA:wrongInputInConstructor)"
+    let ints := parts.map fun
+      | (_, .window I) => Json.arr #[printStlInterval dops I]
       | _ => Json.arr #[]
-    pure [("timeInt", Json.arr ints), ("timePoint", Json.arr pts)])
+    let pts := parts.map fun
+      | (_, .point t) => Json.arr #[Json.str (dops.showExact t)]
+      | _ => Json.arr #[]
+    pure [("timeInt", Json.arr ints.toArray), ("timePoint", Json.arr pts.toArray)])
   -- the formula of a polytope: A (m x n), b (m x 1), and the equalities Ae, be
   | "polytope2stl" => some (do
     checkFields op req ["n", "A", "b", "Ae", "be"]

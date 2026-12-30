@@ -1,5 +1,7 @@
 module
 
+public import CORALean.Specification.Theorems.InverseCellsCover
+public import CORALean.Specification.Theorems.FarkasEmptySound
 public import CORALean.Specification.Theorems.Basic
 public import CORALean.Specification.Theorems.CheckSound
 public import CORALean.Specification.Theorems.Containment

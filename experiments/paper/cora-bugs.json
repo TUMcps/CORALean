@@ -347,6 +347,12 @@
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
+    },
+    "zonoBundle": {
+      "description": "a fixed factor gives NaN and an error",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
     }
   },
   "contSet/ellipsoid": {
@@ -463,6 +469,24 @@
     },
     "mtimes": {
       "description": "interval matrix times polytope is refused, though implemented",
+      "kind": "other",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "sin": {
+      "description": "beyond $10^{16}$ the result misses the sine",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "cos": {
+      "description": "beyond $10^{16}$ the result misses the cosine",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "center": {
+      "description": "bounds near realmax overflow: center NaN",
       "kind": "other",
       "fix": null,
       "matlab": "confirmed"
@@ -903,7 +927,7 @@
       "matlab": "confirmed"
     },
     "reduce": {
-      "description": "valero loses a generator; five accepted techniques crash",
+      "description": "valero loses a generator, methF moves flat sets; crashes",
       "kind": "unsound",
       "cex": "ReduceValeroCora.lean",
       "matlab": "confirmed"
@@ -1161,6 +1185,12 @@
     },
     "evalPredicates": {
       "description": "window of length 0 decided without its time point",
+      "kind": "unsound",
+      "fix": null,
+      "matlab": "confirmed"
+    },
+    "getTimes": {
+      "description": "until lists the left operand on [a, b] only",
       "kind": "unsound",
       "fix": null,
       "matlab": "confirmed"

@@ -32,6 +32,7 @@ public import CORALean.HybridDynamics.Parallel.Operations.MergeFlowsLinearSys
 public import CORALean.HybridDynamics.Parallel.Operations.OutputsCora
 public import CORALean.HybridDynamics.Parallel.Operations.MergeFlowsLinearCora
 public import CORALean.HybridDynamics.Parallel.Operations.MergeTransitionSetsCora
+public import CORALean.HybridDynamics.Parallel.Operations.StateBinds
 
 /-!
 # What a parallel hybrid automaton computes, collected

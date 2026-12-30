@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Polygon.Float.Theorems.GetRegionsSound
 public import CORALean.ContSet.Polygon.Float.Theorems.Basic
 public import CORALean.ContSet.Polygon.Float.Theorems.ConvHullOuter
 public import CORALean.ContSet.Polygon.Float.Theorems.IntervalContains

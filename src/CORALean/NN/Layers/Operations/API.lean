@@ -1,5 +1,7 @@
 module
 
+public import CORALean.NN.Layers.Operations.RegionsCover
+public import CORALean.NN.Layers.Operations.ReluRegionFit
 public import CORALean.NN.Layers.Operations.ActivationNameImage
 public import CORALean.NN.Layers.Operations.SecantLineJacobian
 public import CORALean.NN.Layers.Operations.SinghLineJacobian

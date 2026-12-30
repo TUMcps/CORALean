@@ -258,6 +258,7 @@ Zonotope ops (fields besides `Z`; result `Z` unless said):
 | `exactPlus` | `Z2`, `k` | `Zonotope.exactPlus` |
 | `filterOut` | `Zs`, no `Z` | `Zonotope.filterOut`; `value` (indices kept; from the last cell on, one goes if a cell that is still there holds it) |
 | `generatorLength` | `k` | `Zonotope.generatorLength`; `value` (vector) |
+| `dH2box` | `method` (`naive`, `wgreedy`, `wopt`) | the square of the bound on the Hausdorff distance to the box (a quarter of it for `wgreedy` and `wopt`), `Zonotope.hausdorffDistBox*Sq`; `sq` |
 | `intersectStrip` | `C`, `phi`, `y`, `Lambda` | `Zonotope.intersectStrip` |
 | `intersectStripCora` | `C`, `phi`, `y`, `Lambda` | `Zonotope.intersectStripCora` (`intersectStripCora_outer`): the center `c + Lambda (y - C c)`, CORA.cpp's order |
 | `isBounded`, `isFullDim` | `tol` | constant `true`; `Zonotope.isFullDim`; `value` |
@@ -473,6 +474,7 @@ convex vertex polytopes of the plane; result `pgon`):
 | `project` | `dims` (two indices) | `Polygon.project` |
 | `provedPoints` | `points` | `Polygon.pointsCertified`; `P`: the points, `null` unless a triangle of a piece holds each |
 | `splitIntoConvexSets` | | `Polygon.splitIntoConvexSets`, the stored pieces; `pieces` |
+| `getRegions` | | `Polygon.getRegions`, the pieces grouped into regions that no two meet; `regions` (each `{"pgon": …}`) |
 | `hausdorffDist` | `pgon2`, `tol`, `fuel` | `Polygon.hausdorffDist`, an upper bound; `value` (`null` where one polygon alone has no piece) |
 | `supportFunc` | `dir`, `type` (`upper`) | `Polygon.boundDot` (a polygon without a piece is refused, CORA's `-Inf`); `value` |
 | `vertices` | | `Polygon.vertices`, the pieces' vertices in order; `V` |
@@ -1212,7 +1214,7 @@ windows are closed. A formula reply is `phi`, a list of formulas is `list`, an e
 | `isPredicate`, `isLinearPredicate` | `phi` | `value` |
 | `maximumTime`, `minimumTime` | `phi` | `maximumTimeFloat`, `minimumTimeFloat` (sums rounded up, down) as `value` |
 | `isequal` | `phi`, `psi` | CORA's `isequal` in CORA.cpp's order: `&`, `\|`, `+`, `*` commute, numbers and windows by value; `value` |
-| `getTimes` | `phi` | CORA.cpp's `get_times` on the formula `assignIdentifiers` numbers: per identifier `timeInt` (windows) and `timePoint` (points), one entry in one of them |
+| `getTimes` | `phi` | `STL.Tree.getTimesFloat` on the formula `assignIdentifiers` numbers: per identifier `timeInt` (windows) and `timePoint` (points), one entry in one of them |
 | `modelCheckTrace` | `phi`, `x` (`m × n`), `t` (`m × 1`), `tol` | CORA.cpp's `model_check_trace` at `nearest` only; `value` |
 | `in` | one of `I` (box), `P` (`A`, `b`, `Ae`, `be`), `Z` with `p`, `zB` with `p` | `STL.Tree.inFloat` on the conversion to a polytope; `phi` |
 | `convert2set` | `phi` | `STL.Tree.convert2setFloat` of a linear predicate at `nearest` only; `P`; CORA.cpp's level set of a nonlinear one is not served |
@@ -1237,12 +1239,13 @@ windows are closed. A formula reply is `phi`, a list of formulas is `list`, an e
 
 The STL ops beside CORALean's definitions (batch spec-1):
 
-* `isequal`, `getTimes` and `modelCheckTrace` have no definition in Specification/STL/; the
-  oracle follows CORA.cpp's code in its order. `isequal` is CORA's `isequal.m`; a power also
+* `isequal` and `modelCheckTrace` have no definition in Specification/STL/; the oracle follows
+  CORA.cpp's code in its order. `isequal` is CORA's `isequal.m`; a power also
   compares its exponent.
 * `getTimes` runs on the formula as `assignIdentifiers` numbers it: each part that is not
   temporal is the next identifier and records the time it is looked at. `&` and `|` pass the time
-  on, `next` shifts it, and an operator with a window adds its window to it (`plusNum`, `plus`).
+  on, `next` shifts it, and an operator with a window adds its window to it (`plusNum`, `plus`);
+  the left operand of `until` and `release` has the window `[0, b]`, where CORA takes `[a, b]`.
   CORA.cpp's walk looks inside a temporal `~`, where CORA stops.
 * `modelCheckTrace` evaluates the predicates at every sample. An integer power is the repeated
   product from `1`, reciprocal for a negative exponent, so no libm `pow` is involved. Then come

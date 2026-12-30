@@ -38,6 +38,7 @@ public import CORALean.HybridDynamics.Parallel.Theorems.SelectGlobalMulVecStack
 public import CORALean.HybridDynamics.Parallel.Theorems.SelectGlobalMulVecOfDistinct
 public import CORALean.HybridDynamics.Parallel.Theorems.MergeFlowsLinearCoraBind
 public import CORALean.HybridDynamics.Parallel.Theorems.MergeTransitionSetsCoraBind
+public import CORALean.HybridDynamics.Parallel.Theorems.StateBindsPartition
 
 /-!
 # What a parallel hybrid automaton guarantees, collected

@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Specification.STL.Operations.TreeGetTimesFloat
 public import CORALean.Specification.STL.Operations.AutomatedVerification
 public import CORALean.Specification.STL.Operations.Basic
 public import CORALean.Specification.STL.Operations.BranchMerge

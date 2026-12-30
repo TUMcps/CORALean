@@ -1,5 +1,7 @@
 module
 
+public import CORALean.Specification.Operations.InverseCells
+public import CORALean.Specification.Operations.FarkasEmpty
 public import CORALean.Specification.Operations.Custom
 public import CORALean.Specification.Operations.Basic
 public import CORALean.Specification.Operations.Check

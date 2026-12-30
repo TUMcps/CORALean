@@ -1,5 +1,6 @@
 module
 
+public import CORALean.ContSet.Polygon.Float.Operations.GetRegions
 public import CORALean.ContSet.Polygon.Float.Operations.Basic
 public import CORALean.ContSet.Polygon.Float.Operations.ConvHullOfList
 public import CORALean.ContSet.Polygon.Float.Operations.IntervalOfList

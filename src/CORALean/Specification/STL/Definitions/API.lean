@@ -1,5 +1,8 @@
 module
 
+public import CORALean.Specification.STL.Definitions.TimeAt
+public import CORALean.Specification.STL.Definitions.Basic
+public import CORALean.Specification.STL.Definitions.TreeHasExactShifts
 public import CORALean.Specification.STL.Definitions.BranchHolds
 public import CORALean.Specification.STL.Definitions.CDivisibleFormula
 public import CORALean.Specification.STL.Definitions.Cmp
