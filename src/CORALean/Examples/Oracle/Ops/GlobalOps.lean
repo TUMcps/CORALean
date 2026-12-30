@@ -1,5 +1,6 @@
 import CORALean.Global.Float.WithinTolQuot
 import CORALean.ContSet.PolyZonotope.Float.Operations.DrawIds
+import CORALean.Examples.Oracle.Ops.CheckDynamicsOps
 import CORALean.Examples.Oracle.Ops.SpaceExOps
 import CORALean.Examples.Oracle.Ops.SteeringOps
 import CORALean.Examples.Oracle.Ops.ExactTimeOps
@@ -126,7 +127,7 @@ def handleGlobalOp (dops : DtypeOps 𝕋) (name : String) (req : Json) : Option 
   | "spaceexRegion" => some (handleSpaceExRegion dops req)
   | "spaceexInitial" => some (handleSpaceExInitial dops req)
   | "spaceexProduct" => some (handleSpaceExProduct dops req)
-  | _ => none
+  | _ => handleSimulationCheckOp dops name req
 
 /-- The ops of the class `global`. -/
 def globalOpNames : List String :=
@@ -134,7 +135,8 @@ def globalOpNames : List String :=
     "linprogScale", "vertexTensor", "horizonStep", "drawIds",
     "scalarInterval",
     "withinTol", "exprAffine", "spaceexCondition", "spaceexRegion", "spaceexInitial",
-    "spaceexProduct"]
+    "spaceexProduct", "checkTrajectory", "checkJump",
+    "checkLeastSquares", "checkInside", "checkInvariant"]
 
 end CORALean.Oracle
 
