@@ -1,5 +1,6 @@
 module
 
+public import CORALean.NN.Operations.RaiseOrders
 public import CORALean.NN.Operations.SecantLineJacobianFloat
 public import CORALean.NN.Operations.SinghLineJacobianFloat
 public import CORALean.NN.Operations.LineJacobianDoubledFloat
