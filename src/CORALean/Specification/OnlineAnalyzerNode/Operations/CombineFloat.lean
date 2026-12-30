@@ -2,7 +2,7 @@ module
 
 public import CORALean.Specification.FourValuedSignal.Operations.And
 public import CORALean.Specification.FourValuedSignal.Operations.Or
-public import CORALean.Specification.FourValuedSignal.Operations.UntilFloat
+public import CORALean.Specification.FourValuedSignal.Operations.UntilHalfOpenFloat
 public import CORALean.Specification.OnlineAnalyzerNode.OnlineAnalyzerNode
 
 @[expose] public section
@@ -11,7 +11,8 @@ public import CORALean.Specification.OnlineAnalyzerNode.OnlineAnalyzerNode
 # The signal a node derives from its children, over a float scalar
 
 `combine` with time stamps in `𝕋`: the negation, conjunction and disjunction read the time stamps
-exactly, and the until is `FourValuedSignal.untilFloat`, so a `True` or `False` of the result is
+exactly, and the until is `FourValuedSignal.untilHalfOpenFloat`, so a `True` or `False`
+of the result is
 that of `combine` on the nodes read as reals (`combineFloat_sound`). A leaf, a wrong number of
 children and a failed `toBoolSignal()` are `none`.
 
@@ -25,7 +26,7 @@ children and a failed `toBoolSignal()` are `none`.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       26-October-2026
--- Last update:   ---
+-- Last update:   30-December-2026
 -- Reviewed:      ---
 
 
@@ -40,7 +41,7 @@ variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ExactLe 𝕋
 
 -- =====================================  MAIN DEFINITION  ====================================== --
 
-/-- `sig = combine(obj,childNodes)`, with the until of `untilFloat`. -/
+/-- `sig = combine(obj,childNodes)`, with the until of `untilHalfOpenFloat`. -/
 def OnlineAnalyzerNode.combineFloat (n : OnlineAnalyzerNode 𝕋 A)
     (childNodes : List (OnlineAnalyzerNode 𝕋 A)) : Option (FourValuedSignal 𝕋) :=
   match n.kind with
@@ -56,9 +57,9 @@ def OnlineAnalyzerNode.combineFloat (n : OnlineAnalyzerNode 𝕋 A)
   -- sig = childNodes(1).signal.or_(childNodes.signal)
   | .or => if childNodes.isEmpty then none
     else FourValuedSignal.or_ (fun k : Fin childNodes.length => (childNodes.get k).signal)
-  -- sig = childNodes(1).signal.until(obj.interval,childNodes(2).signal)
+  -- the half-open until of childNodes(1).signal and childNodes(2).signal over obj.interval
   | .until => match childNodes, n.interval with
-    | [c1, c2], some I => c1.signal.untilFloat I c2.signal
+    | [c1, c2], some I => c1.signal.untilHalfOpenFloat I c2.signal
     | _, _ => none
 
 end CORALean

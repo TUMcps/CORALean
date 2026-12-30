@@ -1,11 +1,11 @@
 module
 
 public import CORALean.Specification.Kleene.Theorems.Basic
-public import CORALean.Specification.KleeneSignal.Theorems.UntilSpec
-public import CORALean.Specification.KleeneSignal.Theorems.UntilMono
-public import CORALean.Specification.KleeneSignal.Theorems.UntilFloatSound
-public import CORALean.Specification.FourValuedSignal.Theorems.UntilSpec
-public import CORALean.Specification.FourValuedSignal.Theorems.UntilRefines
+public import CORALean.Specification.KleeneSignal.Theorems.UntilHalfOpenSpec
+public import CORALean.Specification.KleeneSignal.Theorems.UntilHalfOpenMono
+public import CORALean.Specification.KleeneSignal.Theorems.UntilHalfOpenFloatSound
+public import CORALean.Specification.FourValuedSignal.Theorems.UntilHalfOpenSpec
+public import CORALean.Specification.FourValuedSignal.Theorems.UntilHalfOpenRefines
 public import CORALean.Specification.FourValuedSignal.Theorems.MinMaxSpec
 public import CORALean.Specification.FourValuedSignal.Theorems.AtAnd
 public import CORALean.Specification.FourValuedSignal.Theorems.AtOr
@@ -24,7 +24,12 @@ public import CORALean.Specification.OnlineAnalyzerNode.Theorems.CombineFloatSou
 public import CORALean.Specification.OnlineAnalyzerNode.Theorems.ObserveSetFloatToRealNode
 public import CORALean.Specification.OnlineAnalyzerNode.Theorems.PropagateFloatToRealNode
 public import CORALean.Specification.OnlineAnalyzerNode.Theorems.SetPropagatedSpec
+public import CORALean.Specification.OnlineReachSetAnalyzer.Operations.ForcePropagationFloat
 public import CORALean.Specification.OnlineReachSetAnalyzer.Operations.ObserveSetFloat
+public import CORALean.Specification.OnlineReachSetAnalyzer.Operations.Mk
+public import CORALean.Specification.TentativeKleeneSignal.Theorems.EmptySignalSpec
+public import CORALean.Specification.TentativeKleeneSignal.Theorems.GetIntervalSpec
+public import CORALean.Specification.TentativeKleeneSignal.Theorems.SetInvalidSpec
 public import CORALean.Specification.OnlineReachSetAnalyzer.Operations.ToRealAnalyzer
 public import CORALean.Specification.OnlineReachSetAnalyzer.Theorems.GetVerdictToRealAnalyzer
 public import CORALean.Specification.OnlineReachSetAnalyzer.Theorems.MkNodesSpec
@@ -51,6 +56,7 @@ four-valued semantics of its node's subformula on the observed atoms, which the 
 ## Inputs
 * `eps` – tolerance of the float run
 * `φ` – formula
+* `f` – propagation frequency of the float analyzer
 * `dp` – whether to propagate down
 * `obs` – observations: reachable set, float time interval, location
 
@@ -63,7 +69,9 @@ four-valued semantics of its node's subformula on the observed atoms, which the 
 
 ## Conclusion
 * for a float analyzer that is the analyzer of `φ` read as reals, a float run on `obs` from it,
-  and the exact run on `obs` read as reals: a `True` or `False` float verdict is the exact one
+  and the exact run on `obs` read as reals from an analyzer of `φ` propagating after every
+  observation: a `True` or `False` float verdict is the exact one, also after
+  `forcePropagationFloat`
 
 ## References
 
@@ -74,7 +82,7 @@ four-valued semantics of its node's subformula on the observed atoms, which the 
 
 -- Authors:       Claude Opus 5.5
 -- Written:       27-October-2026
--- Last update:   ---
+-- Last update:   30-December-2026
 -- Reviewed:      ---
 
 
@@ -92,19 +100,16 @@ section untilRef
 
 /-- The four-valued until at `t` is the join of the untils of the two refinements. -/
 private theorem aux_until_at_eq_join (l r s : FourValuedSignal ℝ) (hl : l.IsValid)
-    (hr : r.IsValid) (U : STLInterval ℝ) (hs : l.until U r = some s) (t : ℝ)
+    (hr : r.IsValid) (U : STLInterval ℝ) (hs : l.untilHalfOpen U r = some s) (t : ℝ)
         (ht : 0 ≤ t) : -- --- CONCL ---
     s.at t = FourValued.join
-        (((l.toKleeneSignal Kleene.ff).until U (r.toKleeneSignal Kleene.ff)).at t)
-      (((l.toKleeneSignal Kleene.tt).until U (r.toKleeneSignal Kleene.tt)).at t)
+        (((l.toKleeneSignal Kleene.ff).untilHalfOpen U (r.toKleeneSignal Kleene.ff)).at t)
+      (((l.toKleeneSignal Kleene.tt).untilHalfOpen U (r.toKleeneSignal Kleene.tt)).at t)
     := by -- --- PROOF ---
-  obtain ⟨s', hs', -, h⟩ := FourValuedSignal.until_spec l r hl hr U
+  obtain ⟨s', hs', -, h⟩ := FourValuedSignal.untilHalfOpen_spec l r hl hr U
   rw [hs] at hs'; cases hs'
-  obtain ⟨h1, h2, -, -⟩ := h t ht
-  unfold FourValued.join
-  split_ifs with he
-  · exact h2 he
-  · exact h1.2 he
+  obtain ⟨hj, -⟩ := h t ht
+  exact hj
 
 private theorem aux_floor_le_ceil (v : FourValued) : v.floor ≤ v.ceil := by
   cases v <;> simp [FourValued.floor, FourValued.ceil, Kleene.le_iff_code, Kleene.code]
@@ -113,7 +118,7 @@ private theorem aux_floor_le_ceil (v : FourValued) : v.floor ≤ v.ceil := by
 the until's. -/
 private theorem aux_until_wref (l r l' r' s s' : FourValuedSignal ℝ) (hl : l.IsValid)
     (hr : r.IsValid) (hl' : l'.IsValid) (hr' : r'.IsValid) (U : STLInterval ℝ)
-    (hs : l.until U r = some s) (hs' : l'.until U r' = some s')
+    (hs : l.untilHalfOpen U r = some s) (hs' : l'.untilHalfOpen U r' = some s')
     (h1 : ∀ x : ℝ, 0 ≤ x → (l.at x = .tt → l'.at x = .tt) ∧ (l.at x = .ff → l'.at x = .ff))
     (h2 : ∀ x : ℝ, 0 ≤ x → (r.at x = .tt → r'.at x = .tt) ∧
         (r.at x = .ff → r'.at x = .ff)) : -- --- CONCL ---
@@ -132,14 +137,14 @@ private theorem aux_until_wref (l r l' r' s s' : FourValuedSignal ℝ) (hl : l.I
   have hge : ∀ t', t' - t ∈ U.set → t ≤ t' := fun t' h' => by
     have := STLInterval.zero_le_of_mem_set U _ h'; linarith
   -- floor and ceiling untils of the refined operands are ordered
-  have m' := KleeneSignal.until_mono _ _ _ _ vlf' vlt' vrf' vrt' U
+  have m' := KleeneSignal.untilHalfOpen_mono _ _ _ _ vlf' vlt' vrf' vrt' U
       (fun x hx => by
         rw [(l'.toKleeneSignal_at hl' x hx).1, (l'.toKleeneSignal_at hl' x hx).2]
         exact aux_floor_le_ceil _)
       (fun x hx => by
         rw [(r'.toKleeneSignal_at hr' x hx).1, (r'.toKleeneSignal_at hr' x hx).2]
         exact aux_floor_le_ceil _) t ht
-  have m := KleeneSignal.until_mono _ _ _ _ vlf vlt vrf vrt U
+  have m := KleeneSignal.untilHalfOpen_mono _ _ _ _ vlf vlt vrf vrt U
       (fun x hx => by
         rw [(l.toKleeneSignal_at hl x hx).1, (l.toKleeneSignal_at hl x hx).2]
         exact aux_floor_le_ceil _)
@@ -148,15 +153,15 @@ private theorem aux_until_wref (l r l' r' s s' : FourValuedSignal ℝ) (hl : l.I
         exact aux_floor_le_ceil _) t ht
   -- the until is the join of its floor and ceiling untils
   rw [aux_until_at_eq_join l r s hl hr U hs t ht, aux_until_at_eq_join l' r' s' hl' hr' U hs' t ht]
-  set Fl := (l.toKleeneSignal Kleene.ff).until U (r.toKleeneSignal Kleene.ff) with hFl
-  set Cl := (l.toKleeneSignal Kleene.tt).until U (r.toKleeneSignal Kleene.tt) with hCl
-  set Fl' := (l'.toKleeneSignal Kleene.ff).until U (r'.toKleeneSignal Kleene.ff) with hFl'
-  set Cl' := (l'.toKleeneSignal Kleene.tt).until U (r'.toKleeneSignal Kleene.tt) with hCl'
+  set Fl := (l.toKleeneSignal Kleene.ff).untilHalfOpen U (r.toKleeneSignal Kleene.ff) with hFl
+  set Cl := (l.toKleeneSignal Kleene.tt).untilHalfOpen U (r.toKleeneSignal Kleene.tt) with hCl
+  set Fl' := (l'.toKleeneSignal Kleene.ff).untilHalfOpen U (r'.toKleeneSignal Kleene.ff) with hFl'
+  set Cl' := (l'.toKleeneSignal Kleene.tt).untilHalfOpen U (r'.toKleeneSignal Kleene.tt) with hCl'
   -- the characterizations of `True` and `False` of the Kleene untils
-  obtain ⟨-, kf⟩ := KleeneSignal.until_spec _ _ vlf vrf U
-  obtain ⟨-, kt⟩ := KleeneSignal.until_spec _ _ vlt vrt U
-  obtain ⟨-, kf'⟩ := KleeneSignal.until_spec _ _ vlf' vrf' U
-  obtain ⟨-, kt'⟩ := KleeneSignal.until_spec _ _ vlt' vrt' U
+  obtain ⟨-, kf⟩ := KleeneSignal.untilHalfOpen_spec _ _ vlf vrf U
+  obtain ⟨-, kt⟩ := KleeneSignal.untilHalfOpen_spec _ _ vlt vrt U
+  obtain ⟨-, kf'⟩ := KleeneSignal.untilHalfOpen_spec _ _ vlf' vrf' U
+  obtain ⟨-, kt'⟩ := KleeneSignal.untilHalfOpen_spec _ _ vlt' vrt' U
   obtain ⟨kf1, -⟩ := kf t ht
   obtain ⟨-, kt2⟩ := kt t ht
   obtain ⟨kf1', -⟩ := kf' t ht
@@ -185,7 +190,7 @@ private theorem aux_until_wref (l r l' r' s s' : FourValuedSignal ℝ) (hl : l.I
         refine kf1'.2 ⟨t', h1', ?_, fun x hx1 hx2 => ?_⟩
         · have h0 : 0 ≤ t' := ht.trans (hge t' h1')
           exact (flo r' hr' t' h0).2 ((h2 t' h0).1 ((flo r hr t' h0).1 h2'))
-        · have h0 : 0 ≤ x := ht.trans hx1.le
+        · have h0 : 0 ≤ x := ht.trans hx1
           exact (flo l' hl' x h0).2 ((h1 x h0).1 ((flo l hl x h0).1 (h3' x hx1 hx2)))
       have hC' : Cl'.at t = .tt := by
         have := m'; rw [hF'] at this
@@ -203,7 +208,7 @@ private theorem aux_until_wref (l r l' r' s s' : FourValuedSignal ℝ) (hl : l.I
         have h0 : 0 ≤ t' := ht.trans (hge t' h1')
         rcases kt2.1 hC t' h1' with h' | ⟨x, hx1, hx2, hx3⟩
         · exact Or.inl ((cei r' hr' t' h0).2 ((h2 t' h0).2 ((cei r hr t' h0).1 h')))
-        · have hx0 : 0 ≤ x := ht.trans hx1.le
+        · have hx0 : 0 ≤ x := ht.trans hx1
           exact Or.inr ⟨x, hx1, hx2, (cei l' hl' x hx0).2 ((h1 x hx0).2 ((cei l hl x hx0).1 hx3))⟩
       have hF' : Fl'.at t = .ff := by
         have := m'; rw [hC'] at this
@@ -294,13 +299,15 @@ private theorem aux_combineFloat_valid (n : OnlineAnalyzerNode 𝕋 A)
     have hrt := (FourValuedSignal.toKleeneSignal_spec _ hr Kleene.tt).1
     rw [← FourValuedSignal.toKleeneSignal_mapTime] at hlf hlt
     rw [← FourValuedSignal.toKleeneSignal_mapTime] at hrf' hrt
-    obtain ⟨hvmn, -⟩ := KleeneSignal.untilFloat_sound _ _ hlf hrf' U
-    obtain ⟨hvmx, -⟩ := KleeneSignal.untilFloat_sound _ _ hlt hrt U
+    obtain ⟨hvmn, -⟩ := KleeneSignal.untilHalfOpenFloat_sound _ _ hlf hrf' U
+    obtain ⟨hvmx, -⟩ := KleeneSignal.untilHalfOpenFloat_sound _ _ hlt hrt U
     -- the float result is the minimal until with the set where the two untils differ
-    simp only [FourValuedSignal.untilFloat, Option.mem_def, Option.map_eq_some_iff] at hdf
+    simp only [FourValuedSignal.untilHalfOpenFloat, Option.mem_def, Option.map_eq_some_iff] at hdf
     obtain ⟨inc, hinc, rfl⟩ := hdf
-    set mn := (c1.signal.toKleeneSignal Kleene.ff).untilFloat U (c2.signal.toKleeneSignal Kleene.ff)
-    set mx := (c1.signal.toKleeneSignal Kleene.tt).untilFloat U (c2.signal.toKleeneSignal Kleene.tt)
+    set mn := (c1.signal.toKleeneSignal Kleene.ff).untilHalfOpenFloat U
+      (c2.signal.toKleeneSignal Kleene.ff)
+    set mx := (c1.signal.toKleeneSignal Kleene.tt).untilHalfOpenFloat U
+      (c2.signal.toKleeneSignal Kleene.tt)
     have hK : (KleeneSignal.combine (fun (args : Fin 2 → Kleene) (_ : Unit) =>
         Kleene.fromBool (decide (args 0 ≠ args 1))) ![mn, mx] ()).mapTime toReal =
         KleeneSignal.combine (fun (args : Fin 2 → Kleene) (_ : Unit) =>
@@ -431,7 +438,7 @@ private theorem aux_combine_wref (ψ : ℕ → OnlineReachSetAnalyzer.Formula �
     rw [hφ] at hk
     simp only [OnlineReachSetAnalyzer.Formula.sat, ← hψ, ← hψ', hsc, hsc', Option.bind_some] at hk
     -- the untils exist, and the semantics keeps the until's `True` and `False`
-    obtain ⟨a, b, ha, hb, hav, -, -, -⟩ := FourValuedSignal.until_refines (get c).signal
+    obtain ⟨a, b, ha, hb, hav, -, -, -⟩ := FourValuedSignal.untilHalfOpen_refines (get c).signal
       (get c').signal (sem c) (sem c') hv hv' hscv hscv' I
     rw [hb] at hk; cases hk
     refine ⟨a, by simp [OnlineAnalyzerNode.combine, hkind, hI, ha], hav, fun hw t ht => ?_⟩
@@ -521,6 +528,10 @@ private theorem aux_shapeOf_congr (ψ : ℕ → OnlineReachSetAnalyzer.Formula �
   cases φ <;> simp only [OnlineReachSetAnalyzer.IsNodeOf] at h ⊢ <;> rw [h1, h2] <;>
     (try rw [h4]) <;> (try rw [h3]) <;> exact h
 
+/-- No tentative observation is waiting: every tentative signal says nothing. -/
+private def aux_Clear (x : OnlineAnalyzerNode ℝ A) : Prop :=
+  ∀ tent ∈ x.tentative, tent.IsValid ∧ ∀ t : ℝ, 0 ≤ t → tent.at t = FourValued.ii
+
 /-- The float nodes read as reals: the syntax DAG of `ψ`, valid, and every `True` and `False` the
 semantics of the node's formula. -/
 private structure aux_FInv (ψ : ℕ → OnlineReachSetAnalyzer.Formula ℝ A)
@@ -531,11 +542,12 @@ private structure aux_FInv (ψ : ℕ → OnlineReachSetAnalyzer.Formula ℝ A)
     ∀ c ∈ R[j].children, 1 ≤ c ∧ c - 1 < R.length
   valid : ∀ j (h : j < R.length), R[j].signal.IsValid
   wsound : ∀ j (h : j < R.length), aux_WRef (sem (j + 1)) R[j].signal
+  clear : ∀ j (h : j < R.length), aux_Clear R[j]
 
 /-- `y` is `x` with another signal, valid and with `True` and `False` the semantics keeps. -/
 private def aux_Upd (sem : ℕ → FourValuedSignal ℝ) (j : ℕ) (x y : OnlineAnalyzerNode ℝ A) : Prop :=
   y.idx = x.idx ∧ y.kind = x.kind ∧ y.children = x.children ∧ y.interval = x.interval ∧
-    y.ap = x.ap ∧ y.signal.IsValid ∧ aux_WRef (sem (j + 1)) y.signal
+    y.ap = x.ap ∧ y.signal.IsValid ∧ aux_WRef (sem (j + 1)) y.signal ∧ aux_Clear y
 
 /-- Updating every node so keeps the invariant. -/
 private theorem aux_finv_of_upd (ψ : ℕ → OnlineReachSetAnalyzer.Formula ℝ A)
@@ -544,7 +556,7 @@ private theorem aux_finv_of_upd (ψ : ℕ → OnlineReachSetAnalyzer.Formula ℝ
     (hu : ∀ j (h : j < R.length) (h' : j < R'.length), aux_Upd sem j R[j] R'[j]) : -- --- CONCL ---
     aux_FInv ψ sem R' := by -- --- PROOF ---
   refine ⟨fun j h => ?_, fun j h => (hu j (hlen ▸ h) h).2.2.2.2.2.1,
-    fun j h => (hu j (hlen ▸ h) h).2.2.2.2.2.2⟩
+    fun j h => (hu j (hlen ▸ h) h).2.2.2.2.2.2.1, fun j h => (hu j (hlen ▸ h) h).2.2.2.2.2.2.2⟩
   obtain ⟨u1, u2, u3, u4, u5, -⟩ := hu j (hlen ▸ h) h
   obtain ⟨d1, d2, d3⟩ := inv.dag j (hlen ▸ h)
   refine ⟨by rw [u1, d1], aux_shapeOf_congr ψ _ _ _ u2 u3 u4 u5 d2, fun c hc => ?_⟩
@@ -553,31 +565,72 @@ private theorem aux_finv_of_upd (ψ : ℕ → OnlineReachSetAnalyzer.Formula ℝ
 
 /-- A node is an update of itself. -/
 private theorem aux_upd_refl (sem : ℕ → FourValuedSignal ℝ) (j : ℕ) (x : OnlineAnalyzerNode ℝ A)
-    (hv : x.signal.IsValid) (hw : aux_WRef (sem (j + 1)) x.signal) : aux_Upd sem j x x :=
-  ⟨rfl, rfl, rfl, rfl, rfl, hv, hw⟩
+    (hv : x.signal.IsValid) (hw : aux_WRef (sem (j + 1)) x.signal) (hc : aux_Clear x) :
+    aux_Upd sem j x x :=
+  ⟨rfl, rfl, rfl, rfl, rfl, hv, hw, hc⟩
 
 /-- `setPropagated` is an update: it erases at most. -/
 private theorem aux_upd_setPropagated (sem : ℕ → FourValuedSignal ℝ) (j : ℕ)
     (x y : OnlineAnalyzerNode ℝ A)
     (p : ℕ) (P : STLInterval ℝ) (hv : x.signal.IsValid) (hw : aux_WRef (sem (j + 1)) x.signal)
-    (h : x.setPropagated 0 p P = some y) : -- --- CONCL ---
+    (hc : aux_Clear x) (h : x.setPropagated 0 p P = some y) : -- --- CONCL ---
     aux_Upd sem j x y
     := by -- --- PROOF ---
   obtain ⟨yv, -, hnd, hd⟩ := OnlineAnalyzerNode.setPropagated_spec 0 x hv p P y h
   have hfields : y.idx = x.idx ∧ y.kind = x.kind ∧ y.children = x.children ∧
-      y.interval = x.interval ∧ y.ap = x.ap ∧ y.dropPropagated = x.dropPropagated := by
+      y.interval = x.interval ∧ y.ap = x.ap ∧ y.dropPropagated = x.dropPropagated ∧
+      y.tentative = x.tentative := by
     unfold OnlineAnalyzerNode.setPropagated at h
     dsimp only at h
     split at h
     · cases h
-    · split_ifs at h <;> cases h <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-  obtain ⟨f1, f2, f3, f4, f5, f6⟩ := hfields
-  refine ⟨f1, f2, f3, f4, f5, yv, fun t ht => ?_⟩
+    · split_ifs at h <;> cases h <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  obtain ⟨f1, f2, f3, f4, f5, f6, f7⟩ := hfields
+  refine ⟨f1, f2, f3, f4, f5, yv, fun t ht => ?_, fun tent ht => hc tent (f7 ▸ ht)⟩
   cases hdp : x.dropPropagated
   · rw [hnd hdp]; exact hw t ht
   · by_cases hE : t ∈ (y.getAllProp 0).set
     · rw [((hd hdp) t ht).1 hE]; exact ⟨fun e => absurd e (by nofun), fun e => absurd e (by nofun)⟩
     · rw [((hd hdp) t ht).2 hE]; exact hw t ht
+
+/-- A leaf propagating: nothing tentative is waiting, so its values stay. -/
+private theorem aux_leaf (sem : ℕ → FourValuedSignal ℝ) (j : ℕ) (e : ℝ)
+    (x : OnlineAnalyzerNode ℝ A) (ch : List (OnlineAnalyzerNode ℝ A)) (J : STLInterval ℝ)
+    (hk : x.kind = .true ∨ x.kind = .false ∨ x.kind = .ap) (hv : x.signal.IsValid)
+    (hw : aux_WRef (sem (j + 1)) x.signal) (hc : aux_Clear x) : -- --- CONCL ---
+    ∃ y, x.propagate e ch J = some (y, ch) ∧ aux_Upd sem j x y := by -- --- PROOF ---
+  have hr := aux_upd_refl sem j x hv hw hc
+  unfold OnlineAnalyzerNode.propagate
+  rcases hk with h | h | h <;> rw [h]
+  · exact ⟨x, rfl, hr⟩
+  · exact ⟨x, rfl, hr⟩
+  dsimp only
+  -- the tentative signal of an `ap` node, made final on `J`
+  cases htent : x.tentative with
+  | none => exact ⟨x, rfl, hr⟩
+  | some tent =>
+    cases J with
+    | empty => exact ⟨x, rfl, hr⟩
+    | nonempty lo up lc rc p1 p2 p3 =>
+      set J : STLInterval ℝ := .nonempty lo up lc rc p1 p2 p3
+      obtain ⟨htv, hti⟩ := hc tent htent
+      obtain ⟨hfv, hf⟩ := TentativeKleeneSignal.getInterval_spec tent htv J
+      obtain ⟨hsv, hs⟩ := TentativeKleeneSignal.setInvalid_spec tent htv J
+      -- what becomes final says nothing
+      have hfi : ∀ t : ℝ, 0 ≤ t → (tent.getInterval J).at t = FourValued.ii := fun t ht => by
+        by_cases hm : t ∈ J.set
+        · rw [(hf t ht).1 hm]; exact hti t ht
+        · exact (hf t ht).2 hm
+      obtain ⟨hmv, hm⟩ := FourValuedSignal.merge_spec x.signal (tent.getInterval J) hv hfv
+      refine ⟨_, rfl, rfl, h.symm ▸ rfl, rfl, rfl, rfl, hmv, fun t ht => ?_, fun u hu => ?_⟩
+      · change ((x.signal.merge (tent.getInterval J)).at t = _ → _) ∧
+          ((x.signal.merge (tent.getInterval J)).at t = _ → _)
+        rw [(hm t ht).2 (hfi t ht)]; exact hw t ht
+      · obtain rfl := Option.some.inj hu
+        refine ⟨hsv, fun t ht => ?_⟩
+        by_cases hmem : t ∈ J.set
+        · exact (hs t ht).1 hmem
+        · rw [(hs t ht).2 hmem]; exact hti t ht
 
 end prop
 
@@ -602,7 +655,7 @@ private theorem aux_fstep (eps : 𝕋) (heps : toReal eps = 0)
     (hk : k - 1 < F.length) (cs : List (OnlineAnalyzerNode 𝕋 A))
     (hcs : F[k - 1].children.mapM (fun c => F[c - 1]?) = some cs)
     (r : OnlineAnalyzerNode 𝕋 A × List (OnlineAnalyzerNode 𝕋 A))
-    (hr : F[k - 1].propagateFloat eps cs .empty = some r) : -- --- CONCL ---
+    (I : STLInterval 𝕋) (hr : F[k - 1].propagateFloat eps cs I = some r) : -- --- CONCL ---
     aux_FInv ψ sem (((F[k - 1].children.zip r.2).foldl (fun ns p => ns.set (p.1 - 1) p.2)
       (F.set (k - 1) r.1)).map OnlineAnalyzerNode.toRealNode) ∧
     ((F[k - 1].children.zip r.2).foldl (fun ns p => ns.set (p.1 - 1) p.2)
@@ -625,23 +678,23 @@ private theorem aux_fstep (eps : 𝕋) (heps : toReal eps = 0)
   have hget : ∀ c (hc : c ∈ n.children), F[c - 1]?.getD n = F[c - 1]'(hrange c hc).2 := by
     intro c hc; simp [(hrange c hc).2]
   -- the float step read as reals
-  obtain ⟨hleaf, hinner⟩ := OnlineAnalyzerNode.propagateFloat_toRealNode eps n cs .empty
+  obtain ⟨hleaf, hinner⟩ := OnlineAnalyzerNode.propagateFloat_toRealNode eps n cs I
   have hkn : n.toRealNode.kind = n.kind := rfl
   change OnlineReachSetAnalyzer.IsNodeOf ψ (ψ k) n.toRealNode at d2
   rw [← List.length_map (f := OnlineAnalyzerNode.toRealNode), aux_map_foldl_set, List.map_set]
   by_cases hkl : n.kind = .true ∨ n.kind = .false ∨ n.kind = .ap
-  · -- a leaf: no children, and the node read as reals is kept
+  · -- a leaf: no children, and the node read as reals keeps its values
     have e := hleaf hkl
     rw [hr] at e
-    have hprop : n.toRealNode.propagate (toReal eps) (cs.map OnlineAnalyzerNode.toRealNode)
-        (STLInterval.empty : STLInterval 𝕋).toRealInterval =
-        some (n.toRealNode, cs.map OnlineAnalyzerNode.toRealNode) := by
-      unfold OnlineAnalyzerNode.propagate
-      have hk' : n.toRealNode.kind = n.kind := rfl
-      rw [hk']
-      rcases hkl with h | h | h <;> rw [h]
-      rcases n.toRealNode.tentative <;> rfl
-    rw [hprop, Option.map_some, Option.some.injEq, Prod.mk.injEq] at e
+    have hnv : n.toRealNode.signal.IsValid := by
+      have := inv.valid (k - 1) (by rw [hRl]; exact hk); rwa [hRj _ hk] at this
+    have hnw : aux_WRef (sem (k - 1 + 1)) n.toRealNode.signal := by
+      have := inv.wsound (k - 1) (by rw [hRl]; exact hk); rwa [hRj _ hk] at this
+    have hnc : aux_Clear n.toRealNode := by
+      have := inv.clear (k - 1) (by rw [hRl]; exact hk); rwa [hRj _ hk] at this
+    obtain ⟨y, hy, hupd⟩ := aux_leaf sem (k - 1) (toReal eps) n.toRealNode
+      (cs.map OnlineAnalyzerNode.toRealNode) I.toRealInterval hkl hnv hnw hnc
+    rw [hy, Option.map_some, Option.some.injEq, Prod.mk.injEq] at e
     -- a leaf has no children
     have hch : n.toRealNode.children = [] := by
       rcases hkl with h | h | h <;>
@@ -649,8 +702,12 @@ private theorem aux_fstep (eps : 𝕋) (heps : toReal eps = 0)
         first | exact d2.2 | exact d2.2.1 |
           (exfalso; have := d2.1; rw [hkn, h] at this; cases this)
     have hch' : n.children = [] := hch
-    rw [hch', List.zip_nil_left, List.foldl_nil, e.1, ← hRj _ hk, List.set_getElem_self]
-    exact ⟨inv, hRl⟩
+    rw [hch', List.zip_nil_left, List.foldl_nil, e.1, List.length_set]
+    refine ⟨aux_finv_of_upd ψ sem R _ inv (by rw [List.length_set]) fun j h h' => ?_, hRl⟩
+    rw [List.getElem_set]
+    split_ifs with hjk
+    · subst hjk; rw [hRj _ hk]; exact hupd
+    · exact aux_upd_refl sem j _ (inv.valid j h) (inv.wsound j h) (inv.clear j h)
   · -- an inner node: `Δ` merged in, then the children's entries
     push Not at hkl
     obtain ⟨delta, hdelta, h1, h2⟩ := hinner r hr hkl.1 hkl.2.1 hkl.2.2
@@ -698,9 +755,11 @@ private theorem aux_fstep (eps : 𝕋) (heps : toReal eps = 0)
       have := inv.valid (k - 1) (by rw [hRl]; exact hk); rwa [hRj _ hk] at this
     have hnw : aux_WRef (sem k) n.toRealNode.signal := by
       have := inv.wsound (k - 1) (by rw [hRl]; exact hk); rwa [hRj _ hk, hkk] at this
+    have hnc : aux_Clear n.toRealNode := by
+      have := inv.clear (k - 1) (by rw [hRl]; exact hk); rwa [hRj _ hk] at this
     have hm : aux_Upd sem (k - 1) n.toRealNode r.1.toRealNode := by
       rw [h1]
-      refine ⟨rfl, rfl, rfl, rfl, rfl, (FourValuedSignal.merge_spec _ _ hnv hdv).1, ?_⟩
+      refine ⟨rfl, rfl, rfl, rfl, rfl, (FourValuedSignal.merge_spec _ _ hnv hdv).1, ?_, hnc⟩
       show aux_WRef (sem (k - 1 + 1)) _
       rw [hkk]
       exact aux_wref_merge hnv hdv hnw hdw
@@ -716,7 +775,9 @@ private theorem aux_fstep (eps : 𝕋) (heps : toReal eps = 0)
         have := inv.valid (c - 1) (by rw [hRl]; exact h); rwa [hRj _ h, e] at this
       have hbw : aux_WRef (sem (c - 1 + 1)) b.toRealNode.signal := by
         have := inv.wsound (c - 1) (by rw [hRl]; exact h); rwa [hRj _ h, e] at this
-      exact aux_upd_setPropagated sem (c - 1) _ _ _ _ hbv hbw hset
+      have hbc : aux_Clear b.toRealNode := by
+        have := inv.clear (c - 1) (by rw [hRl]; exact h); rwa [hRj _ h, e] at this
+      exact aux_upd_setPropagated sem (c - 1) _ _ _ _ hbv hbw hbc hset
     -- the new list position by position
     obtain ⟨hl, hpos⟩ := aux_foldl_set _ n.children _ hrel (R.set (k - 1) r.1.toRealNode)
       (fun c hc => ⟨(hrange c hc).1, by simp [hRl, (hrange c hc).2]⟩)
@@ -742,9 +803,9 @@ private theorem aux_fstep (eps : 𝕋) (heps : toReal eps = 0)
       split_ifs with hjk
       · subst hjk; rw [hRj _ hk]; exact hm
       · rw [hRj _ hjF]
-        have hv := inv.valid j h; have hw := inv.wsound j h
-        rw [hRj _ hjF] at hv hw
-        exact aux_upd_refl sem j _ hv hw
+        have hv := inv.valid j h; have hw := inv.wsound j h; have hcl := inv.clear j h
+        rw [hRj _ hjF] at hv hw hcl
+        exact aux_upd_refl sem j _ hv hw hcl
 
 end prop2
 
@@ -753,18 +814,18 @@ section prop3
 variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ExactLe 𝕋] {S : ℕ → Type} {d : ℕ}
 
 /-- Propagating each node of a list in turn keeps the invariant. -/
-private theorem aux_ffold (eps : 𝕋) (heps : toReal eps = 0)
+private theorem aux_ffold (eps : 𝕋) (heps : toReal eps = 0) (I : STLInterval 𝕋)
     (ψ : ℕ → OnlineReachSetAnalyzer.Formula ℝ (AtomicProposition S d))
     (sig : AtomicProposition S d → FourValuedSignal ℝ) (sem : ℕ → FourValuedSignal ℝ) (fuel : ℕ)
     (ih : ∀ idx (F : List (OnlineAnalyzerNode 𝕋 (AtomicProposition S d))) flags res,
       (∀ i, 1 ≤ i → i ≤ F.length → (ψ i).sat sig = some (sem i) ∧ (sem i).IsValid) →
       aux_FInv ψ sem (F.map OnlineAnalyzerNode.toRealNode) → 1 ≤ idx →
-      OnlineReachSetAnalyzer.propagateRecFloat eps .empty fuel idx (F, flags) = some res →
+      OnlineReachSetAnalyzer.propagateRecFloat eps I fuel idx (F, flags) = some res →
       aux_FInv ψ sem (res.1.map OnlineAnalyzerNode.toRealNode) ∧ res.1.length = F.length) :
     ∀ (L : List ℕ) (F : List (OnlineAnalyzerNode 𝕋 (AtomicProposition S d))) flags res,
       (∀ i, 1 ≤ i → i ≤ F.length → (ψ i).sat sig = some (sem i) ∧ (sem i).IsValid) →
       aux_FInv ψ sem (F.map OnlineAnalyzerNode.toRealNode) → (∀ c ∈ L, 1 ≤ c) →
-      L.foldlM (fun st c => OnlineReachSetAnalyzer.propagateRecFloat eps .empty fuel c st)
+      L.foldlM (fun st c => OnlineReachSetAnalyzer.propagateRecFloat eps I fuel c st)
         (F, flags) = some res →
       aux_FInv ψ sem (res.1.map OnlineAnalyzerNode.toRealNode) ∧ res.1.length = F.length
   | [], F, flags, res, _, inv, _, h => by
@@ -775,18 +836,18 @@ private theorem aux_ffold (eps : 𝕋) (heps : toReal eps = 0)
     obtain ⟨st, hst, h⟩ := Option.bind_eq_some_iff.1 h
     -- the head, then the rest from its state
     obtain ⟨i1, i2⟩ := ih c F flags st hsem inv (hL c (by simp)) hst
-    obtain ⟨j1, j2⟩ := aux_ffold eps heps ψ sig sem fuel ih L st.1 st.2 res
+    obtain ⟨j1, j2⟩ := aux_ffold eps heps I ψ sig sem fuel ih L st.1 st.2 res
       (by rw [i2]; exact hsem) i1 (fun c' hc' => hL c' (by simp [hc'])) h
     exact ⟨j1, by rw [j2, i2]⟩
 
 /-- `propagateRecFloat` keeps the invariant. -/
-private theorem aux_frec (eps : 𝕋) (heps : toReal eps = 0)
+private theorem aux_frec (eps : 𝕋) (heps : toReal eps = 0) (I : STLInterval 𝕋)
     (ψ : ℕ → OnlineReachSetAnalyzer.Formula ℝ (AtomicProposition S d))
     (sig : AtomicProposition S d → FourValuedSignal ℝ) (sem : ℕ → FourValuedSignal ℝ) :
     ∀ fuel idx (F : List (OnlineAnalyzerNode 𝕋 (AtomicProposition S d))) flags res,
       (∀ i, 1 ≤ i → i ≤ F.length → (ψ i).sat sig = some (sem i) ∧ (sem i).IsValid) →
       aux_FInv ψ sem (F.map OnlineAnalyzerNode.toRealNode) → 1 ≤ idx →
-      OnlineReachSetAnalyzer.propagateRecFloat eps .empty fuel idx (F, flags) = some res →
+      OnlineReachSetAnalyzer.propagateRecFloat eps I fuel idx (F, flags) = some res →
       aux_FInv ψ sem (res.1.map OnlineAnalyzerNode.toRealNode) ∧ res.1.length = F.length
   | 0, _, _, _, _, _, _, _, h => by simp [OnlineReachSetAnalyzer.propagateRecFloat] at h
   | fuel + 1, idx, F, flags, res, hsem, inv, hidx, h => by
@@ -801,8 +862,8 @@ private theorem aux_frec (eps : 𝕋) (heps : toReal eps = 0)
     have hnode' : F[idx - 1] = node := (List.getElem?_eq_some_iff.1 hnode).2
     have hdag := (inv.dag (idx - 1) (by simpa using hk)).2.2
     simp only [List.getElem_map, hnode'] at hdag
-    obtain ⟨i1, i2⟩ := aux_ffold eps heps ψ sig sem fuel
-      (fun idx F flags res => aux_frec eps heps ψ sig sem fuel idx F flags res) _ F flags st
+    obtain ⟨i1, i2⟩ := aux_ffold eps heps I ψ sig sem fuel
+      (fun idx F flags res => aux_frec eps heps I ψ sig sem fuel idx F flags res) _ F flags st
       hsem inv (fun c hc => by
         simp only [List.mem_mergeSort, List.mem_eraseDups, List.mem_filter] at hc
         exact (hdag c hc.1).1) hst
@@ -811,25 +872,142 @@ private theorem aux_frec (eps : 𝕋) (heps : toReal eps = 0)
     have hnode2' : st.1[idx - 1] = node2 := (List.getElem?_eq_some_iff.1 hnode2).2
     rw [← hnode2'] at hcs hr
     obtain ⟨s1, s2⟩ := aux_fstep eps heps ψ sig sem st.1 (by rw [i2]; exact hsem) i1 idx hidx
-      hk2 cs hcs r hr
+      hk2 cs hcs r I hr
     rw [← hnode2']
     exact ⟨s1, by rw [s2, i2]⟩
 
 /-- `propagateFloat` keeps the invariant. -/
-private theorem aux_fprop (eps : 𝕋) (heps : toReal eps = 0)
+private theorem aux_fprop (eps : 𝕋) (heps : toReal eps = 0) (I : STLInterval 𝕋)
     (ψ : ℕ → OnlineReachSetAnalyzer.Formula ℝ (AtomicProposition S d))
     (sig : AtomicProposition S d → FourValuedSignal ℝ) (sem : ℕ → FourValuedSignal ℝ)
     (obj obj' : OnlineReachSetAnalyzer 𝕋 S d)
     (hsem : ∀ i, 1 ≤ i → i ≤ obj.nodes.length → (ψ i).sat sig = some (sem i) ∧ (sem i).IsValid)
     (inv : aux_FInv ψ sem (obj.nodes.map OnlineAnalyzerNode.toRealNode))
-    (h : obj.propagateFloat eps .empty = some obj') : -- --- CONCL ---
+    (h : obj.propagateFloat eps I = some obj') : -- --- CONCL ---
     aux_FInv ψ sem (obj'.nodes.map OnlineAnalyzerNode.toRealNode) ∧
       obj'.nodes.length = obj.nodes.length := by -- --- PROOF ---
   unfold OnlineReachSetAnalyzer.propagateFloat at h
   obtain ⟨st, hst, rfl⟩ := Option.map_eq_some_iff.1 h
-  exact aux_frec eps heps ψ sig sem _ 1 obj.nodes _ st hsem inv le_rfl hst
+  exact aux_frec eps heps I ψ sig sem _ 1 obj.nodes _ st hsem inv le_rfl hst
 
 end prop3
+
+
+section tentative
+
+variable {𝕋 : Type} [FloatOps 𝕋] [SoundFloatArithmetic 𝕋] [ExactLe 𝕋] [TimeOrder 𝕋]
+  {S : ℕ → Type} {d : ℕ}
+
+/-- Every tentative signal of the nodes is the empty one. -/
+private def aux_Fresh (ns : List (OnlineAnalyzerNode 𝕋 (AtomicProposition S d))) : Prop :=
+  ∀ n ∈ ns, ∀ tent ∈ n.tentative, tent = TentativeKleeneSignal.emptySignal
+
+/-- Linking a node keeps it. -/
+private theorem aux_fresh_update (ns ns' : List (OnlineAnalyzerNode 𝕋 (AtomicProposition S d)))
+    (i : ℕ) (g : OnlineAnalyzerNode 𝕋 (AtomicProposition S d) →
+      Option (OnlineAnalyzerNode 𝕋 (AtomicProposition S d)))
+    (hg : ∀ n m, g n = some m → m.tentative = n.tentative) (hf : aux_Fresh ns)
+    (h : OnlineReachSetAnalyzer.updateNode ns i g = some ns') : -- --- CONCL ---
+    aux_Fresh ns' := by -- --- PROOF ---
+  unfold OnlineReachSetAnalyzer.updateNode at h
+  split_ifs at h
+  obtain ⟨n, hn, h⟩ := Option.bind_eq_some_iff.1 h
+  obtain ⟨n', hn', rfl⟩ := Option.map_eq_some_iff.1 h
+  intro m hm tent ht
+  -- the written node is the old one with other links
+  rcases List.mem_or_eq_of_mem_set hm with hm | rfl
+  · exact hf m hm tent ht
+  · rw [hg n _ hn'] at ht
+    exact hf n (List.mem_of_getElem? hn) tent ht
+
+/-- A new node keeps it. -/
+private theorem aux_fresh_new (dp : Bool)
+    (φ : OnlineReachSetAnalyzer.Formula 𝕋 (AtomicProposition S d)) (parent : ℕ)
+    (st st' : OnlineReachSetAnalyzer.ParseState 𝕋 S d) (hf : aux_Fresh st.nodes)
+    (h : OnlineReachSetAnalyzer.parseNew dp φ parent st = some st') : -- --- CONCL ---
+    aux_Fresh st'.nodes := by -- --- PROOF ---
+  unfold OnlineReachSetAnalyzer.parseNew at h
+  obtain ⟨ns, hns, h⟩ := Option.bind_eq_some_iff.1 h
+  obtain ⟨node, hnode, rfl⟩ := Option.map_eq_some_iff.1 h
+  have hf' : aux_Fresh ns := by
+    split_ifs at hns
+    · exact aux_fresh_update _ _ _ _ (fun _ _ e => by cases e; rfl) hf hns
+    · obtain rfl := Option.some.inj hns; exact hf
+  intro m hm tent ht
+  rcases List.mem_append.1 hm with hm | hm
+  · exact hf' m hm tent ht
+  -- the constructor's tentative signal
+  rw [List.mem_singleton] at hm; subst hm
+  have e : m.tentative = if φ.kind = .ap then some TentativeKleeneSignal.emptySignal else none := by
+    unfold OnlineAnalyzerNode.mk? at hnode
+    split_ifs at hnode <;> cases hnode <;> simp [*]
+  rw [e] at ht
+  split_ifs at ht
+  · exact (Option.some.inj ht).symm
+  · exact absurd ht (by simp)
+
+/-- Parsing keeps it: a cached subformula gains links, a new one is a new node whose operands are
+parsed in turn. -/
+private theorem aux_fresh_parse (dp : Bool)
+    (φ : OnlineReachSetAnalyzer.Formula 𝕋 (AtomicProposition S d)) : -- --- CONCL ---
+    ∀ parent st st', aux_Fresh st.nodes →
+      OnlineReachSetAnalyzer.parse dp φ parent st = some st' → aux_Fresh st'.nodes
+    := by -- --- PROOF ---
+  -- a cached subformula
+  have cached : ∀ (ns ns' ns'' : List (OnlineAnalyzerNode 𝕋 (AtomicProposition S d)))
+      (c parent : ℕ), aux_Fresh ns →
+      OnlineReachSetAnalyzer.updateNode ns c (fun n => some (n.addParent parent)) = some ns' →
+      OnlineReachSetAnalyzer.updateNode ns' parent (fun n => some (n.addChild c)) = some ns'' →
+      aux_Fresh ns'' := fun ns ns' ns'' c parent hf h1 h2 =>
+    aux_fresh_update _ _ _ _ (fun _ _ e => by cases e; rfl)
+      (aux_fresh_update _ _ _ _ (fun _ _ e => by cases e; rfl) hf h1) h2
+  -- one case per operator: none, one or two operands
+  induction φ with
+  | tt | ff | ap =>
+    intro parent st st' hf h
+    unfold OnlineReachSetAnalyzer.parse at h
+    split at h
+    · obtain ⟨ns, hns, h⟩ := Option.bind_eq_some_iff.1 h
+      obtain ⟨ns', hns', rfl⟩ := Option.map_eq_some_iff.1 h
+      exact cached _ _ _ _ _ hf hns hns'
+    · obtain ⟨s1, hs1, h⟩ := Option.bind_eq_some_iff.1 h
+      obtain rfl := Option.some.inj h
+      exact aux_fresh_new dp _ parent st s1 hf hs1
+  | not a iha =>
+    intro parent st st' hf h
+    -- cached, or new with its one operand parsed
+    unfold OnlineReachSetAnalyzer.parse at h
+    split at h
+    · obtain ⟨ns, hns, h⟩ := Option.bind_eq_some_iff.1 h
+      obtain ⟨ns', hns', rfl⟩ := Option.map_eq_some_iff.1 h
+      exact cached _ _ _ _ _ hf hns hns'
+    · obtain ⟨s1, hs1, h⟩ := Option.bind_eq_some_iff.1 h
+      exact iha _ _ _ (aux_fresh_new dp _ parent st s1 hf hs1) h
+  | and a b iha ihb | or a b iha ihb | «until» I a b iha ihb =>
+    intro parent st st' hf h
+    -- cached, or new with its first and then its second operand parsed
+    unfold OnlineReachSetAnalyzer.parse at h
+    split at h
+    · obtain ⟨ns, hns, h⟩ := Option.bind_eq_some_iff.1 h
+      obtain ⟨ns', hns', rfl⟩ := Option.map_eq_some_iff.1 h
+      exact cached _ _ _ _ _ hf hns hns'
+    · obtain ⟨s1, hs1, h⟩ := Option.bind_eq_some_iff.1 h
+      obtain ⟨s2, hs2, h⟩ := Option.bind_eq_some_iff.1 h
+      exact ihb _ _ _ (iha _ _ _ (aux_fresh_new dp _ parent st s1 hf hs1) hs2) h
+
+
+/-- The tentative signals of a new analyzer are the empty one. -/
+private theorem aux_mk_tentative
+    (φ : OnlineReachSetAnalyzer.Formula 𝕋 (AtomicProposition S d)) (f : ℕ)
+    (dp : Bool) : -- --- CONCL ---
+    ∀ obj ∈ OnlineReachSetAnalyzer.mk? φ f dp, ∀ n ∈ obj.nodes, ∀ tent ∈ n.tentative,
+      tent = TentativeKleeneSignal.emptySignal := by -- --- PROOF ---
+  intro obj h
+  unfold OnlineReachSetAnalyzer.mk? at h
+  obtain ⟨st, hst, rfl⟩ := Option.map_eq_some_iff.1 h
+  exact aux_fresh_parse dp φ 0 ⟨[], []⟩ st (fun n hn => absurd hn (by simp)) hst
+
+end tentative
 
 
 section obs
@@ -933,7 +1111,8 @@ private theorem aux_fobserve_step (eps : 𝕋) (heps : toReal eps = 0)
   -- the invariant after the leaves observed
   have inv1 : aux_FInv ψ (aux_sem ψ sig') (nodes1.map OnlineAnalyzerNode.toRealNode) := by
     refine aux_finv_of_upd ψ _ R _ ?_ hlen1 fun j h h1 => ?_
-    · exact ⟨inv.dag, inv.valid, fun j h => aux_wref_trans (hsem' (j + 1)) (inv.wsound j h)⟩
+    · exact ⟨inv.dag, inv.valid, fun j h => aux_wref_trans (hsem' (j + 1)) (inv.wsound j h),
+        inv.clear⟩
     obtain ⟨h', q1, q2⟩ := hobs j h
     by_cases hp : R[j].kind = .ap ∧ j + 1 ∈ obj.leaves
     · obtain ⟨a, val, ha, hval, e, ev, et⟩ := q2 hp
@@ -955,7 +1134,8 @@ private theorem aux_fobserve_step (eps : 𝕋) (heps : toReal eps = 0)
       rw [hsj] at hw
       have e' : (nodes1.map OnlineAnalyzerNode.toRealNode)[j] =
           { R[j] with signal := (nodes1.map OnlineAnalyzerNode.toRealNode)[j].signal } := e
-      refine ⟨by rw [e'], by rw [e'], by rw [e'], by rw [e'], by rw [e'], ev, fun t ht => ?_⟩
+      refine ⟨by rw [e'], by rw [e'], by rw [e'], by rw [e'], by rw [e'], ev, fun t ht => ?_,
+        by rw [e']; exact inv.clear j h⟩
       rw [hsj', et t ht]
       split_ifs with hIt
       · rw [(hst t ht).1 hIt]; exact ⟨id, id⟩
@@ -963,11 +1143,12 @@ private theorem aux_fobserve_step (eps : 𝕋) (heps : toReal eps = 0)
     · -- an unobserved node is unchanged; the semantics only refines
       rw [q1 hp]
       exact aux_upd_refl _ j _ (inv.valid j h) (aux_wref_trans (hsem' (j + 1)) (inv.wsound j h))
+        (inv.clear j h)
   have hlenN : nodes1.length = obj.nodes.length := by
     have := hlen1; simp only [List.length_map] at this; rw [this, hRl]
   -- then the propagation, if due
   split_ifs at hprop
-  · obtain ⟨p1, p2⟩ := aux_fprop eps heps ψ sig' (aux_sem ψ sig') _ obj'
+  · obtain ⟨p1, p2⟩ := aux_fprop eps heps _ ψ sig' (aux_sem ψ sig') _ obj'
       (fun i _ _ => aux_sem_spec ψ sig' hv' i) inv1 hprop
     exact ⟨p1, by rw [p2]; exact hlenN⟩
   · cases hprop
@@ -1014,17 +1195,21 @@ theorem OnlineReachSetAnalyzer.observeSetFloat_sound (eps : 𝕋) (heps : toReal
     (φ : OnlineReachSetAnalyzer.Formula ℝ (AtomicProposition S d))
     (hlabel : ∀ l x y, (OnlineReachSetAnalyzer.Formula.ap l x).IsSub φ →
       (OnlineReachSetAnalyzer.Formula.ap l y).IsSub φ → x = y)
-    (dp : Bool) (obs : List (S d × STLInterval 𝕋 × ℕ)) (hne : obs ≠ [])
+    (f : ℕ) (dp : Bool) (obs : List (S d × STLInterval 𝕋 × ℕ)) (hne : obs ≠ [])
     (hI : ∀ o ∈ obs, o.2.1 ≠ .empty)
     (hdisj : obs.Pairwise fun o o' => Disjoint o.2.1.toRealInterval.set
         o'.2.1.toRealInterval.set) : -- --- CONCL ---
     ∀ objF₀ : OnlineReachSetAnalyzer 𝕋 S d,
-      objF₀.toRealAnalyzer ∈ OnlineReachSetAnalyzer.mk? φ 1 dp →
+      objF₀.toRealAnalyzer ∈ OnlineReachSetAnalyzer.mk? φ f dp →
       ∀ objF ∈ obs.foldlM (fun o x => o.observeSetFloat eps x.1 x.2.1 x.2.2) objF₀,
+      ∀ obj₁ ∈ OnlineReachSetAnalyzer.mk? φ 1 dp,
       ∀ obj ∈ (obs.map fun x => (x.1, x.2.1.toRealInterval, x.2.2)).foldlM
-          (fun o x => o.observeSet (𝕋 := 𝕋) 0 x.1 x.2.1 x.2.2) objF₀.toRealAnalyzer,
-      ∀ v ∈ objF.getVerdict, (v = .tt ∨ v = .ff) → obj.getVerdict = some v := by -- --- PROOF ---
-  intro objF₀ h₀ objF hrunF obj hrun v hv hvc
+          (fun o x => o.observeSet (𝕋 := 𝕋) 0 x.1 x.2.1 x.2.2) obj₁,
+      (∀ v ∈ objF.getVerdict, (v = .tt ∨ v = .ff) → obj.getVerdict = some v) ∧
+      ∀ objF' ∈ objF.forcePropagationFloat eps,
+        ∀ v ∈ objF'.getVerdict, (v = .tt ∨ v = .ff) → obj.getVerdict = some v
+    := by -- --- PROOF ---
+  intro objF₀ h₀ objF hrunF obj₁ h₁ obj hrun
   -- the observations read as reals meet the hypotheses of `observeSet_correct`
   set obsR := obs.map fun x => (x.1, x.2.1.toRealInterval, x.2.2) with hobsR
   have hIR : ∀ o ∈ obsR, o.2.1 ≠ .empty := by
@@ -1038,15 +1223,15 @@ theorem OnlineReachSetAnalyzer.observeSetFloat_sound (eps : 𝕋) (heps : toReal
     rw [hobsR, List.pairwise_map]; exact hdisj
   -- the exact run: its root is the semantics
   obtain ⟨s, hs, root, hroot, hrootv⟩ := OnlineReachSetAnalyzer.observeSet_correct (𝕋 := 𝕋) φ
-    hlabel dp obsR (by simpa [obsR] using hne) hIR hdisjR _ h₀ obj hrun
+    hlabel dp obsR (by simpa [obsR] using hne) hIR hdisjR _ h₁ obj hrun
   -- the float run: its root is refined by the semantics
-  obtain ⟨ψ, hψ1, -, hpos, -, hn⟩ := OnlineReachSetAnalyzer.mk?_nodes_spec φ hlabel 1 dp _ h₀
+  obtain ⟨ψ, hψ1, -, hpos, -, hn⟩ := OnlineReachSetAnalyzer.mk?_nodes_spec φ hlabel f dp _ h₀
   -- the initial float analyzer read as reals: the DAG, its initial values the semantics
   set sig₀ : AtomicProposition S d → FourValuedSignal ℝ :=
     fun _ => FourValuedSignal.uniformSignal .ii with hsig₀
   have hsig₀ : ∀ a, (sig₀ a).IsValid := fun _ => (FourValuedSignal.uniformSignal_spec _).1
   have inv₀ : aux_FInv ψ (aux_sem ψ sig₀) (objF₀.nodes.map OnlineAnalyzerNode.toRealNode) := by
-    refine ⟨fun j h => ?_, fun j h => (hn j h).2.2.2.1, fun j h => ?_⟩
+    refine ⟨fun j h => ?_, fun j h => (hn j h).2.2.2.1, fun j h => ?_, fun j h tent ht => ?_⟩
     · obtain ⟨o1, o2, -, -, -, o11, -⟩ := hn j h
       exact ⟨o1, o2, fun c hc => ⟨(o11 c hc).1, (o11 c hc).2.1⟩⟩
     · obtain ⟨-, o2, -, -, o6, -⟩ := hn j h
@@ -1065,30 +1250,47 @@ theorem OnlineReachSetAnalyzer.observeSetFloat_sound (eps : 𝕋) (heps : toReal
         rw [(FourValuedSignal.uniformSignal_spec _).2 t ht]
         exact ⟨fun e => absurd e (by nofun), fun _ => rfl⟩
       all_goals exact ⟨fun e => absurd e (by nofun), fun e => absurd e (by nofun)⟩
+    · -- nothing has been observed tentatively
+      have hm : (OnlineReachSetAnalyzer.toRealAnalyzer objF₀).nodes[j] ∈
+          (OnlineReachSetAnalyzer.toRealAnalyzer objF₀).nodes := List.getElem_mem h
+      have e := aux_mk_tentative φ f dp _ h₀ _ hm tent ht
+      subst e
+      exact TentativeKleeneSignal.emptySignal_spec
   -- the float run keeps the invariant
   have invF := aux_frun eps heps ψ obs sig₀ objF₀ objF inv₀ hsig₀ hI hdisj
     (fun a t ht hne' => absurd ((FourValuedSignal.uniformSignal_spec _).2 t ht) hne') hrunF
-  -- the float verdict is the float root at `0`, read as reals
-  rw [← OnlineReachSetAnalyzer.getVerdict_toRealAnalyzer] at hv
-  simp only [OnlineReachSetAnalyzer.getVerdict, OnlineReachSetAnalyzer.toRealAnalyzer,
-    Option.mem_def, Option.map_eq_some_iff] at hv
-  obtain ⟨rootF, hrootF, hvF⟩ := hv
-  have h0 : 0 < (objF.nodes.map OnlineAnalyzerNode.toRealNode).length :=
-    (List.getElem?_eq_some_iff.1 hrootF).1
-  have hrF : (objF.nodes.map OnlineAnalyzerNode.toRealNode)[0] = rootF :=
-    (List.getElem?_eq_some_iff.1 hrootF).2
-  have hw := invF.wsound 0 h0
-  rw [hrF] at hw
-  -- the root's semantics is that of `φ`, which the exact root equals
-  obtain ⟨hsat, -⟩ := aux_sem_spec ψ _
-    (OnlineReachSetAnalyzer.observeAtoms_spec (𝕋 := 𝕋) obsR _ hsig₀).1 1
-  rw [hψ1, hs] at hsat
-  cases hsat
-  simp only [OnlineReachSetAnalyzer.getVerdict, hroot, Option.map_some, Option.some.injEq]
-  rw [hrootv 0 le_rfl]
-  rcases hvc with rfl | rfl
-  · exact (hw 0 le_rfl).1 hvF
-  · exact (hw 0 le_rfl).2 hvF
+  -- the float verdict of any state that keeps the invariant is the exact one
+  have verdict : ∀ o : OnlineReachSetAnalyzer 𝕋 S d,
+      aux_FInv ψ (aux_sem ψ (OnlineReachSetAnalyzer.observeAtoms (𝕋 := 𝕋) sig₀ obsR))
+        (o.nodes.map OnlineAnalyzerNode.toRealNode) →
+      ∀ v ∈ o.getVerdict, (v = .tt ∨ v = .ff) → obj.getVerdict = some v := by
+    intro o invF v hv hvc
+    -- the float verdict is the float root at `0`, read as reals
+    rw [← OnlineReachSetAnalyzer.getVerdict_toRealAnalyzer] at hv
+    simp only [OnlineReachSetAnalyzer.getVerdict, OnlineReachSetAnalyzer.toRealAnalyzer,
+      Option.mem_def, Option.map_eq_some_iff] at hv
+    obtain ⟨rootF, hrootF, hvF⟩ := hv
+    have h0 : 0 < (o.nodes.map OnlineAnalyzerNode.toRealNode).length :=
+      (List.getElem?_eq_some_iff.1 hrootF).1
+    have hrF : (o.nodes.map OnlineAnalyzerNode.toRealNode)[0] = rootF :=
+      (List.getElem?_eq_some_iff.1 hrootF).2
+    have hw := invF.wsound 0 h0
+    rw [hrF] at hw
+    -- the root's semantics is that of `φ`, which the exact root equals
+    obtain ⟨hsat, -⟩ := aux_sem_spec ψ _
+      (OnlineReachSetAnalyzer.observeAtoms_spec (𝕋 := 𝕋) obsR _ hsig₀).1 1
+    rw [hψ1, hs] at hsat
+    cases hsat
+    simp only [OnlineReachSetAnalyzer.getVerdict, hroot, Option.map_some, Option.some.injEq]
+    rw [hrootv 0 le_rfl]
+    rcases hvc with rfl | rfl
+    · exact (hw 0 le_rfl).1 hvF
+    · exact (hw 0 le_rfl).2 hvF
+  -- the run itself, and the forced propagation after it, which keeps the invariant
+  refine ⟨verdict objF invF, fun objF' h' => verdict objF' ?_⟩
+  exact (aux_fprop eps heps _ ψ _ (aux_sem ψ _) objF objF'
+    (fun i _ _ => aux_sem_spec ψ _
+      (OnlineReachSetAnalyzer.observeAtoms_spec (𝕋 := 𝕋) obsR _ hsig₀).1 i) invF h').1
 
 end obs
 

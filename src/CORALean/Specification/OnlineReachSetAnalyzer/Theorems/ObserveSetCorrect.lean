@@ -9,7 +9,7 @@ public import CORALean.Specification.FourValuedSignal.Theorems.ConclusiveInterva
 public import CORALean.Specification.FourValuedSignal.Theorems.MergeSpec
 public import CORALean.Specification.FourValuedSignal.Theorems.SetSpec
 public import CORALean.Specification.FourValuedSignal.Theorems.UniformSignalSpec
-public import CORALean.Specification.FourValuedSignal.Theorems.UntilRefines
+public import CORALean.Specification.FourValuedSignal.Theorems.UntilHalfOpenRefines
 public import CORALean.Specification.OnlineAnalyzerNode.Operations.ApValue
 public import CORALean.Specification.OnlineAnalyzerNode.Operations.Combine
 public import CORALean.Specification.OnlineAnalyzerNode.Operations.GetAllProp
@@ -206,7 +206,8 @@ private theorem aux_combine_spec (ψ : ℕ → OnlineReachSetAnalyzer.Formula �
     rw [hφ] at hk
     simp only [OnlineReachSetAnalyzer.Formula.sat, ← hψ, ← hψ', hsc, hsc', Option.bind_some] at hk
     -- the until refines, and reads only times from `t` on
-    obtain ⟨a, b, ha, hb, hav, -, hab, hcaus⟩ := FourValuedSignal.until_refines (get c).signal
+    obtain ⟨a, b, ha, hb, hav, -, hab, hcaus⟩ := FourValuedSignal.untilHalfOpen_refines
+      (get c).signal
       (get c').signal (sem c) (sem c') hv hv' hscv hscv' I
     rw [hb] at hk; cases hk
     refine ⟨a, by simp [OnlineAnalyzerNode.combine, hkind, hI, ha], hav, ?_, ?_⟩

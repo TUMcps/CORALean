@@ -10,6 +10,8 @@ public import CORALean.Specification.KleeneSignal.Operations.Until
 public import CORALean.Specification.KleeneSignal.Operations.UntilCora
 public import CORALean.Specification.KleeneSignal.Operations.UntilExact
 public import CORALean.Specification.KleeneSignal.Operations.UntilFloat
+public import CORALean.Specification.KleeneSignal.Operations.UntilHalfOpen
+public import CORALean.Specification.KleeneSignal.Operations.UntilHalfOpenFloat
 
 /-!
 # Three-valued signals, operations

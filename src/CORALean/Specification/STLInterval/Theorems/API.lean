@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Specification.STLInterval.Theorems.ContainsZeroSet
 public import CORALean.Specification.STLInterval.Theorems.Basic
 public import CORALean.Specification.STLInterval.Theorems.ContainsFloatIff
 public import CORALean.Specification.STLInterval.Theorems.ContainsPointZeroIff

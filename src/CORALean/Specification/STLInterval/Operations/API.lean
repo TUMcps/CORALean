@@ -1,5 +1,6 @@
 module
 
+public import CORALean.Specification.STLInterval.Operations.ContainsZero
 public import CORALean.Specification.STLInterval.Operations.And
 public import CORALean.Specification.STLInterval.Operations.Basic
 public import CORALean.Specification.STLInterval.Operations.ContainsFloat

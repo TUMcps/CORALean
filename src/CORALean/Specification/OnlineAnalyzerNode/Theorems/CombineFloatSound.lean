@@ -4,7 +4,7 @@ public import CORALean.Specification.FourValuedSignal.Theorems.AndMapTime
 public import CORALean.Specification.FourValuedSignal.Theorems.AtAnd
 public import CORALean.Specification.FourValuedSignal.Theorems.AtOr
 public import CORALean.Specification.FourValuedSignal.Theorems.OrMapTime
-public import CORALean.Specification.FourValuedSignal.Theorems.UntilFloatSound
+public import CORALean.Specification.FourValuedSignal.Theorems.UntilHalfOpenFloatSound
 public import CORALean.Specification.OnlineAnalyzerNode.Operations.Combine
 public import CORALean.Specification.OnlineAnalyzerNode.Operations.CombineFloat
 public import CORALean.Specification.OnlineAnalyzerNode.Operations.ToRealNode
@@ -17,7 +17,8 @@ public import CORALean.Specification.OnlineAnalyzerNode.Operations.ToRealNode
 If the children's signals read as reals are valid, a `True` or `False` of `combineFloat`, read as
 reals, at a time `t ≥ 0` is that of `combine` on the node and children read as reals: the
 negation, conjunction and disjunction read the time stamps exactly (`at_and`, `at_or`), and the
-until is sound (`FourValuedSignal.untilFloat_sound`). `Unknown` and `Inconclusive` claim nothing.
+until is sound (`FourValuedSignal.untilHalfOpenFloat_sound`).
+`Unknown` and `Inconclusive` claim nothing.
 
 ## Inputs
 * `n` – node
@@ -32,7 +33,7 @@ until is sound (`FourValuedSignal.untilFloat_sound`). `Unknown` and `Inconclusiv
 
 -- Authors:       Claude Opus 5.5
 -- Written:       26-October-2026
--- Last update:   ---
+-- Last update:   30-December-2026
 -- Reviewed:      ---
 
 
@@ -166,7 +167,7 @@ theorem OnlineAnalyzerNode.combineFloat_sound (n : OnlineAnalyzerNode 𝕋 A)
     have hI' : n.toRealNode.interval = some I.toRealInterval := by
       simp [OnlineAnalyzerNode.toRealNode, hI]
     simp only [List.map_cons, List.map_nil, hI'] at hde
-    exact FourValuedSignal.untilFloat_sound c1.signal c2.signal (hch c1 (by simp))
+    exact FourValuedSignal.untilHalfOpenFloat_sound c1.signal c2.signal (hch c1 (by simp))
       (hch c2 (by simp)) I df hdf de hde t ht
 
 end CORALean

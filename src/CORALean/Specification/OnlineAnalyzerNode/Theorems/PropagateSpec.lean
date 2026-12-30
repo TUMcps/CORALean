@@ -13,7 +13,7 @@ An inner node (negation, conjunction, disjunction or until) merges the signal `d
 children into its own: at every time `t ≥ 0` the new value is `delta`'s where that is conclusive,
 the old one where not; and every child gets the conclusive interval of the new signal through
 `setPropagated`. The signal `delta` is the negation (`FourValuedSignal.at_not`), conjunction
-(`at_and`), disjunction (`at_or`) or until (`until_spec`) of the children's signals.
+(`at_and`), disjunction (`at_or`) or until (`untilHalfOpen_spec`) of the children's signals.
 
 ## Inputs
 * `eps` – machine epsilon

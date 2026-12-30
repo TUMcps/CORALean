@@ -37,7 +37,7 @@ true on `[1,2]` and then false, is not a run of CORA's analyzer: the first obser
 
 -- Authors:       Claude Sonnet 5.5
 -- Written:       27-October-2026
--- Last update:   ---
+-- Last update:   30-December-2026
 -- Reviewed:      ---
 
 
@@ -96,38 +96,38 @@ private noncomputable def aux_P1 : FourValuedSignal ℝ :=
 
 /-- The until is inconclusive where one refinement has a witness and the other none. -/
 private theorem aux_until_ii (l r s : FourValuedSignal ℝ) (hl : l.IsValid) (hr : r.IsValid)
-    (U : STLInterval ℝ) (hs : l.until U r = some s) (t : ℝ) (ht : 0 ≤ t)
+    (U : STLInterval ℝ) (hs : l.untilHalfOpen U r = some s) (t : ℝ) (ht : 0 ≤ t)
     (hmax : ∃ t', t' - t ∈ U.set ∧ (r.at t' = .tt ∨ r.at t' = .ii) ∧
-      ∀ x, t < x → x < t' → l.at x = .tt ∨ l.at x = .ii)
-    (hmin : ¬ ∃ t', t' - t ∈ U.set ∧ r.at t' = .tt ∧ ∀ x, t < x → x < t' → l.at x = .tt)
+      ∀ x, t ≤ x → x < t' → l.at x = .tt ∨ l.at x = .ii)
+    (hmin : ¬ ∃ t', t' - t ∈ U.set ∧ r.at t' = .tt ∧ ∀ x, t ≤ x → x < t' → l.at x = .tt)
     : -- --- CONCL ---
     s.at t = .ii := by -- --- PROOF ---
-  obtain ⟨s', hs', -, h⟩ := FourValuedSignal.until_spec l r hl hr U
+  obtain ⟨s', hs', -, h⟩ := FourValuedSignal.untilHalfOpen_spec l r hl hr U
   rw [hs] at hs'; cases hs'
   -- the witnesses lie at times `≥ 0`, where the refinements are read off the signals
   have hpos : ∀ t', t' - t ∈ U.set → 0 ≤ t' := fun t' hu => by
     have := STLInterval.zero_le_of_mem_set U _ hu; linarith
   have hat := fun x (hx0 : 0 ≤ x) => l.toKleeneSignal_at_iff hl x hx0
   have hat' := fun x (hx0 : 0 ≤ x) => r.toKleeneSignal_at_iff hr x hx0
-  obtain ⟨-, hm⟩ := KleeneSignal.until_spec _ _ (l.toKleeneSignal_spec hl Kleene.ff).1
+  obtain ⟨-, hm⟩ := KleeneSignal.untilHalfOpen_spec _ _ (l.toKleeneSignal_spec hl Kleene.ff).1
     (r.toKleeneSignal_spec hr Kleene.ff).1 U
-  obtain ⟨-, hx⟩ := KleeneSignal.until_spec _ _ (l.toKleeneSignal_spec hl Kleene.tt).1
+  obtain ⟨-, hx⟩ := KleeneSignal.untilHalfOpen_spec _ _ (l.toKleeneSignal_spec hl Kleene.tt).1
     (r.toKleeneSignal_spec hr Kleene.tt).1 U
   -- the refinement with inconclusive as `True` has the witness
-  have hmax' : ((l.toKleeneSignal Kleene.tt).until U (r.toKleeneSignal Kleene.tt)).at t =
+  have hmax' : ((l.toKleeneSignal Kleene.tt).untilHalfOpen U (r.toKleeneSignal Kleene.tt)).at t =
       Kleene.tt := by
     refine ((hx t ht).1).2 ?_
     obtain ⟨t', hu, hr', hl'⟩ := hmax
     exact ⟨t', hu, (hat' t' (hpos t' hu)).2.2.2.1.2 hr',
       fun x h1 h2 => (hat x (by linarith)).2.2.2.1.2 (hl' x h1 h2)⟩
   -- the other has none
-  have hmin' : ((l.toKleeneSignal Kleene.ff).until U (r.toKleeneSignal Kleene.ff)).at t ≠
+  have hmin' : ((l.toKleeneSignal Kleene.ff).untilHalfOpen U (r.toKleeneSignal Kleene.ff)).at t ≠
       Kleene.tt := by
     intro h
     obtain ⟨t', hu, hr', hl'⟩ := ((hm t ht).1).1 h
     exact hmin ⟨t', hu, (hat' t' (hpos t' hu)).1.1 hr',
       fun x h1 h2 => (hat x (by linarith)).1.1 (hl' x h1 h2)⟩
-  exact ((h t ht).1.2 (by rw [hmax']; exact hmin'))
+  exact ((h t ht).2.1.2 (by rw [hmax']; exact hmin'))
 
 /-- The first atom signal is valid, `False` on `[0,2]` and inconclusive elsewhere. -/
 private theorem aux_P1_spec : aux_P1.IsValid ∧ ∀ x : ℝ, 0 ≤ x →
@@ -139,14 +139,14 @@ private theorem aux_P1_spec : aux_P1.IsValid ∧ ∀ x : ℝ, 0 ≤ x →
 
 /-- The until after the first observation: `False` at `0`, inconclusive at `1 / 2`. -/
 private theorem aux_one : -- --- CONCL ---
-    ∃ Δ, (FourValuedSignal.uniformSignal .tt).until aux_I2 aux_P1 = some Δ ∧
+    ∃ Δ, (FourValuedSignal.uniformSignal .tt).untilHalfOpen aux_I2 aux_P1 = some Δ ∧
       Δ.IsValid ∧ Δ.at 0 = .ff ∧ Δ.at (1 / 2) = .ii := by -- --- PROOF ---
   obtain ⟨hP, hPat⟩ := aux_P1_spec
   obtain ⟨hT, hTat⟩ := FourValuedSignal.uniformSignal_spec FourValued.tt
-  obtain ⟨Δ, hΔ, hΔv, h⟩ := FourValuedSignal.until_spec _ _ hT hP aux_I2
+  obtain ⟨Δ, hΔ, hΔv, h⟩ := FourValuedSignal.untilHalfOpen_spec _ _ hT hP aux_I2
   refine ⟨Δ, hΔ, hΔv, ?_, ?_⟩
   · -- `p` is false on all of `[0,2]`
-    refine (h 0 le_rfl).2.2.2.2 fun t' ht' => Or.inl ?_
+    refine (h 0 le_rfl).2.2.2.2.2 fun t' ht' => Or.inl ?_
     rw [sub_zero] at ht'
     exact (hPat t' ((aux_mem_I2 t').1 ht').1).1 ht'
   · -- at `1 / 2` the window reaches `5 / 2`, where `p` is inconclusive, and never meets `True`
@@ -247,7 +247,7 @@ private theorem aux_hs_sub (C C' : STLInterval ℝ) (h : C.set ⊆ C'.set) :
 /-- The second observation leaves the root `False` at `0`, as the atom is inconclusive there. -/
 private theorem aux_two (R1 : FourValuedSignal ℝ) (hR : R1.IsValid) (hR0 : R1.at 0 = .ff)
     (A : STLInterval ℝ) (hA : (0 : ℝ) ∈ A.set) : -- --- CONCL ---
-    ∃ Δ, ((FourValuedSignal.uniformSignal .tt).set A .ii).until aux_I2
+    ∃ Δ, ((FourValuedSignal.uniformSignal .tt).set A .ii).untilHalfOpen aux_I2
         ((aux_P1.set A .ii).set aux_J (FourValued.fromKleene .uu)) = some Δ ∧
       (R1.merge Δ).at 0 = .ff ∧
       (R1.conclusiveInterval .empty).set ⊆
@@ -257,7 +257,7 @@ private theorem aux_two (R1 : FourValuedSignal ℝ) (hR : R1.IsValid) (hR0 : R1.
   obtain ⟨hT1, hT1at⟩ := FourValuedSignal.set_spec _ hT A FourValued.ii
   obtain ⟨hQ, hQat⟩ := FourValuedSignal.set_spec _ hP A FourValued.ii
   obtain ⟨hP2, hP2at⟩ := FourValuedSignal.set_spec _ hQ aux_J (FourValued.fromKleene .uu)
-  obtain ⟨Δ, hΔ, hΔv, -⟩ := FourValuedSignal.until_spec _ _ hT1 hP2 aux_I2
+  obtain ⟨Δ, hΔ, hΔv, -⟩ := FourValuedSignal.untilHalfOpen_spec _ _ hT1 hP2 aux_I2
   -- the atom is never `True`
   have hnt : ∀ x : ℝ, 0 ≤ x →
       ((aux_P1.set A .ii).set aux_J (FourValued.fromKleene .uu)).at x ≠ .tt := by
@@ -278,7 +278,7 @@ private theorem aux_two (R1 : FourValuedSignal ℝ) (hR : R1.IsValid) (hR0 : R1.
   have hΔ0 : Δ.at 0 = .ii := by
     refine aux_until_ii _ _ Δ hT1 hP2 aux_I2 hΔ 0 le_rfl ⟨0, ?_, Or.inr h0, ?_⟩ ?_
     · rw [sub_zero, aux_mem_I2]; norm_num
-    · intro x h1 h2; exact absurd h2 (not_lt.2 h1.le)
+    · intro x h1 h2; exact absurd h2 (not_lt.2 h1)
     · rintro ⟨t', hu, hr, -⟩
       rw [sub_zero] at hu
       exact hnt t' ((aux_mem_I2 t').1 hu).1 hr
@@ -416,7 +416,7 @@ private theorem aux_getAllProp_empty (n : OnlineAnalyzerNode ℝ (AtomicProposit
 
 /-- The root merges the until of its children and erases them up to the conclusive interval. -/
 private theorem aux_prop_root (a : AtomicProposition S d) (rs ts ps : FourValuedSignal ℝ)
-    (C : STLInterval ℝ) (Δ : FourValuedSignal ℝ) (hΔ : ts.until aux_I2 ps = some Δ)
+    (C : STLInterval ℝ) (Δ : FourValuedSignal ℝ) (hΔ : ts.untilHalfOpen aux_I2 ps = some Δ)
     (C' : STLInterval ℝ) (hC' : C' = (rs.merge Δ).conclusiveInterval .empty)
     (hs : ¬ (¬ STLInterval.isequal 0 C C' ∧ STLInterval.contains_ 0 C C')) : -- --- CONCL ---
     (aux_root (S := S) (d := d) rs).propagate 0 [aux_tt ts C, aux_p a ps C] .empty =
@@ -435,7 +435,7 @@ private theorem aux_sort : ([2, 3].eraseDups.mergeSort fun a b ↦ decide (a ≤
 /-- Propagation merges the until into the root and erases the children. -/
 private theorem aux_propagate (a : AtomicProposition S d) (rs ts ps : FourValuedSignal ℝ)
     (C : STLInterval ℝ) (n : ℕ) (pr : List Bool) (Δ : FourValuedSignal ℝ)
-    (hΔ : ts.until aux_I2 ps = some Δ) (C' : STLInterval ℝ)
+    (hΔ : ts.untilHalfOpen aux_I2 ps = some Δ) (C' : STLInterval ℝ)
     (hC' : C' = (rs.merge Δ).conclusiveInterval .empty)
     (hs : ¬ (¬ STLInterval.isequal 0 C C' ∧ STLInterval.contains_ 0 C C')) : -- --- CONCL ---
     OnlineReachSetAnalyzer.propagate 0 (aux_st a rs ts ps C n pr) .empty =
@@ -460,7 +460,8 @@ private theorem aux_step (a : AtomicProposition S d) (s : S d) (v : Kleene)
     (hI : I ≠ .empty) (rs ts ps : FourValuedSignal ℝ) (C : STLInterval ℝ) (n : ℕ)
     (pr : List Bool)
     (hc : OnlineAnalyzerNode.conflicts 0 I.infimum.value I.infimum.closed [C] = some false)
-    (Δ : FourValuedSignal ℝ) (hΔ : ts.until aux_I2 (ps.set I (FourValued.fromKleene v)) = some Δ)
+    (Δ : FourValuedSignal ℝ) (hΔ : ts.untilHalfOpen aux_I2 (ps.set I (FourValued.fromKleene v)) =
+      some Δ)
     (C' : STLInterval ℝ) (hC' : C' = (rs.merge Δ).conclusiveInterval .empty)
     (hs : ¬ (¬ STLInterval.isequal 0 C C' ∧ STLInterval.contains_ 0 C C')) : -- --- CONCL ---
     OnlineReachSetAnalyzer.observeSet (𝕋 := 𝕋) 0 (aux_st a rs ts ps C n pr) s I 0 =
@@ -490,18 +491,18 @@ private theorem aux_sat (a : AtomicProposition S d) (s₁ s₂ : S d)
   obtain ⟨hT, hTat⟩ := FourValuedSignal.uniformSignal_spec FourValued.tt
   obtain ⟨hP, -⟩ := aux_P1_spec
   obtain ⟨hP2, hP2at⟩ := FourValuedSignal.set_spec _ hP aux_J (FourValued.fromKleene .uu)
-  obtain ⟨s', hs', -, h⟩ := FourValuedSignal.until_spec _ _ hT hP2 aux_I2
+  obtain ⟨s', hs', -, h⟩ := FourValuedSignal.untilHalfOpen_spec _ _ hT hP2 aux_I2
   have hs'' : s' = s := by
     have := hs.symm.trans hs'
     exact (Option.some.inj this).symm
   subst hs''
   -- `False` at `0` would need the atom `False` at `1`, where it is unknown
   intro hff
-  have := ((h 0 le_rfl).2.2.2.1 hff) 1 (by rw [sub_zero, aux_mem_I2]; norm_num)
+  have := ((h 0 le_rfl).2.2.2.2.1 hff) 1 (by rw [sub_zero, aux_mem_I2]; norm_num)
   rcases this with h1 | ⟨x, hx1, hx2, hx⟩
   · rw [(hP2at 1 zero_le_one).1 (by rw [aux_mem_J]; norm_num)] at h1
     exact absurd h1 (by simp [FourValued.fromKleene])
-  · rw [hTat x hx1.le] at hx; exact absurd hx (by simp)
+  · rw [hTat x hx1] at hx; exact absurd hx (by simp)
 
 
 /-- Over any set type with an atom `false` on one set and unknown on another, the conclusion of

@@ -29,6 +29,7 @@ public import CORALean.Specification.FourValuedSignal.Theorems.MergeSpec
 public import CORALean.Specification.FourValuedSignal.Theorems.MinMaxSpec
 public import CORALean.Specification.FourValuedSignal.Theorems.NotIsRefinedBy
 public import CORALean.Specification.FourValuedSignal.Theorems.OrMapTime
+public import CORALean.Specification.FourValuedSignal.Theorems.ReleaseHalfOpenSpec
 public import CORALean.Specification.FourValuedSignal.Theorems.SetMapTime
 public import CORALean.Specification.FourValuedSignal.Theorems.SetSpec
 public import CORALean.Specification.FourValuedSignal.Theorems.ToKleeneSignalAt
@@ -42,6 +43,9 @@ public import CORALean.Specification.FourValuedSignal.Theorems.UniformSignalMapT
 public import CORALean.Specification.FourValuedSignal.Theorems.UniformSignalSpec
 public import CORALean.Specification.FourValuedSignal.Theorems.UntilExactExact
 public import CORALean.Specification.FourValuedSignal.Theorems.UntilFloatSound
+public import CORALean.Specification.FourValuedSignal.Theorems.UntilHalfOpenFloatSound
+public import CORALean.Specification.FourValuedSignal.Theorems.UntilHalfOpenRefines
+public import CORALean.Specification.FourValuedSignal.Theorems.UntilHalfOpenSpec
 public import CORALean.Specification.FourValuedSignal.Theorems.UntilIsRefinedBy
 public import CORALean.Specification.FourValuedSignal.Theorems.UntilRefines
 public import CORALean.Specification.FourValuedSignal.Theorems.UntilSpec
