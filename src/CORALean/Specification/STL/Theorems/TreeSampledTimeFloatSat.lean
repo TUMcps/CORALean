@@ -39,8 +39,7 @@ windows of `STL.Tree.Satisfies` at dense time, and the result is well formed.
 * `hN` – one step fits
 * `htime` – a whole number of at most `N` steps is stored exactly
 * `hdec` – a whole number of steps less one is computed exactly
-* `hrw` – in steps, the windows are non-empty and a `release` with a window that starts above `0`
-  has `false` as first operand
+* `hrw` – in steps, the windows are whole and non-empty
 
 ## Conclusion
 * where the computation returns `ψ` and the trace in steps satisfies it: `ψ` is well formed and
@@ -56,7 +55,7 @@ windows of `STL.Tree.Satisfies` at dense time, and the result is well formed.
 
 -- Authors:       Claude Sonnet 5.6
 -- Written:       30-December-2026
--- Last update:   ---
+-- Last update:   30-December-2026
 -- Reviewed:      ---
 
 
@@ -127,6 +126,22 @@ private theorem aux_release_succ {q : ℝ≥0 → Prop} {a b : ℝ≥0} (ha : 1 
   have h3 := ha.trans h1
   have := h (t - 1) (tsub_le_tsub_right h1 1) (tsub_le_tsub_right h2 1)
   rwa [tsub_add_cancel_of_le h3] at this
+
+/-- `R[a, b]` with `a ≥ 1`: `p` now, `p` within the first step if the window starts later, or the
+release one step later. -/
+private theorem aux_release_late {p q : ℝ≥0 → Prop} {a b : ℝ≥0} (ha : 1 ≤ a)
+    (h : p 0 ∨ (1 < a ∧ ∃ s ≤ 1, p s) ∨
+      ∀ t, a - 1 ≤ t → t ≤ b - 1 → q (t + 1) ∨ ∃ i < t, p (i + 1)) : -- --- CONCL ---
+    ∀ t, a ≤ t → t ≤ b → q t ∨ ∃ i < t, p i := by -- --- PROOF ---
+  intro t h1 h2
+  have ht := ha.trans h1
+  have ht0 : 0 < t := zero_lt_one.trans_le ht
+  rcases h with h | ⟨ha1, s, hs, hp⟩ | h
+  · exact Or.inr ⟨0, ht0, h⟩
+  · exact Or.inr ⟨s, hs.trans_lt (ha1.trans_le h1), hp⟩
+  rcases h (t - 1) (tsub_le_tsub_right h1 1) (tsub_le_tsub_right h2 1) with h' | ⟨i, hi, hp⟩
+  · exact Or.inl (by rwa [tsub_add_cancel_of_le ht] at h')
+  · exact Or.inr ⟨i + 1, lt_tsub_iff_right.1 hi, hp⟩
 
 /-- `q` on `[1, b]` or `p` before, at every offset `s ≤ 1`, from the release of one step later. -/
 private theorem aux_release_window {p q : ℝ≥0 → Prop} {b : ℝ≥0} (_ : 1 ≤ b)
@@ -301,6 +316,10 @@ private theorem aux_dec_window {N : ℕ} (hdec : ∀ (a : 𝕋) (k : ℕ), k ≤
   exact ⟨⟨⟨k - 1, (Nat.sub_le _ _).trans hk, hdc⟩, ⟨m - 1, (Nat.sub_le _ _).trans hm, hdd⟩,
     by rw [hdc, hdd]; exact_mod_cast Nat.sub_le_sub_right hkm 1⟩, hdc, hdd⟩
 
+/-- The `release` of one step later that the rules under `finally` and `globally` look into. -/
+private def aux_later (c d : 𝕋) (p1 p2 : STL.Tree 𝕋 𝕋 n) : STL.Tree 𝕋 𝕋 n :=
+  .release (maximum (addUp c (neg one)) zero) (addUp d (neg one)) p1 p2
+
 /-- From `U` one step later to `U` now, at an offset `σ` of at most one step. -/
 private theorem aux_until_shift {p q : ℝ≥0 → Prop} {a b a' σ : ℝ≥0} (hσ : σ ≤ 1)
     (ha : a - 1 ≤ a') (hb : 1 ≤ b) (hp₀ : ∀ s ≤ 1, p s) (hp₁ : ∀ s ≤ 1, p (s + 1))
@@ -437,15 +456,19 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
   | release a b p1 p2 =>
     rw [STL.Tree.step_sampledRewriteFloat.eq_def] at h
     simp only [if_neg htemp] at h
-    obtain ⟨⟨⟨ka, hka, ha⟩, ⟨kb, hkb, hb⟩, hab⟩, hff, h1, h2⟩ := hφ
+    obtain ⟨⟨⟨ka, hka, ha⟩, ⟨kb, hkb, hb⟩, hab⟩, h1, h2⟩ := hφ
     have hab' : ka ≤ kb := by rw [ha, hb] at hab; exact_mod_cast hab
     try dsimp only at h
-    split_ifs at h with hz ha0
-    · rw [Bool.and_eq_true, hzero, hzero] at hz
+    split at h
+    next hz =>
+      rw [Bool.and_eq_true, hzero, hzero] at hz
       refine step h ⟨h2, fun ξ hs => (aux_sat_R ..).2 fun t _ ht => Or.inl ?_⟩
       rw [hz.2, Real.toNNReal_zero] at ht
       rwa [nonpos_iff_eq_zero.1 ht, Time.shift_zero]
-    · rw [hzero] at ha0
+    rename_i hz
+    split at h
+    next ha0 =>
+      rw [hzero] at ha0
       have hkb1 : 1 ≤ kb := by
         refine Nat.one_le_iff_ne_zero.2 fun hc => hz ?_
         rw [Bool.and_eq_true, hzero, hzero]
@@ -455,10 +478,7 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
       have w : STL.IsStepWindow N (zero : 𝕋) (addUp b (neg one)) :=
         ⟨w01.1, ⟨kb - 1, (Nat.sub_le _ _).trans hkb, hd⟩,
           by rw [toReal_zero, hd]; exact Nat.cast_nonneg _⟩
-      have w' : STL.IsStepWindow N (zero : 𝕋) (addUp b (neg one)) ∧
-          (SoundFloatArithmetic.toReal (zero : 𝕋) ≠ 0 → p1 = .ff) :=
-        ⟨w, fun hc => absurd toReal_zero hc⟩
-      refine step h ⟨⟨h2, h1, ⟨w01, h2⟩, ⟨w01, h1⟩, w'.1, w'.2, h1, h2⟩, fun ξ hs => ?_⟩
+      refine step h ⟨⟨h2, h1, ⟨w01, h2⟩, ⟨w01, h1⟩, w, h1, h2⟩, fun ξ hs => ?_⟩
       have hs' : aux_sat p2 ξ ∧ (aux_sat p1 ξ ∨ (aux_sat (.globally zero one p2) ξ ∧
           (aux_sat (.finally zero one p1) ξ ∨
             aux_sat (.next one (.release zero (addUp b (neg one)) p1 p2)) ξ))) := hs
@@ -471,7 +491,8 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
       exact aux_release_zero (p := fun t => aux_sat p1 (Time.shift ξ t))
         (q := fun t => aux_sat p2 (Time.shift ξ t)) hs'.1 hs'.2 t ht
     -- the window starts at `0` or later
-    · rw [hzero] at ha0
+    next ha0 =>
+      rw [hzero] at ha0
       have hka1 : 1 ≤ ka := Nat.one_le_iff_ne_zero.2 fun hc => ha0 (by rw [ha, hc, Nat.cast_zero])
       have hkb1 : 1 ≤ kb := hka1.trans hab'
       have hda := (aux_dec hdec hka ha).2 hka1
@@ -479,18 +500,36 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
       have w : STL.IsStepWindow N (addUp a (neg one)) (addUp b (neg one)) :=
         ⟨⟨ka - 1, (Nat.sub_le _ _).trans hka, hda⟩, ⟨kb - 1, (Nat.sub_le _ _).trans hkb, hdb⟩,
           by rw [hda, hdb]; exact_mod_cast Nat.sub_le_sub_right hab' 1⟩
-      have hp1 := hff ha0
-      subst hp1
-      refine step h ⟨⟨⟨trivial, w01, trivial⟩, w, fun _ => rfl, trivial, h2⟩, fun ξ hs => ?_⟩
-      have hs' : (aux_sat (.ff : STL.Tree 𝕋 𝕋 n) ξ ∨ aux_sat (.finally zero one .ff) ξ) ∨
-          aux_sat (.next one (.release (addUp a (neg one)) (addUp b (neg one)) .ff p2)) ξ := hs
-      have hfalse : ∀ ζ, ¬ aux_sat (.ff : STL.Tree 𝕋 𝕋 n) ζ := fun _ h => h
-      simp only [aux_sat_F, aux_sat_X, aux_sat_R_ff, aux_sat_G', Time.shift_shift, aux_nn hda,
-        aux_nn hdb, Nat.cast_tsub, Nat.cast_one, hfalse, and_false,
-        exists_false, or_self, false_or] at hs'
-      rw [aux_sat_R_ff, aux_sat_G', aux_nn ha, aux_nn hb]
-      exact aux_release_succ (q := fun t => aux_sat p2 (Time.shift ξ t))
-        (by exact_mod_cast hka1) hs'
+      have halow : Real.toNNReal (toReal a) = (ka : ℝ≥0) := aux_nn ha
+      have hbhigh : Real.toNNReal (toReal b) = (kb : ℝ≥0) := aux_nn hb
+      have hka1' : (1 : ℝ≥0) ≤ ka := by exact_mod_cast hka1
+      -- the later release, on the times of the trace
+      have later : ∀ ξ, aux_sat (.next one (.release (addUp a (neg one)) (addUp b (neg one))
+            p1 p2)) ξ → ∀ t, (ka : ℝ≥0) - 1 ≤ t → t ≤ (kb : ℝ≥0) - 1 →
+            aux_sat p2 (Time.shift ξ (t + 1)) ∨ ∃ i < t, aux_sat p1 (Time.shift ξ (i + 1)) := by
+        intro ξ hs
+        simp only [aux_sat_X, aux_sat_R, Time.shift_shift, aux_nn hda, aux_nn hdb, Nat.cast_tsub,
+          Nat.cast_one] at hs
+        exact hs
+      -- from one step on only `p1` now, later also `p1` within the first step
+      split_ifs at h with he
+      · refine step h ⟨⟨h1, w, h1, h2⟩, fun ξ hs => (aux_sat_R ..).2 ?_⟩
+        rw [halow, hbhigh]
+        refine aux_release_late (p := fun t => aux_sat p1 (Time.shift ξ t))
+          (q := fun t => aux_sat p2 (Time.shift ξ t)) hka1' ?_
+        rcases hs with h' | h'
+        · exact Or.inl (by rwa [Time.shift_zero])
+        · exact Or.inr (Or.inr (later ξ h'))
+      · rw [ExactLe.le_iff, ha, toReal_one] at he
+        have hk1 : (1 : ℝ≥0) < ka := by exact_mod_cast not_le.1 he
+        refine step h ⟨⟨⟨h1, w01, h1⟩, w, h1, h2⟩, fun ξ hs => (aux_sat_R ..).2 ?_⟩
+        rw [halow, hbhigh]
+        refine aux_release_late (p := fun t => aux_sat p1 (Time.shift ξ t))
+          (q := fun t => aux_sat p2 (Time.shift ξ t)) hka1' ?_
+        rcases hs with (h' | h') | h'
+        · exact Or.inl (by rwa [Time.shift_zero])
+        · exact Or.inr (Or.inl ⟨hk1, (aux_sat_F ..).1 h'⟩)
+        · exact Or.inr (Or.inr (later ξ h'))
   -- finally: by the operand
   | «finally» a b l =>
     rw [STL.Tree.step_sampledRewriteFloat.eq_def] at h
@@ -645,7 +684,7 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
         rw [Bool.and_eq_true, hstep, Bool.not_eq_true', Bool.eq_false_iff, ne_eq,
           ExactLe.le_iff, SoundFloatArithmetic.toReal_zero] at hbin
         obtain ⟨hd0, ha, hb⟩ := hbin
-        obtain ⟨⟨⟨k, hk, hc⟩, ⟨m, hm, hd⟩, hcd⟩, hff, h1, h2⟩ := hl
+        obtain ⟨⟨⟨k, hk, hc⟩, ⟨m, hm, hd⟩, hcd⟩, h1, h2⟩ := hl
         have hcd' : k ≤ m := by rw [hc, hd] at hcd; exact_mod_cast hcd
         have hm1 : 1 ≤ m :=
           Nat.one_le_iff_ne_zero.2 fun h0 => hd0 (by rw [hd, h0, Nat.cast_zero])
@@ -658,9 +697,7 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
         · rw [if_pos hc0] at h
           rw [hzero] at hc0
           have hk0 : k = 0 := by exact_mod_cast hc.symm.trans hc0
-          have w0 : toReal (maximum (addUp c (neg one)) zero) ≠ 0 → p1 = .ff := fun hne =>
-            absurd (by rw [hdc, hk0]; simp) hne
-          refine step h ⟨⟨⟨w01, h1, h2⟩, ⟨w01, h2⟩, h2, h1, ⟨w01, h2⟩, w01, w', w0, h1, h2⟩,
+          refine step h ⟨⟨⟨w01, h1, h2⟩, ⟨w01, h2⟩, h2, h1, ⟨w01, h2⟩, w01, w', h1, h2⟩,
             fun ξ hs => ?_⟩
           have hs' : aux_sat (.finally zero one (.and p1 p2)) ξ ∨
               (aux_sat (.globally zero one p2) ξ ∧ aux_sat (.next one (.and p2 (.or p1
@@ -712,41 +749,60 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
           rw [hzero] at hc0
           have hk1 : 1 ≤ k :=
             Nat.one_le_iff_ne_zero.2 fun h0 => hc0 (by rw [hc, h0, Nat.cast_zero])
-          have hp1 := hff hc0
-          subst hp1
-          refine step h ⟨⟨⟨w01, trivial⟩, ⟨trivial, w01, trivial⟩, w01, w', fun _ => rfl, trivial,
-            h2⟩, fun ξ hs => ?_⟩
-          have hs' : aux_sat (.finally zero one .ff) ξ ∨ aux_sat (.next one (.or (.or .ff
-              (.finally zero one .ff)) (.finally zero one
-                (.release (maximum (addUp c (neg one)) zero) (addUp d (neg one)) .ff p2)))) ξ :=
-            hs
-          -- nothing with `false` at its head holds
-          have hfalse : ∀ ζ, ¬ aux_sat (.ff : STL.Tree 𝕋 𝕋 n) ζ := fun _ h => h
-          have hFff : ∀ ζ, ¬ aux_sat (.finally zero one (.ff : STL.Tree 𝕋 𝕋 n)) ζ := fun ζ h => by
-            rw [aux_sat_F] at h
-            obtain ⟨_, _, h⟩ := h
-            exact hfalse _ h
-          -- with `false` only the later release is left
-          rw [aux_sat_X] at hs'
-          rcases hs' with h' | ((h' | h') | hf)
-          · exact (hFff _ h').elim
-          · exact (hfalse _ h').elim
-          · exact (hFff _ h').elim
-          replace hf := (aux_sat_F ..).1 hf
-          obtain ⟨σ, hσ, hu⟩ := hf
-          simp only [aux_sat_R_ff, aux_sat_G', Time.shift_shift, aux_nn hdc, aux_nn hdd,
-            Nat.cast_tsub, Nat.cast_one] at hu
-          refine (aux_sat_F' ..).2 ?_
-          rw [ha, hb, Real.toNNReal_zero, Real.toNNReal_one]
-          refine ⟨σ, zero_le, hσ, (aux_sat_R_ff ..).2 ((aux_sat_G' ..).2 fun t h1t h2t => ?_)⟩
-          -- the witness one step before `t`
-          rw [aux_nn hc] at h1t
-          rw [aux_nn hd] at h2t
-          have ht1 : (1 : ℝ≥0) ≤ t := le_trans (by exact_mod_cast hk1) h1t
-          have := hu (t - 1) (tsub_le_tsub_right h1t 1) (tsub_le_tsub_right h2t 1)
-          rw [show t - 1 + (σ + 1) = t + σ by
-            rw [add_comm σ, ← add_assoc, tsub_add_cancel_of_le ht1]] at this
-          rwa [Time.shift_shift]
+          have hk1' : (1 : ℝ≥0) ≤ k := by exact_mod_cast hk1
+          -- an offset of the step from which the release holds, by each disjunct of the rule
+          have done : ∀ ξ : ℝ≥0 → Fin n → ℝ, ∀ σ ≤ (1 : ℝ≥0),
+              (∀ t, (k : ℝ≥0) ≤ t → t ≤ (m : ℝ≥0) → aux_sat p2 (Time.shift ξ (t + σ)) ∨
+                ∃ i < t, aux_sat p1 (Time.shift ξ (i + σ))) →
+              aux_sat (.finally a b (.release c d p1 p2)) ξ := by
+            intro ξ σ hσ hR
+            refine (aux_sat_F' ..).2 ?_
+            rw [ha, hb, Real.toNNReal_zero, Real.toNNReal_one]
+            refine ⟨σ, zero_le, hσ, (aux_sat_R ..).2 ?_⟩
+            rw [aux_nn hc, aux_nn hd]
+            simpa only [Time.shift_shift] using hR
+          have now : ∀ ξ : ℝ≥0 → Fin n → ℝ, ∀ σ ≤ (1 : ℝ≥0), aux_sat p1 (Time.shift ξ σ) →
+              aux_sat (.finally a b (.release c d p1 p2)) ξ := fun ξ σ hσ hp =>
+            done ξ σ hσ fun t ht _ => Or.inr ⟨0, zero_lt_one.trans_le (hk1'.trans ht),
+              by rwa [zero_add]⟩
+          -- the same from the release one step later
+          have later : ∀ ξ : ℝ≥0 → Fin n → ℝ, aux_sat (.finally zero one (aux_later c d p1 p2))
+                (Time.shift ξ 1) → aux_sat (.finally a b (.release c d p1 p2)) ξ := by
+            intro ξ hf
+            obtain ⟨σ, hσ, hu⟩ := (aux_sat_F ..).1 hf
+            simp only [aux_later, aux_sat_R, Time.shift_shift, aux_nn hdc, aux_nn hdd,
+              Nat.cast_tsub, Nat.cast_one] at hu
+            refine done ξ σ hσ fun t h1t h2t => ?_
+            have ht1 : (1 : ℝ≥0) ≤ t := hk1'.trans h1t
+            have he : ∀ x : ℝ≥0, 1 ≤ x → x - 1 + (σ + 1) = x + σ := fun x hx => by
+              rw [add_comm σ, ← add_assoc, tsub_add_cancel_of_le hx]
+            rcases hu (t - 1) (tsub_le_tsub_right h1t 1) (tsub_le_tsub_right h2t 1)
+              with h' | ⟨i, hi, hp⟩
+            · exact Or.inl (he t ht1 ▸ h')
+            · exact Or.inr ⟨i + 1, lt_tsub_iff_right.1 hi,
+                by rwa [show i + 1 + σ = i + (σ + 1) by ring]⟩
+          -- the emitted disjuncts: `p1` in the first step, in the second, the later release
+          split_ifs at h with he
+          · refine step h ⟨⟨⟨w01, h1⟩, h1, w01, w', h1, h2⟩, fun ξ hs => ?_⟩
+            rcases hs with h' | h'
+            · obtain ⟨s, hs1, hp⟩ := (aux_sat_F ..).1 h'
+              exact now ξ s hs1 hp
+            rcases (aux_sat_X ..).1 h' with hp | hf
+            · exact now ξ 1 le_rfl hp
+            · exact later ξ hf
+          · rw [ExactLe.le_iff, hc, toReal_one] at he
+            have hk2 : (1 : ℝ≥0) < k := by exact_mod_cast not_le.1 he
+            refine step h ⟨⟨⟨w01, h1⟩, ⟨h1, w01, h1⟩, w01, w', h1, h2⟩, fun ξ hs => ?_⟩
+            rcases hs with h' | h'
+            · obtain ⟨s, hs1, hp⟩ := (aux_sat_F ..).1 h'
+              exact now ξ s hs1 hp
+            rcases (aux_sat_X ..).1 h' with (hp | hf) | hf
+            · exact now ξ 1 le_rfl hp
+            -- `p1` within the second step, before every time of the window
+            · obtain ⟨u, hu1, hp⟩ := (aux_sat_F ..).1 hf
+              refine done ξ 1 le_rfl fun t ht _ => Or.inr ⟨u, hu1.trans_lt (hk2.trans_le ht), ?_⟩
+              rwa [Time.shift_shift] at hp
+            · exact later ξ hf
       next =>
         split_ifs at h with h2 h3
         · exact asUntil h
@@ -766,7 +822,7 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
       split at h
       · exact asUntil h
       split at h
-      · refine step h ⟨⟨w, hl.1, fun _ => rfl, trivial, hl.2⟩, fun ξ hs => ?_⟩
+      · refine step h ⟨⟨w, hl.1, trivial, hl.2⟩, fun ξ hs => ?_⟩
         obtain ⟨t, h4, h5, h6⟩ := (aux_sat_F' ..).1 hs
         exact (aux_sat_F' ..).2 ⟨t, h4, h5, (aux_sat_R_ff ..).1 h6⟩
       · exact inner (self hl) h
@@ -799,7 +855,7 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
     -- a window other than one step is a release
     have asRelease : STL.Tree.step_sampledRewriteFloat fuel (.release a b .ff l) = some ψ →
         aux_Good N ψ (.globally a b l) :=
-      fun h => step h ⟨⟨w, fun _ => rfl, trivial, hl⟩, fun _ hs => (aux_sat_R_ff ..).1 hs⟩
+      fun h => step h ⟨⟨w, trivial, hl⟩, fun _ hs => (aux_sat_R_ff ..).1 hs⟩
     -- the operand: next, `&`, `|`, until, release, finally, globally, the rest
     cases l with
     | next c l' =>
@@ -932,7 +988,7 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
         rw [Bool.and_eq_true, hstep, Bool.not_eq_true', Bool.eq_false_iff, ne_eq,
           ExactLe.le_iff, toReal_zero] at hbin
         obtain ⟨hd0, ha, hb⟩ := hbin
-        obtain ⟨⟨⟨k, hk, hc⟩, ⟨m, hm, hd⟩, hcd⟩, hff, h1, h2⟩ := hl
+        obtain ⟨⟨⟨k, hk, hc⟩, ⟨m, hm, hd⟩, hcd⟩, h1, h2⟩ := hl
         have hcd' : k ≤ m := by rw [hc, hd] at hcd; exact_mod_cast hcd
         have hm1 : 1 ≤ m :=
           Nat.one_le_iff_ne_zero.2 fun h0 => hd0 (by rw [hd, h0, Nat.cast_zero])
@@ -943,9 +999,7 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
         next hc0 =>
           rw [hzero] at hc0
           have hk0 : k = 0 := by exact_mod_cast hc.symm.trans hc0
-          have w0 : SoundFloatArithmetic.toReal (maximum (addUp c (neg one)) zero) ≠ 0 →
-              p1 = .ff := fun hne => absurd (by rw [hdc, hk0]; simp) hne
-          refine step h ⟨⟨⟨w01, h2⟩, ⟨w01, h1⟩, h2, h1, ⟨w01, h2⟩, w01, w', w0, h1, h2⟩,
+          refine step h ⟨⟨⟨w01, h2⟩, ⟨w01, h1⟩, h2, h1, ⟨w01, h2⟩, w01, w', h1, h2⟩,
             fun ξ hs => (aux_sat_G' ..).2 ?_⟩
           have hs' : aux_sat (.globally zero one p2) ξ ∧ (aux_sat (.globally zero one p1) ξ ∨
               aux_sat (.next one (.and p2 (.or p1 (.and (.globally zero one p2)
@@ -985,34 +1039,57 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
           rw [hzero] at hc0
           have hk1 : 1 ≤ k :=
             Nat.one_le_iff_ne_zero.2 fun h0 => hc0 (by rw [hc, h0, Nat.cast_zero])
-          have hp1 := hff hc0
-          -- only `globally` is left of a release after `false`
-          subst hp1
-          refine step h ⟨⟨⟨w01, trivial⟩, trivial, w01, w', fun _ => rfl, trivial, h2⟩,
-            fun ξ hs => (aux_sat_G' ..).2 ?_⟩
-          have hs' : aux_sat (.globally zero one .ff) ξ ∨ aux_sat (.next one (.or .ff
-              (.globally zero one (.release (maximum (addUp c (neg one)) zero)
-                (addUp d (neg one)) .ff p2)))) ξ := hs
-          have hfalse : ∀ ζ, ¬ aux_sat (.ff : STL.Tree 𝕋 𝕋 n) ζ := fun _ h => h
-          -- with `false` only the later release is left
-          rw [aux_sat_G, aux_sat_X] at hs'
-          rcases hs' with h' | (h' | hf)
-          · exact (hfalse _ (h' 0 zero_le)).elim
-          · exact (hfalse _ h').elim
-          rw [ha, hb, Real.toNNReal_zero, Real.toNNReal_one]
-          intro s _ hs1
-          refine (aux_sat_R_ff ..).2 ((aux_sat_G' ..).2 fun t h1t h2t => ?_)
-          rw [aux_nn hc] at h1t
-          rw [aux_nn hd] at h2t
-          have ht1 : (1 : ℝ≥0) ≤ t := le_trans (by exact_mod_cast hk1) h1t
-          have hu := (aux_sat_G ..).1 hf s hs1
-          -- the release one step later, read at `t - 1`
-          simp only [aux_sat_R_ff, aux_sat_G', Time.shift_shift, aux_nn hdc, aux_nn hdd,
-            Nat.cast_tsub, Nat.cast_one] at hu
-          have := hu (t - 1) (tsub_le_tsub_right h1t 1) (tsub_le_tsub_right h2t 1)
-          rw [show t - 1 + (s + 1) = t + s by
-            rw [add_comm s, ← add_assoc, tsub_add_cancel_of_le ht1]] at this
-          rwa [Time.shift_shift]
+          have hk1' : (1 : ℝ≥0) ≤ k := by exact_mod_cast hk1
+          -- the release at every offset of the step
+          have done : ∀ ξ : ℝ≥0 → Fin n → ℝ, (∀ s ≤ (1 : ℝ≥0), ∀ t, (k : ℝ≥0) ≤ t →
+                t ≤ (m : ℝ≥0) → aux_sat p2 (Time.shift ξ (t + s)) ∨
+                ∃ i < t, aux_sat p1 (Time.shift ξ (i + s))) →
+              aux_sat (.globally a b (.release c d p1 p2)) ξ := by
+            intro ξ hR
+            refine (aux_sat_G' ..).2 ?_
+            rw [ha, hb, Real.toNNReal_zero, Real.toNNReal_one]
+            intro s _ hs1
+            refine (aux_sat_R ..).2 ?_
+            rw [aux_nn hc, aux_nn hd]
+            simpa only [Time.shift_shift] using hR s hs1
+          -- `p1` over the first step holds now, at every offset
+          have now : ∀ ξ : ℝ≥0 → Fin n → ℝ, aux_sat (.globally zero one p1) ξ →
+              aux_sat (.globally a b (.release c d p1 p2)) ξ := fun ξ hg =>
+            done ξ fun s hs1 t ht _ => Or.inr ⟨0, zero_lt_one.trans_le (hk1'.trans ht),
+              by rw [zero_add]; exact (aux_sat_G ..).1 hg s hs1⟩
+          -- the same from the release one step later
+          have later : ∀ ξ : ℝ≥0 → Fin n → ℝ, aux_sat (.globally zero one (aux_later c d p1 p2))
+                (Time.shift ξ 1) → aux_sat (.globally a b (.release c d p1 p2)) ξ := by
+            intro ξ hf
+            refine done ξ fun s hs1 t h1t h2t => ?_
+            have hu := (aux_sat_G ..).1 hf s hs1
+            simp only [aux_later, aux_sat_R, Time.shift_shift, aux_nn hdc, aux_nn hdd,
+              Nat.cast_tsub, Nat.cast_one] at hu
+            have ht1 : (1 : ℝ≥0) ≤ t := hk1'.trans h1t
+            have he : ∀ x : ℝ≥0, 1 ≤ x → x - 1 + (s + 1) = x + s := fun x hx => by
+              rw [add_comm s, ← add_assoc, tsub_add_cancel_of_le hx]
+            rcases hu (t - 1) (tsub_le_tsub_right h1t 1) (tsub_le_tsub_right h2t 1)
+              with h' | ⟨i, hi, hp⟩
+            · exact Or.inl (he t ht1 ▸ h')
+            · exact Or.inr ⟨i + 1, lt_tsub_iff_right.1 hi,
+                by rwa [show i + 1 + s = i + (s + 1) by ring]⟩
+          -- the emitted disjuncts: `p1` over the first step, after it, the later release
+          split_ifs at h with he
+          · refine step h ⟨⟨⟨w01, h1⟩, w01, w', h1, h2⟩, fun ξ hs => ?_⟩
+            rcases hs with h' | h'
+            · exact now ξ h'
+            · exact later ξ ((aux_sat_X ..).1 h')
+          · rw [ExactLe.le_iff, hc, toReal_one] at he
+            have hk2 : (1 : ℝ≥0) < k := by exact_mod_cast not_le.1 he
+            refine step h ⟨⟨⟨w01, h1⟩, h1, w01, w', h1, h2⟩, fun ξ hs => ?_⟩
+            rcases hs with h' | h'
+            · exact now ξ h'
+            rcases (aux_sat_X ..).1 h' with hp | hf
+            -- `p1` after the first step, before every time of the window
+            · refine done ξ fun s hs1 t ht _ => Or.inr ⟨1 - s,
+                tsub_le_self.trans_lt (hk2.trans_le ht), ?_⟩
+              rwa [tsub_add_cancel_of_le hs1]
+            · exact later ξ hf
       next =>
         split at h
         · exact asRelease h
@@ -1025,7 +1102,7 @@ private theorem aux_sat_rewrite (N : ℕ) (hN : 1 ≤ N)
       split at h
       · exact asRelease h
       split at h
-      · refine step h ⟨⟨w, hl.1, fun _ => rfl, trivial, hl.2⟩,
+      · refine step h ⟨⟨w, hl.1, trivial, hl.2⟩,
           fun ξ hs => (aux_sat_G' ..).2 fun t h1 h2 => ?_⟩
         exact (aux_sat_R_ff ..).1 ((aux_sat_G' ..).1 hs t h1 h2)
       · exact inner (self hl) h
@@ -1130,7 +1207,7 @@ private theorem aux_wf_rewritable {N : ℕ} (φ : STL.Tree 𝕋 𝕋 n)
   | and φ ψ ih₁ ih₂ => exact ⟨ih₁ h.1, ih₂ h.2⟩
   | or φ ψ ih₁ ih₂ => exact ⟨ih₁ h.1, ih₂ h.2⟩
   | «until» a b φ ψ ih₁ ih₂ => exact ⟨Real.toNNReal_mono h.1.2.2, ih₁ h.2.1, ih₂ h.2.2⟩
-  | release a b φ ψ ih₁ ih₂ => exact ⟨Real.toNNReal_mono h.1.2.2, ih₁ h.2.2.1, ih₂ h.2.2.2⟩
+  | release a b φ ψ ih₁ ih₂ => exact ⟨Real.toNNReal_mono h.1.2.2, ih₁ h.2.1, ih₂ h.2.2⟩
   | «finally» a b φ ih => exact ⟨Real.toNNReal_mono h.1.2.2, ih h.2⟩
   | globally a b φ ih => exact ⟨Real.toNNReal_mono h.1.2.2, ih h.2⟩
   | next a φ ih => exact ih h

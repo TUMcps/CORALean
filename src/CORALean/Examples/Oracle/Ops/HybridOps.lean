@@ -25,6 +25,7 @@ import CORALean.HybridDynamics.Operations.InstantJumps
 import CORALean.HybridDynamics.Operations.JumpFloat
 import CORALean.HybridDynamics.Operations.LocationGuardOrientFloat
 import CORALean.HybridDynamics.Operations.LocationPotInt
+import CORALean.HybridDynamics.Operations.PinCrossingFloat
 import CORALean.HybridDynamics.Operations.LocationReachFloat
 import CORALean.HybridDynamics.Operations.ReachQueueFloat
 import CORALean.HybridDynamics.Operations.ReachSoundFloat
@@ -365,6 +366,45 @@ def handleLocationGuardGroups (_dops : DtypeOps 𝕋) (req : Json) : Resp := do
     [("transition", Lean.toJson g), ("sets", Json.arr (r.toArray.map Lean.toJson)),
      ("minInd", Lean.toJson (r.headD 0)), ("maxInd", Lean.toJson (r.getLastD 0))]))]
 
+/-- The windows of a crossing: the members of all sets and of all time-point sets in one list
+each, `counts` of them per window, and `times` with the start and the end of each. -/
+private def aux_windows {n : Nat} : List Nat → List (Zonotope (Vec 𝕋 n)) →
+    List (Zonotope (Vec 𝕋 n)) → List (𝕋 × 𝕋) →
+    List (FlowWindow (ZonoBundle (Vec 𝕋 n)) 𝕋)
+  | k :: ks, sets, stops, (a, b) :: ts =>
+    ⟨ZonoBundle.ofList (sets.take k), ZonoBundle.ofList (stops.take k), a, a, b, b⟩ ::
+      aux_windows ks (sets.drop k) (stops.drop k) ts
+  | _, _, _, _ => []
+
+/-- `location.pinCrossing`: `Location.pinCrossingFloat`, a hyperplane crossing of the flow
+`x' = A x + v`, `v ∈ V`, pinned to a time point: the set there and the times of the crossing;
+`zB` is null if it is not pinned. -/
+def handleLocationPinCrossing (dops : DtypeOps 𝕋) (req : Json) : Resp := do
+  checkFields "pinCrossing" req ["A", "V", "normal", "gamma", "dt", "P0", "counts", "sets",
+    "stops", "starts", "ends"]
+  let n ← aux_dim req "V"
+  let ⟨r, A⟩ ← parseMatColsFixed dops.readExact n (← field req "A")
+  let V ← parseZonotopeFixed dops.readExact n (← field req "V")
+  let nv ← parseVecFixed dops.readExact n (← field req "normal")
+  let γ ← dops.readExact "gamma" (← scalarField req "gamma")
+  let Δt ← dops.readExact "dt" (← scalarField req "dt")
+  let P₀ ← aux_zonos dops req "P0" n
+  let counts := (← natArrField req "counts").toList
+  -- the windows, their members split off the two flat lists by `counts`
+  let starts ← parseVecFixed dops.readExact counts.length (← field req "starts")
+  let ends ← parseVecFixed dops.readExact counts.length (← field req "ends")
+  let ws := aux_windows counts (← aux_zonos dops req "sets" n) (← aux_zonos dops req "stops" n)
+    (List.ofFn fun i => (starts i, ends i))
+  if hr : r ≠ n then throw "pinCrossing: `A` is square" else
+  match ws with
+  | [] => throw "pinCrossing: at least one window"
+  | w :: rest =>
+    match Location.pinCrossingFloat ((not_not.1 hr) ▸ A) V nv γ Δt (ZonoBundle.ofList P₀) w
+        rest with
+    | some (zB, a, b) => pure [("zB", printZonoBundle dops.showExact zB),
+        ("start", Json.str (dops.showExact a)), ("end", Json.str (dops.showExact b))]
+    | none => pure [("zB", Json.null)]
+
 /-- `location.reach`: `Location.reachFloat`, one stay from `X0`, the horizon `tFinal` in steps of
 `timeStep`. -/
 def handleLocationReach (dops : DtypeOps 𝕋) (req : Json) : Resp := do
@@ -530,7 +570,8 @@ def locationOpNames : List String :=
   [ "potInt", "potOut", "calcBasis", "checkFlow", "guardIntersect_zonoGirard",
     "guardIntersect_nondetGuard",
     "guardIntersect_conZonotope", "guardGroups", "reach", "guardOrient", "guardInward",
-    "guardCut", "guardMiss" ]
+    "guardCut", "guardMiss", "pinCrossing",
+    "guardIntersect_levelSet" ]
 
 /-- `op` of `location.`, run; `none` for a name this file does not serve. -/
 @[noinline, nospecialize]
@@ -545,6 +586,7 @@ def handleLocationOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
   | "guardIntersect_conZonotope" => some (handleGuardConZonotope dops req)
   | "guardGroups" => some (handleLocationGuardGroups dops req)
   | "reach" => some (handleLocationReach dops req)
+  | "pinCrossing" => some (handleLocationPinCrossing dops req)
   | "guardOrient" => some (handleLocationGuardOrient dops req)
   | "guardInward" => some (handleLocationGuardInward dops req)
   | "guardCut" => some (
@@ -553,6 +595,7 @@ def handleLocationOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
         handleLocationGuardCut dops req
       else aux_guardCutPolytope dops req)
   | "guardMiss" => some (handleLocationGuardMiss dops req)
+  | "guardIntersect_levelSet" => some (handleGuardIntersectLevelSet dops req)
   | _ => none
 
 /-- Every op of `transition.`. -/

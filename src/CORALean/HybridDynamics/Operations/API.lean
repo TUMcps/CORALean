@@ -66,6 +66,7 @@ public import CORALean.HybridDynamics.Operations.LinearResetSynchronize
 public import CORALean.HybridDynamics.Operations.LinearResetSynchronizeCora
 public import CORALean.HybridDynamics.Operations.LinearResetSynchronizeFloat
 public import CORALean.HybridDynamics.Operations.LinearTubeFloat
+public import CORALean.HybridDynamics.Operations.LocationGuardLevelSetFloat
 public import CORALean.HybridDynamics.Operations.LocationGuardOrientFloat
 public import CORALean.HybridDynamics.Operations.LocationPotInt
 public import CORALean.HybridDynamics.Operations.LocationPotOut
