@@ -44,6 +44,8 @@ public import CORALean.ContDynamics.LinearSysDT.Operations.ObserveDataCoraFloat
 public import CORALean.ContDynamics.LinearSysDT.Operations.ObserveIntervalCoraFloat
 public import CORALean.ContDynamics.LinearSysDT.Operations.ObservePropagationCoraFloat
 public import CORALean.ContDynamics.LinearSysDT.Operations.ObserveStripBasedCoraFloat
+public import CORALean.ContDynamics.LinearSysDT.Operations.ObserveCznCoraFloat
+public import CORALean.ContDynamics.LinearSysDT.Operations.StripWidthsCoraFloat
 public import CORALean.ContDynamics.LinearSysDT.Operations.IntervalEstimate
 public import CORALean.ContDynamics.LinearSysDT.Operations.IntervalObserver
 public import CORALean.ContDynamics.LinearSysDT.Operations.IntervalObserverCoord

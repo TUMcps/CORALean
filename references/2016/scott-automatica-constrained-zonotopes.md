@@ -89,3 +89,5 @@ These name the paper as a whole. A locator would put each in a row above.
 
 * [`QuadMap.lean`](../../src/CORALean/ContSet/ConZonotope/Real/Operations/QuadMap.lean)
 * [`SupportBound.lean`](../../src/CORALean/ContSet/ConZonotope/Real/Operations/SupportBound.lean)
+* [`ObserveCznCoraFloat.lean`](../../src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveCznCoraFloat.lean)
+* [`ObserveCznCoraFloatOuter.lean`](../../src/CORALean/ContDynamics/LinearSysDT/Theorems/ObserveCznCoraFloatOuter.lean)

@@ -703,7 +703,7 @@ one step of `LinearSysDT.reach` from the last (`reach_one_outer`); at every dtyp
 `linearSysDT.` (`Ops/LinearSysDTOps.lean`) serves the set-based observers of CORA.cpp's
 `LinearSysDT::observe` in its order, at every dtype: every estimate holds the state
 (`observeStripBasedCoraFloat_outer`, `observePropagationCoraFloat_outer`,
-`observeIntervalCoraFloat_outer`). Every request has the system (`A`; `C`,
+`observeCznCoraFloat_outer`, `observeIntervalCoraFloat_outer`). Every request has the system (`A`; `C`,
 `B`, `c`, `D`, `k`, `E`, `F` when it has them), `u` (one row per step, optional) and `y` (one row
 per step), `X0`, and `W` (in the space of `E`) and `V` (in that of `F`) if there are any. The data is
 `LinearSysDT.observeDataCoraFloat`: `y - D u - k`, `0 + B u + c`, `W` and `V` mapped by `E` and `F`.
@@ -715,6 +715,7 @@ values) are inputs.
 | `observeStripBased` | `cut` (`alamoFRad`; `columns`, `gain` with `gain` or `gains`, one per step; `bravo` with `choices`, per step per strip the generator, `-1` none), `order` | `LinearSysDT.observeStripBasedCoraFloat` (FRad-A, VolMin-B, PRad-A to PRad-D, FRad-B); `R`, a zonotope per measurement |
 | `observePropagation` | `gain` or `gains`, `order` | `LinearSysDT.observePropagationCoraFloat` (PRad-E, Nom-G, FRad-C); `R` |
 | `observeInterval` | `gain` | `LinearSysDT.observeIntervalCoraFloat` (Hinf-G); `R`, a box per measurement |
+| `observeCzn` | `order`; for CZN-B `gain` or `gains`, else CZN-A; `cZ0` (optional, a constrained set in place of `X0`) | `LinearSysDT.observeCznCoraFloat`; `R`, a constrained zonotope per measurement. Its equality rows grow with the steps and the cost of anchoring them grows fast: a few measurements only |
 
 `krylov.` (`Ops/KrylovOps.lean`) takes `A` a square matrix, `c` a column, `eps` the breakdown threshold,
 `tf` or `tFinal` the final time, `tol` the tolerance, `p` Newton steps per norm and `q` squarings

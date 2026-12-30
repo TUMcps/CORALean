@@ -59,6 +59,8 @@ public import CORALean.ContDynamics.LinearSysDT.Theorems.ObserveDataCoraFloatMem
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ObserveIntervalCoraFloatOuter
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ObservePropagationCoraFloatOuter
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ObserveStripBasedCoraFloatOuter
+public import CORALean.ContDynamics.LinearSysDT.Theorems.ObserveCznCoraFloatOuter
+public import CORALean.ContDynamics.LinearSysDT.Theorems.StripWidthsCoraFloatLe
 
 /-!
 # What `LinearSysDT` guarantees

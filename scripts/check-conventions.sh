@@ -207,6 +207,10 @@ src/CORALean/ContDynamics/LinearSysDT/Definitions/ObserveStripCutCora.lean | the
 src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveDataCoraFloat.lean | CORA.cpp's data of the observers in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSysDT/Theorems/ObserveDataCoraFloatMem.lean | ObserveDataCoraFloat holds the exact data, not a refutation
 src/CORALean/ContDynamics/LinearSysDT/Theorems/ObserveStripBasedCoraFloatOuter.lean | the enclosure theorem of ObserveStripBasedCoraFloat, not a refutation
+src/CORALean/ContDynamics/LinearSysDT/Theorems/ObserveCznCoraFloatOuter.lean | the enclosure theorem of ObserveCznCoraFloat, not a refutation
+src/CORALean/ContDynamics/LinearSysDT/Theorems/StripWidthsCoraFloatLe.lean | the bound of CORA.cpp's strip widths, not a refutation
+src/CORALean/ContDynamics/LinearSysDT/Operations/ObserveCznCoraFloat.lean | CORA.cpp's observers in constrained zonotopes in its own order, not a refutation: the name says whose algorithm it is
+src/CORALean/ContDynamics/LinearSysDT/Operations/StripWidthsCoraFloat.lean | CORA.cpp's strip widths in its own order, not a refutation: the name says whose algorithm it is
 src/CORALean/ContDynamics/LinearSysDT/Theorems/ObservePropagationCoraFloatOuter.lean | the enclosure theorem of ObservePropagationCoraFloat, not a refutation
 src/CORALean/ContDynamics/LinearSysDT/Theorems/ObserveIntervalCoraFloatOuter.lean | the enclosure theorem of ObserveIntervalCoraFloat, not a refutation
 src/CORALean/ContDynamics/LinearSysDT/Definitions/ObserveIntervalStateCora.lean | the state of ObserveIntervalCoraFloat, not a refutation

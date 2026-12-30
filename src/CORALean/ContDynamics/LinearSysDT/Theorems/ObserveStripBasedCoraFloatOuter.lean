@@ -2,6 +2,7 @@ module
 
 public import CORALean.ContDynamics.LinearSysDT.Operations.ObserveStripBasedCoraFloat
 public import CORALean.ContDynamics.LinearSysDT.Theorems.ErrMatFloatMem
+public import CORALean.ContDynamics.LinearSysDT.Theorems.StripWidthsCoraFloatLe
 public import CORALean.ContSet.Interval.Float.Theorems.MemPoint
 public import CORALean.ContSet.Interval.Float.Theorems.MinusOuter
 public import CORALean.ContSet.Interval.Float.Theorems.MtimesIntervalMatOuter
@@ -66,7 +67,7 @@ estimate holds the state, by induction over the steps. The boxes of the data are
 
 -- Authors:       Claude Opus 5.6
 -- Written:       27-December-2026
--- Last update:   ---
+-- Last update:   29-December-2026
 -- Reviewed:      ---
 
 
@@ -283,28 +284,6 @@ private theorem aux_bravo (c : Vec 𝕋 n) (s : 𝕋) (Y : Interval (Vec 𝕋 1)
     simp only [toRealVec]
     ring
 
-/-- The width of the strips holds the noise about its center. -/
-private theorem aux_stripWidths (V : Zonotope (Vec 𝕋 p)) {v : Vec ℝ p} (hv : v ∈ V.toSet)
-    (i : Fin p) : -- --- CONCL ---
-    |v i - toReal (V.c i)| ≤ toReal (step_stripWidthsCoraFloat V i) := by -- --- PROOF ---
-  obtain ⟨β, e, hβ, he, rfl⟩ := aux_exists_coefficients hv
-  have he' : |e i| ≤ toReal (V.I_error.normMag i) := by
-    have h : toReal (V.I_error.inf i) ≤ e i ∧ e i ≤ toReal (V.I_error.sup i) := he i
-    simp only [Interval.normMag, toReal_maximum, toReal_absolute]
-    exact abs_le_max_abs_abs h.1 h.2
-  have hG : |∑ l, β l * toReal (V.G l i)| ≤ toReal (sumUp fun l => absolute (V.G l i)) := by
-    refine (Finset.abs_sum_le_sum_abs _ _).trans (le_trans ?_ (sum_le_sumUp _))
-    refine Finset.sum_le_sum fun l _ => ?_
-    rw [toReal_absolute, abs_mul]
-    exact mul_le_of_le_one_left (abs_nonneg _) (hβ l)
-  refine le_trans ?_ ((add_le_add hG he').trans (add_le_addUp _ _))
-  have : ((toRealVec V.c + ∑ l, β l • toRealVec (V.G l)) + e) i - toReal (V.c i) =
-      ∑ l, β l * toReal (V.G l i) + e i := by
-    simp only [Pi.add_apply, Finset.sum_apply, Pi.smul_apply, smul_eq_mul, toRealVec]
-    ring
-  rw [this]
-  exact abs_add_le _ _
-
 /-- A state that every pass keeps is kept by all of them. -/
 private theorem aux_foldl {ι : Type} (f : Zonotope (Vec 𝕋 n) → ι → Zonotope (Vec 𝕋 n))
     {x : Vec ℝ n} (hf : ∀ R i, x ∈ R.toSet → x ∈ (f R i).toSet) (l : List ι) :
@@ -402,12 +381,12 @@ theorem LinearSysDT.observeStripBasedCoraFloat_outer (A : Mat 𝕋 n n) (C : Mat
   -- every cut holds the state whose measurement lies in the box
   have hcut : ∀ (j k : ℕ) (Z : Zonotope (Vec 𝕋 n)) (Y : Interval (Vec 𝕋 p)),
       x j ∈ Z.toSet → toRealMat C *ᵥ x j + v j ∈ Y.toSet →
-      x j ∈ (LinearSysDT.step_cutCoraFloat C (LinearSysDT.step_stripWidthsCoraFloat V) cut k Z
+      x j ∈ (LinearSysDT.step_cutCoraFloat C (LinearSysDT.stripWidthsCoraFloat V) cut k Z
         (Y.minus (Interval.point V.c))).toSet := by
     intro j k Z Y hZ hY
     refine LinearSysDT.aux_cut C _ cut k Z _ hZ
       (Interval.minus_outer _ _ (Set.sub_mem_sub hY (Interval.mem_point V.c))) fun i => ?_
-    have h := LinearSysDT.aux_stripWidths V (hv j) i
+    have h := LinearSysDT.stripWidthsCoraFloat_le V (hv j) i
     rw [← abs_neg]
     refine le_of_eq_of_le (congrArg _ ?_) h
     show -((toRealMat C *ᵥ x j) i - ((toRealMat C *ᵥ x j) i + v j i - toReal (V.c i))) = _
