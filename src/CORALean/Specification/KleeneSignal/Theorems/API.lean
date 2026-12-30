@@ -35,6 +35,9 @@ public import CORALean.Specification.KleeneSignal.Theorems.UntilCoraFf
 public import CORALean.Specification.KleeneSignal.Theorems.UntilExactExact
 public import CORALean.Specification.KleeneSignal.Theorems.UntilFloatExactRat
 public import CORALean.Specification.KleeneSignal.Theorems.UntilFloatSound
+public import CORALean.Specification.KleeneSignal.Theorems.UntilHalfOpenFloatSound
+public import CORALean.Specification.KleeneSignal.Theorems.UntilHalfOpenMono
+public import CORALean.Specification.KleeneSignal.Theorems.UntilHalfOpenSpec
 public import CORALean.Specification.KleeneSignal.Theorems.UntilMono
 public import CORALean.Specification.KleeneSignal.Theorems.UntilSpec
 

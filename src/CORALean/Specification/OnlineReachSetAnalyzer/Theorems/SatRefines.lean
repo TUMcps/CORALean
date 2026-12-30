@@ -4,7 +4,7 @@ public import CORALean.Specification.OnlineReachSetAnalyzer.Theorems.SatSpec
 public import CORALean.Specification.FourValuedSignal.Definitions.Refines
 public import CORALean.Specification.FourValuedSignal.Theorems.AtAndTwo
 public import CORALean.Specification.FourValuedSignal.Theorems.AtOrTwo
-public import CORALean.Specification.FourValuedSignal.Theorems.UntilRefines
+public import CORALean.Specification.FourValuedSignal.Theorems.UntilHalfOpenRefines
 public import CORALean.Specification.FourValuedSignal.Theorems.AtNot
 public import CORALean.Specification.FourValued.Theorems.Basic
 
@@ -116,8 +116,8 @@ theorem OnlineReachSetAnalyzer.Formula.sat_refines (sig sig' : A → FourValuedS
     obtain ⟨r, hr, hrv⟩ := ψ.sat_spec sig hv
     obtain ⟨r', hr', hrv'⟩ := ψ.sat_spec sig' hv'
     simp only [OnlineReachSetAnalyzer.Formula.sat, hl, hl', hr, hr', Option.bind_some] at hs hs'
-    obtain ⟨a, b, ha, hb, -, -, hab, -⟩ := FourValuedSignal.until_refines l r l' r' hlv hrv hlv'
-      hrv' I
+    obtain ⟨a, b, ha, hb, -, -, hab, -⟩ :=
+      FourValuedSignal.untilHalfOpen_refines l r l' r' hlv hrv hlv' hrv' I
     rw [ha] at hs; rw [hb] at hs'; cases hs; cases hs'
     exact hab (ih l l' hl hl') (ih' r r' hr hr')
 

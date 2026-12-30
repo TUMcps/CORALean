@@ -30,8 +30,10 @@ parameter.
 **`propagate` — the inner node.** `propagate_spec`: an inner node merges the signal `delta` of its
 children into its own (`delta` where conclusive, the old value elsewhere) and every child gets
 `setPropagated` with the conclusive interval. `delta` is the negation, conjunction, disjunction or
-until of the children (`combine`, whose four-valued operations are `FourValuedSignal.at_not`,
-`at_and`, `at_or`, `until_spec`).
+half-open until of the children (`combine`, whose four-valued operations are
+`FourValuedSignal.at_not`, `at_and`, `at_or`, `untilHalfOpen_spec`). CORA asks `phi` only on
+`(t, t')`; the node asks it on `[t, t')` (`FourValuedSignal.untilHalfOpen`, the release as its dual,
+`releaseHalfOpen_spec`).
 
 **`propagate` — the private loop.** The private `getAllProp` is the loop of CORA, not characterized.
 `eps` is a parameter.

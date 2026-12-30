@@ -3,7 +3,7 @@ module
 public import CORALean.Specification.OnlineReachSetAnalyzer.Operations.Sat
 public import CORALean.Specification.FourValuedSignal.Theorems.AtAnd
 public import CORALean.Specification.FourValuedSignal.Theorems.AtOr
-public import CORALean.Specification.FourValuedSignal.Theorems.UntilSpec
+public import CORALean.Specification.FourValuedSignal.Theorems.UntilHalfOpenSpec
 public import CORALean.Specification.FourValuedSignal.Theorems.UniformSignalSpec
 public import CORALean.Specification.FourValuedSignal.Theorems.Basic
 
@@ -70,7 +70,7 @@ theorem OnlineReachSetAnalyzer.Formula.sat_spec (sig : A → FourValuedSignal �
   | «until» I φ ψ ih ih' =>
     obtain ⟨s, hs, hsv⟩ := ih
     obtain ⟨s', hs', hsv'⟩ := ih'
-    obtain ⟨r, hr, hrv, -⟩ := FourValuedSignal.until_spec s s' hsv hsv' I
+    obtain ⟨r, hr, hrv, -⟩ := FourValuedSignal.untilHalfOpen_spec s s' hsv hsv' I
     exact ⟨r, by simp [OnlineReachSetAnalyzer.Formula.sat, hs, hs', hr], hrv⟩
 
 end CORALean

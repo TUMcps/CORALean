@@ -3,7 +3,7 @@ module
 public import CORALean.Specification.OnlineReachSetAnalyzer.Definitions.Formula
 public import CORALean.Specification.FourValuedSignal.Operations.And
 public import CORALean.Specification.FourValuedSignal.Operations.Or
-public import CORALean.Specification.FourValuedSignal.Operations.Until
+public import CORALean.Specification.FourValuedSignal.Operations.UntilHalfOpen
 public import CORALean.Specification.FourValuedSignal.Operations.Basic
 public import Mathlib.Data.Fin.VecNotation
 
@@ -12,14 +12,11 @@ public import Mathlib.Data.Fin.VecNotation
 /-!
 # The four-valued satisfaction signal of a formula
 
-`⟦φ⟧_R̃` of [1, Sec. 4.3 (satisfaction)] for the formulas the analyzer parses: `true` and `false`
-are the constant signals, an atom `a` is the signal `sig a` given for it (`â(R̃(t))` where
-observed, ⊣₂ elsewhere, `OnlineReachSetAnalyzer.observeAtoms`), and `¬`, `∧`, `∨`, `U_I` are the
-operators of `U₂`-signals, binary as the parser builds them. As
-`FourValuedSTL.Formula.fourValuedSat`, with `false` and `∨` besides; `none` where CORA's
-`toBoolSignal()` throws, never for valid atoms.
-
-Real-only, a specification: it denotes the satisfaction signal over real time.
+`⟦φ⟧_R̃` of [1, Sec. 4.3 (satisfaction)] for the formulas the analyzer parses: the constants, an
+atom's signal `sig a` (⊣₂ where unobserved), `¬`, `∧`, `∨` of `U₂`-signals, and `U_I` the half-open
+until (`FourValuedSignal.untilHalfOpen`), where [1, Sec. 4.3 (operators)] asks `phi` on `(t, t')`.
+`none` where CORA's `toBoolSignal()` throws, never for valid atoms. Real-only, a specification: it
+denotes the signal over real time.
 
 ## Inputs
 * `sig` – signal of each atom
@@ -36,7 +33,7 @@ Real-only, a specification: it denotes the satisfaction signal over real time.
 
 -- Authors:       Claude Opus 5.5
 -- Written:       27-October-2026
--- Last update:   ---
+-- Last update:   30-December-2026
 -- Reviewed:      ---
 
 
@@ -58,7 +55,7 @@ noncomputable def OnlineReachSetAnalyzer.Formula.sat (sig : A → FourValuedSign
   | .not φ => (φ.sat sig).map FourValuedSignal.not
   | .and φ ψ => (φ.sat sig).bind fun l => (ψ.sat sig).bind fun r => FourValuedSignal.and_ ![l, r]
   | .or φ ψ => (φ.sat sig).bind fun l => (ψ.sat sig).bind fun r => FourValuedSignal.or_ ![l, r]
-  | .until I φ ψ => (φ.sat sig).bind fun l => (ψ.sat sig).bind fun r => l.until I r
+  | .until I φ ψ => (φ.sat sig).bind fun l => (ψ.sat sig).bind fun r => l.untilHalfOpen I r
 
 end CORALean
 

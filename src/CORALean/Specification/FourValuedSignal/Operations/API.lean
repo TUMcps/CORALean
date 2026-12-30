@@ -12,6 +12,8 @@ public import CORALean.Specification.FourValuedSignal.Operations.Until
 public import CORALean.Specification.FourValuedSignal.Operations.UntilCora
 public import CORALean.Specification.FourValuedSignal.Operations.UntilExact
 public import CORALean.Specification.FourValuedSignal.Operations.UntilFloat
+public import CORALean.Specification.FourValuedSignal.Operations.UntilHalfOpen
+public import CORALean.Specification.FourValuedSignal.Operations.UntilHalfOpenFloat
 
 /-!
 # Four-valued signals, operations
