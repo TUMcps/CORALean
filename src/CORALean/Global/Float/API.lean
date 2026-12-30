@@ -56,6 +56,7 @@ public import CORALean.Global.Float.SumTreeComputedLe
 public import CORALean.Global.Float.SumTreeError
 public import CORALean.Global.Float.SumTreeErrorComputed
 public import CORALean.Global.Float.SumTreeErrorLinear
+public import CORALean.Global.Float.SumTreeErrorUniv
 public import CORALean.Global.Float.SumTreeLeRaised
 public import CORALean.Global.Float.SumTreeLeRelaxed
 public import CORALean.Global.Float.SumTreeOutwardError

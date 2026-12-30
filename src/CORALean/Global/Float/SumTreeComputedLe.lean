@@ -62,7 +62,7 @@ theorem SumTree.abs_computed_le_two_mul {ι κ : Type} {u η : ℝ} (hu : 0 ≤ 
     (hr : (r.leaves.length : ℝ) * u ≤ 1 / 1024) (hsN : s.leaves.length ≤ 4 * N)
     (hrN : r.leaves.length ≤ 4 * N) (hM0 : 0 ≤ M)
     (hxy : (s.leaves.map fun i => |x i|).sum
-      ≤ 1025 / 1024 * (r.leaves.map y).sum + N * η) : -- --- CONCL ---
+      ≤ 1025 / 1024 * (r.leaves.map y).sum + 2 * N * η) : -- --- CONCL ---
     |d| ≤ 2 * M + 64 * N * η := by -- --- PROOF ---
   -- the error of a computed sum, for either order
   have key : ∀ {τ : Type} {z : τ → ℝ} {t : SumTree τ} {v : ℝ}, t.IsComputed u η z v →

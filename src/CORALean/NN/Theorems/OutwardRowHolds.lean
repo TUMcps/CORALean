@@ -84,7 +84,7 @@ theorem outwardRow_holds {ι κ : Type} {u η : ℝ} (hu : 0 ≤ u) (hη : 0 ≤
     (hM : r.IsComputed u η y M) (hy : ∀ i, 0 ≤ y i) (hr : r.leaves.length ≤ k + 4)
     (hR : r.leaves.length ≤ 4 * N)
     (hxy : (s₀.leaves.map fun i => |x₀ i|).sum + ∑ l, ((s l).leaves.map fun i => |x l i|).sum
-      ≤ 1025 / 1024 * (r.leaves.map y).sum + N * η) {e d' : ℝ}
+      ≤ 1025 / 1024 * (r.leaves.map y).sum + 2 * N * η) {e d' : ℝ}
     (he : 1023 / 1024 * (2 * (k + 4) * u * M + 4 * N * η) - η ≤ e) (hM0 : 0 ≤ M)
     (hd' : |d' - (d + e)| ≤ u * |d + e| + η) {β : Fin q → ℝ} (hβ : ∀ l, |β l| ≤ 1)
     (h : ∑ l, ((s l).leaves.map (x l)).sum * β l ≤ (s₀.leaves.map x₀).sum) : -- --- CONCL ---
