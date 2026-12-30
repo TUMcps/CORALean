@@ -1,6 +1,10 @@
 module
 
 public import CORALean.ContSet.ProbZonotope.Float.Theorems.AbsLawsOuter
+public import CORALean.ContSet.ProbZonotope.Float.Theorems.CheckGeneratorsSound
+public import CORALean.ContSet.ProbZonotope.Float.Theorems.CheckIntervalSound
+public import CORALean.ContSet.ProbZonotope.Float.Theorems.CheckMaxSound
+public import CORALean.ContSet.ProbZonotope.Float.Theorems.CheckZonotopeSound
 public import CORALean.ContSet.ProbZonotope.Float.Theorems.EncloseMeanOuter
 public import CORALean.ContSet.ProbZonotope.Float.Theorems.GaussPdfLeMax
 public import CORALean.ContSet.ProbZonotope.Float.Theorems.MaxLe

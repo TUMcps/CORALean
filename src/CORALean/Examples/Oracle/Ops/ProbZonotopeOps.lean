@@ -1,3 +1,4 @@
+import CORALean.Examples.Oracle.Ops.CheckOps
 import CORALean.ContSet.ProbZonotope.Float.Operations.Basic
 import CORALean.ContSet.ProbZonotope.Float.Operations.Max
 import CORALean.ContSet.ProbZonotope.Float.Operations.RepresentsaEmptySet
@@ -168,7 +169,7 @@ def handleProbZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Opt
   | "zonotope" => some (do
       let (d, m, p) ← aux_confidence dops op req
       pure [("Z", printZonotope dops.showExact (ProbZonotope.zonotope p d.P m))])
-  | _ => none
+  | _ => handleProbZonotopeCheckOp dops op req
 
 end CORALean.Oracle
 

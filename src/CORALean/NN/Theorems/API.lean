@@ -163,6 +163,7 @@ public import CORALean.NN.Theorems.NeuronMergingNetworkOuter
 public import CORALean.NN.Theorems.NeuronMergingOuter
 public import CORALean.NN.Theorems.OutwardBackwardActivationLe
 public import CORALean.NN.Theorems.OutwardBackwardLinearLe
+public import CORALean.NN.Theorems.OutwardChordOffsetLe
 public import CORALean.NN.Theorems.OutwardFactorBoundHolds
 public import CORALean.NN.Theorems.OutwardIntervalHolds
 public import CORALean.NN.Theorems.OutwardLineHolds
@@ -172,6 +173,7 @@ public import CORALean.NN.Theorems.OutwardMultiplierRowHolds
 public import CORALean.NN.Theorems.OutwardMultiplierSizeGe
 public import CORALean.NN.Theorems.OutwardMultipliersLe
 public import CORALean.NN.Theorems.OutwardOutputRowLe
+public import CORALean.NN.Theorems.OutwardPiecesCover
 public import CORALean.NN.Theorems.OutwardProductLineHolds
 public import CORALean.NN.Theorems.OutwardReluLineHolds
 public import CORALean.NN.Theorems.OutwardReluUpperLe

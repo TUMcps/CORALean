@@ -1,3 +1,4 @@
+import CORALean.Examples.Oracle.Ops.CheckOps
 import CORALean.ContSet.Zonotope.Float.Operations.IsIntersectingExact
 import CORALean.ContSet.Zonotope.Float.Operations.IsIntersectingBox
 import CORALean.ContSet.Conversion.Float.Operations.Zonotope_to_HPolytope
@@ -902,7 +903,7 @@ def handleZonotopeOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : Option 
       dops.requireUnguaranteed op
       let ρ ← natField req "order"
       aux_unary op dops req ["order"] fun Z => Zonotope.reduceUnderApproxSumCora Z ρ)
-  | _ => none
+  | _ => handleZonotopeCheckOp dops op req
 
 end CORALean.Oracle
 

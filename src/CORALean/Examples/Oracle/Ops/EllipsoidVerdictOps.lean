@@ -1,3 +1,4 @@
+import CORALean.Examples.Oracle.Ops.CheckOps
 import CORALean.ContSet.Ellipsoid.Float.Operations.ContainsExact
 import CORALean.ContSet.Ellipsoid.Float.Operations.ContainsWeighted
 import CORALean.ContSet.Ellipsoid.Float.Operations.HeldByBox
@@ -184,7 +185,7 @@ def handleEllipsoidVerdictOp (dops : DtypeOps 𝕋) (op : String) (req : Json) :
     let d ← parseEllipsoid dops.readExact (← field req "E")
     showVecPoints dops (d.E.pointsCertified (← readFloatScalar dops "tol" (← field req "tol"))
       (← readVecPoints dops req "points" d.n) (← readVecPoints dops req "w" d.n)))
-  | _ => none
+  | _ => handleEllipsoidCheckOp dops op req
 
 end CORALean.Oracle
 

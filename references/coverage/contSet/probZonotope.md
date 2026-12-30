@@ -117,3 +117,6 @@ zonotope puts at least `P[-m ≤ N(0, 1) ≤ m]ⁿ` on it, for `0 < m` up to the
 **`sup` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): sup(probZonotope([0 1],0)) = 0, the means reach norm 1 (confirmed).
 
 **`singleGenPlot` — MATLAB run.** MATLAB R2024b, CORA v2026.1.0 (904a444): singleGenPlot(probZonotope(`[0 0.5]`,0.3)) errors: Undefined function 'gaussian' (confirmed).
+
+**Checked answers — CORA.cpp's `generators`, `zonotope`, `interval` and `sup`.** Checked over the rationals, up to a tolerance:
+[`ProbZonotope.checkGenerators_sound`](../../../src/CORALean/ContSet/ProbZonotope/Float/Theorems/CheckGeneratorsSound.lean), [`ProbZonotope.checkZonotope_sound`](../../../src/CORALean/ContSet/ProbZonotope/Float/Theorems/CheckZonotopeSound.lean), [`ProbZonotope.checkInterval_sound`](../../../src/CORALean/ContSet/ProbZonotope/Float/Theorems/CheckIntervalSound.lean), [`ProbZonotope.checkMax_sound`](../../../src/CORALean/ContSet/ProbZonotope/Float/Theorems/CheckMaxSound.lean) for `max`.

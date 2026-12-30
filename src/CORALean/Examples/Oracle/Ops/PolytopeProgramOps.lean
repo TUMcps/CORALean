@@ -1,3 +1,4 @@
+import CORALean.Examples.Oracle.Ops.CheckOps
 import CORALean.Global.LinProg.HalfspacePrograms
 import CORALean.Global.LinProg.HalfspaceCompact
 import CORALean.Global.LinProg.Certify.Operations.Certify
@@ -334,7 +335,7 @@ def handlePolytopeProgramOp (dops : DtypeOps 𝕋) (op : String) (req : Json) : 
   | "containsRows" => some (handlePolytopeContainsRows dops req)
   | "isequalRows" => some (handlePolytopeIsequalRows dops req)
   | "provedPoints" => some (handlePolytopeProvedPoints dops req)
-  | _ => none
+  | _ => handlePolytopeCheckOp dops op req
 
 end CORALean.Oracle
 

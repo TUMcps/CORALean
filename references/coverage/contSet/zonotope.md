@@ -567,3 +567,6 @@ an outer bound of the zonotope's, and the first has no algorithm.
 
 **`enclosePoints` — CORA.cpp's checked zonotope.** Exact factors prove each point within the tolerance of it, for both methods:
 [`ExactConZonotope.pointsCertified_near`](../../../src/CORALean/Global/LinProg/Certify/Theorems/PointsCertifiedNear.lean).
+
+**Checked answers — CORA.cpp's `volume_`, `rank`, `orthVectors`, `boundaryPoint` and `capsule`.** Checked over the rationals, with witnesses where needed, up to a tolerance:
+[`Zonotope.checkVolume_sound`](../../../src/CORALean/ContSet/Zonotope/Float/Theorems/CheckVolumeSound.lean), [`Zonotope.checkRank_sound`](../../../src/CORALean/ContSet/Zonotope/Float/Theorems/CheckRankSound.lean), [`Zonotope.checkOrthVectors_sound`](../../../src/CORALean/ContSet/Zonotope/Float/Theorems/CheckOrthVectorsSound.lean), [`Zonotope.checkBoundaryPoint_sound`](../../../src/CORALean/ContSet/Zonotope/Float/Theorems/CheckBoundaryPointSound.lean), [`Zonotope.checkCapsule_sound`](../../../src/CORALean/ContSet/Zonotope/Float/Theorems/CheckCapsuleSound.lean).
