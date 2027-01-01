@@ -1237,7 +1237,7 @@
       "matlab": "confirmed"
     },
     "sampledTime": {
-      "description": "globally over release drops the first step's operand",
+      "description": "release rewritten wrongly: operand dropped, open window closed",
       "kind": "unsound",
       "cex": "TreeSampledTimeGloballyReleaseCora.lean",
       "matlab": "confirmed"
